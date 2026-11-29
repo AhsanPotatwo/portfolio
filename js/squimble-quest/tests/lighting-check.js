@@ -237,3 +237,25 @@ assert(covers(1, 3) && covers(3, 2), 'and the floor');
 assert(!covers(0, 2) && !covers(4, 2), 'but not the walls');
 assert(!covers(5, 2), 'or the floor past them');
 assert.strictEqual(windowRoom(room, { x: 4.5 * 32, y: 2 * 32, aim: Math.PI / 2 }, { left: -500, right: 500, top: -500, bottom: 500 }), null, 'a window in front of a wall isn\'t clipped');
+
+// beams in the air worked out in js (shaftSlice()), like a canvas drawing each slice with 'lighten'
+const { shaftSlice, sliceInFrame } = game;
+const frame = { cell: 1, ox: 0, oy: 0 };
+const image = { width: 4, height: 4, data: new Uint8ClampedArray(64) };
+const white = { w: 2, h: 2, pixels: () => new Uint8ClampedArray(16).fill(255) };
+const redAt = (x, y) => image.data[(y * 4 + x) * 4];
+const all = { x0: 0, y0: 0, x1: 4, y1: 4 };
+shaftSlice(image, null, [1, 0, 0, 1, 1, 1], white, [200, 0, 0], frame, all);
+assert(redAt(1, 1) === 200 && redAt(2, 2) === 200, 'a slice lights the px it covers in its tint');
+assert(redAt(0, 0) === 0 && redAt(3, 3) === 0, 'and none it misses');
+shaftSlice(image, null, [1, 0, 0, 1, 1, 1], white, [100, 0, 0], frame, all);
+assert.strictEqual(redAt(1, 1), 200, 'a dimmer slice over it leaves the brighter');
+image.data.fill(0);
+shaftSlice(image, null, [1, 0, 0, 1, 0.5, 0], white, [200, 0, 0], frame, all);
+assert.strictEqual(redAt(0, 0), 100, 'a px half covered gets half, like a canvas smooths edges');
+image.data.fill(0);
+const mask = new Uint8Array(16);
+mask[1] = 1;
+shaftSlice(image, mask, [1, 0, 0, 1, 0, 0], white, [200, 0, 0], frame, all);
+assert(redAt(1, 0) === 200 && redAt(0, 0) === 0, "a window's room keeps its beam in");
+assert.strictEqual(sliceInFrame([1, 0, 2, 0, 0, 0], frame), null, 'a slice squashed flat draws nothing');

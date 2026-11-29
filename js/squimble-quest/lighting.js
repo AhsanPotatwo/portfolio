@@ -929,11 +929,12 @@ const LIGHT_GOBOS = new Map();
 function goboFrom(key, make) {
   if (LIGHT_GOBOS.has(key)) return LIGHT_GOBOS.get(key);
   const gobo = make();
-  let alpha = null;
+  // its pixels (r, g, b, a 0 to 255), read the first time they're wanted
+  let pixels = null;
+  gobo.pixels = () => (pixels ??= gobo.canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, gobo.w, gobo.h).data);
   gobo.solid = (u, v) => {
-    alpha ??= gobo.canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, gobo.w, gobo.h).data;
     const i = Math.min(gobo.h - 1, Math.max(0, Math.floor(v * gobo.h))) * gobo.w + Math.min(gobo.w - 1, Math.max(0, Math.floor(u * gobo.w)));
-    return alpha[i * 4 + 3] > 40;
+    return gobo.pixels()[i * 4 + 3] > 40;
   };
   LIGHT_GOBOS.set(key, gobo);
   return gobo;
@@ -1053,6 +1054,296 @@ function shaftFade(s) {
   return 0.2 + 0.8 * (1 - s) ** 1.4;
 }
 
+// beams' slices drawn with WebGL (drawShafts()). its blend can take the brighter of two colours (MAX)
+// on the GPU itself, as 'lighten' does, with nothing copied, so hundreds of slices cost next to
+// nothing. they go on its canvas a light px a px, the frame in its top left, and the glow takes them
+// from there. a window's beam is kept to its room by the stencil. draw() gives null where there's no
+// WebGL, or it's been lost, and then drawShafts() works them out in js
+const ShaftGL = {
+  // the context (false once it's failed), its blend, program, attribute and uniform places, buffer,
+  // the floats going into it, and each gobo's texture
+  gl: null,
+  max: 0,
+  program: null,
+  at: null,
+  buffer: null,
+  floats: new Float32Array(4096),
+  textures: new WeakMap(),
+  // floats a corner: x, y, u, v, r, g, b, and the gobo px a light px moves (u across, u down, v
+  // across, v down)
+  floatsEach: 11,
+
+  start() {
+    if (this.gl !== null) return this.gl;
+    this.gl = false;
+    const canvas = document.createElement('canvas');
+    const options = { alpha: false, antialias: false, depth: false, stencil: true, preserveDrawingBuffer: true, premultipliedAlpha: false };
+    const gl = canvas.getContext('webgl2', options) ?? canvas.getContext('webgl', options);
+    const max = gl && (gl.MAX ?? gl.getExtension('EXT_blend_minmax')?.MAX_EXT);
+    if (!max) return false;
+    const shader = (type, source) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, source);
+      gl.compileShader(s);
+      return s;
+    };
+    const program = gl.createProgram();
+    // a slice's corner in light px, its spot on the gobo (gobo px, a px past its edges all round), its
+    // tint (0 to 1) and the gobo px a light px moves across and down (u then v)
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, `
+      attribute vec2 a_pos; attribute vec2 a_uv; attribute vec3 a_tint; attribute vec4 a_step;
+      uniform vec2 u_size;
+      varying vec2 v_uv; varying vec3 v_tint; varying vec4 v_step;
+      void main() {
+        v_uv = a_uv; v_tint = a_tint; v_step = a_step;
+        gl_Position = vec4(a_pos.x / u_size.x * 2.0 - 1.0, 1.0 - a_pos.y / u_size.y * 2.0, 0.0, 1.0);
+      }`));
+    // the gobo px under the light px's middle times the tint (like tinted() makes it), faded by its
+    // alpha and by how many of 4 x 4 spots in the light px the slice covers, as shaftSlice() does in
+    // js. a GPU's MAX can't fade towards what's there, so a part covered px goes on dimmer instead,
+    // which is the same over black. u_plain is for the room's rects going into the stencil
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
+      precision highp float;
+      uniform sampler2D u_gobo; uniform float u_plain; uniform vec2 u_tex;
+      varying vec2 v_uv; varying vec3 v_tint; varying vec4 v_step;
+      void main() {
+        if (u_plain > 0.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+        float inside = 0.0;
+        for (int j = 0; j < 4; j++) {
+          for (int i = 0; i < 4; i++) {
+            vec2 o = (vec2(float(i), float(j)) + 0.5) / 4.0 - 0.5;
+            vec2 p = v_uv + vec2(v_step.x * o.x + v_step.y * o.y, v_step.z * o.x + v_step.w * o.y);
+            if (p.x >= 0.0 && p.y >= 0.0 && p.x < u_tex.x && p.y < u_tex.y) inside += 1.0;
+          }
+        }
+        if (inside == 0.0) discard;
+        vec4 t = texture2D(u_gobo, (clamp(floor(v_uv), vec2(0.0), u_tex - 1.0) + 0.5) / u_tex);
+        if (t.a == 0.0) discard;
+        gl_FragColor = vec4(v_tint * (1.0 - t.a + t.a * t.rgb) * t.a * inside / 16.0, 1.0);
+      }`));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this.gl = false;
+    });
+    const at = {
+      pos: gl.getAttribLocation(program, 'a_pos'),
+      uv: gl.getAttribLocation(program, 'a_uv'),
+      tint: gl.getAttribLocation(program, 'a_tint'),
+      size: gl.getUniformLocation(program, 'u_size'),
+      plain: gl.getUniformLocation(program, 'u_plain'),
+      gobo: gl.getUniformLocation(program, 'u_gobo'),
+      tex: gl.getUniformLocation(program, 'u_tex'),
+      step: gl.getAttribLocation(program, 'a_step'),
+    };
+    const buffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    const stride = ShaftGL.floatsEach * 4;
+    gl.enableVertexAttribArray(at.pos);
+    gl.vertexAttribPointer(at.pos, 2, gl.FLOAT, false, stride, 0);
+    gl.enableVertexAttribArray(at.uv);
+    gl.vertexAttribPointer(at.uv, 2, gl.FLOAT, false, stride, 8);
+    gl.enableVertexAttribArray(at.tint);
+    gl.vertexAttribPointer(at.tint, 3, gl.FLOAT, false, stride, 16);
+    gl.enableVertexAttribArray(at.step);
+    gl.vertexAttribPointer(at.step, 4, gl.FLOAT, false, stride, 28);
+    gl.useProgram(program);
+    gl.uniform1i(at.gobo, 0);
+    gl.enable(gl.BLEND);
+    gl.blendEquation(max);
+    Object.assign(this, { gl, max, program, at, buffer });
+    return gl;
+  },
+
+  // gobo g's texture, made the first time
+  texture(g) {
+    const gl = this.gl;
+    let t = this.textures.get(g);
+    if (t) return t;
+    t = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, g.canvas);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.textures.set(g, t);
+    return t;
+  },
+
+  // draws drawShafts()'s beams over frame f and gives back the canvas they're on, or null
+  draw(beams, f) {
+    const gl = this.start();
+    if (!gl || gl.isContextLost()) return null;
+    const { cols, rows, cell, ox, oy } = f;
+    const canvas = gl.canvas;
+    // it only grows, so a preview's smaller frame doesn't make it start again
+    if (canvas.width < cols || canvas.height < rows) {
+      canvas.width = Math.max(canvas.width, cols);
+      canvas.height = Math.max(canvas.height, rows);
+    }
+    // every beam's room rects then slices, 6 corners each
+    const each = this.floatsEach;
+    const quads = beams.reduce((n, b) => n + (b.room?.length ?? 0) + b.slices.length, 0);
+    if (this.floats.length < quads * 6 * each) this.floats = new Float32Array(quads * 6 * each * 2);
+    const v = this.floats;
+    let n = 0;
+    const flat = [0, 0, 0, 0];
+    const corner = (x, y, u, w, tint, step = flat) => {
+      v[n++] = x;
+      v[n++] = y;
+      v[n++] = u;
+      v[n++] = w;
+      v[n++] = tint[0] / 255;
+      v[n++] = tint[1] / 255;
+      v[n++] = tint[2] / 255;
+      v[n++] = step[0];
+      v[n++] = step[1];
+      v[n++] = step[2];
+      v[n++] = step[3];
+    };
+    const none = [0, 0, 0];
+    const runs = beams.map((b) => {
+      const start = n / each;
+      for (const r of b.room ?? []) {
+        const x0 = (r.x - ox) / cell;
+        const y0 = (r.y - oy) / cell;
+        const x1 = x0 + r.w / cell;
+        const y1 = y0 + r.h / cell;
+        corner(x0, y0, 0, 0, none);
+        corner(x1, y0, 0, 0, none);
+        corner(x1, y1, 0, 0, none);
+        corner(x0, y0, 0, 0, none);
+        corner(x1, y1, 0, 0, none);
+        corner(x0, y1, 0, 0, none);
+      }
+      const roomEnd = n / each;
+      const { w: gw, h: gh } = b.g;
+      for (const { m, tint } of b.slices) {
+        const s = sliceInFrame(m, f);
+        if (!s) continue;
+        // a px past each edge, for the smoothed edges
+        const u0 = -s.gu;
+        const u1 = gw + s.gu;
+        const v0 = -s.gv;
+        const v1 = gh + s.gv;
+        const step = [s.d / s.det, -s.c / s.det, -s.b / s.det, s.a / s.det];
+        const at = (u, w) => corner(s.a * u + s.c * w + s.e, s.b * u + s.d * w + s.h, u, w, tint, step);
+        at(u0, v0);
+        at(u1, v0);
+        at(u1, v1);
+        at(u0, v0);
+        at(u1, v1);
+        at(u0, v1);
+      }
+      return { b, start, roomEnd, end: n / each };
+    });
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, v.subarray(0, n), gl.DYNAMIC_DRAW);
+    // the frame in the top left of the canvas (its y goes up)
+    gl.viewport(0, canvas.height - rows, cols, rows);
+    gl.uniform2f(this.at.size, cols, rows);
+    gl.disable(gl.STENCIL_TEST);
+    gl.colorMask(true, true, true, true);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.activeTexture(gl.TEXTURE0);
+    for (const { b, start, roomEnd, end } of runs) {
+      if (b.room) {
+        // the room into the stencil, then only there
+        gl.enable(gl.STENCIL_TEST);
+        gl.clear(gl.STENCIL_BUFFER_BIT);
+        gl.stencilFunc(gl.ALWAYS, 1, 0xff);
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+        gl.colorMask(false, false, false, false);
+        gl.uniform1f(this.at.plain, 1);
+        gl.drawArrays(gl.TRIANGLES, start, roomEnd - start);
+        gl.colorMask(true, true, true, true);
+        gl.stencilFunc(gl.EQUAL, 1, 0xff);
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+      } else gl.disable(gl.STENCIL_TEST);
+      gl.uniform1f(this.at.plain, 0);
+      gl.uniform2f(this.at.tex, b.g.w, b.g.h);
+      gl.bindTexture(gl.TEXTURE_2D, this.texture(b.g));
+      gl.drawArrays(gl.TRIANGLES, roomEnd, end - roomEnd);
+    }
+    return canvas;
+  },
+};
+
+// slice m (goboAt()) in frame f's light px: x = a u + c v + e and y = b u + d v + h for gobo px u, v,
+// and how many gobo px one light px is across each of its edges (gu, gv, for going a light px past
+// them), or null if it's flat
+function sliceInFrame(m, f) {
+  const { cell } = f;
+  const a = m[0] / cell;
+  const b = m[1] / cell;
+  const c = m[2] / cell;
+  const d = m[3] / cell;
+  const det = a * d - b * c;
+  if (Math.abs(det) < 1e-9) return null;
+  return { a, b, c, d, e: (m[4] - f.ox) / cell, h: (m[5] - f.oy) / cell, det, gu: Math.hypot(c, d) / Math.abs(det), gv: Math.hypot(a, b) / Math.abs(det) };
+}
+
+// one slice of a beam onto image (ImageData over frame f, a light px each, its alpha all 255), the
+// same as a canvas drawing gobo g there through m (goboAt()) in colour tint ([r, g, b] 0 to 255) with
+// 'lighten' and no smoothing: the gobo px under each light px's middle times tint (as tinted() makes
+// it), taking the brighter of that and what's there as much as the slice covers the px (4 x 4 spots
+// in it, like a canvas smooths edges, so a slice squashed thinner than a quarter px can miss them
+// all) and the gobo px's alpha. mask (light px of the frame, 1 to light) keeps it in a room, or null.
+// ShaftGL's shader does the same
+function shaftSlice(image, mask, m, g, tint, f, box) {
+  const s = sliceInFrame(m, f);
+  if (!s) return;
+  const { a, b, c, d, e, h, det } = s;
+  const gw = g.w;
+  const gh = g.h;
+  const xs = [0, gw].flatMap((u) => [0, gh].map((v) => a * u + c * v + e));
+  const ys = [0, gw].flatMap((u) => [0, gh].map((v) => b * u + d * v + h));
+  const x0 = Math.max(box.x0, Math.floor(Math.min(...xs)));
+  const x1 = Math.min(box.x1, Math.ceil(Math.max(...xs)));
+  const y0 = Math.max(box.y0, Math.floor(Math.min(...ys)));
+  const y1 = Math.min(box.y1, Math.ceil(Math.max(...ys)));
+  const px = g.pixels();
+  const out = image.data;
+  const width = image.width;
+  // gobo px per light px across and down
+  const ux = d / det;
+  const uy = -c / det;
+  const vx = -b / det;
+  const vy = a / det;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const cx = x + 0.5 - e;
+      const cy = y + 0.5 - h;
+      const u = ux * cx + uy * cy;
+      const v = vx * cx + vy * cy;
+      let inside = 0;
+      for (let j = 0; j < 4; j++) {
+        for (let i = 0; i < 4; i++) {
+          const su = u + ux * ((i + 0.5) / 4 - 0.5) + uy * ((j + 0.5) / 4 - 0.5);
+          const sv = v + vx * ((i + 0.5) / 4 - 0.5) + vy * ((j + 0.5) / 4 - 0.5);
+          if (su >= 0 && sv >= 0 && su < gw && sv < gh) inside++;
+        }
+      }
+      if (inside === 0) continue;
+      const k = y * width + x;
+      if (mask && !mask[k]) continue;
+      const gi = (Math.min(gh - 1, Math.max(0, Math.floor(v))) * gw + Math.min(gw - 1, Math.max(0, Math.floor(u)))) * 4;
+      const ga = px[gi + 3] / 255;
+      if (ga === 0) continue;
+      const o = k * 4;
+      const al = (ga * inside) / 16;
+      for (let n = 0; n < 3; n++) {
+        const src = tint[n] * (1 - ga + (ga * px[gi + n]) / 255);
+        const dst = out[o + n];
+        if (src > dst) out[o + n] = dst + al * (src - dst);
+      }
+    }
+  }
+}
+
 // where the sun, moon or lightning through window l lands, or null if it can't get in:
 // { W (along the wall), D (the way it goes along the ground), k (px along the ground per px of
 // height), sill, elevation }
@@ -1097,13 +1388,21 @@ const Lighting = {
   // they're worked out on
   rooms: new Map(),
   roomsOn: null,
+  // the beams in the air worked out in js (drawShafts()): { image, box, mask }, the light px, the part
+  // lit last frame and a room mask
+  shaftPixels: null,
+
+  // window l's room this frame (windowRoom()), or null if it's not a window or hasn't got one
+  roomOf(l) {
+    if (!l.window || !this.roomsOn) return null;
+    const key = `${Math.floor((l.x + (Math.cos(l.aim) * TILE) / 2) / TILE)},${Math.floor((l.y + (Math.sin(l.aim) * TILE) / 2) / TILE)}`;
+    if (!this.rooms.has(key)) this.rooms.set(key, windowRoom(this.roomsOn.map, l, this.roomsOn.area));
+    return this.rooms.get(key);
+  },
 
   // clips ctx (in world positions) to window l's room, if l's a window with one
   clipToRoom(ctx, l) {
-    if (!l.window || !this.roomsOn) return;
-    const key = `${Math.floor((l.x + (Math.cos(l.aim) * TILE) / 2) / TILE)},${Math.floor((l.y + (Math.sin(l.aim) * TILE) / 2) / TILE)}`;
-    if (!this.rooms.has(key)) this.rooms.set(key, windowRoom(this.roomsOn.map, l, this.roomsOn.area));
-    const room = this.rooms.get(key);
+    const room = this.roomOf(l);
     if (!room) return;
     ctx.beginPath();
     for (const r of room) ctx.rect(r.x, r.y, r.w, r.h);
@@ -1614,12 +1913,19 @@ const Lighting = {
     pc.drawImage(tints, 0, 0, g.w, g.h, 0, 0, g.w, g.h);
     pc.restore();
     const size = { w: f.cols, h: f.rows };
+    // where the patch is, light px: its gobo's corners on the floor
+    const m = goboAt(l, g, p, 1);
+    const xs = [0, g.w].flatMap((i) => [0, g.h].map((j) => (m[0] * i + m[2] * j + m[4] - f.ox) / cell));
+    const ys = [0, g.w].flatMap((i) => [0, g.h].map((j) => (m[1] * i + m[3] * j + m[5] - f.oy) / cell));
+    const area = { x: Math.floor(Math.min(...xs)) - 1, y: Math.floor(Math.min(...ys)) - 1 };
+    area.w = Math.ceil(Math.max(...xs)) + 2 - area.x;
+    area.h = Math.ceil(Math.max(...ys)) + 2 - area.y;
     const away = { x: p.D.x * p.k, y: p.D.y * p.k };
     if (l.window.shadows) {
       // only what's in the room, in front of the glass: the wall it's in would cover all of it
       const n = { x: Math.cos(l.aim), y: Math.sin(l.aim) };
       const inside = boxes.filter((b) => [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].some(([x, y]) => (x - l.x) * n.x + (y - l.y) * n.y > 1));
-      if (this.fillBoxShadows(mask.ctx, inside, l, away)) this.cutShadows(pc, mask, size, 1, f.ox, f.oy, cell);
+      if (this.fillBoxShadows(mask.ctx, inside, l, away)) this.cutShadows(pc, mask, size, 1, f.ox, f.oy, cell, area);
       if (shade > 0) {
         let any = false;
         for (const t of things) {
@@ -1627,7 +1933,7 @@ const Lighting = {
           const most = Math.min(1, LIGHTING.longestShadow / Math.max(1, p.k * t.height));
           any = this.layShadow(mask.ctx, t, { x: away.x * most, y: away.y * most }, cell) || any;
         }
-        if (any) this.cutShadows(pc, mask, size, shade, f.ox, f.oy, cell);
+        if (any) this.cutShadows(pc, mask, size, shade, f.ox, f.oy, cell, area);
       }
     }
     const toward = { x: -p.D.x, y: -p.D.y };
@@ -1638,10 +1944,16 @@ const Lighting = {
       const n = t.shadow === 'box' ? 0 : LIGHTING.nudge;
       this.sample(sc, patch.canvas, f.ox, f.oy, cell, t, i, Math.round(toward.x * n), Math.round(toward.y * n), this.facing(t, toward.x, toward.y, up));
     });
+    // only its area has any light
+    const x0 = Math.max(0, area.x);
+    const y0 = Math.max(0, area.y);
+    const w = Math.min(f.cols, area.x + area.w) - x0;
+    const h = Math.min(f.rows, area.y + area.h) - y0;
+    if (w <= 0 || h <= 0) return;
     const lc = this.canvases.light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';
-    lc.drawImage(patch.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols, f.rows);
+    lc.drawImage(patch.canvas, x0, y0, w, h, x0, y0, w, h);
   },
 
   // Light > Indoors > Corners: how much less of the sky and of the light bouncing about gets into the
@@ -1744,57 +2056,102 @@ const Lighting = {
   // beams in the air (shaft) and the dust in them (dust), for spotlights and the sun through windows:
   // the light's gobo slid from where it leaves to the floor, a slice every light px, each dimmer the
   // further down it is (shaftFade()), kept as the brightest at each spot so overlapping slices don't
-  // add up to white, then added to the glow, which things in front hide
+  // add up to white, then added to the glow, which things in front hide.
+  // a 2D canvas blends 'lighten' on the GPU by copying the whole canvas first, every slice, which cost
+  // indoor maps half their frame rate. so the slices go to ShaftGL, whose GPU blend takes the brighter
+  // with no copying, or are worked out in js (shaftSlice()) without WebGL
   drawShafts(f, lights, world) {
     const lit = lights.filter((l) => (l.kind?.shaft > 0 || l.kind?.dust > 0) && (l.pool || windowPatch(l)));
     if (lit.length === 0) return;
     const { cell, cols, rows } = f;
-    const shaft = this.canvases.shaft;
-    fitCanvas(shaft, cols, rows);
-    const c = shaft.ctx;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.globalAlpha = 1;
-    c.globalCompositeOperation = 'source-over';
-    c.fillStyle = '#000';
-    c.fillRect(0, 0, cols, rows);
     const gc = this.canvases.glow.ctx;
     const levels = 16;
-    let any = false;
+    // each beam's { g, room, box (light px it can reach), slices ({ m, tint }) }
+    const beams = [];
     for (const l of lit) {
       const p = l.pool ? null : windowPatch(l);
       const g = lightGobo(l);
       const colour = l.pool ? l.rgb : l.sun;
-      const at = (s) => goboAt(l, g, p, s);
+      const at = (t) => goboAt(l, g, p, t);
       if (l.kind.shaft > 0) {
-        const tints = this.tinted(g, Array.from({ length: levels }, (_, q) => rgbText(colour.map((v) => v * l.kind.shaft * ((q + 1) / levels)))));
+        // each level's colour, as a canvas would round it, 0 to 255
+        const tints = Array.from({ length: levels }, (_, q) => colour.map((v) => Math.max(0, Math.min(255, Math.round(v * l.kind.shaft * ((q + 1) / levels) * 255)))));
         // as many slices as light px the furthest corner goes
         const corners = (m) => [[0, 0], [g.w, 0], [0, g.h], [g.w, g.h]].map(([i, j]) => [m[0] * i + m[2] * j + m[4], m[1] * i + m[3] * j + m[5]]);
         const from = corners(at(0));
         const to = corners(at(1));
         const far = Math.max(...from.map(([x, y], k) => Math.hypot(to[k][0] - x, to[k][1] - y)));
-        const slices = Math.max(4, Math.min(LIGHTING.shaftSlices, Math.ceil(far / cell)));
-        c.save();
-        world(c);
-        this.clipToRoom(c, l);
-        c.globalCompositeOperation = 'lighten';
-        c.imageSmoothingEnabled = false;
-        for (let k = 0; k <= slices; k++) {
-          const s = k / slices;
-          const q = Math.max(0, Math.min(levels - 1, Math.round(shaftFade(s) * levels) - 1));
-          world(c);
-          c.transform(...at(s));
-          c.drawImage(tints, q * g.w, 0, g.w, g.h, 0, 0, g.w, g.h);
+        const count = Math.max(4, Math.min(LIGHTING.shaftSlices, Math.ceil(far / cell)));
+        // the slices move in straight lines, so all of them are inside the box round the first and last
+        const xs = [...from, ...to].map(([x]) => (x - f.ox) / cell);
+        const ys = [...from, ...to].map(([, y]) => (y - f.oy) / cell);
+        const box = { x0: Math.max(0, Math.floor(Math.min(...xs))), y0: Math.max(0, Math.floor(Math.min(...ys))), x1: Math.min(cols, Math.ceil(Math.max(...xs)) + 1), y1: Math.min(rows, Math.ceil(Math.max(...ys)) + 1) };
+        if (box.x1 > box.x0 && box.y1 > box.y0) {
+          const slices = [];
+          for (let k = 0; k <= count; k++) {
+            const t = k / count;
+            slices.push({ m: at(t), tint: tints[Math.max(0, Math.min(levels - 1, Math.round(shaftFade(t) * levels) - 1))] });
+          }
+          beams.push({ g, room: this.roomOf(l), box, slices });
         }
-        c.restore();
-        any = true;
       }
       if (l.kind.dust > 0) this.drawDust(gc, l, g, at, colour, world, cell);
     }
-    c.globalCompositeOperation = 'source-over';
-    if (!any) return;
+    if (beams.length === 0) return;
+    const box = {
+      x0: Math.min(...beams.map((b) => b.box.x0)),
+      y0: Math.min(...beams.map((b) => b.box.y0)),
+      x1: Math.max(...beams.map((b) => b.box.x1)),
+      y1: Math.max(...beams.map((b) => b.box.y1)),
+    };
+    const canvas = ShaftGL.draw(beams, f) ?? this.shaftsInJs(beams, f, box);
     gc.setTransform(1, 0, 0, 1, 0, 0);
     gc.globalCompositeOperation = 'lighter';
-    gc.drawImage(shaft.canvas, 0, 0, cols, rows, 0, 0, cols, rows);
+    gc.drawImage(canvas, box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0, box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
+  },
+
+  // drawShafts()'s beams worked out in js instead, onto a canvas it gives back (the shaft canvas, over
+  // frame f, black where there's none). box is the part they cover
+  shaftsInJs(beams, f, box) {
+    const { cols, rows } = f;
+    // the light px (r, g, b, a). kept from frame to frame, with only last frame's part put back to black
+    let s = this.shaftPixels;
+    if (s?.image.width !== cols || s?.image.height !== rows) {
+      s = this.shaftPixels = { image: new ImageData(cols, rows), box: null, mask: new Uint8Array(cols * rows) };
+      for (let i = 3; i < s.image.data.length; i += 4) s.image.data[i] = 255;
+    } else if (s.box) {
+      const d = s.image.data;
+      for (let y = s.box.y0; y < s.box.y1; y++) {
+        for (let i = (y * cols + s.box.x0) * 4, end = (y * cols + s.box.x1) * 4; i < end; i += 4) d[i] = d[i + 1] = d[i + 2] = 0;
+      }
+    }
+    s.box = box;
+    for (const beam of beams) {
+      const mask = this.shaftMask(s, beam.room, f, beam.box);
+      for (const { m, tint } of beam.slices) shaftSlice(s.image, mask, m, beam.g, tint, f, beam.box);
+    }
+    const shaft = this.canvases.shaft;
+    fitCanvas(shaft, cols, rows);
+    shaft.ctx.putImageData(s.image, 0, 0, box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
+    return shaft.canvas;
+  },
+
+  // which light px in box a beam can light: 1 inside its window's room (roomOf(), the clip
+  // clipToRoom() gives the others), or null when it isn't kept to one (room null). s.mask is reused
+  shaftMask(s, room, f, box) {
+    if (!room) return null;
+    const { mask } = s;
+    const { cols } = f;
+    for (let y = box.y0; y < box.y1; y++) mask.fill(0, y * cols + box.x0, y * cols + box.x1);
+    for (const r of room) {
+      // rooms are whole tiles, so their edges land on light px
+      const x0 = Math.max(box.x0, Math.round((r.x - f.ox) / f.cell));
+      const x1 = Math.min(box.x1, Math.round((r.x + r.w - f.ox) / f.cell));
+      const y0 = Math.max(box.y0, Math.round((r.y - f.oy) / f.cell));
+      const y1 = Math.min(box.y1, Math.round((r.y + r.h - f.oy) / f.cell));
+      for (let y = y0; y < y1; y++) mask.fill(1, y * cols + x0, y * cols + x1);
+    }
+    return mask;
   },
 
   // specks of dust drifting slowly about in a beam, a light px each, seen only when one turns and
@@ -1972,13 +2329,19 @@ const Lighting = {
 
   // takes the shadows drawn on mask (size light px square, from the top left) out of canvas c, by
   // `amount` (1 blocks all the light), edges softened, then clears the mask and puts its world
-  // transform back (x0, y0)
-  cutShadows(c, mask, size, amount, x0, y0, cell) {
+  // transform back (x0, y0). area ({ x, y, w, h } light px) is optional, the only part of c that has
+  // any light: blurring just that (and enough round it for the blur) is the same and much quicker
+  cutShadows(c, mask, size, amount, x0, y0, cell, area = null) {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'destination-out';
     c.globalAlpha = amount;
     if (LIGHTING.softness > 0) c.filter = `blur(${LIGHTING.softness}px)`;
-    c.drawImage(mask.canvas, 0, 0, size.w, size.h, 0, 0, size.w, size.h);
+    const margin = Math.ceil(LIGHTING.softness * 4);
+    const ax = area ? Math.max(0, area.x - margin) : 0;
+    const ay = area ? Math.max(0, area.y - margin) : 0;
+    const aw = area ? Math.min(size.w, area.x + area.w + margin) - ax : size.w;
+    const ah = area ? Math.min(size.h, area.y + area.h + margin) - ay : size.h;
+    if (aw > 0 && ah > 0) c.drawImage(mask.canvas, ax, ay, aw, ah, ax, ay, aw, ah);
     c.filter = 'none';
     c.globalAlpha = 1;
     mask.ctx.setTransform(1, 0, 0, 1, 0, 0);
