@@ -1,0 +1,10 @@
+{
+  "label": "Small Squimble",
+  "dialogue": [
+    "Do I look like a squimble yet?"
+  ],
+  "voice": "villager-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "image": { "image": "assets/squimble-quest/npcs/squimble-small.png", "frames": 4, "fps": 5 }
+}
