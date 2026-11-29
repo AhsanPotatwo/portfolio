@@ -44,9 +44,12 @@ const EDITOR_COMMANDS = {
   devPanel: { label: 'Dev info panel', run: () => Debug.flip('editorPanel'), ticked: () => Debug.show.editorPanel, enabled: () => Debug.enabled },
 
   resize: { label: 'Resize…', run: () => Editor.resizeMap() },
-  atmosphere: { label: 'Atmosphere…', run: () => AtmosphereEditor.open(worldMap.atmosphere) },
+  // how the map looks, its world's time and weather, and where it is in it (atmosphere.js)
+  atmosphere: { label: 'Atmosphere…', run: () => AtmosphereEditor.open() },
   // the same box on its Time tab: the map's world's clock and sky (worlds.js)
-  world: { label: 'Time of day…', run: () => AtmosphereEditor.open(worldMap.atmosphere, worldMap, { tab: 'Time' }) },
+  world: { label: 'Time of day…', run: () => AtmosphereEditor.open(worldMap, { tab: 'Time' }) },
+  // a few questions, then a world with its looks (worlds.js)
+  newWorld: { label: 'New world…', run: () => WorldMaker.open(() => AtmosphereEditor.open()) },
   // light kinds' colour, reach, beam and flicker (lighting.js)
   lights: { label: 'Lights…', run: () => LightEditor.open() },
   worldMap: { label: 'World map', run: () => WarpGraph.openWorld(worldMap.name) },
@@ -74,7 +77,7 @@ const EDITOR_MENUS = [
   ['File', ['newMap', 'openMap', '-', 'save', 'saveAs', '-', 'recover']],
   ['Edit', ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'delete', '-', 'selectAll', 'deselect', '-', 'search', 'prevTab', 'nextTab']],
   ['View', ['grid', 'atmospherePreview', 'enemyPaths', 'minimap', 'textures', '-', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'hideUI', 'devMenu', 'devPanel']],
-  ['Map', ['resize', 'atmosphere', 'world', 'lights', '-', 'worldMap', 'findUses', '-', 'checkMap', 'checkAll', 'artReport']],
+  ['Map', ['resize', 'atmosphere', 'world', 'newWorld', 'lights', '-', 'worldMap', 'findUses', '-', 'checkMap', 'checkAll', 'artReport']],
   ['Tools', [...EDITOR_TOOLS.map(({ name }) => `tool-${name}`), '-', 'brushBigger', 'brushSmaller']],
   ['Help', ['shortcuts', 'tileGuide', 'lightGuide', '-', 'play', 'playHere']],
 ];

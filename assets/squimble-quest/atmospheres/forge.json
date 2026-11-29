@@ -1,0 +1,16 @@
+{
+  "sound": "fire",
+  "soundVolume": 50,
+  "lightAmbient": "#3a1a0a",
+  "lightBounce": 40,
+  "lightCorners": 40,
+  "tintColour": "#ff8a40",
+  "tintAmount": 20,
+  "tintMode": "soft-light",
+  "flicker": 25,
+  "flickerSpeed": 4,
+  "particles": [
+    "embers"
+  ],
+  "particleAmount": 60
+}

@@ -5,7 +5,7 @@
 // run it with node js/squimble-quest/tests/lighting-check.js
 // no output means it all passed
 const assert = require('assert');
-const { load, assetFolder } = require('./load');
+const { load, asset, assetFolder } = require('./load');
 
 const warnings = [];
 const game = load(['utils.js', 'lighting.js', 'worlds.js'], {
@@ -259,3 +259,23 @@ mask[1] = 1;
 shaftSlice(image, mask, [1, 0, 0, 1, 0, 0], white, [200, 0, 0], frame, all);
 assert(redAt(1, 0) === 200 && redAt(0, 0) === 0, "a window's room keeps its beam in");
 assert.strictEqual(sliceInFrame([1, 0, 2, 0, 0, 0], frame), null, 'a slice squashed flat draws nothing');
+
+// worlds: every kind's looks are in atmospheres/, and its weather and ground are things there are.
+// a world file names looks that exist, and world weather picks every weather setting it has
+const { WORLD_KINDS, WEATHER_KINDS, withWeather, WORLD_DEFAULTS, placeOf } = game;
+const looks = asset('atmospheres/index.json');
+const effects = asset('particles/index.json');
+const tiles = asset('tiles/index.json');
+for (const [name, kind] of Object.entries(WORLD_KINDS)) {
+  for (const look of Object.values(kind.looks)) assert(looks.includes(look), `the ${name} kind's look "${look}" is in atmospheres/`);
+  assert(WEATHER_KINDS[kind.weather], `the ${name} kind's weather "${kind.weather}" is a kind of weather`);
+  assert(!kind.ground || tiles.includes(kind.ground), `the ${name} kind's ground "${kind.ground}" is a tile`);
+}
+for (const [name, w] of Object.entries(WEATHER_KINDS)) for (const effect of w.weather ?? []) assert(effects.includes(effect), `${name} weather's "${effect}" is a particle effect`);
+for (const [name, settings] of assetFolder('worlds')) {
+  for (const place of ['outside', 'inside', 'underground']) assert(looks.includes(settings[place] ?? WORLD_DEFAULTS[place]), `${name}'s ${place} look is in atmospheres/`);
+}
+const stormy = withWeather({ ...WORLD_DEFAULTS, flashes: 9, weather: ['snow'] }, 'rain');
+assert.strictEqual(JSON.stringify([stormy.weather, stormy.flashes]), JSON.stringify([['rain'], 0]), 'a kind of weather replaces all of the weather before it');
+assert.strictEqual(placeOf({ place: 'cellar' }), 'outside', "a place it doesn't know is outside");
+assert.strictEqual(placeOf({ place: 'inside', placeDraft: 'underground' }), 'underground', "the box's draft wins");

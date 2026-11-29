@@ -333,8 +333,8 @@ function particleColour(e, parent, t = Math.random()) {
   return from.map((c, j) => Math.round(c + (to[j] - c) * t));
 }
 
-// a particle's colour now as [r, g, b], partway to its end colour by its effect's colourChange. the
-// shaders light up glowing ones with it (shaders.js)
+// a particle's colour now as [r, g, b], partway to its end colour by its effect's colourChange. glowing
+// ones light up round them with it (lighting.js)
 function particleRgb(p) {
   const t = (p.effect.colourChange / 100) * (p.age / p.life);
   return t ? p.rgb.map((c, j) => Math.round(c + (p.end[j] - c) * t)) : p.rgb;
@@ -1083,30 +1083,35 @@ const ParticleEmitters = {
       if (x > left && x < right && y > top && y < bottom) emit(type.particles, type.particleRate, x, y, 0, 0);
     }
 
-    // the map's weather (atmosphere.js): as if every tile on screen made it, times its amount. they
-    // start anywhere on screen and further down by however high they start, so rain and snow falling
-    // from up there reach the bottom of the screen too
+    // what's in the map's air (its look, atmosphere.js), and outside its world's weather (worlds.js):
+    // as if every tile on screen made it, times its amount. they start anywhere on screen and further
+    // down by however high they start, so rain and snow falling from up there reach the bottom too
     const air = Atmosphere.showing(map);
-    if (air?.weather) {
-      const tiles = ((right - left) * (bottom - top)) / (TILE * TILE);
-      for (const name of air.weather) {
+    const tiles = ((right - left) * (bottom - top)) / (TILE * TILE);
+    const across = (names, amount) => {
+      for (const name of names ?? []) {
         const e = PARTICLE_EFFECTS[name];
-        if (e) emit([name], (tiles * air.weatherAmount) / 100, left, top, right - left, bottom - top + e.startHeight + e.jumpHeight);
+        if (e) emit([name], (tiles * amount) / 100, left, top, right - left, bottom - top + e.startHeight + e.jumpHeight);
       }
+    };
+    if (air) {
+      across(air.particles, air.particleAmount);
+      const world = worldOf(map);
+      if (PLACES[air.place].weather) across(world.weather, world.weatherAmount);
     }
-    // and each area's, only from the part of it on screen (and below, like the map's), thinning out
-    // over its soft edge (areaAmount() in atmosphere.js)
+    // and each area's air, only from the part of it on screen (and below, like the map's), thinning
+    // out over its soft edge (areaAmount() in atmosphere.js)
     for (const { area, a } of Atmosphere.showingAreas(map)) {
-      if (!a.weather) continue;
+      if (!a.particles) continue;
       const box = areaBox(area);
       const x0 = Math.max(left, box.left);
       const x1 = Math.min(right, box.right);
       const y0 = Math.max(top, box.top);
-      for (const name of a.weather) {
+      for (const name of a.particles) {
         const e = PARTICLE_EFFECTS[name];
         const y1 = Math.min(bottom + (e?.startHeight ?? 0) + (e?.jumpHeight ?? 0), box.bottom);
         if (!e || x1 <= x0 || y1 <= y0) continue;
-        const rate = (((x1 - x0) * (y1 - y0)) / (TILE * TILE)) * (a.weatherAmount / 100) * (area.strength / 100);
+        const rate = (((x1 - x0) * (y1 - y0)) / (TILE * TILE)) * (a.particleAmount / 100) * (area.strength / 100);
         wanted += e.rate * rate * e.count * e.lifetime;
         for (let i = burstsIn(e.rate * rate * this.turnedDown, dt); i > 0; i--) {
           const x = randomBetween(x0, x1);

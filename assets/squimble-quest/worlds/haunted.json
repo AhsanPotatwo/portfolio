@@ -2,5 +2,18 @@
   "time": 22.5,
   "sunFrom": 300,
   "skyNight": "#080c1c",
-  "ground": ""
+  "ground": "",
+  "weather": [
+    "rain"
+  ],
+  "weatherAmount": 60,
+  "weatherSound": "rain",
+  "weatherVolume": 70,
+  "flashes": 5,
+  "flashColour": "#dfe8ff",
+  "flashSound": "explosion",
+  "outside": "haunted",
+  "inside": "haunted-castle",
+  "underground": "crypt",
+  "kind": "haunted"
 }

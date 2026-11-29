@@ -3,11 +3,11 @@
 // characters, glows round lights, and glowing paint (neon tubes, lit windows) that stays bright in the
 // dark.
 //
-// it's an experiment. a map only gets it if its atmosphere ticks Light > Lighting (atmosphere.js), and
-// it can be switched off for every map in the pause menu (Screen > Lighting) or with J in dev mode
-// (Shift + J shows just the light, to see what it's doing). off, it costs nothing and the game draws
-// exactly as it did. it only ever changes how things look: nothing in the game reads it, and if it ever
-// throws an error it turns itself off and says so in the console rather than stop the game.
+// every map is lit, by its look (atmosphere.js: its Glow, shadows, bounce and corners) and its world
+// (worlds.js: the hour, the sun and sky, lightning). a map with no world is midday, held there. J in
+// dev mode turns it off to see a map plain (Shift + J shows just the light, to see what it's doing).
+// it only ever changes how things look: nothing in the game reads it, and if it ever throws an error
+// it turns itself off and says so in the console rather than stop the game.
 // the test maps are light-city (night, neon, a red, green and blue corner), light-village (the day goes
 // round in 3 minutes) and light-cave (no sky at all), joined by warps. their stand-in art is in
 // objects/lighting-test/. indoors there's light-lodge (a day going round in 4 minutes through its
@@ -16,7 +16,8 @@
 // ring by their doors. their art is in objects/indoor-test/ and lights/glass/.
 //
 // ---------- indoors ----------
-// a room has no sky (Light > Sky 0), so its light comes in through windows, from lamps, and back off
+// a map inside or underground has no sky (lookOf() in atmosphere.js), so its light comes in through
+// windows, from lamps, and back off
 // whatever's lit. the time of day is the map's world's (worlds.js), so windows show and let in the
 // same hour as outside:
 //   windows      a light with window ticked is the sky outside coming in (windowFrom()): its soft
@@ -126,13 +127,12 @@
 //   a light setting   a line in LIGHT_DEFAULTS and LIGHT_SETTINGS (its row in the Lights boxes)
 //   a flicker         a function in LIGHT_FLICKERS, given seconds and a random 0 to 1 per light
 //   a light source    a function in LIGHT_SOURCES, giving back lights (see lightFrom())
-//   a map setting     Light tab settings are lines in ATMOSPHERE_SETTINGS (atmosphere.js), read here
+//   a look setting    Light tab settings are lines in ATMOSPHERE_SETTINGS (atmosphere.js), read here
 //
 // ---------- taking it out ----------
 // delete this file and its <script> tag (squimble-quest.html) and line atop sketch.js, surface.js's
 // light() and lightUp() (liquids then keep to daylight), the three
-// Lighting lines in sketch.js, `lighting` in GAME_SETTINGS (config.js) and SETTING_ROWS (pausemenu.js),
-// the lighting lines in debug.js, `lights` and `lightGuide` in EDITOR_COMMANDS and EDITOR_MENUS
+// Lighting lines in sketch.js, the lighting lines in debug.js, `lights` and `lightGuide` in EDITOR_COMMANDS and EDITOR_MENUS
 // (editormenu.js), the lines in editor.js that say lighting.js (the Lights and Objects tabs' buttons,
 // right clicking a light or object, the inspector), the Light tab lines in
 // ATMOSPHERE_SETTINGS and `outside` in drawAtmosphereScreen() (atmosphere.js), `light:` in DATA_KINDS
@@ -1425,12 +1425,15 @@ const Lighting = {
     return aim;
   },
 
-  // the map's atmosphere with its Light tab, if lighting's on for it now, or null
+  // the look map is lit by (Atmosphere.current() in atmosphere.js), or null while lighting's off: dev
+  // mode's J, or it broke
   settings(map) {
-    if (this.broken || !GAME_SETTINGS.lighting || !map) return null;
-    const a = Atmosphere.current(map); // atmosphere.js
-    return a?.lightOn ? a : null;
+    if (this.broken || this.off || !map) return null;
+    return Atmosphere.current(map);
   },
+
+  // J in dev mode turns it off to see a map plain (debug.js)
+  off: false,
 
   // every frame the game isn't paused (sketch.js)
   update(dt, map) {
@@ -1459,11 +1462,10 @@ const Lighting = {
     return true;
   },
 
-  // J in dev mode, and the pause menu's tick (pausemenu.js)
+  // J in dev mode
   toggle() {
-    GAME_SETTINGS.lighting = !GAME_SETTINGS.lighting;
-    PauseMenu.save();
-    showMessage(`Lighting ${GAME_SETTINGS.lighting ? 'on' : 'off'}`); // hud.js
+    this.off = !this.off;
+    showMessage(`Lighting ${this.off ? 'off' : 'on'}`); // hud.js
   },
 
   // the world, in world positions (inside camera.begin/end), after its things are drawn (sketch.js)
@@ -1545,7 +1547,7 @@ const Lighting = {
     this.darkness = Math.max(0, Math.min(1, (0.42 - Math.max(...sky.sky)) / 0.2));
     // lightning, which only lights as much of here as the sky reaches, and the windows
     const flash = Atmosphere.flash * ATMOSPHERE_FLASH.bright * GAME_SETTINGS.flashes; // atmosphere.js
-    const flashRgb = hexToRgb(a.flashColour).map((c) => (c / 255) * flash);
+    const flashRgb = hexToRgb(inWorld.flashColour).map((c) => (c / 255) * flash);
     this.flashRgb = flashRgb;
     const reachSky = a.lightSun / 100;
     // the sky outside, for windows to let in (before the lights, which read it)
@@ -1569,9 +1571,10 @@ const Lighting = {
       const reach = l.radius + l.length / 2;
       return l.x + reach > view.left && l.x - reach < view.right && l.y + reach > view.top && l.y - reach < view.bottom + l.z;
     });
-    // the light round you, only in the dark
-    if (a.lightPlayer > 0 && this.darkness > 0 && !player.dead && !Editor.active && !scene) {
-      lights.push({ x: player.x, y: player.y + player.h / 2, z: LIGHTING.you.height, rgb: LIGHTING.you.colour.map((c) => c * LIGHTING.you.strength * this.darkness), flicker: 1, radius: a.lightPlayer, length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: player, glow: 0, glowSize: 0, you: true });
+    // the light round you, only in the dark. a preview's scene.you has it instead
+    const you = scene ? scene.you : !player.dead && !Editor.active && player;
+    if (a.lightPlayer > 0 && this.darkness > 0 && you) {
+      lights.push({ x: you.x, y: you.y + you.h / 2, z: LIGHTING.you.height, rgb: LIGHTING.you.colour.map((c) => c * LIGHTING.you.strength * this.darkness), flicker: 1, radius: a.lightPlayer, length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: you, glow: 0, glowSize: 0, you: true });
     }
     // lights with shadows and beams get their own canvas, the closest ones to the middle first
     const middle = { x: camera.x, y: camera.y };
@@ -3077,7 +3080,7 @@ class LightPreview extends UIElement {
 
     // the scene's sky, on a map lit with every other light setting as normal
     const scene = P.scenes[LightPreviewState.scene] ?? P.scenes.night;
-    const a = { ...ATMOSPHERE_DEFAULTS, lightOn: true, lightSun: scene.sun, lightAmbient: '#000000', lightPlayer: 0 }; // atmosphere.js
+    const a = { ...ATMOSPHERE_DEFAULTS, lightSun: scene.sun, lightAmbient: '#000000', lightPlayer: 0 }; // atmosphere.js
 
     if (this.g?.width !== w || this.g?.height !== h) {
       this.g?.remove();
@@ -3518,8 +3521,8 @@ function useChosenPicture(setting, img, name) {
 // (ui.js) like Help > Making tiles. change the words here
 function openLightGuide() {
   const blocks = [
-    { heading: 'Turning it on' },
-    { text: 'A map only has lighting when its atmosphere ticks Light > Lighting (Map > Atmosphere). The Light tab sets how much sky reaches it and how dark shadows are. The time of day, how long a day lasts and where the sun is are on the Time tab: they\'re its world\'s, shared by every map in it, so it\'s the same hour inside a house as outside it. Pause menu > Screen > Lighting turns it off everywhere. In dev mode J does too, and Shift + J shows just the light, the clearest way to see what it\'s doing. Holding ; or \' winds the time of day back or forward to test it (Shift for slowly), and O puts the map\'s own time back.' },
+    { heading: 'How a map is lit' },
+    { text: 'Every map is lit. Map > Atmosphere is the one box for it: the Map tab puts the map in a world and says whether it\'s outside, inside or underground, and the map gets its world\'s look for there. Light sets its Glow (the light everywhere, so a room isn\'t black without lamps), shadows, and under Bounce and corners how light fills a room. The time of day, the sky and the weather are its world\'s (Time and Weather), so it\'s the same hour inside a house as outside it. In dev mode J turns lighting off and Shift + J shows just the light, the clearest way to see what it\'s doing. Holding ; or \' winds the time of day back or forward to test it (Shift for slowly), and O puts the map\'s own time back.' },
     { heading: 'Lights are kinds' },
     { text: 'Every light is a kind, a file in lights/: a street lamp, a window, a torch. Lights tab > New makes one, and Edit (or right click it in the palette) changes it, everywhere at once. A light is a point, or a bar when it has a Length (a neon tube, a strip light, a row of windows). Beam width under 360 makes it a beam pointing one way: a window or a sign shines out of its front and not behind it. Night lights only come on in the dark.' },
     { heading: 'Placing lights' },
@@ -3531,10 +3534,10 @@ function openLightGuide() {
     { heading: 'Lights on a building' },
     { text: 'On the Lights tab, Add a light for each window or lamp. Across and Down put it on the picture, from the middle of its base (the preview marks the one you\'re on), and Height is how far up it is. A wide window wants a longer Length than a small one, and any setting here is just this light\'s, over its kind\'s, so each window can be its own size, colour and brightness.' },
     { heading: 'Indoors' },
-    { text: 'A room wants Sky at 0 (Map > Atmosphere > Light) so only its own light gets in. Under the Indoors heading, Bounce sends light back off whatever it lights, in its colour, and Corners darkens the foot of walls and round furniture. A wall\'s face is a solid tile with Shadow height 0, so it\'s lit like the floor in front of it.' },
+    { text: 'A map that\'s inside or underground gets no sky, only its own light. Light > Bounce and corners: Bounce sends light back off whatever it lights, in its colour, and Corners darkens the foot of walls and round furniture. A wall\'s face is a solid tile with Shadow height 0, so it\'s lit like the floor in front of it.' },
     { text: 'A window is a light with Window ticked, at the foot of the wall, pointing into the room, Length as wide as the glass, from Sill up to Height. It lets in the sky outside: a soft glow, and the sun, moon or lightning straight through as a patch the shape of its panes that moves with the time of day. Its Shows setting draws the outside on its glass (its world\'s sky at this hour, stars at night, and Ground % of it the ground it looks out on), or its object\'s glow picture. The Glass tab\'s Picture is a png of the glass (stained glass, bars, an arch) instead of panes.' },
     { heading: 'Worlds' },
-    { text: 'The atmosphere box\'s Main tab puts the map in a world, and its Time tab (also Map > Time of day) changes that world: its clock (Time, Day length), and under Sun and sky where the sun is, the sky\'s colours by day, at dusk and at night, stars, and the ground its windows look out on. Every map in a world changes with it. Save and export downloads it for worlds/, and save the map so it remembers which world it\'s in.' },
+    { text: 'Map > New world asks what kind of world (meadow, desert, haunted, space...), whether its days go round, what it has (outside, inside, underground) and its weather, and makes it with a look of its own for each place. The atmosphere box\'s Time tab (also Map > Time of day) changes its clock and, under Sun and sky, where the sun is, the sky\'s colours, stars and the ground its windows look out on. Weather is what falls outside, its lightning and its sound: inside it\'s muffled with the lightning at the windows, and underground it doesn\'t reach. Every map in a world changes with it. Save and export downloads it for worlds/, and save the map so it remembers which world it\'s in.' },
     { text: 'A spotlight is a light with a Pool, hung up at Height and pointed (Points, Throw) where its pool lands. Its glass picture is what it throws: leaves, a mirror ball\'s specks. Follow swings it onto the player. Beam in the air and Dust show its beam in hazy air, for windows too.' },
     { heading: 'The preview' },
     { text: 'The preview is a little world drawn and lit like the map. Pick night, dusk, day or a cave with no sky, tick Just the light to see the light and shadows on their own, and drag in it to move the person standing there and watch their shadow go round.' },

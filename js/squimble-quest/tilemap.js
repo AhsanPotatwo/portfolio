@@ -33,8 +33,10 @@ class TileMap {
     // the name of its fog, colour, weather and background sound in ATMOSPHERES (atmosphere.js), or ''
     // for none. one that doesn't exist (its file was renamed) is kept but shows nothing
     this.atmosphere = '';
-    // the name of its world in WORLDS (worlds.js): the clock and the outside its windows see. '' for none
+    // the name of its world in WORLDS (worlds.js): its clock, sky, weather and looks. '' for none
     this.world = '';
+    // where it is in its world: 'outside', 'inside' or 'underground' (PLACES in worlds.js)
+    this.place = 'outside';
     // boxes and ovals of tiles with an atmosphere of their own, each { atmosphere, col, row, cols, rows,
     // shape, fade, strength } (explained under "areas" in atmosphere.js)
     this.areas = [];

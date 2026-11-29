@@ -3,10 +3,10 @@
   "soundVolume": 35,
   "pixel": 4,
   "tintColour": "#3d86c6",
-  "tintAmount": 55,
+  "tintAmount": 45,
   "drain": 10,
   "edgeColour": "#04223d",
-  "edgeAmount": 50,
+  "edgeAmount": 40,
   "edgeSize": 60,
   "fogColour": "#62a8d8",
   "fogAmount": 35,
@@ -25,8 +25,10 @@
   "overlayDirection": 60,
   "overlayLayers": 2,
   "overlayChurn": 60,
-  "weather": [
+  "particles": [
     "bubbles"
   ],
-  "weatherAmount": 80
+  "particleAmount": 80,
+  "lightSun": 70,
+  "lightAmbient": "#06243a"
 }

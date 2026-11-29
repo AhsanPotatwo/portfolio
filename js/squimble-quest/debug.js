@@ -15,7 +15,6 @@
 //   - ; and ' held wind the time of day back and forward (Shift for slowly), O puts it back
 // B opens the map editor (editor.js) with or without dev mode, for anyone whose role can build. the
 // overlays, their keys and zooming work in the editor without dev mode too, since a builder needs them
-//   - [ and ] go through the shaders (shaders.js), which only show in dev mode for now
 //
 // to add something:
 //   - a readout: a line in DEV_INFO
@@ -89,15 +88,11 @@ const DEV_INFO = [
     },
   },
   {
-    name: 'shader', label: 'Shader', note: 'which is on', on: true,
-    lines: () => [['shader', SHADERS[Shaders.current].label]], // shaders.js
-  },
-  {
     // lights on screen, how many cast shadows, standing things lit one by one, and the time it took
     name: 'lighting', label: 'Lighting', note: 'lights, time, ms', on: false,
     lines: ({ map }) => {
       const a = Lighting.settings(map);
-      if (!Lighting.frame || !a) return [['lighting', GAME_SETTINGS.lighting ? 'none on this map' : 'off (J)']]; // lighting.js
+      if (!Lighting.frame || !a) return [['lighting', Lighting.off ? 'off (J)' : 'none']]; // lighting.js
       const s = Lighting.stats;
       return [
         ['lighting', `${s.lights} lights, ${s.shadowed} shadowed, ${s.things} things, ${s.ms.toFixed(1)} ms`],
@@ -126,7 +121,6 @@ const DEV_TOOLS = [
   { label: 'Next map', keys: ['nextMap'], run: () => Debug.nextMap() },
   { label: 'Teleport to mouse', keys: ['teleport'] },
   { label: 'Zoom out, in, reset', keys: ['zoomOut', 'zoomIn', 'zoomReset'], run: () => gameCamera.zoomTo(1) },
-  { label: 'Shader', keys: ['shaderPrev', 'shaderNext'], run: () => Shaders.next(1) },
   // Shift + J shows just the light (lighting.js)
   { label: 'Lighting on and off', keys: ['lighting'], run: () => Lighting.toggle() },
   // clicking puts the map's own time back
@@ -244,8 +238,6 @@ const Debug = {
 
     if (!this.enabled) return;
     if (Input.wasPressed('devMenu')) this.toggleMenu();
-    if (Input.wasPressed('shaderPrev')) Shaders.next(-1);
-    if (Input.wasPressed('shaderNext')) Shaders.next(1);
     // lighting.js
     if (Input.wasPressedWithShift('lighting')) Lighting.onlyLight = !Lighting.onlyLight;
     else if (Input.wasPressed('lighting')) Lighting.toggle();

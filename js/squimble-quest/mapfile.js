@@ -8,8 +8,9 @@
 //     "left": -20,                          left edge column (tile coords)
 //     "top": -12,                           top edge row
 //     "spawn": { "x": 0, "y": 0 },          player start, world pixels
-//     "atmosphere": "underwater",           fog, colour, weather (atmosphere.js), only if it has one
-//     "world": "meadow",                    its clock and what's outside its windows (worlds.js), only if in one
+//     "atmosphere": "playhouse",            a look of its own (atmosphere.js), only if it isn't its world's
+//     "world": "meadow",                    its world: clock, sky, weather, looks (worlds.js), only if in one
+//     "place": "inside",                    inside or underground (PLACES in worlds.js), left out outside
 //     "legend": {                         code: tile
 //       "..": null,                         always empty
 //       "gr": "grass",
@@ -114,6 +115,7 @@ function mapToData(map) {
     // left out when there isn't one (JSON leaves out undefined)
     atmosphere: map.atmosphere || undefined,
     world: map.world || undefined,
+    place: map.place !== 'outside' ? map.place : undefined,
     legend,
     rows,
     // a chest's items only go in if anything starts in it (JSON leaves out undefined)
@@ -171,8 +173,9 @@ function mapFromData(data) {
   // kept even if it isn't loaded (renamed, say), so exporting doesn't lose it, like sound blocks
   if (typeof data.atmosphere === 'string') {
     map.atmosphere = data.atmosphere;
-    if (data.atmosphere && !ATMOSPHERES[data.atmosphere]) console.warn(`A map uses the atmosphere "${data.atmosphere}", which isn't in atmospheres/index.json, so it has none`);
+    if (data.atmosphere && !ATMOSPHERES[data.atmosphere]) console.warn(`A map uses the look "${data.atmosphere}", which isn't in atmospheres/index.json, so it's plain`);
   }
+  if (typeof data.place === 'string') map.place = data.place;
   if (typeof data.world === 'string') {
     map.world = data.world;
     if (data.world && !WORLDS[data.world]) console.warn(`A map is in the world "${data.world}", which isn't in worlds/index.json, so it's in none`);

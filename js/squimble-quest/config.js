@@ -441,8 +441,8 @@ const KEYS = {
   // shows or hides the texture inspector (inspector.js)
   textureInspector: ['KeyU'],
   teleport:  ['KeyT'],
-  // lighting on and off everywhere, the same as the pause menu's tick (lighting.js). with Shift, just
-  // the light, to see what it's doing
+  // lighting off and on again, to see the map plain while testing (lighting.js). with Shift, just the
+  // light, to see what it's doing
   lighting:  ['KeyJ'],
   // held, wind the time of day back and forward for testing the light (with Shift, slowly), and O
   // goes back to the map's own time (Lighting.windClock())
@@ -452,9 +452,6 @@ const KEYS = {
   nextMap:   ['KeyM'],
   // B for build (E is already used for talking). works without dev mode too, for builders
   editor:    ['KeyB'],
-  // the shader before and after this one (shaders.js)
-  shaderPrev: ['BracketLeft'],
-  shaderNext: ['BracketRight'],
 
   // the map editor's own keys (EDITOR_COMMANDS in editormenu.js, which says what each does). they only
   // do anything while it's open. Shift with undo redoes, and Shift with save saves as
@@ -502,8 +499,6 @@ const GAME_SETTINGS = {
   flashes: 1,
   // how big the crosshair is, 1 to 3 (drawCrosshair() in hud.js)
   crosshairSize: 1,
-  // light and shadow on maps whose atmosphere has it (lighting.js). off draws them plain
-  lighting: true,
   // ---------- hearing ----------
   // words in the corner for sounds, with an arrow to where they are (Captions in access.js)
   captions: false,

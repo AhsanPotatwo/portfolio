@@ -7,8 +7,8 @@
     "x": -336,
     "y": -261
   },
-  "atmosphere": "dark-cave",
   "world": "meadow",
+  "place": "underground",
   "legend": {
     "..": null,
     "ro": "rock",

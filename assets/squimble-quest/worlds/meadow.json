@@ -1,4 +1,8 @@
 {
   "time": 16.5,
-  "dayLength": 4
+  "dayLength": 4,
+  "outside": "meadow",
+  "inside": "cozy-lodge",
+  "underground": "dark-cave",
+  "kind": "meadow"
 }

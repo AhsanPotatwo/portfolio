@@ -2,7 +2,7 @@
   "sound": "wind",
   "soundVolume": 50,
   "tintColour": "#c9a77a",
-  "tintAmount": 35,
+  "tintAmount": 30,
   "drain": 55,
   "edgeColour": "#1c150c",
   "edgeAmount": 35,
@@ -14,8 +14,5 @@
   "fogDirection": 10,
   "fogChurn": 50,
   "fogParallax": 120,
-  "weather": [
-    "ash"
-  ],
-  "weatherAmount": 40
+  "lightBounce": 15
 }

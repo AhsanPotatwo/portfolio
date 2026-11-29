@@ -7,8 +7,8 @@
     "x": 16,
     "y": 272
   },
-  "atmosphere": "haunted-castle",
   "world": "haunted",
+  "place": "inside",
   "legend": {
     "..": null,
     "wa": "wall",

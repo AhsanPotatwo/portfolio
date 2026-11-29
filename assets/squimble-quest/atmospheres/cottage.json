@@ -1,0 +1,8 @@
+{
+  "lightAmbient": "#584a3c",
+  "lightPlayer": 50,
+  "lightBounce": 45,
+  "lightBounceReach": 80,
+  "lightCorners": 45,
+  "lightCornerReach": 24
+}

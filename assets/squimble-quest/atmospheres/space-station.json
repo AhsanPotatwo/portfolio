@@ -1,0 +1,9 @@
+{
+  "sound": "hum",
+  "soundVolume": 30,
+  "lightAmbient": "#1a2a3a",
+  "lightBounce": 30,
+  "lightCorners": 30,
+  "tintColour": "#a0d0ff",
+  "tintAmount": 10
+}

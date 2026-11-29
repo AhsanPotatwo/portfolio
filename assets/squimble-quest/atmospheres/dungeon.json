@@ -1,0 +1,15 @@
+{
+  "sound": "drone",
+  "soundVolume": 15,
+  "lightAmbient": "#100c14",
+  "lightShadows": 90,
+  "lightPlayer": 90,
+  "lightCorners": 60,
+  "lightCornerReach": 28,
+  "drain": 20,
+  "edgeAmount": 40,
+  "particles": [
+    "motes"
+  ],
+  "particleAmount": 30
+}

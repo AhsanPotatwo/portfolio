@@ -2,19 +2,20 @@
   "sound": "wind",
   "soundVolume": 25,
   "tintColour": "#dce8d2",
-  "tintAmount": 25,
-  "edgeAmount": 30,
+  "tintAmount": 20,
+  "edgeAmount": 25,
   "fogColour": "#d4ddd6",
-  "fogAmount": 50,
+  "fogAmount": 40,
   "fogSize": 420,
   "fogCover": 55,
   "fogSoftness": 75,
   "fogSpeed": 8,
   "fogParallax": 110,
   "fogBreathe": 40,
-  "weather": [
-    "fireflies",
-    "leaves"
+  "particles": [
+    "fireflies"
   ],
-  "weatherAmount": 60
+  "particleAmount": 50,
+  "lightSun": 80,
+  "lightAmbient": "#0c140c"
 }

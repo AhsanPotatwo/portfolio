@@ -1,0 +1,19 @@
+{
+  "sound": "wind",
+  "soundVolume": 15,
+  "lightAmbient": "#0a0c16",
+  "lightPlayer": 80,
+  "lightCorners": 60,
+  "drain": 40,
+  "edgeColour": "#05080a",
+  "edgeAmount": 45,
+  "fogColour": "#8a96a8",
+  "fogAmount": 30,
+  "fogSpeed": 4,
+  "fogBreathe": 50,
+  "particles": [
+    "ghost-lights",
+    "motes"
+  ],
+  "particleAmount": 30
+}

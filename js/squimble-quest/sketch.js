@@ -56,7 +56,6 @@
 //   weaponeditor.js the weapon editor tabs, enemy weapons in the palette, and the combo preview (after editor.js)
 //   storageeditor.js the box for what starts in a chest, opened by right clicking one in the editor
 //   soundeditor.js the sound editor, a full screen synthesiser (after editor.js)
-//   shaders.js    WebGL effects over the world (lighting, shadows, screen effects), dev mode only for now
 //   colourblind.js colour blind filters over the whole canvas, picked in the pause menu
 //   access.js     accessibility settings that draw: sound captions (after sound.js)
 //   pausemenu.js  the pause menu: sound, screen, accessibility and assist settings, and keys (after formbox.js)
@@ -175,9 +174,8 @@ function setup() {
     loading.hide();
   });
 
-  // turns dev mode back on if it was on last time, and the shader that was on
+  // turns dev mode back on if it was on last time
   Debug.init();
-  Shaders.init();
   Editor.init();
   Dialogue.init();
   DeathScreen.init(player);
@@ -472,8 +470,6 @@ function draw() {
     // liquids' surfaces, with the tiles (surface.js)
     const view = gameCamera.view();
     Particles.drawFloor(view, worldMap);
-    // shaders like Sun tell what's standing on the ground by what changes from here... (shaders.js)
-    Shaders.capture('ground');
     // sort by feet so whatever's lower on screen is in front. drops sort by their shadow (even while
     // they're being thrown), and so do arrows and flying particles. drops show in the editor too,
     // since you can place them there. standing objects (trees, wardrobes, objects.js) sort by their
@@ -489,9 +485,7 @@ function draw() {
     ];
     things.sort((a, b) => a.y - b.y);
     Particles.drawFlyingWith(things, view);
-    // ...to here
-    Shaders.capture('things');
-    // light and shadow over the map and its things, if its atmosphere has them (lighting.js)
+    // light and shadow over the map and its things (lighting.js)
     Lighting.draw(gameCamera, worldMap);
     // fog, colour and the rest of the map's atmosphere over all of it, then its areas' (atmosphere.js),
     // but under damage numbers, prompts and the editor's cursor so they stay readable
@@ -510,8 +504,6 @@ function draw() {
     // the texture inspector's outlines, while the mouse is on the map and not a window (inspector.js)
     if (Debug.shows('textures') && UI.hovered === null) TextureInspector.drawOnMap(worldMap, aim);
     gameCamera.end();
-    // the dev mode shader over the world, but not the ui (shaders.js)
-    Shaders.apply(gameCamera, worldMap, player, aim);
     // red round the edges when the player's just been hit (hud.js)
     if (!Editor.active) drawHurtFlash(player);
   }

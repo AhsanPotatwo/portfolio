@@ -12,8 +12,8 @@
   "fogDirection": 270,
   "fogChurn": 60,
   "fogBreathe": 60,
-  "weather": [
+  "particles": [
     "steam"
   ],
-  "weatherAmount": 150
+  "particleAmount": 150
 }

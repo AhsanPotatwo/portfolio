@@ -1,0 +1,26 @@
+{
+  "sound": "lava-bubbling",
+  "soundVolume": 40,
+  "lightAmbient": "#3a0c04",
+  "lightPlayer": 60,
+  "lightCorners": 30,
+  "tintColour": "#ff7a3a",
+  "tintAmount": 30,
+  "tintMode": "soft-light",
+  "flicker": 30,
+  "flickerSpeed": 3,
+  "edgeColour": "#2a0600",
+  "edgeAmount": 40,
+  "overlayColour": "#ff5a14",
+  "overlayAmount": 20,
+  "overlayPattern": "patches",
+  "overlaySize": 600,
+  "overlayCover": 35,
+  "overlaySoftness": 85,
+  "overlaySpeed": 3,
+  "overlayBreathe": 50,
+  "particles": [
+    "embers"
+  ],
+  "particleAmount": 120
+}

@@ -1,0 +1,20 @@
+{
+  "sound": "drone",
+  "soundVolume": 15,
+  "lightAmbient": "#0e1a10",
+  "lightPlayer": 100,
+  "lightCorners": 50,
+  "tintColour": "#7a9a5a",
+  "tintAmount": 25,
+  "drain": 15,
+  "edgeColour": "#050a04",
+  "edgeAmount": 30,
+  "fogColour": "#4a5a3a",
+  "fogAmount": 35,
+  "fogCover": 55,
+  "fogSpeed": 4,
+  "particles": [
+    "drips"
+  ],
+  "particleAmount": 60
+}

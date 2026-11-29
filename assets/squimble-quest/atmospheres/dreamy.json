@@ -19,8 +19,9 @@
   "overlayCover": 15,
   "overlaySoftness": 80,
   "overlaySpeed": 3,
-  "weather": [
+  "particles": [
     "motes"
   ],
-  "weatherAmount": 50
+  "particleAmount": 50,
+  "lightAmbient": "#2a1a30"
 }

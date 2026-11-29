@@ -1,0 +1,16 @@
+{
+  "sound": "wind",
+  "soundVolume": 10,
+  "lightAmbient": "#3a2c1a",
+  "lightBounce": 50,
+  "lightBounceReach": 96,
+  "lightCorners": 50,
+  "lightCornerReach": 28,
+  "tintColour": "#ffd9a0",
+  "tintAmount": 15,
+  "tintMode": "soft-light",
+  "particles": [
+    "motes"
+  ],
+  "particleAmount": 40
+}

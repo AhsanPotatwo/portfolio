@@ -1,6 +1,6 @@
 // colour blind filters, picked on the pause menu's Screen tab (pausemenu.js). the filter goes over the
-// whole canvas once it's drawn: the world, any shader from shaders.js, and the ui. so every shader
-// still works under it and nothing in the game knows it's there.
+// whole canvas once it's drawn: the world, its lighting, and the ui. so nothing in the game knows
+// it's there.
 //
 // how: the browser runs it on the graphics card as an SVG colour matrix set as the canvas's CSS
 // filter, so the game draws nothing extra and with it off there's no filter at all. the matrix

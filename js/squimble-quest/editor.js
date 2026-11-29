@@ -569,9 +569,13 @@ const Editor = {
 
   // ---------- new map, resizing and exporting ----------
 
-  // asks for the size and what to fill it with (any tile, or empty, which is handy for rooms that
-  // aren't rectangles since you can paint the floor shape), then makes the map and goes to it
+  // asks for the size, what to fill it with (any tile, or empty, which is handy for rooms that
+  // aren't rectangles since you can paint the floor shape), its world and where it is in it (worlds.js,
+  // the world the map you're on is in to start with), then makes the map and goes to it. it looks like
+  // its world's maps there straight away
   newMap() {
+    const world = new Picker({ w: 180, choices: [...new Set(['', ...Object.keys(WORLDS), worldMap.world])], value: worldMap.world, label: (n) => n || 'none' });
+    const place = new Picker({ w: 180, choices: Object.keys(PLACES), value: 'outside', label: (p) => PLACES[p].say });
     FormBox.open({
       title: 'New map',
       confirmLabel: 'Make map',
@@ -579,10 +583,12 @@ const Editor = {
         { label: 'Width', field: sizeField(40), after: 'tiles' },
         { label: 'Height', field: sizeField(24), after: 'tiles' },
         { label: 'Fill', field: tilePicker('blank') },
+        { label: 'World', field: world, tip: 'The world it\'s in: its time of day, weather and looks. Map > New world… makes one' },
+        { label: 'Is', field: place, tip: 'Outside, inside (a house, a shop) or underground (a cave, a sewer). It gets its world\'s look for there' },
       ],
       onConfirm: ([cols, rows, fillWith]) => {
         // goes in MAPS so M can come back to it (maps.js)
-        addMap(NEW_MAP_NAME, () => makeBlankMap(cols, rows, fillWith));
+        addMap(NEW_MAP_NAME, () => Object.assign(makeBlankMap(cols, rows, fillWith), { world: world.value, place: place.value }));
         loadMap(NEW_MAP_NAME); // in sketch.js
       },
     });

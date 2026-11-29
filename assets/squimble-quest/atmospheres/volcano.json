@@ -2,7 +2,7 @@
   "sound": "lava-rumble",
   "soundVolume": 50,
   "tintColour": "#ff7a3a",
-  "tintAmount": 45,
+  "tintAmount": 30,
   "tintMode": "soft-light",
   "flicker": 35,
   "flickerSpeed": 3,
@@ -23,9 +23,10 @@
   "overlaySoftness": 85,
   "overlaySpeed": 3,
   "overlayBreathe": 50,
-  "weather": [
-    "embers",
-    "ash"
+  "particles": [
+    "embers"
   ],
-  "weatherAmount": 70
+  "particleAmount": 70,
+  "lightSun": 70,
+  "lightAmbient": "#3a0c04"
 }

@@ -2,17 +2,15 @@
   "sound": "wind",
   "soundVolume": 55,
   "tintColour": "#dfe8ff",
-  "tintAmount": 35,
+  "tintAmount": 25,
   "edgeColour": "#c4d4f0",
   "edgeAmount": 35,
   "fogColour": "#ffffff",
-  "fogAmount": 40,
+  "fogAmount": 30,
   "fogPattern": "wisps",
   "fogSpeed": 60,
   "fogDirection": 15,
   "fogParallax": 120,
-  "weather": [
-    "snow"
-  ],
-  "weatherAmount": 50
+  "lightAmbient": "#101828",
+  "lightBounce": 30
 }

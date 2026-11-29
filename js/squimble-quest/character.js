@@ -856,7 +856,7 @@ function liquidBob() {
 //      shows through the shore. being see-through, the liquid's own colour behind it tints it
 //   3. the part above, cut off along the front of the ring
 //   4. the front of the ring, then a glowing liquid's light on whoever's in it
-// it's all clipping on the canvas, so it works without the shaders (shaders.js) and on any picture or
+// it's all clipping on the canvas, so it works on any picture or
 // the placeholder. push() and pop() round each clip, since they also put p5's colours back. clipTo is
 // which tiles its ring and the part under stop at (TileMap.clipToLiquid()): the ones you sink into, or
 // 'liquid' for something floating (a dropped item, inventory.js)

@@ -7,8 +7,8 @@
     "x": 16,
     "y": 144
   },
-  "atmosphere": "cozy-lodge",
   "world": "meadow",
+  "place": "inside",
   "legend": {
     "..": null,
     "wa": "wall",

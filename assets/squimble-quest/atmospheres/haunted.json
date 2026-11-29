@@ -1,0 +1,25 @@
+{
+  "sound": "wind",
+  "soundVolume": 35,
+  "lightAmbient": "#0a0c16",
+  "drain": 35,
+  "tintColour": "#6a7a8a",
+  "tintAmount": 25,
+  "edgeColour": "#05080a",
+  "edgeAmount": 35,
+  "edgeSize": 60,
+  "fogColour": "#b8c4c0",
+  "fogAmount": 40,
+  "fogSize": 260,
+  "fogCover": 55,
+  "fogSoftness": 70,
+  "fogSpeed": 6,
+  "fogLayers": 3,
+  "fogChurn": 50,
+  "fogBreathe": 50,
+  "particles": [
+    "ghost-lights",
+    "motes"
+  ],
+  "particleAmount": 40
+}

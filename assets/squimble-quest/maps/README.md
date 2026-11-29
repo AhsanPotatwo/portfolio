@@ -42,18 +42,18 @@ Warps link by **name**, so moving one is fine but renaming breaks links to it (t
 
 - **Sound blocks** (Sounds tab): a tile that plays a sound on step, on E, or looping while you're near. The Moving tab makes the sound travel (side to side, past, in a circle) for doppler.
 - **Areas** (Triggers tab, **area**, drag): a box or oval with its own atmosphere on top of the map's, e.g. fog over the graveyard.
-- **Map > Atmosphere** sets the map's time of day, light, weather, fog and colour, a tab each. Each tab starts with its main settings and shows more as you turn things on, and the headings with an arrow open the finer ones. The preview beside it is a little scene (outside, or a room when little sky gets in) with all of it on. The starters in `atmospheres/` cover each kind of world.
+- **Worlds**: every map is in a world and is **outside**, **inside** or **underground** (New map asks). The world has the time of day, the sky, the weather, and a look for each of those places, so a new house in a world is just an inside map and looks right straight away. **Map > New world** asks what kind of world, its days, what it has and its weather, and makes it.
+- **Map > Atmosphere** is the one box for all of it: the map's world and place, the world's **Time** and **Weather** (every map in it), and its look's **Light**, **Air**, **Fog**, **Overlay** and **Colour**. The top of each tab says what it changes. Untick "every inside map" on the Map tab for a look just this map has, like a sewer under a city. The preview is a little scene with all of it on: click to walk about, drag the day bar to see another hour, and Lightning strikes. The looks in `atmospheres/` cover every kind of place.
 
 ## Lights
 
-Lighting is on for a map when its atmosphere ticks **Light > Lighting**. **Help > Lights and buildings** in the editor walks through all of this.
+Every map is lit, by its look and its world's time of day. **Help > Lights and buildings** in the editor walks through all of this.
 
 - **Lights tab**: lights on their own (`light-<name>`, only seen in the editor) and objects that give off light. **Edit** (or right click one in the palette) changes that kind of light everywhere, **New** makes one, **Export** downloads the files for `lights/`.
 - **Right click a light on the map** to change just that one: colour, brightness, reach, where it sits and how high, a bar instead of a point (**Length** and **Lies at**), a beam, flicker and halo. It's saved in the map. **Save as** also makes it a kind of its own.
 - **Your own buildings**: Objects tab > **New** (or right click an object) opens the object box: a picture from your computer, a glow picture for its windows, its size and shadow, and each of its lights (Add a light, then where it is, how wide and how bright). **Save and export** downloads its file and pictures for `objects/`.
 - The boxes have a preview: a little world lit like the map, with night, dusk, day or cave, **just the light**, and someone to drag about to see their shadow.
-- **Worlds** (the atmosphere box's **Main** and **Time** tabs, or **Map > Time of day**): the time of day, how long a day takes and the sun belong to the map's world, shared by every map in it, so inside a house it's the same hour as outside. A world also sets the sky's colours and the ground its windows look out on (**Sun and sky**). Save the map after picking one.
-- **Indoors**: Sky at 0, then **Light > Indoors** for light bouncing about and darker corners. A light's **Window** tab makes it a window to the sky outside (the sun, moon and lightning come through as a patch shaped like its glass), its **Spot** tab a spotlight throwing a pool or a picture, with its beam showing in the air. `light-lodge`, `light-castle` and `light-playhouse` show each of these.
+- **Indoors**: inside and underground maps get no sky, only their own light. **Light > Bounce and corners** for light bouncing about and darker corners. A light's **Window** tab makes it a window to the sky outside (the sun, moon and lightning come through as a patch shaped like its glass), its **Spot** tab a spotlight throwing a pool or a picture, with its beam showing in the air. `light-lodge`, `light-castle` and `light-playhouse` show each of these.
 
 ## File format
 
@@ -63,7 +63,8 @@ Lighting is on for a map when its atmosphere ticks **Light > Lighting**. **Help 
   "version": 2,
   "left": -5, "top": -2,
   "spawn": { "x": 16, "y": -5 },
-  "atmosphere": "misty-forest",
+  "world": "meadow",
+  "place": "inside",
   "legend": { "..": null, "wa": "wall", "gr": "grass" },
   "rows": ["wa wa wa", "wa gr wa", "wa wa wa"],
   "objects": [{ "type": "chest", "col": 3, "row": -1, "items": ["potion", null], "id": "h5w1zp" }],
@@ -76,6 +77,7 @@ Lighting is on for a map when its atmosphere ticks **Light > Lighting**. **Help 
 }
 ```
 
+- `world` and `place` (`inside` or `underground`, left out outside) pick its look. `"atmosphere": "playhouse"` gives it one of its own instead.
 - `rows` are tile codes separated by spaces, mapped to tile names by `legend` (`..` is empty).
 - `left`/`top` is the top-left tile; tile (0, 0) is the middle of the world. `spawn` is in pixels.
 - Lists that are missing are just empty. Spawn settings like `ai`, `voice`, `holds`, `wears` and `stats` are only there when they differ from the kind's.

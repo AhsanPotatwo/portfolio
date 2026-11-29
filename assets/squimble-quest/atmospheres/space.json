@@ -4,8 +4,8 @@
   "pixel": 2,
   "smooth": false,
   "tintColour": "#20224a",
-  "tintAmount": 40,
-  "edgeAmount": 50,
+  "tintAmount": 25,
+  "edgeAmount": 40,
   "fogColour": "#7a3fb0",
   "fogAmount": 30,
   "fogBlend": "glow",
@@ -23,8 +23,10 @@
   "overlayLayers": 2,
   "overlayParallax": 25,
   "overlayBreathe": 35,
-  "weather": [
+  "particles": [
     "motes"
   ],
-  "weatherAmount": 40
+  "particleAmount": 40,
+  "lightSun": 40,
+  "lightAmbient": "#141634"
 }

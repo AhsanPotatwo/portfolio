@@ -2,7 +2,7 @@
   "sound": "hum",
   "soundVolume": 40,
   "tintColour": "#9cffb8",
-  "tintAmount": 30,
+  "tintAmount": 25,
   "tintMode": "overlay",
   "edgeColour": "#22003a",
   "edgeAmount": 45,
@@ -20,10 +20,5 @@
   "overlaySize": 280,
   "overlayCover": 20,
   "overlaySpeed": 4,
-  "weather": [
-    "spores"
-  ],
-  "weatherAmount": 70,
-  "flashes": 2,
-  "flashColour": "#a8ffe8"
+  "lightAmbient": "#1c0a28"
 }

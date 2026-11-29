@@ -376,7 +376,7 @@ class FormBoxTip extends UIElement {
   }
 
   draw() {
-    const tip = this.under?.row.tip;
+    const tip = typeof this.under?.row.tip === 'function' ? this.under.row.tip() : this.under?.row.tip;
     if (!tip || this.time < FORM_BOX.tipDelay || ChoiceList.current || Input.buttonsHeld.size > 0) return;
     setText(11, BOLD, LEFT, CENTER);
     const w = textWidth(tip) + 16;
@@ -793,7 +793,7 @@ class FormNote extends UIElement {
     noStroke();
     fill(EDITOR_COLOURS.dimText);
     setText(11, BOLD, LEFT, CENTER);
-    text(typeof this.words === 'function' ? this.words() : this.words, this.x, this.y + this.h / 2);
+    text(fitText(typeof this.words === 'function' ? this.words() : this.words, this.w), this.x, this.y + this.h / 2); // utils.js
   }
 }
 

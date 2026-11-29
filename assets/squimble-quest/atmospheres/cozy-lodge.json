@@ -1,7 +1,6 @@
 {
   "sound": "fire",
   "soundVolume": 45,
-  "lightOn": true,
   "lightSun": 0,
   "lightAmbient": "#120b07",
   "lightShadows": 85,

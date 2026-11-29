@@ -1,23 +1,31 @@
-// atmospheres: how a map feels, on top of how it's built. fog drifting over it, a second sheet over
-// that (light rippling underwater, cloud shadows, stars), a colour wash over everything, colour
-// drained out, light flickering, dark (or bright) edges, weather (particles falling or floating all
-// over the screen), flashes of lightning and a sound looping in the background. a map picks one by
-// name ("atmosphere": "underwater" in its file, mapfile.js), so every map in a world shares a look and
-// changing it changes all of them.
+// looks (called atmospheres in the code and files): how a place looks and feels, on top of how it's
+// built. its light (the Glow everything gets, shadows, light bouncing about and darker corners, how
+// much sky gets down to the ground; lighting.js does the lighting), what's in its air (dust, drips,
+// bubbles, embers floating all over the screen), a sound looping in the background, fog drifting
+// over it, a second sheet over that (light rippling underwater, cloud shadows, stars), a colour wash
+// over everything, colour drained out, flickering, and dark (or bright) edges.
 //
-// the game is going to have worlds of different themes (forests, underwater, volcanoes, fire worlds,
-// deserts, wastelands, snow, swamps, caves, space, alien planets...), and the files in atmospheres/
-// are a starting look for each one to copy and tune: misty-forest, underwater, volcano, inferno,
-// desert, wasteland, snowfield, swamp, cave, storm, space, alien and dreamy.
+// a map doesn't usually pick one itself: its world (worlds.js) has a look for its maps outside, one
+// for inside and one for underground, and a map gets the one for where it is (lookNameOf()). so every
+// house in a world looks alike and changing the world's inside look changes all of them. a map can
+// have a look of its own instead ("atmosphere" in its file), like the playhouse. the world brings the
+// rest: the time of day, the sky, and its weather (rain and snow, lightning), which falls outside, is
+// muffled inside and doesn't reach underground (PLACES). lookOf() puts the two together for a map.
 //
-// like particle effects, every atmosphere is plain settings (one per ATMOSPHERE_SETTINGS line, which
-// is also its row in the editor), kept by name in ATMOSPHERES, from a file each in
-// assets/squimble-quest/atmospheres/ (datafiles.js). the map editor's Atmosphere button opens
-// AtmosphereEditor (bottom of this file): pick one for the map, change it while the map changes behind
-// the box, Save, then Save and export.
+// the files in atmospheres/ are looks of every kind for worlds to start from (WORLD_KINDS in
+// worlds.js): outside (meadow, forest, desert, snowfield, swamp, volcano, inferno, underwater,
+// neon-night, haunted, space, alien, dreamy, wasteland), inside (cottage, cozy-lodge, haunted-castle,
+// temple, forge, space-station, playhouse), underground (cave, dark-cave, sewer, dungeon, crypt,
+// lava-cave, ice-cave, grotto), and for areas (graveyard, lava-heat, hot-spring). any look works
+// anywhere.
 //
-// a map can also have areas: a box or oval of tiles with an atmosphere of its own on top of the map's
-// (a foggy graveyard, heat over lava, steam off a hot spring). see "areas" further down.
+// like particle effects, every look is plain settings (one per ATMOSPHERE_SETTINGS line, which is
+// also its row in the editor), kept by name in ATMOSPHERES, from a file each in
+// assets/squimble-quest/atmospheres/ (datafiles.js). the map editor's Map > Atmosphere… opens
+// AtmosphereEditor (bottom of this file), the one box for a map's world, place and look.
+//
+// a map can also have areas: a box or oval of tiles with a look of its own on top of the map's (a
+// foggy graveyard, heat over lava, steam off a hot spring). see "areas" further down.
 //
 // it's only for show and never changes the game, so in multiplayer it'd run on each computer like
 // sound and particles. it's built to cost about the same on any screen:
@@ -26,28 +34,27 @@
 //     stretched over the screen once. so a 4K screen costs the same as a laptop's, and a bigger Pixel
 //     size is quicker still (and more pixel art)
 //   - the tint, drained colour, edges and flashes are one fill each over the screen, and anything at 0
-//     isn't drawn at all, so a map with no atmosphere costs nothing
-//   - weather goes through ParticleEmitters (particles.js), so it shares their limit and gets turned
-//     down with everything else when there'd be too many
+//     isn't drawn at all, so a plain look costs nothing
+//   - the air and weather go through ParticleEmitters (particles.js), so they share their limit and
+//     get turned down with everything else when there'd be too many
 //
 // where it hooks into the rest of the game:
-//   sketch.js     Atmosphere.update() every frame (looping sounds, flashes, how far into each area you
-//                 are), and Atmosphere.draw() after the things on the map, before damage numbers and
-//                 the editor's cursor
-//   particles.js  ParticleEmitters.update() makes the weather, the map's and each area's
-//   tilemap.js, mapfile.js   map.atmosphere and map.areas, saved as "atmosphere" and "areas"
-//   editormenu.js Map > Atmosphere and Map > Time of day (the same box on its Time tab)
-//   editor.js     the Triggers tab's area (dragged out on the map, AtmosphereAreas), right clicking
-//                 inside an area, and drawing their outlines
+//   sketch.js     Atmosphere.update() every frame (looping sounds, lightning, how far into each area
+//                 you are), and Atmosphere.draw() after the things on the map, before damage numbers
+//                 and the editor's cursor
+//   particles.js  ParticleEmitters.update() makes the air and weather, the map's and each area's
+//   lighting.js   Lighting.settings() lights the map with lookOf()
+//   tilemap.js, mapfile.js   map.atmosphere, map.place and map.areas, saved as "atmosphere",
+//                 "place" and "areas"
+//   editormenu.js Map > Atmosphere, Time of day (the same box on its Time tab) and New world
+//   editor.js     New map's World and Is, the Triggers tab's area (dragged out on the map,
+//                 AtmosphereAreas), right clicking inside an area, and drawing their outlines
 //   debug.js      untick Atmosphere in the dev menu (H) to see the map plainly while editing
 //
 // ideas for later:
-//   - wobble (underwater, heat haze) moves pixels around, which needs the shader pipeline
-//     (shaders.js) to be on for real rather than dev mode only
-//   - an atmosphere setting the shaders' sun and darkness, so caves and space are dark and torches
-//     matter (see the plans atop shaders.js)
+//   - wobble (underwater, heat haze) moves pixels around, which needs a WebGL pass over the world
 //   - areas that move (a storm cloud drifting over), or shapes you paint tile by tile
-//   - more than two sheets, if two ever runs out
+//   - weather that comes and goes (a storm rolling in) rather than always the same
 
 // the noise picture fog and the overlay tile, in px square. bigger is more detail and longer to make
 const ATMOSPHERE_TEXTURE = 128;
@@ -123,39 +130,35 @@ function atmosphereSheetSettings(sheet, label, normal, tip) {
   ];
 }
 
-// every setting an atmosphere has, which is also its row in the editor, like PARTICLE_SETTINGS
+// every setting a look has, which is also its row in the editor, like PARTICLE_SETTINGS
 // (particles.js, whose comment explains the parts). options: { value: say or { say } } is a picker of
 // a fixed list, and particles: true picks any number of particle effects. percentages are stored as
 // 0 to 100, as the slider shows them. a new setting is a line here and whatever it does in
-// drawAtmosphere() or Atmosphere. the box starts simple and grows as you turn things on:
+// drawAtmosphere(), Atmosphere or Lighting. the box starts simple and grows as you turn things on:
 //   tab      which tab it's on (ATMOSPHERE_TABS has their order)
 //   section  the heading it goes under, with the lines next to it that have the same one
 //   more     its section is finer settings, shut until clicked open (one at a time on a tab)
-//   when     optional (settings) => whether it's worth showing yet, like the fog's colour once there's
-//            some fog
+//   when     optional (settings, { place }) => whether it's worth showing yet, like the fog's colour
+//            once there's some fog, or the sky only for a map outside
 const ATMOSPHERE_SETTINGS = [
-  // light and shadow (lighting.js), all off until Lighting is ticked
-  { tab: 'Light', key: 'lightOn', label: 'Lighting', normal: false, tick: 'light and shadow here', tip: 'Lamps, fires and neon light up, windows let the sky in, and walls, buildings, trees and characters cast shadows' },
-  { tab: 'Light', when: atmosphereLit, key: 'lightSun', label: 'Sky', normal: 100, min: 0, max: 100, unit: '%', tip: 'How much sun, moon and sky reach here. 0 for caves and indoors, where only lamps, windows and Glow light it. The hour is on the Time tab' },
-  { tab: 'Light', when: atmosphereLit, key: 'lightAmbient', label: 'Glow', normal: '#000000', colour: true, tip: "Light everywhere on top of the sky, like a cave's dim glow or a city's orange night. Black is none" },
-  { tab: 'Light', when: atmosphereLit, key: 'lightShadows', label: 'Shadows', normal: 80, min: 0, max: 100, unit: '%', tip: 'How much light shadows block. 0 turns them off' },
-  { tab: 'Light', when: atmosphereLit, key: 'lightPlayer', label: 'Your light', normal: 80, min: 0, max: 300, step: 5, unit: 'px', tip: "A faint light round you, so you can always see yourself and what's next to you. 0 for none" },
-  { tab: 'Light', when: atmosphereLit, section: 'Indoors', more: true, key: 'lightBounce', label: 'Bounce', normal: 0, min: 0, max: 100, unit: '%', tip: 'Light bouncing back off whatever it lights, in its colour, so a sunny patch of floor brightens the room round it and a lit red rug glows red. Rooms want some, outside barely needs it' },
-  { tab: 'Light', when: atmosphereLit, section: 'Indoors', more: true, key: 'lightBounceReach', label: 'Bounce reach', normal: 64, min: 8, max: 240, step: 4, unit: 'px', tip: 'How far bounced light spreads' },
-  { tab: 'Light', when: atmosphereLit, section: 'Indoors', more: true, key: 'lightCorners', label: 'Corners', normal: 0, min: 0, max: 100, unit: '%', tip: 'How much darker corners, the foot of walls and round furniture are, since less of the sky and bounced light gets in there. Lamps still light them' },
-  { tab: 'Light', when: atmosphereLit, section: 'Indoors', more: true, key: 'lightCornerReach', label: 'Corner reach', normal: 20, min: 4, max: 96, step: 2, unit: 'px', tip: 'How far out from walls and things the darker corners reach' },
-  { tab: 'Light', when: atmosphereLit, section: 'Looks', more: true, key: 'lightPixel', label: 'Light pixel', normal: 2, options: { 1: { say: '1 px' }, 2: { say: '2 px, the 16 px art' }, 4: { say: '4 px' } }, tip: 'How big a pixel of light is. Match it to the art so light edges land on its pixels' },
-  { tab: 'Light', when: atmosphereLit, section: 'Looks', more: true, key: 'lightGlow', label: 'Halos', normal: 100, min: 0, max: 200, step: 5, unit: '%', tip: 'The glow round lights and glowing paint like neon. 0 turns it off' },
-  { tab: 'Light', when: atmosphereLit, section: 'Looks', more: true, key: 'lightRim', label: 'Edge light', normal: 100, min: 0, max: 200, step: 5, unit: '%', tip: 'A bright edge on characters lit from behind or the side' },
+  // light and shadow (lighting.js). the time of day and the sky's colours are the world's
+  { tab: 'Light', when: (a, { place }) => place === 'outside', key: 'lightSun', label: 'Sky', normal: 100, min: 0, max: 100, unit: '%', tip: 'How much of the sun, moon and sky get down to the ground, like under trees. Inside and underground none does, only through windows' },
+  { tab: 'Light', key: 'lightAmbient', label: 'Glow', normal: '#000000', colour: true, tip: "Light everywhere on top of the sky: a room's dim light, a cave's glow, a city's orange night. Black is none, so only lamps light it" },
+  { tab: 'Light', key: 'lightShadows', label: 'Shadows', normal: 80, min: 0, max: 100, unit: '%', tip: 'How much light shadows block. 0 turns them off' },
+  { tab: 'Light', key: 'lightPlayer', label: 'Your light', normal: 80, min: 0, max: 300, step: 5, unit: 'px', tip: "A faint light round you in the dark, so you can always see yourself and what's next to you. 0 for none" },
+  { tab: 'Light', section: 'Bounce and corners', more: true, key: 'lightBounce', label: 'Bounce', normal: 0, min: 0, max: 100, unit: '%', tip: 'Light bouncing back off whatever it lights, in its colour, so a sunny patch of floor brightens the room round it and a lit red rug glows red. Rooms want some, outside barely needs it' },
+  { tab: 'Light', section: 'Bounce and corners', more: true, key: 'lightBounceReach', label: 'Bounce reach', normal: 64, min: 8, max: 240, step: 4, unit: 'px', tip: 'How far bounced light spreads' },
+  { tab: 'Light', section: 'Bounce and corners', more: true, key: 'lightCorners', label: 'Corners', normal: 0, min: 0, max: 100, unit: '%', tip: 'How much darker corners, the foot of walls and round furniture are, since less of the sky and bounced light gets in there. Lamps still light them' },
+  { tab: 'Light', section: 'Bounce and corners', more: true, key: 'lightCornerReach', label: 'Corner reach', normal: 20, min: 4, max: 96, step: 2, unit: 'px', tip: 'How far out from walls and things the darker corners reach' },
+  { tab: 'Light', section: 'Looks', more: true, key: 'lightPixel', label: 'Light pixel', normal: 2, options: { 1: { say: '1 px' }, 2: { say: '2 px, the 16 px art' }, 4: { say: '4 px' } }, tip: 'How big a pixel of light is. Match it to the art so light edges land on its pixels' },
+  { tab: 'Light', section: 'Looks', more: true, key: 'lightGlow', label: 'Halos', normal: 100, min: 0, max: 200, step: 5, unit: '%', tip: 'The glow round lights and glowing paint like neon. 0 turns it off' },
+  { tab: 'Light', section: 'Looks', more: true, key: 'lightRim', label: 'Edge light', normal: 100, min: 0, max: 200, step: 5, unit: '%', tip: 'A bright edge on characters lit from behind or the side' },
 
-  { tab: 'Weather', key: 'weather', label: 'Weather', normal: null, particles: true, tip: 'Particle effects (particles.js) falling or floating all over the screen: rain, snow, ash, bubbles...' },
-  { tab: 'Weather', when: (a) => a.weather?.length > 0, key: 'weatherAmount', label: 'Amount', normal: 100, min: 0, max: 500, step: 5, unit: '%', tip: "At 100 it's as if every tile on screen made them at their Keep going rate" },
-  { tab: 'Weather', section: 'Lightning', key: 'flashes', label: 'Flashes', normal: 0, min: 0, max: 30, step: 0.5, unit: '/min', tip: 'Flashes of light a minute, on average. With Lighting on, indoors they only come in through the windows' },
-  { tab: 'Weather', section: 'Lightning', when: atmosphereFlashing, key: 'flashColour', label: 'Colour', normal: '#ffffff', colour: true, tip: 'The colour of the flashes' },
-  { tab: 'Weather', section: 'Lightning', when: atmosphereFlashing, key: 'flashSound', label: 'Thunder', normal: '', choices: atmosphereSoundChoices, say: sayAtmosphereSound, tip: 'A sound each flash plays. Silent in the editor' },
-  { tab: 'Weather', section: 'Lightning', when: (a) => atmosphereFlashing(a) && a.flashSound, key: 'flashDelay', label: 'Delay', normal: 4, min: 0, max: 10, step: 0.5, unit: 's', tip: 'The most seconds the sound comes after its flash, like thunder from far off. Each strike is somewhere between near (bright, loud, straight after) and this far (dimmer, quieter, deeper, later). 0 plays it with the flash' },
-  { tab: 'Weather', section: 'Background sound', key: 'sound', label: 'Sound', normal: '', choices: atmosphereSoundChoices, say: sayAtmosphereSound, tip: 'A sound that loops everywhere on the map, like wind, rain or a low hum. Silent in the editor' },
-  { tab: 'Weather', section: 'Background sound', when: (a) => a.sound, key: 'soundVolume', label: 'Volume', normal: 60, min: 0, max: 100, unit: '%', tip: 'How loud the looping sound is' },
+  // what's in the air of the place itself, inside or out. rain and snow are the world's weather
+  { tab: 'Air', key: 'particles', label: 'In the air', normal: null, particles: true, tip: 'Particle effects floating about all over the screen: dust, drips, bubbles, embers, fireflies. Rain and snow are the world\'s Weather' },
+  { tab: 'Air', when: (a) => a.particles?.length > 0, key: 'particleAmount', label: 'Amount', normal: 100, min: 0, max: 500, step: 5, unit: '%', tip: "At 100 it's as if every tile on screen made them at their Keep going rate" },
+  { tab: 'Air', section: 'Sound', key: 'sound', label: 'Sound', normal: '', choices: atmosphereSoundChoices, say: sayAtmosphereSound, tip: 'A sound that loops all over the map: a hum, wind, a fire crackling, dripping. Silent in the editor' },
+  { tab: 'Air', section: 'Sound', when: (a) => a.sound, key: 'soundVolume', label: 'Volume', normal: 60, min: 0, max: 100, unit: '%', tip: 'How loud the looping sound is' },
 
   ...atmosphereSheetSettings('fog', 'Fog', { colour: '#dfe6ee', pattern: 'clouds', blend: 'cover', size: 320, cover: 50, softness: 60, speed: 10, direction: 0, layers: 2, churn: 40, breathe: 30 }, 'Fog drifting over the map. 0 is none'),
   ...atmosphereSheetSettings('overlay', 'Overlay', { colour: '#ffffff', pattern: 'ripples', blend: 'glow', size: 160, cover: 30, softness: 40, speed: 6, direction: 45, layers: 1, churn: 50, breathe: 0 }, 'A second sheet over the fog: ripples of light underwater, cloud shadows, stars. 0 is none'),
@@ -174,17 +177,8 @@ const ATMOSPHERE_SETTINGS = [
   { tab: 'Colour', section: 'Pixels', more: true, key: 'bands', label: 'Bands', normal: 0, min: 0, max: 8, tip: 'Steps fog and the overlay into this many flat shades, for a cel shaded look. 0 is smooth' },
 ];
 
-// the box's tabs in order. Time is the map's world's (worlds.js), so an area's box hasn't got it
-const ATMOSPHERE_TABS = ['Main', 'Time', 'Light', 'Weather', 'Fog', 'Overlay', 'Colour'];
-
-// when the lines above are worth showing
-function atmosphereLit(a) {
-  return a.lightOn;
-}
-
-function atmosphereFlashing(a) {
-  return a.flashes > 0;
-}
+// the box's tabs in order: the map's, its world's (worlds.js, not for an area), then its look's
+const ATMOSPHERE_TABS = ['Map', 'Area', 'Time', 'Weather', 'Light', 'Air', 'Fog', 'Overlay', 'Colour'];
 
 function atmosphereTinted(a) {
   return a.tintAmount > 0;
@@ -452,9 +446,8 @@ function drawAtmosphereScreen(a, x, y, w, h, strength, flash) {
   const edges = (a.edgeAmount / 100) * strength;
   // a quick dip near the start makes a flash a double strike, like lightning
   // dimmer or none with the pause menu's Flashes turned down (config.js)
-  // with lighting on, only as much as the sky reaches here, so indoors it comes in through the windows
-  const outside = a.lightOn && GAME_SETTINGS.lighting ? a.lightSun / 100 : 1;
-  const bright = ATMOSPHERE_FLASH.bright * (flash > 0.8 && flash < 0.88 ? 0.3 : flash) * GAME_SETTINGS.flashes * outside;
+  // only as much as the sky reaches here (lookOf()), so inside it comes in through the windows
+  const bright = ATMOSPHERE_FLASH.bright * (flash > 0.8 && flash < 0.88 ? 0.3 : flash) * GAME_SETTINGS.flashes * ((a.lightSun ?? 0) / 100);
   if (edges <= 0 && bright <= 0) return;
   const ctx = drawingContext;
   ctx.save();
@@ -469,7 +462,7 @@ function drawAtmosphereScreen(a, x, y, w, h, strength, flash) {
   if (bright > 0) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = Math.min(1, bright);
-    ctx.fillStyle = a.flashColour;
+    ctx.fillStyle = a.flashColour ?? '#ffffff';
     ctx.fillRect(x, y, w, h);
   }
   ctx.restore();
@@ -651,20 +644,35 @@ function areaMask(area) {
   return canvas;
 }
 
-// the map's atmosphere and its areas', while playing and editing
+// the name of the look map has: its own (map.atmosphere), or else its world's for its place
+// (worlds.js)
+function lookNameOf(map) {
+  return map.atmosphere || worldOf(map)[placeOf(map)];
+}
+
+// the look map is shown and lit with: the box's draft while it's open on it, or lookNameOf()'s (plain
+// defaults if that isn't loaded), with its place and world folded in: no sky but through windows
+// inside and underground, and the colour of its world's lightning
+function lookOf(map) {
+  const look = (Atmosphere.preview?.target === map ? Atmosphere.preview.settings : ATMOSPHERES[lookNameOf(map)]) ?? ATMOSPHERE_DEFAULTS;
+  const place = placeOf(map);
+  return { ...look, lightSun: PLACES[place].sky ? look.lightSun : 0, flashColour: worldOf(map).flashColour, place };
+}
+
+// the map's look and its areas', and its world's weather, while playing and editing
 const Atmosphere = {
   // while AtmosphereEditor's box is open, { target, settings }: the map or area it's changing, and
-  // the settings it shows there instead of its own. otherwise null
+  // the look it shows there instead of its own. otherwise null
   preview: null,
-  // how bright the map's flash is now, 0 to 1
+  // how bright the map's lightning is now, 0 to 1
   flash: 0,
-  // each area's { flash, at, inside }: its flash, where its sound comes from ({ x, y, map }, moved
-  // every frame, which Sound reads), and how far into it you are (0 to 1, from update())
+  // each area's { at, inside }: where its sound comes from ({ x, y, map }, moved every frame, which
+  // Sound reads), and how far into it you are (0 to 1, from update())
   areaStates: new WeakMap(),
 
-  // the atmosphere on map now, or null
+  // the look on map now (lookOf())
   current(map) {
-    return this.preview?.target === map ? this.preview.settings : ATMOSPHERES[map.atmosphere] ?? null;
+    return lookOf(map);
   },
 
   // an area's, or null
@@ -691,13 +699,14 @@ const Atmosphere = {
 
   areaState(area) {
     let state = this.areaStates.get(area);
-    if (!state) this.areaStates.set(area, state = { flash: 0, at: { x: 0, y: 0, map: null }, inside: 0 });
+    if (!state) this.areaStates.set(area, state = { at: { x: 0, y: 0, map: null }, inside: 0 });
     return state;
   },
 
-  // every frame (sketch.js): flashes, and looping sounds, which start whenever they aren't playing.
-  // the map's plays from a spot on the map with no distance to fade over, so it's the same everywhere
-  // on it, and Sound.update() stops it for being on another map once you leave (sound.js). an area's
+  // every frame (sketch.js): lightning, and looping sounds, which start whenever they aren't playing.
+  // the map's look's and its weather's play from a spot on the map with no distance to fade over, so
+  // they're the same everywhere on it, and Sound.update() stops them for being on another map once you
+  // leave (sound.js). the weather's is as loud as its place hears it (PLACES in worlds.js). an area's
   // plays from the spot in it nearest you. you is where you are, { x, y }: the player's feet, or the
   // middle of the screen in the editor
   update(map, dt, you) {
@@ -705,20 +714,24 @@ const Atmosphere = {
     this.hearThunder(dt);
     const a = this.showing(map);
     if (a) {
-      const strike = this.flashes(a, dt, 1);
-      if (strike) this.flash = strike;
-      // 0 volume would be stopped and started every frame
-      if (!Editor.active && SOUNDS[a.sound] && a.soundVolume > 0) {
-        const key = `atmosphere ${a.sound}`;
-        if (!Sound.isPlaying(key)) playSound(a.sound, { x: 0, y: 0, map }, key, { loop: true, volume: a.soundVolume / 100, range: Infinity, doppler: 0 });
+      const world = worldOf(map);
+      const hear = PLACES[a.place].hear;
+      if (hear > 0) {
+        const strike = this.flashes(world, dt, hear);
+        if (strike) this.flash = strike;
       }
+      // 0 volume would be stopped and started every frame
+      const loop = (sound, volume, what) => {
+        if (Editor.active || !SOUNDS[sound] || volume <= 0) return;
+        const key = `${what} ${sound} ${volume}`;
+        if (!Sound.isPlaying(key)) playSound(sound, { x: 0, y: 0, map }, key, { loop: true, volume, range: Infinity, doppler: 0 });
+      };
+      loop(a.sound, a.soundVolume / 100, 'atmosphere');
+      loop(world.weatherSound, (world.weatherVolume / 100) * hear, 'weather');
     }
     for (const { area, a: own } of this.showingAreas(map)) {
       const state = this.areaState(area);
-      state.flash = Math.max(0, state.flash - dt * ATMOSPHERE_FLASH.fade);
       state.inside = areaAmount(area, you.x, you.y) * (area.strength / 100);
-      const strike = state.inside > 0 ? this.flashes(own, dt, state.inside) : 0;
-      if (strike) state.flash = strike;
       const sound = SOUNDS[own.sound];
       if (Editor.active || !sound || own.soundVolume <= 0) continue;
       areaNearest(area, you.x, you.y, state.at);
@@ -729,10 +742,10 @@ const Atmosphere = {
     }
   },
 
-  // how bright a flash a starts this frame (its flashes a minute, on average), or 0 for none. light
-  // gets here at once and sound a second for every 340 m, so each strike is somewhere from right here
-  // to Sound after's seconds off: the further, the dimmer the flash, and the later, quieter and deeper
-  // its sound (volume times as loud). nothing plays in the editor (Editor.open())
+  // how bright a flash of world a's lightning starts this frame (its flashes a minute, on average), or
+  // 0 for none. light gets here at once and sound a second for every 340 m, so each strike is
+  // somewhere from right here to Delay's seconds off: the further, the dimmer the flash, and the later,
+  // quieter and deeper its thunder (volume times as loud). nothing plays in the editor (Editor.open())
   flashes(a, dt, volume) {
     if (a.flashes <= 0 || randomBetween(0, 1) >= (a.flashes / 60) * dt) return 0; // utils.js
     const far = randomBetween(0, 1);
@@ -781,106 +794,140 @@ const Atmosphere = {
       const mask = { mask: areaMask(area), x: topLeft.x, y: topLeft.y, w: bottomRight.x - topLeft.x, h: bottomRight.y - topLeft.y, strength: area.strength / 100 };
       drawAtmosphere(a, x, y, w, h, view, 0, mask);
     }
-    if (state.inside > 0) drawAtmosphereScreen(a, 0, 0, GAME_W, GAME_H, state.inside, state.flash * state.inside);
+    if (state.inside > 0) drawAtmosphereScreen(a, 0, 0, GAME_W, GAME_H, state.inside, 0);
   },
 };
 
 // ---------- the editor's boxes ----------
 
 // the box Map > Atmosphere… opens (and Map > Time of day…, on its Time tab, editormenu.js), and an
-// area's Edit atmosphere. it changes copies (drafts) that the map or area shows while it's open
-// (Atmosphere.preview, and map.worldDraft for the map's world, worlds.js), so Cancel leaves everything
-// alone. Save puts the atmosphere in ATMOSPHERES and the world in WORLDS under their names and gives
-// them to the map or area, and a new name makes a copy. like particles there's no rename or delete,
-// since maps name them. do it by hand (the file and index.json).
+// area's Edit atmosphere: everything about how a map looks, sounds and feels, in one place. it
+// changes copies (drafts) that the map shows while it's open (Atmosphere.preview for its look, and
+// map.worldDraft and map.placeDraft for its world and place, worlds.js), so Cancel leaves everything
+// alone. Save puts the look in ATMOSPHERES and the world in WORLDS under their names, and a new name
+// makes a copy. like particles there's no rename or delete, since maps name them. do it by hand.
 // it starts simple and grows as you turn things on: each tab has its main settings, a setting's finer
 // rows come once it's on (its line's when), and the finest are under headings that open (more), one
-// at a time on a tab:
-//   Main     which atmosphere and world, and the names they're saved under
-//   Time     the world's clock, sun and sky (WORLD_SETTINGS). not for an area
-//   Light    light and shadow (lighting.js)
-//   Weather  particles, lightning and thunder, the sound in the background
-//   Fog, Overlay   the two sheets
-//   Colour   tint, drained colour, the screen's edges and the sheets' pixels
-// the side is AtmospherePreview, a little scene with all of it on
+// at a time on a tab. the top of each tab says what changing it changes:
+//   Map      the map's world (or New world…), whether it's outside, inside or underground, and its
+//            look: its world's for that place (the tick), or one of its own
+//   Time, Weather   its world's (worlds.js), so every map in it
+//   Light, Air, Fog, Overlay, Colour   its look (atmosphere.js), so every map with that look
+// an area's box is its look's tabs only. the side is AtmospherePreview, a little scene with all of it
 const AtmosphereEditor = {
-  // which heading is open on each tab (by its label), and the preview's scene, kept from one opening
-  // to the next
+  // which heading is open on each tab (by its label), the preview's scene ('place' is the map's), and
+  // the hour the preview is dragged to (null goes by the world's clock), kept from one opening to the
+  // next
   opened: {},
-  scene: 'fits',
+  scene: 'place',
+  previewHour: null,
 
-  // name: the ATMOSPHERES name to start on, or '' for none. target: the map (worldMap, sketch.js) or
-  // one of its areas. keep is for opening again on another atmosphere or world without losing the
-  // rest: { draft, world, worldDraft, tab }, the atmosphere's settings, the world's name and settings,
-  // and the tab to open on
-  open(name, target = worldMap, keep = {}) {
+  // target: the map (worldMap, sketch.js) or one of its areas. keep is the box's state when it opens
+  // again (picking another world, place, look or weather): { worldName, world, place, follow,
+  // lookName, look, tab }, the world's name and draft, where the map is, whether its look is its
+  // world's, the look's name and draft, and the tab to open on
+  open(target = worldMap, keep = {}) {
     const forMap = target === worldMap;
-    const draft = keep.draft ?? { ...ATMOSPHERE_DEFAULTS, ...ATMOSPHERES[name] };
-    delete draft.name;
-    Atmosphere.preview = { target, settings: draft };
-    const worldName = keep.world ?? worldMap.world;
-    const world = keep.worldDraft ?? { ...WORLD_DEFAULTS, ...WORLDS[worldName] };
+    const map = worldMap;
+    const worldName = keep.worldName ?? map.world;
+    const world = keep.world ?? { ...WORLD_DEFAULTS, ...WORLDS[worldName] };
     delete world.name;
-    if (forMap) worldMap.worldDraft = world;
+    const place = keep.place ?? placeOf(map);
+    const follow = forMap && (keep.follow ?? !map.atmosphere);
+    const lookName = keep.lookName ?? (forMap ? (follow ? world[place] : map.atmosphere) : target.atmosphere);
+    const look = keep.look ?? { ...ATMOSPHERE_DEFAULTS, ...ATMOSPHERES[lookName] };
+    delete look.name;
+    Atmosphere.preview = { target, settings: look };
+    if (forMap) {
+      map.worldDraft = world;
+      map.placeDraft = place;
+    }
     if (keep.tab) FormBox.lastTabs.atmosphere = keep.tab;
 
-    const what = forMap ? 'this map' : 'this area';
     const wide = FORM_BOX.width - 32;
-    const atmospherePicker = new Picker({ w: 180, choices: [...new Set(['', ...Object.keys(ATMOSPHERES), name])], value: name, label: (n) => (!n ? 'none' : ATMOSPHERES[n] ? n : `${n} (missing)`), art: drawAtmosphereChoice });
-    const nameField = new TextField({ w: 180, value: name });
-    const worldPicker = new Picker({ w: 180, choices: [...new Set(['', ...Object.keys(WORLDS), worldName])], value: worldName, label: (n) => (!n ? 'none (midday)' : WORLDS[n] ? n : `${n} (missing)`) });
+    const NEW = '\u0000new';
+    const worldPicker = new Picker({ w: 180, choices: [...new Set(['', ...Object.keys(WORLDS), worldName]), NEW], value: worldName, label: (n) => (n === NEW ? 'New world…' : !n ? 'none (midday, clear)' : WORLDS[n] ? n : `${n} (missing)`) });
     const worldField = new TextField({ w: 180, value: worldName });
+    const placePicker = new Picker({ w: 180, choices: Object.keys(PLACES), value: place, label: (p) => PLACES[p].say });
+    const lookPicker = new Picker({ w: 180, choices: [...new Set([...Object.keys(ATMOSPHERES), lookName])], value: lookName, label: (n) => (ATMOSPHERES[n] ? n : `${n || 'plain'} (new)`), art: drawAtmosphereChoice });
+    const followTick = new Checkbox({ w: 180, value: follow, label: `every ${PLACES[place].say.toLowerCase()} map` });
+    const lookField = new TextField({ w: 180, value: lookName });
+    const weatherPicker = new Picker({ w: 180, choices: ['', ...Object.keys(WEATHER_KINDS)], value: '', label: (k) => (k ? WEATHER_KINDS[k].say : 'pick to start from…') });
     // set by Save and export, which saves like Save does and then exports
     let exporting = false;
     const heading = (label) => ({ field: new FormHeading({ w: wide, label }), wide: true });
-    const main = [
-      heading('Atmosphere'),
-      { label: 'Atmosphere', field: atmospherePicker, tip: `The fog, colour, weather and light ${what} uses. Picking another starts on that one` },
-      { label: 'Save as', field: nameField, tip: `Saving under a new name makes a copy. Left empty, ${what} has no atmosphere, unless you've changed something: then it's saved under a new name` },
-    ];
-    if (forMap) {
-      main.push(
-        heading('World'),
-        { label: 'World', field: worldPicker, tip: 'The world this map is in. Every map in a world shares its time of day and sky (the Time tab). Picking another starts on that one' },
-        { label: 'Save as', field: worldField, tip: "Saving under a new name makes a new world. Left empty this map's in no world, unless you've changed its time: then it gets one named after the map" },
-      );
-    }
-    main.push({
+    const note = (words) => ({ field: new FormNote({ w: wide, words }), wide: true });
+    const exportButton = {
       label: '',
       field: new Button({ w: 180, label: 'Save and export', style: 'editor', onClick: () => { exporting = true; FormBox.confirm(); } }),
-      tip: `Saves, then downloads the files of new or changed atmospheres${forMap ? ' and worlds' : ''}. Save the map too (Ctrl + S), so it remembers which it uses`,
-    });
-    const tabs = [{ label: 'Main', rows: main }];
+      tip: 'Saves, then downloads the files of new or changed looks and worlds. Save the map too (Ctrl + S), so it remembers which it uses',
+    };
+    const worldSay = () => worldPicker.value || 'no world';
+    const placeSay = () => PLACES[placePicker.value].say.toLowerCase();
+    const tabs = [];
     if (forMap) {
-      const note = () => {
-        if (!draft.lightOn) return 'Tick Lighting on the Light tab to see the time';
-        return worldPicker.value ? `Every map in ${worldPicker.value} shares this` : 'Shared by every map in its world (Main tab)';
-      };
-      tabs.push({ label: 'Time', rows: [{ field: new FormNote({ w: wide, words: note }), wide: true }] });
+      tabs.push({
+        label: 'Map',
+        rows: [
+          heading('World'),
+          { label: 'World', field: worldPicker, tip: 'The world this map is in: its time of day, sky, weather, and the looks of its maps outside, inside and underground. New world… makes one from a few questions' },
+          { label: 'Save as', field: worldField, tip: "Saving under a new name makes a new world. Left empty this map's in no world, unless you've changed it: then it gets one named after the map" },
+          heading('This map'),
+          { label: 'Is', field: placePicker, tip: 'Outside: the sky lights it and the weather falls. Inside: light comes in at the windows and the weather is muffled. Underground: no sky or weather at all' },
+          { label: 'Look', field: lookPicker, tip: 'How it looks: its light, air, fog and colour (the next tabs). Any look works anywhere: try a dungeon in a castle, or a sewer under a city' },
+          { label: '', field: followTick, shown: () => Boolean(worldPicker.value), tip: () => `Ticked, this look is ${worldSay()}'s ${placeSay()} look, so every ${placeSay()} map in it has it and changes with it. Unticked, it's just this map's` },
+          { label: 'Save look as', field: lookField, tip: 'Saving under a new name makes a copy of the look, to change without changing the one it came from' },
+          exportButton,
+        ],
+      });
+      const timeNote = () => (worldPicker.value ? `Changes ${worldSay()}: every map in it` : 'No world yet: saving makes one for this map');
+      tabs.push({ label: 'Time', rows: [note(timeNote)] });
+      const reach = { outside: 'Outside: all of it falls here', inside: 'Inside: muffled, lightning at the windows', underground: 'Underground: none of it gets down here' };
+      tabs.push({
+        label: 'Weather',
+        rows: [
+          note(timeNote),
+          note(() => reach[placePicker.value]),
+          { label: 'Start from', field: weatherPicker, tip: 'Sets all of the weather below to a kind of weather, to change from there' },
+        ],
+      });
+    } else {
+      tabs.push({
+        label: 'Area',
+        rows: [
+          { label: 'Look', field: lookPicker, tip: 'Its look on top of the map\'s: its air, fog and colour (the next tabs), like fog over a graveyard or steam off a hot spring' },
+          { label: 'Save as', field: lookField, tip: 'Saving under a new name makes a copy of the look, to change without changing the one it came from' },
+          exportButton,
+        ],
+      });
     }
+    const lookNote = () => `Changes ${lookName || 'plain'}: ${!forMap ? 'this area' : followTick.value && worldPicker.value ? `${placeSay()} maps in ${worldSay()}` : 'just this map'}`;
 
-    // every setting's row, from the world's lines (the map's only) and the atmosphere's. of is the
-    // draft each one changes
-    const lines = [...(forMap ? WORLD_SETTINGS.map((line) => ({ ...line, of: world })) : []), ...ATMOSPHERE_SETTINGS.map((line) => ({ ...line, of: draft }))];
+    // every setting's row, from the world's lines (the map's only) and the look's (the Light tab is
+    // the map's only, since an area only goes over the top). of is the draft each one changes
+    const lines = [
+      ...(forMap ? WORLD_SETTINGS.filter((line) => line.tab).map((line) => ({ ...line, of: world })) : []),
+      ...ATMOSPHERE_SETTINGS.filter((line) => forMap || line.tab !== 'Light').map((line) => ({ ...line, of: look })),
+    ];
     const fields = new Map();
-    const shows = (line) => !line.when || line.when(line.of);
+    const context = { get place() { return placePicker.value; } };
+    const shows = (line) => !line.when || line.when(line.of, context);
     const isNormal = (line) => JSON.stringify(line.of[line.key] ?? null) === JSON.stringify(line.normal ?? null);
     // by `${tab} ${section}`
     const headings = new Map();
     for (const line of lines) {
       let tab = tabs.find(({ label }) => label === line.tab);
-      if (!tab) tabs.push(tab = { label: line.tab, rows: [] });
+      if (!tab) tabs.push(tab = { label: line.tab, rows: [note(lookNote)] });
       const field = atmosphereRowField(line, line.of[line.key]);
       fields.set(line, field);
       const id = `${line.tab} ${line.section}`;
       if (line.section && !headings.has(id)) {
         const inSection = lines.filter((other) => other.tab === line.tab && other.section === line.section);
-        const open = !line.more || this.opened[line.tab] === line.section;
         const head = new FormHeading({
           w: wide,
           label: line.section,
           opens: line.more,
-          open,
+          open: !line.more || this.opened[line.tab] === line.section,
           changed: () => line.more && inSection.some((l) => !isNormal(l)),
           // one open at a time, so the tab never runs out of room
           onToggle: (isOpen) => {
@@ -904,28 +951,41 @@ const AtmosphereEditor = {
 
     const close = () => {
       Atmosphere.preview = null;
-      delete worldMap.worldDraft;
+      delete map.worldDraft;
+      delete map.placeDraft;
     };
-    // picking another atmosphere or world opens the box again on it, keeping the other. here rather
-    // than in the pickers' onChange, since the ui is mid update there
-    const reopen = (atmosphere, again) => {
+    // the box's state now, to open again with some of it changed. here rather than in the pickers'
+    // onChange, since the ui is mid update there
+    const now = () => ({ worldName, world, place, follow: followTick.value, lookName, look });
+    const reopen = (changes) => {
       FormBox.close();
-      this.open(atmosphere, target, again);
+      this.open(target, { ...now(), ...changes });
     };
     FormBox.open({
-      title: forMap ? `Atmosphere of ${worldMap.name}` : 'Atmosphere of an area',
+      title: forMap ? `How ${map.name} looks` : 'How an area looks',
       memory: 'atmosphere',
       hint: 'Click a heading for finer settings. Right click a slider to put it back',
       confirmLabel: 'Save',
       tabs,
       mostRows,
-      side: (x, y, w, h) => atmospherePreviewSide(x, y, w, h, draft),
+      side: (x, y, w, h) => atmospherePreviewSide(x, y, w, h, { look: () => look, world: () => world, place: () => (forMap ? placePicker.value : placeOf(map)) }),
       sideWidth: ATMOSPHERE_PREVIEW.sideWidth,
       // copies the fields into the drafts every frame, so the map changes as you drag. a colour that's
       // halfway through being typed waits until it's finished
       onUpdate: () => {
-        if (atmospherePicker.value !== name) return reopen(atmospherePicker.value, { world: worldPicker.value, worldDraft: world });
-        if (worldPicker.value !== worldName) return reopen(name, { draft, world: worldPicker.value });
+        if (worldPicker.value === NEW) {
+          FormBox.close();
+          WorldMaker.open(() => this.open());
+          return;
+        }
+        // another world: the look follows it unless this map has its own
+        if (worldPicker.value !== worldName) return reopen({ worldName: worldPicker.value, world: undefined, lookName: followTick.value ? undefined : lookName, look: followTick.value ? undefined : look });
+        if (placePicker.value !== place) {
+          map.placeDraft = placePicker.value;
+          return reopen({ place: placePicker.value, lookName: followTick.value ? world[placePicker.value] : lookName, look: followTick.value ? undefined : look });
+        }
+        if (lookPicker.value !== lookName) return reopen({ lookName: lookPicker.value, look: undefined });
+        if (weatherPicker.value) return reopen({ world: withWeather(world, weatherPicker.value), tab: 'Weather' });
         for (const [line, field] of fields) {
           if (!line.colour || HEX_COLOUR.test(field.value)) line.of[line.key] = field.value; // textfield.js
         }
@@ -934,25 +994,28 @@ const AtmosphereEditor = {
       onCancel: close,
       onConfirm: () => {
         close();
-        // changed with no name to save it under (a map with none yet): it gets a new one after the
-        // map, rather than the changes being thrown away
+        // changed with no name to save it under: it gets a new one, rather than the changes being lost
         const nameFor = (typed, settings, defaults, base, kinds) => {
           let saved = cleanMapName(typed); // mapfile.js
           if (saved || !Object.keys(defaults).some((key) => settings[key] !== defaults[key])) return saved;
-          base = cleanMapName(base) || (kinds === WORLDS ? 'world' : 'atmosphere');
+          base = cleanMapName(base) || 'new';
           saved = base;
           for (let i = 2; kinds[saved]; i++) saved = `${base}-${i}`;
           return saved;
         };
-        const saved = nameFor(nameField.value, draft, ATMOSPHERE_DEFAULTS, forMap ? worldMap.name : `${worldMap.name} area`, ATMOSPHERES);
-        if (saved) ATMOSPHERES[saved] = { ...draft, name: saved };
-        target.atmosphere = saved;
+        const savedLook = nameFor(lookField.value, look, ATMOSPHERE_DEFAULTS, `${forMap ? map.name : `${map.name}-area`}-look`, ATMOSPHERES);
+        if (savedLook) ATMOSPHERES[savedLook] = { ...look, name: savedLook };
         if (forMap) {
-          const savedWorld = nameFor(worldField.value, world, WORLD_DEFAULTS, worldMap.name, WORLDS);
+          const savedWorld = nameFor(worldField.value, world, WORLD_DEFAULTS, map.name, WORLDS);
+          const follows = followTick.value && savedWorld;
+          if (follows && savedLook) world[place] = savedLook;
           if (savedWorld) WORLDS[savedWorld] = { ...world, name: savedWorld };
-          worldMap.world = savedWorld;
-        }
-        if (exporting) DataFiles.export(forMap ? ['atmosphere', 'world'] : ['atmosphere']);
+          map.world = savedWorld;
+          map.place = place;
+          // its own look unless it's its world's (or the plain one for a map in none)
+          map.atmosphere = follows || savedLook === worldOf(map)[place] ? '' : savedLook;
+        } else target.atmosphere = savedLook;
+        if (exporting) DataFiles.export(['atmosphere', 'world']);
       },
     });
   },
@@ -985,7 +1048,7 @@ const AtmosphereAreas = {
     this.drawing = null;
     const area = {
       // the last one made's, so a few of the same go quickly
-      atmosphere: map.areas.at(-1)?.atmosphere ?? Object.keys(ATMOSPHERES)[0] ?? '',
+      atmosphere: map.areas.at(-1)?.atmosphere ?? (ATMOSPHERES.graveyard ? 'graveyard' : ''),
       col: Math.min(from.col, to.col),
       row: Math.min(from.row, to.row),
       cols: Math.abs(to.col - from.col) + 1,
@@ -1022,18 +1085,18 @@ const AtmosphereAreas = {
         {
           label: 'Area',
           rows: [
-            { label: 'Atmosphere', field: atmospherePicker, tip: 'Its fog, colour, weather and sound, on top of the map\'s. Any atmosphere works, like the whole map ones' },
+            { label: 'Look', field: atmospherePicker, tip: 'Its look on top of the map\'s: its air, fog, colour and sound. Any look works' },
             { label: 'Shape', field: shapePicker, tip: 'A box, or an oval that fits in it (round pools, clearings)' },
             { label: 'Fade', field: fadeSlider, tip: 'How many tiles in from its edge it takes to fade in fully. 0 is a hard edge' },
             { label: 'Strength', field: strengthSlider, tip: 'How strong all of it is, so one atmosphere can be faint in one place and thick in another' },
             {
               label: '',
-              field: button('Edit atmosphere', () => {
+              field: button('Edit its look', () => {
                 // saves this box first, so the area keeps the atmosphere picked here
                 FormBox.confirm();
-                AtmosphereEditor.open(area.atmosphere, area);
+                AtmosphereEditor.open(area);
               }),
-              tip: 'Change the atmosphere itself (every area and map using it changes), or make a new one for this area',
+              tip: 'Change the look itself (every area using it changes), or make a new one for this area',
             },
             {
               label: '',
@@ -1161,36 +1224,41 @@ function drawAtmosphereChoice(name, x, y, size) {
   drawAtmosphere(a, x, y, size, size, { x: 0, y: 0, zoom: 0.2 });
 }
 
-// the atmosphere box's preview: a little scene of its own far off the map, drawn by the game's own
-// code like the light preview (lighting.js), with everything the box sets on it: lit at the world's
-// hour when Lighting's ticked, its weather falling, its lightning, fog, overlay and colour over it.
-// the scene fits what you're changing: a room with windows when little sky gets in (Light > Sky) or
-// the Light tab's Indoors heading is open, otherwise outside. the picker under it can hold one.
-// each scene is made of tiles and objects by name, and leaves out any that aren't loaded
+// the atmosphere box's preview (and New world's): a little scene of its own far off the map, drawn
+// and lit by the game's own code every frame, like the light preview (lighting.js), with everything
+// the box sets on it: the world's hour and sky, its weather falling outside, lightning, the look's
+// light, air, fog and colour. it's outside, inside (a room with windows and a lamp) or underground (a
+// stone passage lit by sconces), the map's place unless the picker under it says another. you can play
+// with it:
+//   click in it      whoever's standing there walks to that spot, with their own light in the dark
+//   the day bar      under it, the sky through the world's day. drag along it to see another hour
+//                    (just in the preview), right click to go back to the world's clock
+//   Lightning        strikes now, to see it through the windows or over the ground
+// each scene is made of tiles and objects by name, and leaves out any that aren't loaded. outside, the
+// ground is the world's (Sun and sky > Outside) when you can walk on it
 const ATMOSPHERE_PREVIEW = {
   // its little world's top left tile, far off any map and the light preview's, and its size
   col: 200000,
   row: 100000,
-  cols: 24,
-  rows: 24,
+  cols: 26,
+  rows: 26,
   // the box's side column, px, and its zoom (the map's normal one)
-  sideWidth: 300,
+  sideWidth: 340,
   zoom: 1,
-  // inside when this much sky or less gets in (Light > Sky, %)
-  insideSky: 50,
-  // the most weather particles it keeps, so 500% rain stays cheap
+  // the most weather particles it keeps, so 500% rain stays cheap, and how fast someone walks, px/s
   most: 1500,
+  walk: 110,
   // the picker's words
-  scenes: { fits: 'fits the settings', outside: 'outside', inside: 'inside' },
+  scenes: { place: "this map's place", outside: 'outside', inside: 'inside', underground: 'underground' },
   // each scene, in tiles from its middle: ground is the first of those tiles there is, then each of
   // tiles fills cols x rows with the first of its names there is, then objects (their top left tile)
   // and where someone stands
   outside: {
     ground: ['grass', 'dirt'],
-    tiles: [{ names: ['dirt', 'sand'], cols: [-1, 0], rows: [-12, 12] }],
+    tiles: [{ names: ['dirt', 'sand'], cols: [-1, 0], rows: [-13, 13] }],
     objects: [
-      { type: 'house', col: -7, row: -6 },
-      { type: 'tree', col: 2, row: -4 },
+      { type: 'house', col: -8, row: -7 },
+      { type: 'tree', col: 2, row: -5 },
       { type: 'street-lamp', col: 1, row: 0 },
     ],
     person: { col: -1, row: 2 },
@@ -1198,56 +1266,135 @@ const ATMOSPHERE_PREVIEW = {
   inside: {
     ground: ['lodge-floor', 'planks', 'dirt'],
     tiles: [
-      { names: ['log-wall', 'castle-wall', 'wall'], cols: [-12, 12], rows: [-5, -3] },
-      { names: ['wall'], cols: [-12, 12], rows: [-12, -6] },
-      { names: ['wall'], cols: [-12, -5], rows: [-12, 12] },
-      { names: ['wall'], cols: [5, 12], rows: [-12, 12] },
+      { names: ['log-wall', 'castle-wall', 'wall'], cols: [-13, 13], rows: [-5, -3] },
+      { names: ['wall'], cols: [-13, 13], rows: [-13, -6] },
+      { names: ['wall'], cols: [-13, -6], rows: [-13, 13] },
+      { names: ['wall'], cols: [6, 13], rows: [-13, 13] },
     ],
     objects: [
       { type: 'lodge-rug', col: -2, row: 0 },
-      { type: 'lodge-window', col: -3, row: -3 },
+      { type: 'lodge-window', col: -4, row: -3 },
       { type: 'lodge-window', col: 1, row: -3 },
-      { type: 'floor-lamp', col: 3, row: -2 },
-      { type: 'armchair', col: -4, row: 1 },
+      { type: 'floor-lamp', col: 4, row: -2 },
+      { type: 'armchair', col: -5, row: 1 },
     ],
     person: { col: 1, row: 2 },
   },
+  underground: {
+    ground: ['dirt', 'flagstones'],
+    tiles: [
+      { names: ['castle-wall', 'wall'], cols: [-13, 13], rows: [-5, -3] },
+      { names: ['wall'], cols: [-13, 13], rows: [-13, -6] },
+      { names: ['wall'], cols: [-13, -4], rows: [-13, 13] },
+      { names: ['wall'], cols: [4, 13], rows: [-13, 13] },
+    ],
+    objects: [
+      { type: 'sconce', col: -3, row: -3 },
+      { type: 'sconce', col: 1, row: -3 },
+      { type: 'pillar', col: -3, row: 2 },
+      { type: 'crystal', col: 2, row: 3 },
+    ],
+    person: { col: 0, row: 1 },
+  },
 };
 
-// the box's side column: the preview, and the scene picker under it. draft is the atmosphere's
-function atmospherePreviewSide(x, y, w, h, draft) {
-  const preview = new AtmospherePreview({ x, y, w, h: h - 30, atmosphere: draft });
+// the box's side column: the preview, the day bar under it, then the scene picker and Lightning.
+// what is { look, world, place }: getters for the look and world drafts, and the map's place
+function atmospherePreviewSide(x, y, w, h, what) {
+  const preview = new AtmospherePreview({ x, y, w, h: h - 54, ...what });
+  const clock = new PreviewClock({ x, y: y + h - 50, w, h: 18, world: what.world });
   const scene = new Picker({
-    x, y: y + h - 24, w, h: 24,
+    x, y: y + h - 26, w: w - 96, h: 24,
     choices: Object.keys(ATMOSPHERE_PREVIEW.scenes),
     value: AtmosphereEditor.scene,
     label: (key) => `Scene: ${ATMOSPHERE_PREVIEW.scenes[key]}`,
     onChange: (key) => { AtmosphereEditor.scene = key; },
   });
-  return [preview, scene];
+  const strike = new Button({ x: x + w - 90, y: y + h - 26, w: 90, h: 24, label: 'Lightning', style: 'editor', onClick: () => { preview.flash = 1; } });
+  return [preview, clock, scene, strike];
+}
+
+// the preview's day bar: the world's sky at every hour across it (skyView() in worlds.js), the sun or
+// moon where the preview's hour is, and that hour. dragging along it holds the preview at another hour
+// (AtmosphereEditor.previewHour), right click goes back to the world's clock
+class PreviewClock extends UIElement {
+  constructor(options) {
+    super(options);
+    this.world = options.world;
+  }
+
+  update(hovered) {
+    this.hovered = hovered;
+    if (hovered && Input.buttonsPressed.has('right')) AtmosphereEditor.previewHour = null;
+    if (hovered && Input.buttonsPressed.has('left')) this.dragging = true;
+    if (!Input.buttonsHeld.has('left')) this.dragging = false;
+    if (this.dragging) AtmosphereEditor.previewHour = Math.round(constrain(((Input.mouse.x - this.x) / this.w) * 24, 0, 23.75) * 4) / 4;
+  }
+
+  draw() {
+    const { x, y, w, h } = this;
+    const world = this.world();
+    const hour = AtmosphereEditor.previewHour ?? worldHour(world);
+    noStroke();
+    const steps = 48;
+    for (let i = 0; i < steps; i++) {
+      const sky = skyView(world, ((i + 0.5) / steps) * 24);
+      fill(sky.top.map((c) => Math.round(c * 255)));
+      rect(x + (i / steps) * w, y, w / steps + 1, h);
+    }
+    // the sun by day, the moon by night, where the preview's hour is
+    const at = x + (hour / 24) * w;
+    const day = skyView(world, hour).night < 0.5;
+    fill(day ? '#ffe9a0' : '#e8ecff');
+    stroke(0, 0, 0, 150);
+    strokeWeight(1);
+    circle(at, y + h / 2, h - 6);
+    noStroke();
+    setText(10, BOLD, at > x + w / 2 ? RIGHT : LEFT, CENTER);
+    fill(0, 0, 0, 160);
+    const words = `${formatHour(hour)}${AtmosphereEditor.previewHour === null ? '' : '  right click for the clock'}`;
+    const tx = at > x + w / 2 ? at - h : at + h;
+    rect(at > x + w / 2 ? tx - textWidth(words) - 4 : tx - 4, y + 2, textWidth(words) + 8, h - 4, 2);
+    fill(255);
+    text(words, tx, y + h / 2);
+    noFill();
+    stroke(EDITOR_COLOURS.edge); // editor.js
+    rect(x + 0.5, y + 0.5, w - 1, h - 1, 3);
+  }
 }
 
 class AtmospherePreview extends UIElement {
   constructor(options) {
     super(options);
-    this.atmosphere = options.atmosphere;
-    // its weather, lightning (how bright now, 0 to 1), each scene's little map by name, the scene
-    // last shown, its picture, someone standing there, and what went wrong drawing it, if anything did
+    // getters for what to show (atmospherePreviewSide())
+    this.lookOf = options.look;
+    this.worldOf = options.world;
+    this.placeOf = options.place;
+    // its own particles (air and weather), lightning (0 to 1), each scene's little map by name, the
+    // scene last shown, its picture, someone standing there and where they're walking to (world px, or
+    // null), the camera last drawn with, and what went wrong drawing it, if anything did
     this.system = new ParticleSystem(); // particles.js
     this.flash = 0;
     this.maps = {};
     this.shown = null;
     this.g = null;
     this.person = null;
+    this.target = null;
+    this.camera = null;
     this.problem = null;
   }
 
-  // 'inside' or 'outside'
+  // 'outside', 'inside' or 'underground'
   scene() {
-    if (AtmosphereEditor.scene !== 'fits') return AtmosphereEditor.scene;
-    const a = this.atmosphere;
-    const indoors = a.lightOn && (a.lightSun <= ATMOSPHERE_PREVIEW.insideSky || (FormBox.tabs[FormBox.tab]?.label === 'Light' && AtmosphereEditor.opened.Light === 'Indoors'));
-    return indoors ? 'inside' : 'outside';
+    const pick = AtmosphereEditor.scene;
+    return PLACES[pick] ? pick : this.placeOf();
+  }
+
+  // the look as the scene's place shows it, like lookOf() does a map's (atmosphere.js)
+  settings() {
+    const look = this.lookOf();
+    const place = this.scene();
+    return { ...look, lightSun: PLACES[place].sky ? look.lightSun : 0, flashColour: this.worldOf().flashColour, place };
   }
 
   // the middle of the little world, world px
@@ -1256,13 +1403,16 @@ class AtmospherePreview extends UIElement {
     return { x: (P.col + P.cols / 2) * TILE, y: (P.row + P.rows / 2) * TILE };
   }
 
-  // a scene's little map, made the first time it's shown
+  // a scene's little map, made the first time it's shown (on each ground)
   mapFor(name) {
-    if (this.maps[name]) return this.maps[name];
+    const own = this.worldOf().ground;
+    const ground = name === 'outside' && TILE_TYPES[own] && !TILE_TYPES[own].solid ? own : null;
+    const key = `${name} ${ground}`;
+    if (this.maps[key]) return this.maps[key];
     const P = ATMOSPHERE_PREVIEW;
     const scene = P[name];
     const first = (names) => names.find((n) => TILE_TYPES[n]) ?? null;
-    const map = new TileMap(P.col, P.row, P.cols, P.rows, first(scene.ground)); // tilemap.js
+    const map = new TileMap(P.col, P.row, P.cols, P.rows, ground ?? first(scene.ground)); // tilemap.js
     const midCol = P.col + P.cols / 2;
     const midRow = P.row + P.rows / 2;
     for (const { names, cols, rows } of scene.tiles) {
@@ -1274,12 +1424,13 @@ class AtmospherePreview extends UIElement {
     }
     map.objects = scene.objects.filter(({ type }) => OBJECT_TYPES[type]).map(({ type, col, row }, i) => ({ type, col: midCol + col, row: midRow + row, id: `atmosphere-preview-${i}` }));
     map.particles = this.system;
-    this.maps[name] = map;
+    map.place = name;
+    this.maps[key] = map;
     return map;
   }
 
-  // the camera on the scene, w x h px, a whole zoom so the pixel art stays sharp
-  camera(w, h) {
+  // the camera on the scene, w x h px
+  cameraFor(w, h) {
     const mid = this.middle();
     return new PreviewCamera(mid.x, mid.y, ATMOSPHERE_PREVIEW.zoom, w, h); // lighting.js
   }
@@ -1287,29 +1438,76 @@ class AtmospherePreview extends UIElement {
   update(hovered) {
     this.hovered = hovered;
     const dt = Math.min(deltaTime / 1000, MAX_DT); // config.js
-    const a = this.atmosphere;
     const name = this.scene();
+    const map = this.mapFor(name);
+    const world = this.worldOf();
+    const a = this.settings();
     if (this.shown !== name) {
       this.shown = name;
       this.system.clear();
+      this.target = null;
+      this.person = null;
     }
-    const map = this.mapFor(name);
-    const view = this.camera(this.w, this.h).view();
-    // weather from all over it, like ParticleEmitters does the screen (particles.js)
-    if (a.weather && this.system.list.length < ATMOSPHERE_PREVIEW.most) {
+    this.person ??= this.newPerson(name);
+    // clicking somewhere sends them walking there, if it isn't a wall
+    if (hovered && Input.buttonsPressed.has('left') && this.camera) {
+      const at = this.camera.toWorld(Input.mouse.x - this.x, Input.mouse.y - this.y);
+      if (!map.get(map.colAt(at.x), map.rowAt(at.y))?.solid) this.target = at;
+    }
+    this.walk(dt);
+    const view = this.cameraFor(this.w, this.h).view();
+    // what's in the air, and the world's weather outside, from all over it like ParticleEmitters
+    if (this.system.list.length < ATMOSPHERE_PREVIEW.most) {
       const tiles = ((view.right - view.left) * (view.bottom - view.top)) / (TILE * TILE);
-      for (const n of a.weather) {
-        const e = PARTICLE_EFFECTS[n];
-        if (!e) continue;
-        for (let i = burstsIn((e.rate * tiles * a.weatherAmount) / 100, dt); i > 0; i--) {
-          this.system.burst(e, randomBetween(view.left, view.right), randomBetween(view.top, view.bottom + e.startHeight + e.jumpHeight));
+      const across = (names, amount) => {
+        for (const n of names ?? []) {
+          const e = PARTICLE_EFFECTS[n];
+          if (!e) continue;
+          for (let i = burstsIn((e.rate * tiles * amount) / 100, dt); i > 0; i--) this.system.burst(e, randomBetween(view.left, view.right), randomBetween(view.top, view.bottom + e.startHeight + e.jumpHeight));
         }
-      }
+      };
+      across(a.particles, a.particleAmount);
+      if (PLACES[name].weather) across(world.weather, world.weatherAmount);
     }
     this.system.update(dt, map);
-    // its own lightning, near and far like the map's (Atmosphere.flashes())
+    // the world's lightning, near and far like the map's (Atmosphere.flashes()), wherever it's heard
     this.flash = Math.max(0, this.flash - dt * ATMOSPHERE_FLASH.fade);
-    if (a.flashes > 0 && randomBetween(0, 1) < (a.flashes / 60) * dt) this.flash = 1 - randomBetween(0, 1) * (1 - ATMOSPHERE_FLASH.far.bright);
+    if (PLACES[name].hear > 0 && world.flashes > 0 && randomBetween(0, 1) < (world.flashes / 60) * dt) this.flash = 1 - randomBetween(0, 1) * (1 - ATMOSPHERE_FLASH.far.bright);
+  }
+
+  // someone standing where the scene says
+  newPerson(name) {
+    const mid = this.middle();
+    const spot = ATMOSPHERE_PREVIEW[name].person;
+    const person = new Character(0, 0, PLAYER); // character.js, config.js
+    person.x = mid.x + (spot.col + 0.5) * TILE;
+    person.y = mid.y + spot.row * TILE - person.h / 2;
+    return person;
+  }
+
+  // a step towards where they were sent, facing that way, kept off walls
+  walk(dt) {
+    const p = this.person;
+    if (!this.target) return;
+    const feet = { x: p.x, y: p.y + p.h / 2 };
+    const dx = this.target.x - feet.x;
+    const dy = this.target.y - feet.y;
+    const far = Math.hypot(dx, dy);
+    if (far < 2) {
+      this.target = null;
+      return;
+    }
+    const step = Math.min(far, ATMOSPHERE_PREVIEW.walk * dt);
+    const map = this.mapFor(this.shown);
+    const nx = feet.x + (dx / far) * step;
+    const ny = feet.y + (dy / far) * step;
+    if (map.get(map.colAt(nx), map.rowAt(ny))?.solid) {
+      this.target = null;
+      return;
+    }
+    p.x = nx;
+    p.y = ny - p.h / 2;
+    p.facing = directionFromAngle(Math.atan2(dy, dx)); // character.js
   }
 
   draw() {
@@ -1328,6 +1526,13 @@ class AtmospherePreview extends UIElement {
       rect(x + 6, y + h - 24, textWidth(caption) + 12, 18, 3);
       fill(255, 255, 255, 220);
       text(caption, x + 12, y + h - 15);
+      if (this.hovered && !this.target) {
+        setText(10, BOLD, RIGHT, CENTER);
+        fill(0, 0, 0, 150);
+        rect(x + w - textWidth('click to walk') - 18, y + 6, textWidth('click to walk') + 12, 16, 3);
+        fill(255, 255, 255, 200);
+        text('click to walk', x + w - 12, y + 14);
+      }
     } catch (err) {
       // never let the preview break the box
       if (this.problem === null) console.warn(`The atmosphere preview couldn't draw: ${err.stack ?? err}`);
@@ -1345,23 +1550,21 @@ class AtmospherePreview extends UIElement {
     rect(x + 0.5, y + 0.5, w - 1, h - 1, 3);
   }
 
-  // draws the scene into this.g, w x h px, in the order the game draws the map (sketch.js), and gives
+  // draws the scene into this.g, w x h px, in the order the game draws a map (sketch.js), and gives
   // back its caption
   render(w, h) {
-    const a = this.atmosphere;
+    const a = this.settings();
     const name = this.shown ?? this.scene();
     const map = this.mapFor(name);
-    const camera = this.camera(w, h);
+    const camera = this.cameraFor(w, h);
+    this.camera = camera;
     const view = camera.view();
-    const mid = this.middle();
-    const spot = ATMOSPHERE_PREVIEW[name].person;
-    this.person ??= new Character(0, 0, PLAYER); // character.js, config.js
-    this.person.x = mid.x + (spot.col + 0.5) * TILE;
-    this.person.y = mid.y + spot.row * TILE - this.person.h / 2;
-    // the box's world, so the sun and windows go by it, at the hour the map's at now
-    map.worldDraft = worldOf(worldMap); // worlds.js
-    const hour = Lighting.hourOn(worldMap);
-    const lit = a.lightOn && GAME_SETTINGS.lighting && !Lighting.broken;
+    this.person ??= this.newPerson(name);
+    const world = this.worldOf();
+    // its world, so the sun and windows go by it, at the hour picked on the day bar or its clock now
+    map.worldDraft = world;
+    const hour = AtmosphereEditor.previewHour ?? worldHour(world);
+    const lit = !Lighting.broken;
 
     if (this.g?.width !== w || this.g?.height !== h) {
       this.g?.remove();
@@ -1388,7 +1591,7 @@ class AtmospherePreview extends UIElement {
       if (lit) {
         Atmosphere.flash = this.flash;
         try {
-          f = Lighting.build(camera, map, a, { lights: [], characters: [this.person], hour });
+          f = Lighting.build(camera, map, a, { lights: [], characters: [this.person], hour, you: this.person });
           Lighting.compose(f, false);
         } finally {
           Object.assign(Lighting, { darkness: keep.darkness, stats: keep.stats, frameWorld: keep.frameWorld });
@@ -1400,11 +1603,7 @@ class AtmospherePreview extends UIElement {
       camera.end();
       pop();
     });
-    const where = name === 'inside' ? 'Inside' : 'Outside';
-    if (!lit) return where;
-    const hours = Math.floor(hour);
-    const minutes = Math.floor((hour - hours) * 60);
-    return `${where} at ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}`;
+    return `${PLACES[name].say} at ${formatHour(hour)}`;
   }
 }
 

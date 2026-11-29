@@ -1,11 +1,5 @@
 {
-  "sound": "rain",
-  "soundVolume": 40,
   "drain": 25,
-  "flashes": 5,
-  "flashColour": "#dfe8ff",
-  "flashSound": "explosion",
-  "lightOn": true,
   "lightSun": 0,
   "lightAmbient": "#06060c",
   "lightShadows": 90,

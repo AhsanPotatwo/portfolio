@@ -156,7 +156,9 @@ function mapProblems(map) {
 
   const spawn = { col: map.colAt(map.spawn.x), row: map.rowAt(map.spawn.y + feetBelowCentre(PLAYER)) };
   if (map.isSolid(spawn.col, spawn.row)) add(`The spawn is on ${stuck(spawn.col, spawn.row)}, so the player starts stuck`, spawn.col, spawn.row);
-  if (map.atmosphere && !ATMOSPHERES[map.atmosphere]) add(`The map's atmosphere "${map.atmosphere}" doesn't exist`);
+  if (map.atmosphere && !ATMOSPHERES[map.atmosphere]) add(`The map's look "${map.atmosphere}" doesn't exist`);
+  if (map.world && !WORLDS[map.world]) add(`The map's world "${map.world}" doesn't exist`); // worlds.js
+  else if (!map.atmosphere && !ATMOSPHERES[lookNameOf(map)]) add(`Its world's ${placeOf(map)} look "${lookNameOf(map)}" doesn't exist`); // atmosphere.js
 
   // the warps on any map that arrive at one of this map's warps (maps.js builds them)
   const arrivals = new Set();

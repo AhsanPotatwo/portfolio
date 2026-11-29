@@ -1,4 +1,8 @@
 {
   "time": 22.5,
-  "ground": "pavement"
+  "ground": "pavement",
+  "outside": "neon-night",
+  "inside": "cottage",
+  "underground": "sewer",
+  "kind": "city"
 }

@@ -2,7 +2,7 @@
   "sound": "wind",
   "soundVolume": 35,
   "tintColour": "#ffb766",
-  "tintAmount": 35,
+  "tintAmount": 25,
   "tintMode": "soft-light",
   "fogColour": "#f0d6a6",
   "fogAmount": 20,
@@ -19,8 +19,5 @@
   "overlaySoftness": 70,
   "overlaySpeed": 15,
   "overlayDirection": 20,
-  "weather": [
-    "sand"
-  ],
-  "weatherAmount": 50
+  "lightBounce": 25
 }

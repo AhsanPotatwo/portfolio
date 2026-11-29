@@ -11,7 +11,10 @@
   "fogSpeed": 5,
   "fogLayers": 3,
   "fogBreathe": 50,
-  "weather": [
+  "particles": [
     "fireflies"
-  ]
+  ],
+  "lightSun": 85,
+  "lightAmbient": "#0c140a",
+  "particleAmount": 60
 }

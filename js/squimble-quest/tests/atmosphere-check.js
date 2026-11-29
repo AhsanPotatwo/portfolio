@@ -12,14 +12,14 @@ const warnings = [];
 const game = load(['utils.js', 'datafiles.js', 'atmosphere.js'], { console: { warn: (w) => warnings.push(w) }, UIElement: class {}, TILE: 32, constrain: (n, lo, hi) => Math.min(hi, Math.max(lo, n)) });
 const { ATMOSPHERES, ATMOSPHERE_PATTERNS, atmosphereField, coverAlpha, defineAtmosphere, areaAmount, areaNearest } = game;
 
-// every atmosphere loads with no typo'd settings or patterns, and its weather and sounds exist
+// every look loads with no typo'd settings or patterns, and the particles and sounds it names exist
 const particles = asset('particles/index.json');
 const sounds = asset('sounds/index.json');
 for (const [name, settings] of assetFolder('atmospheres')) {
   defineAtmosphere(name, settings);
   const a = ATMOSPHERES[name];
-  for (const effect of a.weather ?? []) assert(particles.includes(effect), `${name}'s weather "${effect}" is a particle effect`);
-  for (const sound of [a.sound, a.flashSound]) assert(!sound || sounds.includes(sound), `${name}'s sound "${sound}" is a sound`);
+  for (const effect of a.particles ?? []) assert(particles.includes(effect), `${name}'s air "${effect}" is a particle effect`);
+  assert(!a.sound || sounds.includes(a.sound), `${name}'s sound "${a.sound}" is a sound`);
 }
 assert.deepStrictEqual(warnings, []);
 

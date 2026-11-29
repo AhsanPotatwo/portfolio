@@ -18,10 +18,8 @@
   "fogLayers": 3,
   "fogChurn": 50,
   "fogBreathe": 50,
-  "weather": [
+  "particles": [
     "ghost-lights",
     "motes"
-  ],
-  "flashes": 1,
-  "flashColour": "#c8e0ff"
+  ]
 }

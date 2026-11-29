@@ -1,16 +1,18 @@
 {
   "sound": "drone",
   "soundVolume": 20,
-  "tintColour": "#4c4c66",
-  "tintAmount": 45,
-  "edgeAmount": 75,
-  "edgeSize": 70,
+  "lightAmbient": "#14121e",
+  "lightShadows": 85,
+  "lightPlayer": 110,
+  "lightCorners": 40,
+  "edgeAmount": 35,
+  "edgeSize": 60,
   "fogColour": "#2b2b36",
-  "fogAmount": 30,
+  "fogAmount": 25,
   "fogCover": 45,
   "fogSpeed": 3,
-  "weather": [
+  "particles": [
     "motes"
   ],
-  "weatherAmount": 30
+  "particleAmount": 30
 }

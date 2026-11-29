@@ -40,7 +40,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Inventory, chests | `inventory.js`, `storageeditor.js`, `interact.js` |
 | Art and looks | `art.js`, `looks.js` |
 | Sound | `sound.js`, `soundblocks.js`, `soundeditor.js` |
-| Effects | `particles.js`, `atmosphere.js`, `lighting.js` (experimental), `shaders.js` |
+| Effects | `particles.js`, `atmosphere.js`, `worlds.js`, `lighting.js` |
 | UI | `ui.js`, `button.js`, `textfield.js`, `formbox.js`, `hud.js`, `pausemenu.js`, `access.js` |
 | Editor | `editor.js`, `editormenu.js`, `edittools.js`, `edithistory.js`, `mapcheck.js` |
 | Dev mode | `debug.js` |
@@ -76,7 +76,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 - NPCs can be hurt by tiles but don't die properly.
 - Renaming a warp breaks warps to it; nothing stops a warp or spawn ending up on a wall (Map > Check for problems lists them).
 - Pixel art gets uneven pixels at non-whole zooms; full screen at 1080p and 4K is exact.
-- More in the headers of `pathfinding.js`, `sound.js`, `weapons.js` and `shaders.js`.
+- More in the headers of `pathfinding.js`, `sound.js`, `weapons.js` and `lighting.js`.
 
 ## Checks
 

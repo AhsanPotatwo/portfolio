@@ -1,0 +1,24 @@
+{
+  "sound": "hum",
+  "soundVolume": 25,
+  "lightAmbient": "#06283a",
+  "lightPlayer": 90,
+  "lightCorners": 30,
+  "tintColour": "#3d86c6",
+  "tintAmount": 35,
+  "edgeColour": "#04223d",
+  "edgeAmount": 40,
+  "overlayColour": "#c8f0ff",
+  "overlayAmount": 22,
+  "overlaySize": 200,
+  "overlayCover": 18,
+  "overlaySoftness": 30,
+  "overlaySpeed": 10,
+  "overlayDirection": 60,
+  "overlayLayers": 2,
+  "overlayChurn": 60,
+  "particles": [
+    "bubbles"
+  ],
+  "particleAmount": 60
+}

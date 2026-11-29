@@ -21,8 +21,8 @@
   "overlayCover": 40,
   "overlaySpeed": 50,
   "overlayDirection": 270,
-  "weather": [
+  "particles": [
     "embers"
   ],
-  "weatherAmount": 300
+  "particleAmount": 300
 }
