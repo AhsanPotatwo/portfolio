@@ -1,31 +1,31 @@
 // worlds: maps that share a time of day and what's outside. a map names its world ("world" in its
-// file, Map > World… in the editor), and every map in it goes by one clock, so it's the same hour in a
-// village and in the lodge on it, and the lodge's windows show the village's sky at that hour. each
-// world is a file in assets/squimble-quest/worlds/ with the settings in WORLD_SETTINGS that differ,
-// like atmospheres. a map with no world (or one that isn't loaded) goes by WORLD_DEFAULTS: midday,
-// held there.
-//   Clock    the hour it starts at, how long a day takes, where the sun is at midday. lighting.js
-//            lights every map in it by this
-//   Sky      its colour by day, at dusk and dawn and at night, and stars, as windows show it
-//   Outside  the tile windows look out on below the horizon (its colour), or none, just sky
+// file, picked on the atmosphere box's Main tab), and every map in it goes by one clock, so it's the
+// same hour in a village and in the lodge on it, and the lodge's windows show the village's sky at
+// that hour. each world is a file in assets/squimble-quest/worlds/ with the settings in
+// WORLD_SETTINGS that differ, like atmospheres. a map with no world (or one that isn't loaded) goes
+// by WORLD_DEFAULTS: midday, held there. the atmosphere box's Time tab changes it:
+//   the hour it starts at and how long a day takes. lighting.js lights every map in it by this
+//   Sun and sky: where the sun is at midday, the sky's colour by day, at dusk and at night, stars,
+//   and the tile windows look out on below the horizon (its colour), or none, just sky
 // a window (a light with Window ticked, lighting.js) shows the outside or its own glass picture, and
 // how much ground it sees (its View settings). paintView() paints what it sees.
 //
-// adding a setting: a line in WORLD_SETTINGS (its row in the World box), then read it with worldOf().
+// adding a setting: a line in WORLD_SETTINGS (its row on the Time tab), then read it with worldOf().
 // taking it out: this file and its <script> tag, `world:` in DATA_KINDS (datafiles.js), the "world"
-// lines in mapfile.js, tilemap.js and edithistory.js, `world` in EDITOR_COMMANDS and EDITOR_MENUS
-// (editormenu.js), worlds/, and lighting.js's worldOf() and paintView() calls
+// lines in mapfile.js, tilemap.js and edithistory.js, the world rows and worldDraft in
+// AtmosphereEditor (atmosphere.js), worlds/, and lighting.js's worldOf() and paintView() calls
 
-// every setting's row in the World box, like ATMOSPHERE_SETTINGS (atmosphere.js explains the parts)
+// every setting's row on the atmosphere box's Time tab, like ATMOSPHERE_SETTINGS (atmosphere.js
+// explains the parts)
 const WORLD_SETTINGS = [
-  { tab: 'Clock', key: 'time', label: 'Time', normal: 12, min: 0, max: 24, step: 0.25, unit: 'h', tip: 'The hour it starts at: where the sun or moon is and the colour of the sky. 12 is midday, 0 midnight' },
-  { tab: 'Clock', key: 'dayLength', label: 'Day length', normal: 0, min: 0, max: 60, step: 0.5, unit: 'min', tip: 'Minutes for a whole day and night to go round, starting at Time. Every map in the world shares it. 0 holds it at Time' },
-  { tab: 'Clock', key: 'sunFrom', label: 'Sun from', normal: 270, min: 0, max: 355, step: 5, unit: '°', tip: 'Where the sun is at midday. 270 is the top of the screen, so shadows fall down it and it shines in through windows in the top wall. It rises a quarter turn one way and sets a quarter turn the other' },
-  { tab: 'Sky', key: 'skyDay', label: 'Day', normal: '#6fa8e8', colour: true, tip: 'The sky high up in the day, as windows show it. It\'s paler down at the horizon' },
-  { tab: 'Sky', key: 'skyDusk', label: 'Dusk', normal: '#e8875c', colour: true, tip: 'The sky as the sun rises and sets' },
-  { tab: 'Sky', key: 'skyNight', label: 'Night', normal: '#0c1430', colour: true, tip: 'The sky at night' },
-  { tab: 'Sky', key: 'stars', label: 'Stars', normal: true, tick: 'out at night', tip: 'Stars in windows at night' },
-  { tab: 'Outside', key: 'ground', label: 'Ground', normal: 'grass', choices: () => ['', ...Object.keys(TILE_TYPES)], say: (name) => (!name ? 'none, just sky' : TILE_TYPES[name] ? name : `${name} (missing)`), tip: 'What windows see below the horizon, in that tile\'s colour, lit by the time of day. Each window can see a different tile, or none (its View tab)' },
+  { tab: 'Time', key: 'time', label: 'Time', normal: 12, min: 0, max: 24, step: 0.25, unit: 'h', tip: 'The hour it starts at: where the sun or moon is and the colour of the sky. 12 is midday, 0 midnight' },
+  { tab: 'Time', key: 'dayLength', label: 'Day length', normal: 0, min: 0, max: 60, step: 0.5, unit: 'min', tip: 'Minutes for a whole day and night to go round, starting at Time. Every map in the world shares it. 0 holds it at Time' },
+  { tab: 'Time', section: 'Sun and sky', more: true, key: 'sunFrom', label: 'Sun from', normal: 270, min: 0, max: 355, step: 5, unit: '°', tip: 'Where the sun is at midday. 270 is the top of the screen, so shadows fall down it and it shines in through windows in the top wall. It rises a quarter turn one way and sets a quarter turn the other' },
+  { tab: 'Time', section: 'Sun and sky', more: true, key: 'skyDay', label: 'Day sky', normal: '#6fa8e8', colour: true, tip: 'The sky high up in the day, as windows show it. It\'s paler down at the horizon' },
+  { tab: 'Time', section: 'Sun and sky', more: true, key: 'skyDusk', label: 'Dusk sky', normal: '#e8875c', colour: true, tip: 'The sky as the sun rises and sets' },
+  { tab: 'Time', section: 'Sun and sky', more: true, key: 'skyNight', label: 'Night sky', normal: '#0c1430', colour: true, tip: 'The sky at night' },
+  { tab: 'Time', section: 'Sun and sky', more: true, key: 'stars', label: 'Stars', normal: true, tick: 'out at night', tip: 'Stars in windows at night' },
+  { tab: 'Time', section: 'Sun and sky', more: true, key: 'ground', label: 'Outside', normal: 'grass', choices: () => ['', ...Object.keys(TILE_TYPES)], say: (name) => (!name ? 'none, just sky' : TILE_TYPES[name] ? name : `${name} (missing)`), tip: 'What windows see below the horizon, in that tile\'s colour, lit by the time of day. Each window can see a different tile, or none (its View tab)' },
 ];
 
 const WORLD_DEFAULTS = Object.fromEntries(WORLD_SETTINGS.map(({ key, normal }) => [key, normal]));
@@ -43,10 +43,10 @@ DataFiles.register('world', {
   toData: (name) => typeToData(WORLDS[name], WORLD_DEFAULTS), // utils.js
 });
 
-// the world map is in: the World box's draft while it's open on it, its own, or the defaults
+// the world map is in: the atmosphere box's draft of it while that's open on the map (map.worldDraft,
+// atmosphere.js), its own, or the defaults
 function worldOf(map) {
-  if (WorldEditor.draft && WorldEditor.map === map) return WorldEditor.draft;
-  return WORLDS[map?.world] ?? WORLD_DEFAULTS;
+  return map?.worldDraft ?? WORLDS[map?.world] ?? WORLD_DEFAULTS;
 }
 
 // the hour in world w now, from game seconds (Lighting.time, paused with the game), so every map in it
@@ -106,117 +106,5 @@ function paintView(ctx, w, h, world, hour, { horizon, ground, light, seed = 0, t
       ctx.fillStyle = rgbText(mix(sky.top, [1, 1, 0.92], sky.night * dim * (1 - j / from)));
       ctx.fillRect(i, j, 1, 1);
     }
-  }
-}
-
-// Map > World…: which world this map is in, and that world's settings, changing every map in it as
-// you drag (worldOf() reads the draft). Save keeps it, Save as a new name makes a new world, Save and
-// export downloads it for worlds/. the side shows a window looking out at the hour you're on
-const WorldEditor = {
-  // while the box is open: the map it's for, and the settings it shows there
-  map: null,
-  draft: null,
-
-  open(name = worldMap.world) {
-    const map = worldMap; // sketch.js
-    const draft = { ...WORLD_DEFAULTS, ...WORLDS[name] };
-    delete draft.name;
-    this.map = map;
-    this.draft = draft;
-    const usePicker = new Picker({ w: 180, choices: [...new Set(['', ...Object.keys(WORLDS), name])], value: name, label: (n) => (!n ? 'none (midday)' : WORLDS[n] ? n : `${n} (missing)`) });
-    const nameField = new TextField({ w: 180, value: name });
-    let exporting = false;
-    const fields = {};
-    const tabs = [{
-      label: 'Main',
-      rows: [
-        { label: 'World', field: usePicker, tip: 'Which world this map is in. Every map in a world shares its clock and what its windows see. Picking another starts on that one' },
-        { label: 'Save as', field: nameField, tip: 'Saving under a new name makes a new world. Left empty this map\'s in no world, unless you\'ve changed something: then it gets one named after the map' },
-      ],
-    }];
-    for (const line of WORLD_SETTINGS) {
-      fields[line.key] = atmosphereRowField(line, draft[line.key]); // atmosphere.js
-      let tab = tabs.find(({ label }) => label === line.tab);
-      if (!tab) tabs.push(tab = { label: line.tab, rows: [] });
-      tab.rows.push({ label: line.label, field: fields[line.key], tip: line.tip });
-    }
-    tabs[0].rows.push({
-      label: '',
-      field: new Button({ w: 180, label: 'Save and export', style: 'editor', onClick: () => { exporting = true; FormBox.confirm(); } }),
-      tip: 'Saves, then downloads new or changed worlds for worlds/. Save the map too (Ctrl + S), so it remembers which world it\'s in',
-    });
-    const coloursOk = () => WORLD_SETTINGS.every((line) => !line.colour || HEX_COLOUR.test(fields[line.key].value)); // textfield.js
-    const close = () => {
-      this.map = null;
-      this.draft = null;
-    };
-    FormBox.open({
-      title: `World of ${map.name}`,
-      hint: 'Every map in the world changes as you drag. Time shows in the window',
-      confirmLabel: 'Save',
-      tabs,
-      side: (x, y, w, h) => [new WorldPreview({ x, y, w, h, world: draft })],
-      onUpdate: () => {
-        if (usePicker.value !== name) {
-          close();
-          FormBox.close();
-          this.open(usePicker.value);
-          return;
-        }
-        for (const line of WORLD_SETTINGS) {
-          const value = fields[line.key].value;
-          if (!line.colour || HEX_COLOUR.test(value)) draft[line.key] = value;
-        }
-      },
-      canConfirm: coloursOk,
-      onCancel: close,
-      onConfirm: () => {
-        close();
-        let saved = cleanMapName(nameField.value); // mapfile.js
-        if (!saved && WORLD_SETTINGS.some(({ key }) => draft[key] !== WORLD_DEFAULTS[key])) {
-          const base = cleanMapName(map.name) || 'world';
-          saved = base;
-          for (let i = 2; WORLDS[saved]; i++) saved = `${base}-${i}`;
-        }
-        if (saved) WORLDS[saved] = { ...draft, name: saved };
-        map.world = saved;
-        if (exporting) DataFiles.export(['world']);
-      },
-    });
-  },
-};
-
-// the World box's side: a window with four panes looking out at the world at its Time, so dragging
-// Time goes through the day
-class WorldPreview extends UIElement {
-  constructor(options) {
-    super(options);
-    this.world = options.world;
-    this.canvas = document.createElement('canvas');
-  }
-
-  draw() {
-    const { x, y, w, h } = this;
-    noStroke();
-    fill('#3b2a1e');
-    rect(x, y, w, h);
-    // the view at a light px per 6 screen px, for its pixel art look
-    const px = 6;
-    const vw = Math.floor((w - 40) / px);
-    const vh = Math.floor((h - 40) / px);
-    if (vw < 2 || vh < 2) return;
-    this.canvas.width = vw;
-    this.canvas.height = vh;
-    const ctx = this.canvas.getContext('2d');
-    const hour = this.world.time;
-    const out = skyAt({ lightSun: 100, lightSunFrom: this.world.sunFrom }, hour); // lighting.js
-    const light = out.sky.map((c, i) => c + (out.sun?.[i] ?? 0));
-    paintView(ctx, vw, vh, this.world, hour, { horizon: 30, ground: this.world.ground, light, seed: 3, t: millis() / 1000 });
-    drawingContext.imageSmoothingEnabled = false;
-    drawingContext.drawImage(this.canvas, x + 20, y + 20, vw * px, vh * px);
-    // the frame across the middle each way
-    fill('#3b2a1e');
-    rect(x + 20 + Math.floor(vw / 2) * px, y + 20, px, vh * px);
-    rect(x + 20, y + 20 + Math.floor(vh / 2) * px, vw * px, px);
   }
 }

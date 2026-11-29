@@ -9,6 +9,8 @@
 //   ChoiceList   that drop down list, for both of them
 //   Checkbox  a tick box that's on or off
 //   Slider    drag to pick a number (the sound editor's knobs)
+//   FormHeading  a heading across a row, which can open and shut the rows under it
+//   FormNote  a line of dim words across a row
 // the typing fields are in textfield.js, and the colours are EDITOR_COLOURS (editor.js)
 
 // all in screen px: the box's width, the space between rows, field height, title bar height, footer
@@ -42,10 +44,13 @@ const FormBox = {
   lastTabs: {},
 
   // options: { title, hint, confirmLabel, rows, tabs, canConfirm(values), onConfirm(values) }
-  //   rows        each one is { label, field, after, tip }. field is a TextField, NumberField, Picker,
-  //               MultiPicker, Checkbox or Slider with its width set. after is an optional word that
-  //               goes after it, like 'tiles'. tip is optional words saying what it does, shown in a
-  //               little box under the row while the mouse rests on it (FormBoxTip)
+  //   rows        each one is { label, field, after, tip, shown, wide }. field is a TextField,
+  //               NumberField, Picker, MultiPicker, Checkbox or Slider with its width set. after is an
+  //               optional word that goes after it, like 'tiles'. tip is optional words saying what it
+  //               does, shown in a little box under the row while the mouse rests on it (FormBoxTip).
+  //               shown is optional () => whether it's there now: the rows that are close up under
+  //               each other, so a setting's finer rows can wait until it's on (atmosphere.js). wide
+  //               puts the field across the whole row with no label (a FormHeading or FormNote)
   //   tabs        use this instead of rows: [{ label, rows }]. a row of tabs goes under the title and
   //               it shows one tab's rows at a time. the box is sized for the longest tab so it doesn't
   //               jump around when you switch
@@ -53,6 +58,8 @@ const FormBox = {
   //               (storageeditor.js): (x, y, w, h) => [ui elements], with bodyWidth and bodyHeight its
   //               size. the box is sized round it
   //   minRows     optional smallest height in rows, like to leave room for the side column
+  //   mostRows    optional height in rows for a box whose rows come and go (shown): the most it can
+  //               show at once. otherwise it's sized for every row
   //   hint        optional line of text under the rows
   //   values      every row's field value in row order (all the tabs')
   //   canConfirm  whether the values are ok. if it's left out they always are
@@ -76,7 +83,7 @@ const FormBox = {
     this.tabs = options.tabs ?? [{ rows: options.rows ?? [] }];
     const tabbed = Boolean(options.tabs);
     this.rowsTop = FORM_BOX.titleHeight + 12 + (tabbed ? FORM_BOX.tabHeight + 8 : 0);
-    this.mostRows = Math.max(options.minRows ?? 0, ...this.tabs.map(({ rows }) => rows.length));
+    this.mostRows = Math.max(options.minRows ?? 0, ...(options.mostRows ? [options.mostRows] : this.tabs.map(({ rows }) => rows.length)));
     // a body gets the same gap under it as the last row's field has, so the hint isn't on it
     this.rowsHeight = options.body ? options.bodyHeight + FORM_BOX.rowHeight - FORM_BOX.fieldHeight : this.mostRows * FORM_BOX.rowHeight;
     const w = options.body ? options.bodyWidth + 32 : FORM_BOX.width + (options.side ? options.sideWidth ?? FORM_BOX.sideWidth : 0);
@@ -116,10 +123,8 @@ const FormBox = {
       tabX += button.w + FORM_BOX.tabGap;
       return button;
     }) : [];
-    // every tab's rows go in the same spots, and showTab() hides all but one tab's
-    for (const { rows } of this.tabs) {
-      rows.forEach(({ field }, i) => add(Object.assign(field, { x: x + 100, y: y + this.rowsTop + i * FORM_BOX.rowHeight, h: FORM_BOX.fieldHeight })));
-    }
+    // every tab's rows, put in place and shown a tab at a time by layout()
+    for (const { rows } of this.tabs) rows.forEach(({ field }) => add(field));
     // the side column: to the right of the rows, from level with them down to the hint (which goes
     // all the way across, so it isn't hidden under it) or the footer
     const sideTop = this.rowsTop;
@@ -147,9 +152,25 @@ const FormBox = {
     return this.options.memory ?? String(this.options.title).split(':')[0];
   },
 
-  // the rows on the open tab
+  // the rows showing on the open tab
   rows() {
-    return this.tabs[this.tab].rows;
+    return this.tabs[this.tab].rows.filter(({ field }) => field.visible);
+  },
+
+  // shows the open tab's rows that are there now (their shown()), one under another, and hides every
+  // other row. every frame, since turning a setting on can bring in its finer rows
+  layout() {
+    const { x, y } = this.box;
+    this.tabs.forEach(({ rows }, t) => {
+      let i = 0;
+      for (const row of rows) {
+        row.field.visible = t === this.tab && (!row.shown || row.shown());
+        if (!row.field.visible) continue;
+        Object.assign(row.field, { x: x + (row.wide ? 16 : 100), y: y + this.rowsTop + i * FORM_BOX.rowHeight, h: FORM_BOX.fieldHeight });
+        i++;
+      }
+    });
+    this.fields = this.rows().map(({ field }) => field).filter((field) => field instanceof TextField);
   },
 
   // the open tab's row the mouse is over (anywhere along it, label and all) as { row, index }, or null
@@ -169,8 +190,7 @@ const FormBox = {
     this.tab = index;
     if (this.tabs[index].label !== undefined) this.lastTabs[this.memoryKey()] = this.tabs[index].label;
     this.tabButtons.forEach((button, i) => { button.on = i === index; });
-    this.tabs.forEach(({ rows }, i) => rows.forEach(({ field }) => { field.visible = i === index; }));
-    this.fields = this.rows().map(({ field }) => field).filter((field) => field instanceof TextField);
+    this.layout();
     // a tab with only checkboxes and pickers has nothing to type into
     if (this.fields.length > 0) this.focus(this.fields[0]);
   },
@@ -240,6 +260,8 @@ const FormBox = {
     // greyed out while the values aren't ok, like Export with no name
     this.confirmButton.enabled = this.canConfirm();
     if (this.options.onUpdate) this.options.onUpdate();
+    // onUpdate can close it, or open another box
+    if (this.active) this.layout();
   },
 
   // dragging by the title bar. it's kept on screen so you can always reach its buttons
@@ -702,6 +724,76 @@ class Checkbox extends UIElement {
     fill(255);
     setText(12, BOLD, LEFT, CENTER);
     text(this.label, left + size + 8, this.y + this.h / 2);
+  }
+}
+
+// a heading across a FormBox row (wide: true), with a line after it. one that opens (opens: true)
+// has an arrow and flips open when clicked, and the rows under it say shown: () => heading.open.
+//   label     its words
+//   opens     whether clicking it opens and shuts it. otherwise it's just a heading
+//   open      whether it starts open
+//   onToggle  optional, called with open after a click
+//   changed   optional () => whether anything under it isn't normal, which puts a dot after it so a
+//             shut one still says it's in use
+class FormHeading extends UIElement {
+  constructor(options) {
+    super(options);
+    this.label = options.label;
+    this.opens = options.opens ?? false;
+    this.open = options.open ?? !this.opens;
+    this.onToggle = options.onToggle ?? null;
+    this.changed = options.changed ?? null;
+  }
+
+  get value() {
+    return this.open;
+  }
+
+  update(hovered) {
+    this.hovered = hovered && this.opens;
+    if (!this.hovered || !Input.buttonsPressed.has('left')) return;
+    this.open = !this.open;
+    this.onToggle?.(this.open);
+  }
+
+  draw() {
+    const C = EDITOR_COLOURS;
+    const mid = Math.round(this.y + this.h / 2);
+    let left = this.x;
+    noStroke();
+    fill(this.hovered ? C.text : C.dimText);
+    if (this.opens) {
+      // pointing right when shut, down when open
+      if (this.open) triangle(left, mid - 2, left + 8, mid - 2, left + 4, mid + 3);
+      else triangle(left + 2, mid - 4, left + 7, mid, left + 2, mid + 4);
+      left += 14;
+    }
+    setText(11, BOLD, LEFT, CENTER);
+    text(this.label.toUpperCase(), left, mid);
+    left += textWidth(this.label.toUpperCase()) + 8;
+    if (this.changed?.()) {
+      fill(C.accent);
+      rect(left, mid - 2, 4, 4);
+      left += 12;
+    }
+    fill(C.edge);
+    rect(left, mid, this.x + this.w - left, 1);
+  }
+}
+
+// a line of dim words across a FormBox row (wide: true), like why the rows under it do nothing yet.
+// words is a string, or () => one so it can change
+class FormNote extends UIElement {
+  constructor(options) {
+    super(options);
+    this.words = options.words;
+  }
+
+  draw() {
+    noStroke();
+    fill(EDITOR_COLOURS.dimText);
+    setText(11, BOLD, LEFT, CENTER);
+    text(typeof this.words === 'function' ? this.words() : this.words, this.x, this.y + this.h / 2);
   }
 }
 

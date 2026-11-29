@@ -28,8 +28,8 @@
 //                (drawPool()), and can follow the player
 //   in the air   shaft and dust: a window's or spotlight's beam showing in dusty air (drawShafts())
 //   flames       wander moves a light about, so the shadows it casts sway
-//   bounce       Light inside > Bounce: light coming back off what it lit, in its colour (drawBounce())
-//   corners      Light inside > Corners: less of the sky and bounce gets into corners (cornerShade())
+//   bounce       Light > Indoors > Bounce: light coming back off what it lit, in its colour (drawBounce())
+//   corners      Light > Indoors > Corners: less of the sky and bounce gets into corners (cornerShade())
 // a wall's face is a solid tile with shadowHeight 0, so it's lit like the floor in front of it. a light
 // on it (a torch, a candle on a mantel) has its spot up the wall (y below 0) and a low height, so it
 // lights the wall round where it is.
@@ -134,7 +134,7 @@
 // Lighting lines in sketch.js, `lighting` in GAME_SETTINGS (config.js) and SETTING_ROWS (pausemenu.js),
 // the lighting lines in debug.js, `lights` and `lightGuide` in EDITOR_COMMANDS and EDITOR_MENUS
 // (editormenu.js), the lines in editor.js that say lighting.js (the Lights and Objects tabs' buttons,
-// right clicking a light or object, the inspector), the Light and Light inside tab lines in
+// right clicking a light or object, the inspector), the Light tab lines in
 // ATMOSPHERE_SETTINGS and `outside` in drawAtmosphereScreen() (atmosphere.js), `light:` in DATA_KINDS
 // (datafiles.js), and lights/. the light and shadow settings in TILE_DEFAULTS, OBJECT_DEFAULTS,
 // ITEM_DEFAULTS, glowImage in PICTURE_SETTINGS, the lightMarker lines in TileMap.drawObject() and the
@@ -219,7 +219,7 @@ const LIGHTING = {
   // beams in the air: how bright the dust is, and the most slices a beam's drawn in
   dustBright: 0.9,
   shaftSlices: 160,
-  // light bouncing off things (Light inside > Bounce): light px in a bounce px, as it's worked out
+  // light bouncing off things (Light > Indoors > Bounce): light px in a bounce px, as it's worked out
   // small and spread out
   bounceStep: 4,
 };
@@ -1644,7 +1644,7 @@ const Lighting = {
     lc.drawImage(patch.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols, f.rows);
   },
 
-  // Light inside > Corners: how much less of the sky and of the light bouncing about gets into the
+  // Light > Indoors > Corners: how much less of the sky and of the light bouncing about gets into the
   // corners of a room and in round things, black see-through by how shut in each spot is, over the
   // frame in light px (or null for none). solid tiles and objects shut it in, and they themselves are
   // left as they are, so a wall's face isn't darkened
@@ -1689,7 +1689,7 @@ const Lighting = {
     return out.canvas;
   },
 
-  // Light inside > Bounce: light bouncing back off what it's lit. what's drawn times the light map so
+  // Light > Indoors > Bounce: light bouncing back off what it's lit. what's drawn times the light map so
   // far is what each spot gives back, in its own colour, so it's worked out small, spread out by
   // Bounce reach, darkened into corners and added on: a sunny patch of floor lights up the room round
   // it, and a red rug under a lamp glows red on what's near. things get it at their feet too.
@@ -2259,11 +2259,11 @@ const LIGHT_SETTINGS = [
   { tab: 'Flicker', key: 'glow', label: 'Halo', min: 0, max: 2, step: 0.05, tip: 'How bright the glow round it is, where it hangs' },
   { tab: 'Flicker', key: 'glowSize', label: 'Halo size', min: 0, max: 60, unit: 'px', tip: 'How big the glow round it is' },
   { tab: 'Flicker', key: 'wander', label: 'Wander', min: 0, max: 12, step: 0.5, unit: 'px', tip: 'How far a flame\'s light moves about, so the shadows it casts sway. 0 holds still' },
-  { tab: 'Window', key: 'window', label: 'Window', tick: 'lets the sky in', tip: 'A window to outside: its light is the sky\'s at the hour in its world (Map > World), Colour tints it like the glass. The sky spills in softly, and the sun, moon or lightning shines through as a patch the shape of the glass that moves with the time of day. Put it at the foot of the wall, pointing into the room, with Length its width' },
+  { tab: 'Window', key: 'window', label: 'Window', tick: 'lets the sky in', tip: 'A window to outside: its light is the sky\'s at the hour in its world (Map > Time of day), Colour tints it like the glass. The sky spills in softly, and the sun, moon or lightning shines through as a patch the shape of the glass that moves with the time of day. Put it at the foot of the wall, pointing into the room, with Length its width' },
   { tab: 'Window', key: 'sill', label: 'Sill', min: 0, max: 200, unit: 'px', tip: 'How far up the wall the glass starts. It goes up to Height. Line both up with the glass in its object\'s picture' },
   { tab: 'Window', key: 'view', label: 'Shows', options: { outside: 'the outside', glass: 'its glow picture' }, tip: 'What its glass looks like: the outside at this hour (its world\'s sky, stars at night, the ground), drawn over the glass in its picture, or its object\'s glow picture, bright by day and dim at night (stained glass). Windows in a side wall keep their glow picture' },
   { tab: 'Window', key: 'horizon', label: 'Ground', min: 0, max: 100, unit: '%', tip: 'How far up the glass the ground outside comes. 0 for only sky, like a high window or one upstairs' },
-  { tab: 'Window', key: 'ground', label: 'Looks out on', choices: () => ['', ...Object.keys(TILE_TYPES)], say: (name) => (!name ? 'its world\'s ground' : TILE_TYPES[name] ? name : `${name} (missing)`), tip: 'The tile it sees below the horizon, in that tile\'s colour. Its world\'s is normal (Map > World > Outside)' },
+  { tab: 'Window', key: 'ground', label: 'Looks out on', choices: () => ['', ...Object.keys(TILE_TYPES)], say: (name) => (!name ? 'its world\'s ground' : TILE_TYPES[name] ? name : `${name} (missing)`), tip: 'The tile it sees below the horizon, in that tile\'s colour. Its world\'s is normal (Map > Time of day > Sun and sky > Outside)' },
   { tab: 'Glass', key: 'glass', label: 'Picture', picture: true, tip: 'A png of its glass, each pixel the colour of the glass there and see-through for the frame (stained glass, bars, an arch), stretched over the glass. For a spotlight it\'s what its pool throws: leaves, a star, a mirror ball\'s specks. None uses the panes below' },
   { tab: 'Glass', key: 'panes', label: 'Panes across', min: 1, max: 12, tip: 'Panes of glass across it, with a frame between, when it has no glass picture' },
   { tab: 'Glass', key: 'paneRows', label: 'Panes down', min: 1, max: 12, tip: 'Panes of glass down it' },
@@ -3156,7 +3156,7 @@ function useChosenPicture(setting, img, name) {
 function openLightGuide() {
   const blocks = [
     { heading: 'Turning it on' },
-    { text: 'A map only has lighting when its atmosphere ticks Light > Lighting (Map > Atmosphere). The Light tab sets how much sky reaches it and how dark shadows are. The time of day, how long a day lasts and where the sun is are its world\'s (Map > World), shared by every map in it, so it\'s the same hour inside a house as outside it. Pause menu > Screen > Lighting turns it off everywhere. In dev mode J does too, and Shift + J shows just the light, the clearest way to see what it\'s doing. Holding ; or \' winds the time of day back or forward to test it (Shift for slowly), and O puts the map\'s own time back.' },
+    { text: 'A map only has lighting when its atmosphere ticks Light > Lighting (Map > Atmosphere). The Light tab sets how much sky reaches it and how dark shadows are. The time of day, how long a day lasts and where the sun is are on the Time tab: they\'re its world\'s, shared by every map in it, so it\'s the same hour inside a house as outside it. Pause menu > Screen > Lighting turns it off everywhere. In dev mode J does too, and Shift + J shows just the light, the clearest way to see what it\'s doing. Holding ; or \' winds the time of day back or forward to test it (Shift for slowly), and O puts the map\'s own time back.' },
     { heading: 'Lights are kinds' },
     { text: 'Every light is a kind, a file in lights/: a street lamp, a window, a torch. Lights tab > New makes one, and Edit (or right click it in the palette) changes it, everywhere at once. A light is a point, or a bar when it has a Length (a neon tube, a strip light, a row of windows). Beam width under 360 makes it a beam pointing one way: a window or a sign shines out of its front and not behind it. Night lights only come on in the dark.' },
     { heading: 'Placing lights' },
@@ -3168,10 +3168,10 @@ function openLightGuide() {
     { heading: 'Lights on a building' },
     { text: 'On the Lights tab, Add a light for each window or lamp. Across and Down put it on the picture, from the middle of its base (the preview marks the one you\'re on), and Height is how far up it is. A wide window wants a longer Length than a small one, and any setting here is just this light\'s, over its kind\'s, so each window can be its own size, colour and brightness.' },
     { heading: 'Indoors' },
-    { text: 'A room wants Sky at 0 (Map > Atmosphere > Light) so only its own light gets in. Light inside > Bounce sends light back off whatever it lights, in its colour, and Corners darkens the foot of walls and round furniture. A wall\'s face is a solid tile with Shadow height 0, so it\'s lit like the floor in front of it.' },
+    { text: 'A room wants Sky at 0 (Map > Atmosphere > Light) so only its own light gets in. Under the Indoors heading, Bounce sends light back off whatever it lights, in its colour, and Corners darkens the foot of walls and round furniture. A wall\'s face is a solid tile with Shadow height 0, so it\'s lit like the floor in front of it.' },
     { text: 'A window is a light with Window ticked, at the foot of the wall, pointing into the room, Length as wide as the glass, from Sill up to Height. It lets in the sky outside: a soft glow, and the sun, moon or lightning straight through as a patch the shape of its panes that moves with the time of day. Its Shows setting draws the outside on its glass (its world\'s sky at this hour, stars at night, and Ground % of it the ground it looks out on), or its object\'s glow picture. The Glass tab\'s Picture is a png of the glass (stained glass, bars, an arch) instead of panes.' },
     { heading: 'Worlds' },
-    { text: 'Map > World puts the map in a world and changes that world: its clock (Time, Day length, Sun from), its sky\'s colours by day, at dusk and at night, stars, and the ground its windows look out on. Every map in a world changes with it. Save and export downloads it for worlds/, and save the map so it remembers which world it\'s in.' },
+    { text: 'The atmosphere box\'s Main tab puts the map in a world, and its Time tab (also Map > Time of day) changes that world: its clock (Time, Day length), and under Sun and sky where the sun is, the sky\'s colours by day, at dusk and at night, stars, and the ground its windows look out on. Every map in a world changes with it. Save and export downloads it for worlds/, and save the map so it remembers which world it\'s in.' },
     { text: 'A spotlight is a light with a Pool, hung up at Height and pointed (Points, Throw) where its pool lands. Its glass picture is what it throws: leaves, a mirror ball\'s specks. Follow swings it onto the player. Beam in the air and Dust show its beam in hazy air, for windows too.' },
     { heading: 'The preview' },
     { text: 'The preview is a little world drawn and lit like the map. Pick night, dusk, day or a cave with no sky, tick Just the light to see the light and shadows on their own, and drag in it to move the person standing there and watch their shadow go round.' },

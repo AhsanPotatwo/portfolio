@@ -45,8 +45,8 @@ const EDITOR_COMMANDS = {
 
   resize: { label: 'Resize…', run: () => Editor.resizeMap() },
   atmosphere: { label: 'Atmosphere…', run: () => AtmosphereEditor.open(worldMap.atmosphere) },
-  // the clock and what's outside, shared by every map in it (worlds.js)
-  world: { label: 'World…', run: () => WorldEditor.open(worldMap.world) },
+  // the same box on its Time tab: the map's world's clock and sky (worlds.js)
+  world: { label: 'Time of day…', run: () => AtmosphereEditor.open(worldMap.atmosphere, worldMap, { tab: 'Time' }) },
   // light kinds' colour, reach, beam and flicker (lighting.js)
   lights: { label: 'Lights…', run: () => LightEditor.open() },
   worldMap: { label: 'World map', run: () => WarpGraph.openWorld(worldMap.name) },
