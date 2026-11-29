@@ -13,7 +13,7 @@ Everything the game is made of lives here, one JSON file per thing named after i
 | `parts/` | piece of a character's look | top of `looks.js` |
 | `particles/` | particle effect (pictures in `particles/pictures/`) | top of `particles.js` |
 | `atmospheres/` | map look: fog, colour, weather, sound, light (Light tab) | top of `atmosphere.js` |
-| `lights/` | kind of light (lamp, neon, window...), a point or a bar, named by objects (each with its own spot and settings), tiles and items, or placed on its own as `light-<name>` | editor Lights tab, the object box (Objects tab New/Edit), Help > Lights and buildings, top of `lighting.js` |
+| `lights/` | kind of light (lamp, neon, window, spotlight...), a point or a bar, named by objects (each with its own spot and settings), tiles and items, or placed on its own as `light-<name>`. Stained glass and spotlight pictures in `lights/glass/` | editor Lights tab, the object box (Objects tab New/Edit), Help > Lights and buildings, top of `lighting.js` |
 | `maps/` | map | [maps README](maps/README.md) |
 
 ## Adding something

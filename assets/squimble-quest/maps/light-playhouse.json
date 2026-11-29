@@ -1,0 +1,285 @@
+{
+  "format": "squimble-quest-map",
+  "version": 2,
+  "left": -13,
+  "top": -13,
+  "spawn": {
+    "x": 0,
+    "y": 368
+  },
+  "atmosphere": "playhouse",
+  "legend": {
+    "..": null,
+    "wa": "wall",
+    "cu": "curtain",
+    "sb": "stage-boards",
+    "tc": "theatre-carpet"
+  },
+  "rows": [
+    "wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa",
+    "wa cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu wa",
+    "wa cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu wa",
+    "wa cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu cu wa",
+    "wa sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb wa",
+    "wa sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb wa",
+    "wa sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb wa",
+    "wa sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb wa",
+    "wa sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb wa",
+    "wa sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb sb wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc tc wa",
+    "wa wa wa wa wa wa wa wa wa wa wa wa tc tc wa wa wa wa wa wa wa wa wa wa wa wa"
+  ],
+  "objects": [
+    {
+      "type": "footlights",
+      "col": -6,
+      "row": -4,
+      "id": "lo0150"
+    },
+    {
+      "type": "stage-drape",
+      "col": -12,
+      "row": -9,
+      "id": "lo1160"
+    },
+    {
+      "type": "stage-drape",
+      "col": 11,
+      "row": -9,
+      "id": "lo2170"
+    },
+    {
+      "type": "stage-drape",
+      "col": -12,
+      "row": -6,
+      "id": "lo3180"
+    },
+    {
+      "type": "stage-drape",
+      "col": 11,
+      "row": -6,
+      "id": "lo4190"
+    },
+    {
+      "type": "ghost-light",
+      "col": 7,
+      "row": -7,
+      "id": "lo51a0"
+    },
+    {
+      "type": "seats",
+      "col": -10,
+      "row": 1,
+      "id": "lo61b0"
+    },
+    {
+      "type": "seats",
+      "col": -6,
+      "row": 1,
+      "id": "lo71c0"
+    },
+    {
+      "type": "seats",
+      "col": 2,
+      "row": 1,
+      "id": "lo81d0"
+    },
+    {
+      "type": "seats",
+      "col": 6,
+      "row": 1,
+      "id": "lo91e0"
+    },
+    {
+      "type": "seats",
+      "col": -10,
+      "row": 3,
+      "id": "lo101f"
+    },
+    {
+      "type": "seats",
+      "col": -6,
+      "row": 3,
+      "id": "lo111g"
+    },
+    {
+      "type": "seats",
+      "col": 2,
+      "row": 3,
+      "id": "lo121h"
+    },
+    {
+      "type": "seats",
+      "col": 6,
+      "row": 3,
+      "id": "lo131i"
+    },
+    {
+      "type": "seats",
+      "col": -10,
+      "row": 5,
+      "id": "lo141j"
+    },
+    {
+      "type": "seats",
+      "col": -6,
+      "row": 5,
+      "id": "lo151k"
+    },
+    {
+      "type": "seats",
+      "col": 2,
+      "row": 5,
+      "id": "lo161l"
+    },
+    {
+      "type": "seats",
+      "col": 6,
+      "row": 5,
+      "id": "lo171m"
+    },
+    {
+      "type": "seats",
+      "col": -10,
+      "row": 7,
+      "id": "lo181n"
+    },
+    {
+      "type": "seats",
+      "col": -6,
+      "row": 7,
+      "id": "lo191o"
+    },
+    {
+      "type": "seats",
+      "col": 2,
+      "row": 7,
+      "id": "lo201p"
+    },
+    {
+      "type": "seats",
+      "col": 6,
+      "row": 7,
+      "id": "lo211q"
+    },
+    {
+      "type": "seats",
+      "col": -10,
+      "row": 9,
+      "id": "lo221r"
+    },
+    {
+      "type": "seats",
+      "col": -6,
+      "row": 9,
+      "id": "lo231s"
+    },
+    {
+      "type": "seats",
+      "col": 2,
+      "row": 9,
+      "id": "lo241t"
+    },
+    {
+      "type": "seats",
+      "col": 6,
+      "row": 9,
+      "id": "lo251u"
+    },
+    {
+      "type": "mirror-ball",
+      "col": -1,
+      "row": 4,
+      "id": "lo261v"
+    },
+    {
+      "type": "light-spot-warm",
+      "col": -6,
+      "row": 6,
+      "light": {
+        "aim": 279,
+        "throw": 404
+      },
+      "id": "lo271w"
+    },
+    {
+      "type": "light-spot-warm",
+      "col": 5,
+      "row": 6,
+      "light": {
+        "aim": 261,
+        "throw": 404
+      },
+      "id": "lo281x"
+    },
+    {
+      "type": "light-gel-red",
+      "col": -4,
+      "row": -5,
+      "light": {
+        "aim": 335,
+        "throw": 74
+      },
+      "id": "lo291y"
+    },
+    {
+      "type": "light-gel-green",
+      "col": 3,
+      "row": -5,
+      "light": {
+        "aim": 205,
+        "throw": 74
+      },
+      "id": "lo301z"
+    },
+    {
+      "type": "light-gel-blue",
+      "col": -1,
+      "row": -9,
+      "light": {
+        "aim": 63,
+        "throw": 36
+      },
+      "id": "lo3120"
+    },
+    {
+      "type": "light-leaf-gobo",
+      "col": -9,
+      "row": -7,
+      "id": "lo3221"
+    },
+    {
+      "type": "light-follow-spot",
+      "col": -1,
+      "row": 12,
+      "id": "lo3322"
+    }
+  ],
+  "enemies": [],
+  "npcs": [],
+  "warps": [
+    {
+      "name": "door",
+      "col": 0,
+      "row": 13,
+      "to": "light-lodge",
+      "toWarp": "door",
+      "activate": "step"
+    }
+  ]
+}

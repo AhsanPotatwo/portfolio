@@ -1,0 +1,18 @@
+{
+  "width": 12,
+  "colour": "#2a2420",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/footlights.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/footlights-glow.png"
+  },
+  "light": [
+    {
+      "light": "footlights",
+      "y": -6
+    }
+  ]
+}

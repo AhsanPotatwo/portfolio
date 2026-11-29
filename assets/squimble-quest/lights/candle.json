@@ -1,0 +1,12 @@
+{
+  "colour": "#ffc070",
+  "radius": 100,
+  "strength": 0.5,
+  "height": 30,
+  "shadows": false,
+  "flicker": "candle",
+  "flickerAmount": 0.3,
+  "wander": 0.8,
+  "glow": 0.35,
+  "glowSize": 5
+}

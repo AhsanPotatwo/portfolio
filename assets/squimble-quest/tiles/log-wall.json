@@ -1,0 +1,7 @@
+{
+  "colour": "#8b5b31",
+  "texture": "log-wall.png",
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

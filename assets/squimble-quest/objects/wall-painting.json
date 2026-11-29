@@ -1,0 +1,9 @@
+{
+  "width": 2,
+  "colour": "#a8803a",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/wall-painting.png"
+  }
+}

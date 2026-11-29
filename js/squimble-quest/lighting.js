@@ -10,7 +10,27 @@
 // throws an error it turns itself off and says so in the console rather than stop the game.
 // the test maps are light-city (night, neon, a red, green and blue corner), light-village (the day goes
 // round in 3 minutes) and light-cave (no sky at all), joined by warps. their stand-in art is in
-// objects/lighting-test/.
+// objects/lighting-test/. indoors there's light-lodge (a day going round in 4 minutes through its
+// windows, a fire), light-castle (moonlight through barred and stained glass, lightning, torches) and
+// light-playhouse (spotlights, coloured gels, a follow spot, a leaf gobo, a mirror ball), joined in a
+// ring by their doors. their art is in objects/indoor-test/ and lights/glass/.
+//
+// ---------- indoors ----------
+// a room has no sky (Light > Sky 0), so its light comes in through windows, from lamps, and back off
+// whatever's lit:
+//   windows      a light with window ticked is the sky outside coming in (windowFrom()): its soft
+//                spill, and the sun, moon or lightning through the glass as a patch on the floor in the
+//                glass's shape, moving round with the time of day, things in the room shadowing it
+//                (drawWindow()). the glass is panes, or a picture (stained glass)
+//   spotlights   a light with a pool throws its glass (a gobo) onto the floor where it's pointed
+//                (drawPool()), and can follow the player
+//   in the air   shaft and dust: a window's or spotlight's beam showing in dusty air (drawShafts())
+//   flames       wander moves a light about, so the shadows it casts sway
+//   bounce       Light inside > Bounce: light coming back off what it lit, in its colour (drawBounce())
+//   corners      Light inside > Corners: less of the sky and bounce gets into corners (cornerShade())
+// a wall's face is a solid tile with shadowHeight 0, so it's lit like the floor in front of it. a light
+// on it (a torch, a candle on a mantel) has its spot up the wall (y below 0) and a low height, so it
+// lights the wall round where it is.
 //
 // ---------- the idea ----------
 // the game draws everything as normal. then this works out how much light reaches each spot on screen
@@ -112,7 +132,8 @@
 // Lighting lines in sketch.js, `lighting` in GAME_SETTINGS (config.js) and SETTING_ROWS (pausemenu.js),
 // the lighting lines in debug.js, `lights` and `lightGuide` in EDITOR_COMMANDS and EDITOR_MENUS
 // (editormenu.js), the lines in editor.js that say lighting.js (the Lights and Objects tabs' buttons,
-// right clicking a light or object, the inspector), the Light tab lines in ATMOSPHERE_SETTINGS (atmosphere.js), `light:` in DATA_KINDS
+// right clicking a light or object, the inspector), the Light and Light inside tab lines in
+// ATMOSPHERE_SETTINGS and `outside` in drawAtmosphereScreen() (atmosphere.js), `light:` in DATA_KINDS
 // (datafiles.js), and lights/. the light and shadow settings in TILE_DEFAULTS, OBJECT_DEFAULTS,
 // ITEM_DEFAULTS, glowImage in PICTURE_SETTINGS, the lightMarker lines in TileMap.drawObject() and the
 // objects' `light` in mapfile.js, tilemap.js, edittools.js and edithistory.js, objects' names and
@@ -124,7 +145,7 @@
 //     plain javascript from the same lights and boxes, never read back from the light map
 //   - areas with their own light (a dark cave mouth on a sunny map), lights you switch with E, lights
 //     on enemies and npcs (a lantern carrier, glowing eyes: a "light" on their kind, like items)
-//   - light through windows (a shaped patch on the floor)
+//   - window light through an open door, and curtains you can draw
 //
 // shortcut: other characters' shadows from lamps don't darken you, only the sun's do (trees' shade),
 // since each thing's light is sampled before lamp shadows are laid down so it never darkens itself.
@@ -183,6 +204,22 @@ const LIGHTING = {
   particleRadius: 7,
   // the faint light round the player, its colour and brightness (its size is Light > Your light)
   you: { colour: [1, 0.95, 0.86], strength: 0.4, height: 30 },
+  // windows: how much of the sky spills in as their soft beam, how bright the sky is for their glass
+  // to glow fully, and how side on the sun can be (0 to 1, along the wall) and still come through
+  windowSpill: 0.55,
+  windowFull: 0.45,
+  windowGrazing: 0.04,
+  // spotlights: the most a low one's pool stretches, how fast one that follows catches up (bigger is
+  // quicker), and how big the lens its beam leaves from is, px
+  poolStretch: 3,
+  followSpeed: 2.5,
+  lens: 5,
+  // beams in the air: how bright the dust is, and the most slices a beam's drawn in
+  dustBright: 0.9,
+  shaftSlices: 160,
+  // light bouncing off things (Light inside > Bounce): light px in a bounce px, as it's worked out
+  // small and spread out
+  bounceStep: 4,
 };
 
 // what a light kind's file can say (assets/squimble-quest/lights/). LIGHT_SETTINGS (bottom of the file)
@@ -217,6 +254,33 @@ const LIGHT_DEFAULTS = {
   // the halo round it (drawGlow()): how bright, 0 to 1 or more, and how big, px
   glow: 0.35,
   glowSize: 12,
+  // a window to outside (drawWindow()): `length` px wide, lying at `angle`, shining into the room the
+  // way it points (aim), its spot the foot of the wall. its light is the sky's now, tinted by colour
+  // (white is clear glass): the sky's soft light spilling in as its beam, and the sun, moon or
+  // lightning coming straight through as a patch the glass's shape on the floor, which moves round
+  // and changes colour with the time of day. things in the room cast shadows in it if shadows is on
+  window: false,
+  // px up the wall the glass starts. it goes up to height
+  sill: 24,
+  // the glass: panes across and down with a frame (art px) between, or a picture (glass, a png) with
+  // each pixel the colour of the glass there and see-through for the frame, like stained glass. a
+  // spotlight's glass is the picture its pool throws (a gobo): leaves, a star, a mirror ball's specks
+  panes: 2,
+  paneRows: 2,
+  frame: 1,
+  glass: '',
+  // a spotlight (drawPool()): throws a pool `pool` px across, `throw` px away the way it points, from
+  // up at height, so the pool stretches when it comes in low. follow swings it onto the player when
+  // they're in reach (radius), like someone working it
+  pool: 0,
+  throw: 0,
+  follow: false,
+  // how much a window's or spotlight's beam shows in the air, like a dusty or hazy room (0 to 1), and
+  // how many specks of dust drift in it, catching the light now and then (drawShafts())
+  shaft: 0,
+  dust: 0,
+  // px a flame's light moves about with it, so the shadows it casts sway
+  wander: 0,
 };
 
 // how a light's brightness wavers, from 0 (out) to 1 (full), given seconds, a random 0 to 1 for this
@@ -393,7 +457,13 @@ function lightFrom(type, x, y, { height = type.height, aim = radians(type.aim), 
   const flicker = LIGHT_FLICKERS[type.flicker](time * type.flickerSpeed, random * 100, type.flickerAmount);
   const on = flicker * (type.night ? Lighting.darkness : 1);
   const level = type.strength * on;
-  return {
+  // a flame licks about, and its light with it
+  if (type.wander > 0) {
+    x += (lightNoise(time * 2.3, random * 100 + 11) - 0.5) * 2 * type.wander;
+    y += (lightNoise(time * 2.9, random * 100 + 17) - 0.5) * type.wander;
+    height += (lightNoise(time * 3.7, random * 100 + 23) - 0.5) * type.wander;
+  }
+  const l = {
     x, y, z: height,
     rgb: type.rgb.map((c) => c * level),
     flicker: on,
@@ -406,7 +476,42 @@ function lightFrom(type, x, y, { height = type.height, aim = radians(type.aim), 
     owner,
     glow: type.glow * on,
     glowSize: type.glowSize,
+    kind: type,
   };
+  if (type.window) windowFrom(l, type, on);
+  if (type.pool > 0) poolFrom(l, type, random);
+  return l;
+}
+
+// a window's light is the sky outside's (Lighting.outside): its beam the sky spilling in, l.sun what
+// comes straight through (or null), and its glass glows as bright as the sky is. its own shadows are
+// for the patch (drawWindow()), the spill's too soft to need them
+function windowFrom(l, type, on) {
+  const o = Lighting.outside;
+  const level = type.strength * on;
+  l.flicker = on * Math.min(1, Math.max(...o.sky) / LIGHTING.windowFull);
+  l.rgb = type.rgb.map((c, i) => c * o.sky[i] * level * LIGHTING.windowSpill);
+  l.sun = o.sun ? type.rgb.map((c, i) => c * o.sun[i] * level) : null;
+  l.window = { sill: Math.min(type.sill, l.z - 2), shadows: l.shadows };
+  l.shadows = false;
+  l.glow = 0;
+}
+
+// a spotlight's pool: where it lands (followed onto the player if it follows), and the light pointed
+// at it, its reach out past it
+function poolFrom(l, type, random) {
+  let tx = l.x + Math.cos(l.aim) * type.throw;
+  let ty = l.y + Math.sin(l.aim) * type.throw;
+  if (type.follow) ({ x: tx, y: ty } = Lighting.followed(random, l, tx, ty));
+  const dx = tx - l.x;
+  const dy = ty - l.y;
+  const along = Math.hypot(dx, dy);
+  if (along > 1) l.aim = Math.atan2(dy, dx);
+  const stretch = Math.min(LIGHTING.poolStretch, Math.hypot(l.z, along) / Math.max(1, l.z));
+  l.pool = { x: tx, y: ty, r: type.pool / 2, stretch };
+  l.radius = Math.max(type.radius, along + (type.pool / 2) * stretch + 8);
+  l.cone = null;
+  l.length = 0;
 }
 
 // where lights come from, each giving back a list of lightFrom()s on the map in the view (its world
@@ -802,6 +907,116 @@ function beamWedge(ctx, l, x, y) {
   return mask;
 }
 
+// ---------- glass, pools and beams in the air ----------
+// a window's and a spotlight's light go through a picture, its gobo (a theatre word): the window's
+// glass, or the pool a spotlight throws. it's laid on the floor by an affine transform (a window's
+// glass pixel lands where the sun through it reaches the ground), and the beam in the air between is
+// the same picture slid from where the light leaves to the floor in slices (drawShafts())
+
+// gobos by what they're made from, each { canvas, w, h, solid } with solid(u, v) whether
+// there's glass at u, v (0 to 1 across and down), made once
+const LIGHT_GOBOS = new Map();
+
+function goboFrom(key, make) {
+  if (LIGHT_GOBOS.has(key)) return LIGHT_GOBOS.get(key);
+  const gobo = make();
+  let alpha = null;
+  gobo.solid = (u, v) => {
+    alpha ??= gobo.canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, gobo.w, gobo.h).data;
+    const i = Math.min(gobo.h - 1, Math.max(0, Math.floor(v * gobo.h))) * gobo.w + Math.min(gobo.w - 1, Math.max(0, Math.floor(u * gobo.w)));
+    return alpha[i * 4 + 3] > 40;
+  };
+  LIGHT_GOBOS.set(key, gobo);
+  return gobo;
+}
+
+// light l's gobo: its glass picture once that's loaded, else a pool's round spot or a window's panes
+// (an art px each, white glass with see-through frames between)
+function lightGobo(l) {
+  const type = l.kind;
+  if (type.glass) {
+    const art = getArt(type.glass, 'light', type.name); // art.js
+    if (artLoaded(art)) return goboFrom(`glass ${type.glass}`, () => ({ canvas: art.img.canvas, w: art.img.width, h: art.img.height }));
+  }
+  if (l.pool) {
+    // brightest in the middle, falling off a little, then a ring a step dimmer at its edge. about a
+    // light px a gobo px, and not smoothed, so its edge lands on the art's pixels
+    return goboFrom('pool', () => {
+      const size = 128;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+      g.addColorStop(0, '#fff');
+      g.addColorStop(0.94, 'rgb(220, 220, 220)');
+      g.addColorStop(0.94, 'rgb(150, 150, 150)');
+      g.addColorStop(1, 'rgb(150, 150, 150)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2);
+      ctx.fill();
+      return { canvas, w: size, h: size };
+    });
+  }
+  const w = Math.max(1, Math.round(l.length / ART_SCALE)); // config.js
+  const h = Math.max(1, Math.round((l.z - l.window.sill) / ART_SCALE));
+  const { panes, paneRows, frame } = type;
+  return goboFrom(`panes ${w} ${h} ${panes} ${paneRows} ${frame}`, () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    for (let i = 1; i < panes; i++) ctx.clearRect(Math.round((i * w) / panes - frame / 2), 0, frame, h);
+    for (let j = 1; j < paneRows; j++) ctx.clearRect(0, Math.round((j * h) / paneRows - frame / 2), w, frame);
+    return { canvas, w, h };
+  });
+}
+
+// a transform [a, b, c, d, e, f] (canvas's) taking gobo g's px onto the world, s of the way from
+// where light l leaves (0: the glass on the wall, a spotlight's lens) to where it lands (1: the floor).
+// for a window it's p (the patch, windowPatch()); in between, height comes back up the screen
+function goboAt(l, g, p, s) {
+  if (l.pool) {
+    const { x, y, r, stretch } = l.pool;
+    const ax = Math.cos(l.aim);
+    const ay = Math.sin(l.aim);
+    const lens = LIGHTING.lens / 2;
+    const along = lens + (r * stretch - lens) * s;
+    const across = lens + (r - lens) * s;
+    const cx = l.x + (x - l.x) * s;
+    const cy = l.y - l.z + (y - l.y + l.z) * s;
+    return [(2 * ax * along) / g.w, (2 * ay * along) / g.w, (-2 * ay * across) / g.h, (2 * ax * across) / g.h, cx - ax * along + ay * across, cy - ay * along - ax * across];
+  }
+  const { W, D, k, sill } = p;
+  const top = l.z;
+  // a px of height goes this far along the ground, and up the screen what's left of it
+  const hx = s * k * D.x;
+  const hy = s * k * D.y - (1 - s);
+  const wide = l.length / g.w;
+  const tall = (top - sill) / g.h;
+  return [W.x * wide, W.y * wide, -hx * tall, -hy * tall, l.x - (W.x * l.length) / 2 + hx * top, l.y - (W.y * l.length) / 2 + hy * top];
+}
+
+// how bright a beam in the air is s of the way from where it leaves (0) to the floor (1): brightest by
+// the glass or lens, where it's thickest with light, thinning as it goes down
+function shaftFade(s) {
+  return 0.2 + 0.8 * (1 - s) ** 1.4;
+}
+
+// where the sun, moon or lightning through window l lands, or null if it can't get in:
+// { W (along the wall), D (the way it goes along the ground), k (px along the ground per px of
+// height), sill, elevation }
+function windowPatch(l) {
+  if (!l.sun) return null;
+  const o = Lighting.outside;
+  const D = { x: -o.toward.x, y: -o.toward.y };
+  if (D.x * Math.cos(l.aim) + D.y * Math.sin(l.aim) < LIGHTING.windowGrazing) return null;
+  const k = Math.min(1 / Math.tan(radians(o.elevation)), LIGHTING.longestShadow / Math.max(1, l.z));
+  return { W: { x: Math.cos(l.angle), y: Math.sin(l.angle) }, D, k, sill: l.window.sill, elevation: o.elevation };
+}
+
 // ---------- the light map ----------
 
 const Lighting = {
@@ -827,6 +1042,27 @@ const Lighting = {
   onlyLight: false,
   // set if something went wrong, which turns it off until the page reloads rather than break the game
   broken: false,
+  // the sky outside, whatever Sky % is, for windows (windowFrom()): { sky, sun (or null), toward (the
+  // way along the ground to it), elevation }, lightning added in. made each frame by build()
+  outside: { sky: [0.48, 0.52, 0.6], sun: null, toward: { x: 0, y: -1 }, elevation: 60 },
+  // where each spotlight that follows is pointed now, by its random, { x, y, t }
+  aims: new Map(),
+
+  // where a spotlight that follows (at l, normally pointed at x, y) is pointed now: swinging towards
+  // the player while they're in its reach, and back when they leave, catching up like a heavy lamp
+  // someone's turning would
+  followed(key, l, x, y) {
+    const you = typeof player !== 'undefined' && player && !player.dead ? { x: player.x, y: player.y + player.h / 2 } : null;
+    const want = you && Math.hypot(you.x - l.x, you.y - l.y) < l.kind.radius ? you : { x, y };
+    let aim = this.aims.get(key);
+    if (!aim) this.aims.set(key, (aim = { ...want, t: this.time }));
+    const dt = Math.max(0, Math.min(0.1, this.time - aim.t));
+    aim.t = this.time;
+    const k = 1 - Math.exp(-dt * LIGHTING.followSpeed);
+    aim.x += (want.x - aim.x) * k;
+    aim.y += (want.y - aim.y) * k;
+    return aim;
+  },
 
   // the map's atmosphere with its Light tab, if lighting's on for it now, or null
   settings(map) {
@@ -924,7 +1160,7 @@ const Lighting = {
   // map's objects' lights plus scene.lights, and scene.characters instead of the game's
   build(camera, map, a, scene = null) {
     if (!this.canvases) {
-      this.canvases = Object.fromEntries(['light', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'core'].map((name) => [name, lightCanvas()]));
+      this.canvases = Object.fromEntries(['light', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'core', 'patch', 'tints', 'shaft', 'bounce', 'spread', 'corners', 'solids'].map((name) => [name, lightCanvas()]));
       this.atlas = lightGraphics(1024, 512);
       this.glowAtlas = lightGraphics(1024, 512);
       this.headroom = 'filter' in CanvasRenderingContext2D.prototype ? LIGHTING.headroom : 1;
@@ -940,8 +1176,21 @@ const Lighting = {
     const rows = Math.ceil((view.bottom - oy) / cell) + 2;
     const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map };
     // a preview's scene keeps its own hour, whatever dev mode's clock says
-    const sky = skyAt(a, scene ? a.lightTime : this.hourOn(a));
+    const hour = scene ? a.lightTime : this.hourOn(a);
+    const sky = skyAt(a, hour);
     this.darkness = Math.max(0, Math.min(1, (0.42 - Math.max(...sky.sky)) / 0.2));
+    // lightning, which only lights as much of here as the sky reaches, and the windows
+    const flash = Atmosphere.flash * ATMOSPHERE_FLASH.bright * GAME_SETTINGS.flashes; // atmosphere.js
+    const flashRgb = hexToRgb(a.flashColour).map((c) => (c / 255) * flash);
+    const reachSky = a.lightSun / 100;
+    // the sky outside, for windows to let in (before the lights, which read it)
+    const out = skyAt({ ...a, lightSun: 100 }, hour);
+    this.outside = {
+      sky: out.sky.map((c, i) => c + flashRgb[i] * 0.6),
+      sun: out.sun || flash > 0 ? (out.sun ?? [0, 0, 0]).map((c, i) => c + flashRgb[i]) : null,
+      toward: out.sun ? { x: Math.cos(out.angle), y: Math.sin(out.angle) } : { x: Math.cos(radians(a.lightSunFrom)), y: Math.sin(radians(a.lightSunFrom)) },
+      elevation: out.sun ? out.elevation : 55,
+    };
     const { light, final, glow, emit } = this.canvases;
     for (const c of [light, final, glow, emit]) fitCanvas(c, cols, rows);
     const world = (ctx) => ctx.setTransform(1 / cell, 0, 0, 1 / cell, -ox / cell, -oy / cell);
@@ -970,10 +1219,8 @@ const Lighting = {
     this.stats = { lights: lights.length, shadowed: own.length, things: things.length, ms: this.stats.ms };
     this.drawSilhouettes(things, cell);
 
-    // 1. the sky, glowing tiles and lights without shadows
-    const flash = Atmosphere.flash * ATMOSPHERE_FLASH.bright * GAME_SETTINGS.flashes; // atmosphere.js
-    const flashRgb = hexToRgb(a.flashColour).map((c) => (c / 255) * flash);
-    const ambient = hexToRgb(a.lightAmbient).map((c, i) => c / 255 + sky.sky[i] + flashRgb[i] * 0.6);
+    // 1. the sky, glowing tiles and lights without shadows. the sky and glow are darker into corners
+    const ambient = hexToRgb(a.lightAmbient).map((c, i) => c / 255 + sky.sky[i] + flashRgb[i] * 0.6 * reachSky);
     const lc = light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'source-over';
@@ -981,6 +1228,8 @@ const Lighting = {
     lc.filter = 'none';
     lc.fillStyle = this.stored(ambient);
     lc.fillRect(0, 0, cols, rows);
+    const corners = this.cornerShade(f, map);
+    if (corners) lc.drawImage(corners, 0, 0, cols, rows, 0, 0, cols, rows);
     lc.globalCompositeOperation = 'lighter';
     this.drawTileGlow(lc, map, f);
     world(lc);
@@ -1013,16 +1262,21 @@ const Lighting = {
 
     // 3. the sun or moon (with lightning added to it)
     const shade = a.lightShadows / 100;
-    if (sky.sun || flash > 0) {
+    if (sky.sun || (flash > 0 && reachSky > 0)) {
       const sun = sky.sun ?? [0, 0, 0];
       const angle = sky.sun ? sky.angle : radians(a.lightSunFrom);
       const elevation = sky.sun ? sky.elevation : 70;
-      const colour = sun.map((c, i) => c + flashRgb[i] * 0.4);
+      const colour = sun.map((c, i) => c + flashRgb[i] * 0.4 * reachSky);
       this.drawSun(f, colour, angle, elevation, boxes, things, shade, world);
     }
 
-    // 4. lights with shadows and beams, each on its own canvas
+    // 4. lights with shadows and beams, each on its own canvas, then the sun through windows
     for (const l of own) this.drawOwnLight(f, l, boxes, things, shade);
+    for (const l of lights) if (l.window) this.drawWindow(f, l, boxes, things, shade, world);
+    // light bouncing back off everything lit so far, in its colour
+    this.drawBounce(f, things, corners);
+    // beams in the air, before the things, which hide what's behind them
+    this.drawShafts(f, lights, world);
 
     // 5. wall tops get the sky and nothing else
     const top = this.stored(ambient.map((c, i) => c + (sky.sun?.[i] ?? 0)));
@@ -1168,6 +1422,7 @@ const Lighting = {
   // (a bar's from its whole length). a beam's sides fade softly when it's on its own canvas (own), and
   // are cut hard when it isn't (other lights are on that canvas)
   drawLight(ctx, l, own) {
+    if (l.pool) return this.drawPool(ctx, l);
     ctx.save();
     if (l.cone !== null && !own) {
       ctx.beginPath();
@@ -1222,6 +1477,272 @@ const Lighting = {
       ctx.drawImage(m.canvas, 0, 0, width, height, 0, 0, width, height);
     }
     ctx.restore();
+  },
+
+  // gobo g in each of colours (css), side by side on the tints canvas, which it gives back
+  tinted(g, colours) {
+    const t = this.canvases.tints;
+    fitCanvas(t, g.w * colours.length, g.h);
+    const c = t.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1;
+    colours.forEach((colour, i) => {
+      c.save();
+      c.beginPath();
+      c.rect(i * g.w, 0, g.w, g.h);
+      c.clip();
+      c.globalCompositeOperation = 'copy';
+      c.drawImage(g.canvas, 0, 0, g.w, g.h, i * g.w, 0, g.w, g.h);
+      c.globalCompositeOperation = 'multiply';
+      c.fillStyle = colour;
+      c.fillRect(i * g.w, 0, g.w, g.h);
+      c.globalCompositeOperation = 'destination-in';
+      c.drawImage(g.canvas, 0, 0, g.w, g.h, i * g.w, 0, g.w, g.h);
+      c.restore();
+    });
+    return t.canvas;
+  },
+
+  // a spotlight's pool on ctx (in world positions): its gobo laid on the floor where it's pointed
+  drawPool(ctx, l) {
+    const g = lightGobo(l);
+    const tints = this.tinted(g, [this.stored(l.rgb)]);
+    ctx.save();
+    ctx.transform(...goboAt(l, g, null, 1));
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(tints, 0, 0, g.w, g.h, 0, 0, g.w, g.h);
+    ctx.restore();
+  },
+
+  // step 4: the sun, moon or lightning through window l, like drawSun() but only the patch its glass
+  // throws on the floor: its gobo laid down along the light, minus the shadows of what's in the room
+  // (walls and buildings all of it, things standing Shadows % of it), sampled by the things in it
+  drawWindow(f, l, boxes, things, shade, world) {
+    const p = windowPatch(l);
+    if (!p) return;
+    const { cell } = f;
+    const g = lightGobo(l);
+    const patch = this.canvases.patch;
+    const mask = this.canvases.mask;
+    for (const c of [patch, mask]) {
+      fitCanvas(c, f.cols, f.rows);
+      c.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      c.ctx.globalCompositeOperation = 'source-over';
+      c.ctx.globalAlpha = 1;
+      c.ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
+      world(c.ctx);
+    }
+    const pc = patch.ctx;
+    const tints = this.tinted(g, [this.stored(l.sun)]);
+    pc.save();
+    pc.transform(...goboAt(l, g, p, 1));
+    pc.imageSmoothingEnabled = false;
+    pc.drawImage(tints, 0, 0, g.w, g.h, 0, 0, g.w, g.h);
+    pc.restore();
+    const size = { w: f.cols, h: f.rows };
+    const away = { x: p.D.x * p.k, y: p.D.y * p.k };
+    if (l.window.shadows) {
+      // only what's in the room, in front of the glass: the wall it's in would cover all of it
+      const n = { x: Math.cos(l.aim), y: Math.sin(l.aim) };
+      const inside = boxes.filter((b) => [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].some(([x, y]) => (x - l.x) * n.x + (y - l.y) * n.y > 1));
+      if (this.fillBoxShadows(mask.ctx, inside, l, away)) this.cutShadows(pc, mask, size, 1, f.ox, f.oy, cell);
+      if (shade > 0) {
+        let any = false;
+        for (const t of things) {
+          if (t.owner === l.owner) continue;
+          const most = Math.min(1, LIGHTING.longestShadow / Math.max(1, p.k * t.height));
+          any = this.layShadow(mask.ctx, t, { x: away.x * most, y: away.y * most }, cell) || any;
+        }
+        if (any) this.cutShadows(pc, mask, size, shade, f.ox, f.oy, cell);
+      }
+    }
+    const toward = { x: -p.D.x, y: -p.D.y };
+    const up = Math.sin(radians(p.elevation));
+    const sc = this.canvases.strips.ctx;
+    things.forEach((t, i) => {
+      if (t.owner === l.owner) return;
+      const n = t.shadow === 'box' ? 0 : LIGHTING.nudge;
+      this.sample(sc, patch.canvas, f.ox, f.oy, cell, t, i, Math.round(toward.x * n), Math.round(toward.y * n), this.facing(t, toward.x, toward.y, up));
+    });
+    const lc = this.canvases.light.ctx;
+    lc.setTransform(1, 0, 0, 1, 0, 0);
+    lc.globalCompositeOperation = 'lighter';
+    lc.drawImage(patch.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols, f.rows);
+  },
+
+  // Light inside > Corners: how much less of the sky and of the light bouncing about gets into the
+  // corners of a room and in round things, black see-through by how shut in each spot is, over the
+  // frame in light px (or null for none). solid tiles and objects shut it in, and they themselves are
+  // left as they are, so a wall's face isn't darkened
+  cornerShade(f, map) {
+    const a = f.settings;
+    const amount = a.lightCorners / 100;
+    if (!(amount > 0)) return null;
+    const { cell, view, cols, rows } = f;
+    const solids = this.canvases.solids;
+    const out = this.canvases.corners;
+    for (const c of [solids, out]) {
+      fitCanvas(c, cols, rows);
+      c.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      c.ctx.globalCompositeOperation = 'source-over';
+      c.ctx.globalAlpha = 1;
+      c.ctx.filter = 'none';
+      c.ctx.clearRect(0, 0, cols, rows);
+    }
+    const sc = solids.ctx;
+    sc.setTransform(1 / cell, 0, 0, 1 / cell, -f.ox / cell, -f.oy / cell);
+    sc.fillStyle = '#000';
+    const firstCol = Math.max(map.left, Math.floor(view.left / TILE) - 2);
+    const lastCol = Math.min(map.left + map.cols - 1, Math.floor(view.right / TILE) + 2);
+    const firstRow = Math.max(map.top, Math.floor(view.top / TILE) - 2);
+    const lastRow = Math.min(map.top + map.rows - 1, Math.floor(view.bottom / TILE) + 2);
+    for (let row = firstRow; row <= lastRow; row++) {
+      for (let col = firstCol; col <= lastCol; col++) if (map.get(col, row)?.solid) sc.fillRect(col * TILE, row * TILE, TILE, TILE);
+    }
+    for (const obj of map.objects) {
+      const type = OBJECT_TYPES[obj.type];
+      if (type?.solid && !type.lightMarker) sc.fillRect(obj.col * TILE, obj.row * TILE, type.width * TILE, type.height * TILE);
+    }
+    const oc = out.ctx;
+    oc.filter = `blur(${Math.max(1, a.lightCornerReach / cell / 2)}px)`;
+    oc.globalAlpha = Math.min(1, amount);
+    oc.drawImage(solids.canvas, 0, 0, cols, rows, 0, 0, cols, rows);
+    oc.filter = 'none';
+    oc.globalAlpha = 1;
+    oc.globalCompositeOperation = 'destination-out';
+    oc.drawImage(solids.canvas, 0, 0, cols, rows, 0, 0, cols, rows);
+    oc.globalCompositeOperation = 'source-over';
+    return out.canvas;
+  },
+
+  // Light inside > Bounce: light bouncing back off what it's lit. what's drawn times the light map so
+  // far is what each spot gives back, in its own colour, so it's worked out small, spread out by
+  // Bounce reach, darkened into corners and added on: a sunny patch of floor lights up the room round
+  // it, and a red rug under a lamp glows red on what's near. things get it at their feet too.
+  // shortcut: only what's on screen bounces, so a bright patch just off the edge lights nothing
+  drawBounce(f, things, corners) {
+    const a = f.settings;
+    const amount = a.lightBounce / 100;
+    if (!(amount > 0)) return;
+    const { cell, cols, rows } = f;
+    const step = LIGHTING.bounceStep;
+    const bw = Math.ceil(cols / step);
+    const bh = Math.ceil(rows / step);
+    const { bounce, spread } = this.canvases;
+    fitCanvas(bounce, bw, bh);
+    fitCanvas(spread, cols, rows);
+    const bc = bounce.ctx;
+    bc.setTransform(1, 0, 0, 1, 0, 0);
+    bc.globalAlpha = 1;
+    bc.filter = 'none';
+    bc.globalCompositeOperation = 'source-over';
+    bc.fillStyle = '#000';
+    bc.fillRect(0, 0, bw, bh);
+    bc.imageSmoothingEnabled = true;
+    bc.imageSmoothingQuality = 'high';
+    // the world as it's drawn so far (the game's canvas, or a preview's), shrunk into bounce px
+    const scale = 1 / (cell * step);
+    bc.setTransform(new DOMMatrix([scale, 0, 0, scale, -f.ox * scale, -f.oy * scale]).multiply(drawingContext.getTransform().inverse()));
+    bc.drawImage(drawingContext.canvas, 0, 0);
+    bc.setTransform(1, 0, 0, 1, 0, 0);
+    bc.globalCompositeOperation = 'multiply';
+    bc.drawImage(this.canvases.light.canvas, 0, 0, cols, rows, 0, 0, cols / step, rows / step);
+    bc.globalCompositeOperation = 'source-over';
+    const sp = spread.ctx;
+    sp.setTransform(1, 0, 0, 1, 0, 0);
+    sp.globalCompositeOperation = 'copy';
+    sp.globalAlpha = Math.min(1, amount);
+    sp.imageSmoothingEnabled = true;
+    sp.filter = `blur(${Math.max(1, a.lightBounceReach / cell / 2)}px)`;
+    sp.drawImage(bounce.canvas, 0, 0, bw, bh, 0, 0, bw * step, bh * step);
+    sp.filter = 'none';
+    sp.globalAlpha = 1;
+    sp.globalCompositeOperation = 'source-over';
+    if (corners) sp.drawImage(corners, 0, 0, cols, rows, 0, 0, cols, rows);
+    const lc = this.canvases.light.ctx;
+    lc.setTransform(1, 0, 0, 1, 0, 0);
+    lc.globalCompositeOperation = 'lighter';
+    lc.drawImage(spread.canvas, 0, 0, cols, rows, 0, 0, cols, rows);
+    const sc = this.canvases.strips.ctx;
+    things.forEach((t, i) => this.sample(sc, spread.canvas, f.ox, f.oy, cell, t, i, 0, 0, 1));
+  },
+
+  // beams in the air (shaft) and the dust in them (dust), for spotlights and the sun through windows:
+  // the light's gobo slid from where it leaves to the floor, a slice every light px, each dimmer the
+  // further down it is (shaftFade()), kept as the brightest at each spot so overlapping slices don't
+  // add up to white, then added to the glow, which things in front hide
+  drawShafts(f, lights, world) {
+    const lit = lights.filter((l) => (l.kind?.shaft > 0 || l.kind?.dust > 0) && (l.pool || windowPatch(l)));
+    if (lit.length === 0) return;
+    const { cell, cols, rows } = f;
+    const shaft = this.canvases.shaft;
+    fitCanvas(shaft, cols, rows);
+    const c = shaft.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalAlpha = 1;
+    c.globalCompositeOperation = 'source-over';
+    c.fillStyle = '#000';
+    c.fillRect(0, 0, cols, rows);
+    const gc = this.canvases.glow.ctx;
+    const levels = 16;
+    let any = false;
+    for (const l of lit) {
+      const p = l.pool ? null : windowPatch(l);
+      const g = lightGobo(l);
+      const colour = l.pool ? l.rgb : l.sun;
+      const at = (s) => goboAt(l, g, p, s);
+      if (l.kind.shaft > 0) {
+        const tints = this.tinted(g, Array.from({ length: levels }, (_, q) => rgbText(colour.map((v) => v * l.kind.shaft * ((q + 1) / levels)))));
+        // as many slices as light px the furthest corner goes
+        const corners = (m) => [[0, 0], [g.w, 0], [0, g.h], [g.w, g.h]].map(([i, j]) => [m[0] * i + m[2] * j + m[4], m[1] * i + m[3] * j + m[5]]);
+        const from = corners(at(0));
+        const to = corners(at(1));
+        const far = Math.max(...from.map(([x, y], k) => Math.hypot(to[k][0] - x, to[k][1] - y)));
+        const slices = Math.max(4, Math.min(LIGHTING.shaftSlices, Math.ceil(far / cell)));
+        c.globalCompositeOperation = 'lighten';
+        c.imageSmoothingEnabled = false;
+        for (let k = 0; k <= slices; k++) {
+          const s = k / slices;
+          const q = Math.max(0, Math.min(levels - 1, Math.round(shaftFade(s) * levels) - 1));
+          world(c);
+          c.transform(...at(s));
+          c.drawImage(tints, q * g.w, 0, g.w, g.h, 0, 0, g.w, g.h);
+        }
+        any = true;
+      }
+      if (l.kind.dust > 0) this.drawDust(gc, l, g, at, colour, world, cell);
+    }
+    c.globalCompositeOperation = 'source-over';
+    if (!any) return;
+    gc.setTransform(1, 0, 0, 1, 0, 0);
+    gc.globalCompositeOperation = 'lighter';
+    gc.drawImage(shaft.canvas, 0, 0, cols, rows, 0, 0, cols, rows);
+  },
+
+  // specks of dust drifting slowly about in a beam, a light px each, seen only when one turns and
+  // catches the light. each drifts on its own through the beam (at(s) is where its slice s is) and
+  // fades out near the beam's edges, so one going out one side and back in the other doesn't show
+  drawDust(gc, l, g, at, colour, world, cell) {
+    const seed = lightHash(Math.round(l.x) * 0.13 + Math.round(l.y) * 0.07, 3) * 100;
+    const t = this.time;
+    const wrap = (v) => v - Math.floor(v);
+    world(gc);
+    gc.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < l.kind.dust; i++) {
+      const drift = (axis, speed) => wrap(lightHash(i, seed + axis) + (lightNoise(t * speed + i * 7.3, seed + axis + 40) - 0.5) * 0.6);
+      const u = drift(1, 0.07);
+      const v = drift(2, 0.09);
+      const s = drift(3, 0.05);
+      const edge = Math.min(1, 6 * Math.min(u, 1 - u, v, 1 - v, s, 1 - s));
+      const glint = Math.max(0, lightNoise(t * 0.8 + i * 3.1, seed + 60) - 0.45) / 0.55;
+      const bright = edge * glint * LIGHTING.dustBright;
+      if (bright < 0.03 || !g.solid(u, v)) continue;
+      const m = at(s);
+      const x = m[0] * u * g.w + m[2] * v * g.h + m[4];
+      const y = m[1] * u * g.w + m[3] * v * g.h + m[5];
+      gc.fillStyle = rgbText(colour.map((c) => c * bright));
+      gc.fillRect(Math.floor(x / cell) * cell, Math.floor(y / cell) * cell, cell, cell);
+    }
   },
 
   // the halo round a light (along a bar), up where it hangs, fading out smoothly
@@ -1408,7 +1929,9 @@ const Lighting = {
       c.ctx.setTransform(1, 0, 0, 1, 0, 0);
       c.ctx.globalCompositeOperation = 'source-over';
       c.ctx.globalAlpha = 1;
-      c.ctx.clearRect(0, 0, size, size);
+      // all of it: the canvas only grows, and things just past this light's square sample it, so a
+      // bigger light's leftovers there would light them
+      c.ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
       c.ctx.setTransform(1 / cell, 0, 0, 1 / cell, -x0 / cell, -y0 / cell);
     }
     const c = one.ctx;
@@ -1605,6 +2128,17 @@ const LIGHT_SETTINGS = [
   { tab: 'Flicker', key: 'flickerSpeed', label: 'Speed', min: 0.1, max: 5, step: 0.1, tip: 'How fast it flickers. 1 is normal' },
   { tab: 'Flicker', key: 'glow', label: 'Halo', min: 0, max: 2, step: 0.05, tip: 'How bright the glow round it is, where it hangs' },
   { tab: 'Flicker', key: 'glowSize', label: 'Halo size', min: 0, max: 60, unit: 'px', tip: 'How big the glow round it is' },
+  { tab: 'Flicker', key: 'wander', label: 'Wander', min: 0, max: 12, step: 0.5, unit: 'px', tip: 'How far a flame\'s light moves about, so the shadows it casts sway. 0 holds still' },
+  { tab: 'Window', key: 'window', label: 'Window', tick: 'lets the sky in', tip: 'A window to outside: its light is the sky\'s now, Colour tints it like the glass. The sky spills in softly, and the sun, moon or lightning shines through as a patch the shape of the glass that moves with the time of day. Put it at the foot of the wall, pointing into the room, with Length its width' },
+  { tab: 'Window', key: 'sill', label: 'Sill', min: 0, max: 200, unit: 'px', tip: 'How far up the wall the glass starts. It goes up to Height' },
+  { tab: 'Window', key: 'panes', label: 'Panes across', min: 1, max: 12, tip: 'Panes of glass across it, with a frame between' },
+  { tab: 'Window', key: 'paneRows', label: 'Panes down', min: 1, max: 12, tip: 'Panes of glass down it' },
+  { tab: 'Window', key: 'frame', label: 'Frame', min: 0, max: 6, unit: 'art px', tip: 'How thick the frame between panes is. A glass picture in the file (glass) replaces the panes, for stained glass' },
+  { tab: 'Spot', key: 'pool', label: 'Pool', min: 0, max: 600, step: 4, unit: 'px', tip: 'Makes it a spotlight throwing a pool this wide, from up at Height. 0 is a normal light. A glass picture in the file (glass) is what it throws, like leaves or a mirror ball\'s specks' },
+  { tab: 'Spot', key: 'throw', label: 'Throw', min: 0, max: 600, step: 4, unit: 'px', tip: 'How far along the ground, the way it Points, the pool lands. 0 is straight down. Further and lower stretches it' },
+  { tab: 'Spot', key: 'follow', label: 'Follow', tick: 'swings onto the player', tip: 'Turns to keep its pool on the player while they\'re within its Reach, catching up like someone working it' },
+  { tab: 'Spot', key: 'shaft', label: 'Beam in the air', min: 0, max: 1, step: 0.05, tip: 'How much a spotlight\'s or window\'s beam shows in the air, like a hazy or dusty room. 0 for none' },
+  { tab: 'Spot', key: 'dust', label: 'Dust', min: 0, max: 80, tip: 'Specks of dust drifting in its beam, catching the light now and then' },
 ];
 
 // the tabs of a Lights box for draft (a light kind, with x and y for a placed one), with `first` rows
@@ -1983,10 +2517,12 @@ class LightPreview extends UIElement {
     const size = type ? artDrawnSize(getArt(type.image, 'object', type.name)) : null;
     const objectW = type ? Math.max(type.width * TILE, size?.w ?? 0) : 0;
     const objectH = type ? Math.max(type.height * TILE, size?.h ?? 0) : 0;
-    const reach = kind ? kind.radius + kind.length / 2 : 0;
+    // a spotlight's looked at halfway to its pool, and fitted round that
+    const pool = kind?.pool > 0 ? { x: (Math.cos(radians(kind.aim)) * kind.throw) / 2, y: (Math.sin(radians(kind.aim)) * kind.throw) / 2 } : { x: 0, y: 0 };
+    const reach = kind ? (kind.pool > 0 ? kind.throw / 2 + kind.pool : kind.radius + kind.length / 2) : 0;
     let zoom = Math.min(P.zoom, w / Math.max(160, objectW * 1.5 + 64, reach * 2), h / Math.max(120, objectH * 1.3 + 64, reach * 1.6));
     zoom = zoom >= 1 ? Math.floor(zoom) : 1 / Math.ceil(1 / zoom);
-    const camera = new PreviewCamera(middle.x, middle.y - (type ? objectH / 2 - 16 : 8), zoom, w, h);
+    const camera = new PreviewCamera(middle.x + pool.x, middle.y + pool.y - (type ? objectH / 2 - 16 : 8), zoom, w, h);
     this.camera = camera;
 
     // the scene's sky, on a map lit with every other light setting as normal
@@ -2422,10 +2958,14 @@ function openLightGuide() {
     { text: 'Shadow: a block for buildings, so light can\'t get through them, their front is lit by what reaches their base and their roof by the sky. Block height is how tall the front wall is in px, with roof above it. Trees, posts and signs use their picture, slanted along the ground away from each light.' },
     { heading: 'Lights on a building' },
     { text: 'On the Lights tab, Add a light for each window or lamp. Across and Down put it on the picture, from the middle of its base (the preview marks the one you\'re on), and Height is how far up it is. A wide window wants a longer Length than a small one, and any setting here is just this light\'s, over its kind\'s, so each window can be its own size, colour and brightness.' },
+    { heading: 'Indoors' },
+    { text: 'A room wants Sky at 0 (Map > Atmosphere > Light) so only its own light gets in. Light inside > Bounce sends light back off whatever it lights, in its colour, and Corners darkens the foot of walls and round furniture. A wall\'s face is a solid tile with Shadow height 0, so it\'s lit like the floor in front of it.' },
+    { text: 'A window is a light with Window ticked, at the foot of the wall, pointing into the room, Length as wide as the glass, from Sill up to Height. It lets in the sky outside: a soft glow, and the sun, moon or lightning straight through as a patch the shape of its panes that moves with the time of day. A "glass" picture in its file (lights/glass/) is stained glass instead.' },
+    { text: 'A spotlight is a light with a Pool, hung up at Height and pointed (Points, Throw) where its pool lands. Its glass picture is what it throws: leaves, a mirror ball\'s specks. Follow swings it onto the player. Beam in the air and Dust show its beam in hazy air, for windows too.' },
     { heading: 'The preview' },
     { text: 'The preview is a little world drawn and lit like the map. Pick night, dusk, day or a cave with no sky, tick Just the light to see the light and shadows on their own, and drag in it to move the person standing there and watch their shadow go round.' },
     { heading: 'Putting it in the game' },
     { text: 'Save keeps it until the page reloads. Save and export downloads the files: put the object\'s .json and its pictures in assets/squimble-quest/objects/ and add its name to objects/index.json (the message says which). New lights go in lights/ the same way, from the Lights tab\'s Export. The pictures are found by their file name, so keep it.' },
   ];
-  UI.add(new GuideWindow({ title: 'Lights and buildings', w: 440, h: 440, group: 'editor', blocks }));
+  UI.add(new GuideWindow({ title: 'Lights and buildings', w: 440, h: 480, group: 'editor', blocks }));
 }

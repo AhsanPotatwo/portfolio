@@ -1,0 +1,8 @@
+{
+  "colour": "#a02434",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/stage-drape.png"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "colour": "#ffffff",
+  "radius": 170,
+  "strength": 2.8,
+  "height": 112,
+  "length": 64,
+  "cone": 110,
+  "glow": 0,
+  "glowSize": 0,
+  "window": true,
+  "sill": 24,
+  "glass": "assets/squimble-quest/lights/glass/stained-window.png",
+  "shaft": 0.45,
+  "dust": 30
+}

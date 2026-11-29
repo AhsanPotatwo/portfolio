@@ -1,0 +1,17 @@
+{
+  "width": 2,
+  "colour": "#6e7384",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/castle-window.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/castle-window-glow.png"
+  },
+  "light": [
+    {
+      "light": "castle-window"
+    }
+  ]
+}

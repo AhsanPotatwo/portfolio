@@ -1,0 +1,18 @@
+{
+  "colour": "#8a5a30",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/side-table.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/side-table-glow.png"
+  },
+  "light": [
+    {
+      "light": "candle",
+      "height": 40,
+      "shadows": true
+    }
+  ]
+}

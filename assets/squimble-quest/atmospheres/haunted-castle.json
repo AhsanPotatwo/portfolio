@@ -1,0 +1,19 @@
+{
+  "sound": "rain",
+  "soundVolume": 40,
+  "drain": 25,
+  "flashes": 5,
+  "flashColour": "#dfe8ff",
+  "flashSound": "explosion",
+  "lightOn": true,
+  "lightTime": 22.5,
+  "lightSun": 0,
+  "lightSunFrom": 300,
+  "lightAmbient": "#06060c",
+  "lightShadows": 90,
+  "lightPlayer": 50,
+  "lightBounce": 40,
+  "lightBounceReach": 96,
+  "lightCorners": 70,
+  "lightCornerReach": 30
+}

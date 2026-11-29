@@ -1,0 +1,17 @@
+{
+  "colour": "#b89a6a",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/floor-lamp.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/floor-lamp-glow.png"
+  },
+  "light": [
+    {
+      "light": "shade-lamp",
+      "height": 62
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "colour": "#ff9a48",
+  "radius": 260,
+  "strength": 1.2,
+  "height": 12,
+  "flicker": "fire",
+  "flickerAmount": 0.25,
+  "wander": 3,
+  "glow": 0.5,
+  "glowSize": 16
+}

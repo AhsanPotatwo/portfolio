@@ -1,0 +1,14 @@
+{
+  "colour": "#fff4e2",
+  "radius": 120,
+  "strength": 1.5,
+  "height": 82,
+  "length": 46,
+  "cone": 110,
+  "glow": 0,
+  "glowSize": 0,
+  "window": true,
+  "sill": 28,
+  "shaft": 0.3,
+  "dust": 24
+}

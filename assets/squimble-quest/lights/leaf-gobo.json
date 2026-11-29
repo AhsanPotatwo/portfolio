@@ -1,0 +1,12 @@
+{
+  "colour": "#d8ffb0",
+  "radius": 100,
+  "strength": 0.8,
+  "height": 200,
+  "pool": 230,
+  "throw": 40,
+  "aim": 0,
+  "glass": "assets/squimble-quest/lights/glass/leaves.png",
+  "glow": 0,
+  "glowSize": 0
+}

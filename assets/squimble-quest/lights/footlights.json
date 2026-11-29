@@ -1,0 +1,12 @@
+{
+  "colour": "#ffd59a",
+  "radius": 120,
+  "strength": 0.75,
+  "height": 6,
+  "length": 360,
+  "cone": 170,
+  "aim": 270,
+  "shadows": false,
+  "glow": 0.12,
+  "glowSize": 4
+}

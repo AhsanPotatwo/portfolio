@@ -1,0 +1,13 @@
+{
+  "colour": "#ffe6b8",
+  "radius": 120,
+  "strength": 0.9,
+  "height": 190,
+  "aim": 270,
+  "pool": 100,
+  "throw": 420,
+  "glow": 0,
+  "glowSize": 0,
+  "shaft": 0.22,
+  "dust": 26
+}

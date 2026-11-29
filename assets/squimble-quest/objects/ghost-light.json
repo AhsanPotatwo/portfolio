@@ -1,0 +1,16 @@
+{
+  "colour": "#3a3b44",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/ghost-light.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/ghost-light-glow.png"
+  },
+  "light": [
+    {
+      "light": "ghost-light"
+    }
+  ]
+}

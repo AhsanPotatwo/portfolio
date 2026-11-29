@@ -1,0 +1,11 @@
+{
+  "colour": "#ff9440",
+  "radius": 200,
+  "strength": 1.15,
+  "height": 30,
+  "flicker": "fire",
+  "flickerAmount": 0.22,
+  "wander": 2.5,
+  "glow": 0.45,
+  "glowSize": 9
+}

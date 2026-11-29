@@ -1,0 +1,16 @@
+{
+  "colour": "#8a90a0",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/suit-of-armour.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/suit-of-armour-glow.png"
+  },
+  "light": [
+    {
+      "light": "armour-eyes"
+    }
+  ]
+}

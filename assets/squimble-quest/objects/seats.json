@@ -1,0 +1,9 @@
+{
+  "width": 4,
+  "colour": "#8e1f2c",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/seats.png"
+  }
+}

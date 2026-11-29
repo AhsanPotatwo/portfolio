@@ -1,0 +1,20 @@
+{
+  "width": 2,
+  "colour": "#8a5a30",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/lodge-table.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/lodge-table-glow.png"
+  },
+  "light": [
+    {
+      "light": "candle",
+      "x": -12,
+      "height": 44,
+      "shadows": true
+    }
+  ]
+}

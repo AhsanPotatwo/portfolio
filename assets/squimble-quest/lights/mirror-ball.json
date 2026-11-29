@@ -1,0 +1,13 @@
+{
+  "colour": "#f4f6ff",
+  "radius": 100,
+  "strength": 1.8,
+  "height": 150,
+  "pool": 620,
+  "spin": 12,
+  "glass": "assets/squimble-quest/lights/glass/mirror-ball.png",
+  "shadows": false,
+  "glow": 0,
+  "glowSize": 0,
+  "shaft": 0.12
+}

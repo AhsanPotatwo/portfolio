@@ -1,0 +1,18 @@
+{
+  "width": 2,
+  "colour": "#2e2f36",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/sconce.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/sconce-glow.png"
+  },
+  "light": [
+    {
+      "light": "castle-torch",
+      "y": -36
+    }
+  ]
+}

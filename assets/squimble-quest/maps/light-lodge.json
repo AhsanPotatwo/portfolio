@@ -1,0 +1,145 @@
+{
+  "format": "squimble-quest-map",
+  "version": 2,
+  "left": -10,
+  "top": -8,
+  "spawn": {
+    "x": 16,
+    "y": 144
+  },
+  "atmosphere": "cozy-lodge",
+  "legend": {
+    "..": null,
+    "wa": "wall",
+    "lw": "log-wall",
+    "lf": "lodge-floor"
+  },
+  "rows": [
+    "wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa",
+    "wa lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw wa",
+    "wa lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw wa",
+    "wa lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw lw wa",
+    "wa lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf lf wa",
+    "wa wa wa wa wa wa wa wa wa wa lf wa wa wa wa wa wa wa wa wa wa"
+  ],
+  "objects": [
+    {
+      "type": "lodge-rug",
+      "col": -2,
+      "row": -2,
+      "id": "lo0000"
+    },
+    {
+      "type": "lodge-window",
+      "col": -8,
+      "row": -5,
+      "id": "lo1100"
+    },
+    {
+      "type": "lodge-window",
+      "col": -5,
+      "row": -5,
+      "id": "lo2200"
+    },
+    {
+      "type": "lodge-window",
+      "col": 4,
+      "row": -5,
+      "id": "lo3300"
+    },
+    {
+      "type": "lodge-window",
+      "col": 7,
+      "row": -5,
+      "id": "lo4400"
+    },
+    {
+      "type": "fireplace",
+      "col": -1,
+      "row": -5,
+      "id": "lo5500"
+    },
+    {
+      "type": "wall-painting",
+      "col": 2,
+      "row": -5,
+      "id": "lo6600"
+    },
+    {
+      "type": "bookshelf",
+      "col": -3,
+      "row": -4,
+      "id": "lo7700"
+    },
+    {
+      "type": "firewood",
+      "col": 2,
+      "row": -4,
+      "id": "lo8800"
+    },
+    {
+      "type": "floor-lamp",
+      "col": 3,
+      "row": -4,
+      "id": "lo9900"
+    },
+    {
+      "type": "armchair",
+      "col": -3,
+      "row": -1,
+      "id": "lo10a0"
+    },
+    {
+      "type": "armchair",
+      "col": 3,
+      "row": -1,
+      "id": "lo11b0"
+    },
+    {
+      "type": "side-table",
+      "col": 4,
+      "row": -1,
+      "id": "lo12c0"
+    },
+    {
+      "type": "lodge-table",
+      "col": -7,
+      "row": 2,
+      "id": "lo13d0"
+    },
+    {
+      "type": "floor-lamp",
+      "col": 8,
+      "row": 4,
+      "id": "lo14e0"
+    }
+  ],
+  "enemies": [],
+  "npcs": [
+    {
+      "type": "squimble",
+      "col": 6,
+      "row": 2,
+      "id": "ln0f00"
+    }
+  ],
+  "warps": [
+    {
+      "name": "door",
+      "col": 0,
+      "row": 6,
+      "to": "light-castle",
+      "toWarp": "door",
+      "activate": "step"
+    }
+  ]
+}

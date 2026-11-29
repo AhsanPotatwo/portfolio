@@ -1,0 +1,11 @@
+{
+  "lightOn": true,
+  "lightTime": 20,
+  "lightSun": 0,
+  "lightAmbient": "#0b0812",
+  "lightShadows": 100,
+  "lightPlayer": 30,
+  "lightBounce": 60,
+  "lightBounceReach": 120,
+  "lightCorners": 45
+}

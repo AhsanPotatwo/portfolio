@@ -1,0 +1,17 @@
+{
+  "width": 3,
+  "colour": "#6e7384",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/stained-window.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/stained-window-glow.png"
+  },
+  "light": [
+    {
+      "light": "stained-glass"
+    }
+  ]
+}

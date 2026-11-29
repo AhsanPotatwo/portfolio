@@ -1,0 +1,19 @@
+{
+  "height": 2,
+  "colour": "#5f6470",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/castle-side-window.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/castle-side-window-glow.png"
+  },
+  "light": [
+    {
+      "light": "castle-side-window",
+      "x": -16,
+      "y": -32
+    }
+  ]
+}

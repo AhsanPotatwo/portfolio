@@ -160,6 +160,10 @@ const ATMOSPHERE_SETTINGS = [
   { tab: 'Light looks', key: 'lightPixel', label: 'Light pixel', normal: 2, options: { 1: { say: '1 px' }, 2: { say: '2 px, the 16 px art' }, 4: { say: '4 px' } }, tip: 'How big a pixel of light is. Match it to the art so light edges land on its pixels' },
   { tab: 'Light looks', key: 'lightGlow', label: 'Halos', normal: 100, min: 0, max: 200, step: 5, unit: '%', tip: 'The glow round lights and glowing paint like neon. 0 turns it off' },
   { tab: 'Light looks', key: 'lightRim', label: 'Edge light', normal: 100, min: 0, max: 200, step: 5, unit: '%', tip: 'A bright edge on characters lit from behind or the side' },
+  { tab: 'Light inside', key: 'lightBounce', label: 'Bounce', normal: 0, min: 0, max: 100, unit: '%', tip: 'Light bouncing back off whatever it lights, in its colour, so a sunny patch of floor brightens the room round it and a lit red rug glows red. Rooms want some, outside barely needs it' },
+  { tab: 'Light inside', key: 'lightBounceReach', label: 'Bounce reach', normal: 64, min: 8, max: 240, step: 4, unit: 'px', tip: 'How far bounced light spreads' },
+  { tab: 'Light inside', key: 'lightCorners', label: 'Corners', normal: 0, min: 0, max: 100, unit: '%', tip: 'How much darker corners, the foot of walls and round furniture are, since less of the sky and bounced light gets in there. Lamps still light them' },
+  { tab: 'Light inside', key: 'lightCornerReach', label: 'Corner reach', normal: 20, min: 4, max: 96, step: 2, unit: 'px', tip: 'How far out from walls and things the darker corners reach' },
 ];
 
 const ATMOSPHERE_DEFAULTS = Object.fromEntries(ATMOSPHERE_SETTINGS.map(({ key, normal }) => [key, normal]));
@@ -424,7 +428,9 @@ function drawAtmosphereScreen(a, x, y, w, h, strength, flash) {
   const edges = (a.edgeAmount / 100) * strength;
   // a quick dip near the start makes a flash a double strike, like lightning
   // dimmer or none with the pause menu's Flashes turned down (config.js)
-  const bright = ATMOSPHERE_FLASH.bright * (flash > 0.8 && flash < 0.88 ? 0.3 : flash) * GAME_SETTINGS.flashes;
+  // with lighting on, only as much as the sky reaches here, so indoors it comes in through the windows
+  const outside = a.lightOn && GAME_SETTINGS.lighting ? a.lightSun / 100 : 1;
+  const bright = ATMOSPHERE_FLASH.bright * (flash > 0.8 && flash < 0.88 ? 0.3 : flash) * GAME_SETTINGS.flashes * outside;
   if (edges <= 0 && bright <= 0) return;
   const ctx = drawingContext;
   ctx.save();

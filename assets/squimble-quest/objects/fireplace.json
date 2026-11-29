@@ -1,0 +1,35 @@
+{
+  "width": 3,
+  "colour": "#857b6e",
+  "standing": true,
+  "solid": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/fireplace.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/fireplace-glow.png"
+  },
+  "particles": [
+    "campfire-embers"
+  ],
+  "particleY": 6,
+  "light": [
+    {
+      "light": "hearth",
+      "y": -6
+    },
+    {
+      "light": "candle",
+      "x": -36,
+      "y": -58,
+      "height": 26
+    },
+    {
+      "light": "candle",
+      "x": 36,
+      "y": -58,
+      "height": 26
+    }
+  ]
+}

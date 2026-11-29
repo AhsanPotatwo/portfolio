@@ -1,0 +1,30 @@
+{
+  "colour": "#2e2f36",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/candelabra.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/candelabra-glow.png"
+  },
+  "light": [
+    {
+      "light": "candle",
+      "x": -12,
+      "height": 78,
+      "shadows": true
+    },
+    {
+      "light": "candle",
+      "height": 82,
+      "shadows": true
+    },
+    {
+      "light": "candle",
+      "x": 12,
+      "height": 78,
+      "shadows": true
+    }
+  ]
+}

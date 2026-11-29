@@ -177,3 +177,22 @@ Lighting.windClock(lit, 2);
 assert.strictEqual(Lighting.hourOn(lit), 1, 'forward past midnight');
 assert.strictEqual(Lighting.windClock(null, 1), false, 'no lighting, nothing to wind');
 Lighting.devHour = null;
+
+// a window's patch: the sun 45 degrees up, straight into a room through a window in the top wall,
+// lands each bit of glass as far out from the wall as it is high, and in the air it rises back up the
+// screen to the glass. a spotlight's pool lands where it's pointed. a sun along the wall gets no patch
+const { windowPatch, goboAt } = game;
+const at = (m, i, j) => [m[0] * i + m[2] * j + m[4], m[1] * i + m[3] * j + m[5]];
+Lighting.outside = { sky: [0.5, 0.5, 0.5], sun: [1, 1, 1], toward: { x: 0, y: -1 }, elevation: 45 };
+const pane = { x: 0, y: 0, z: 80, length: 40, angle: 0, aim: Math.PI / 2, sun: [1, 1, 1], window: { sill: 20 } };
+const glass = { w: 20, h: 30 };
+const patch = windowPatch(pane);
+const near = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 1e-6);
+assert(near(at(goboAt(pane, glass, patch, 1), 0, 0), [-20, 80]), 'the top of the glass lands its height out');
+assert(near(at(goboAt(pane, glass, patch, 1), glass.w, glass.h), [20, 20]), 'the sill lands its height out');
+assert(near(at(goboAt(pane, glass, patch, 0), 0, 0), [-20, -80]), 'the beam starts on the glass, up the wall');
+Lighting.outside.toward = { x: 1, y: 0 };
+assert.strictEqual(windowPatch(pane), null, 'the sun along the wall doesn\'t come in');
+const spot = { x: 0, y: 0, z: 100, aim: 0, pool: { x: 50, y: 0, r: 10, stretch: 1.1 } };
+assert(near(at(goboAt(spot, glass, null, 1), glass.w / 2, glass.h / 2), [50, 0]), 'a pool is round where it\'s pointed');
+assert(near(at(goboAt(spot, glass, null, 0), glass.w / 2, glass.h / 2), [0, -100]), 'and its beam leaves from up where it hangs');

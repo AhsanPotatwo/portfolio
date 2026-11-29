@@ -1,0 +1,15 @@
+{
+  "colour": "#e6eeff",
+  "radius": 150,
+  "strength": 1.7,
+  "height": 108,
+  "length": 32,
+  "cone": 110,
+  "glow": 0,
+  "glowSize": 0,
+  "window": true,
+  "sill": 28,
+  "glass": "assets/squimble-quest/lights/glass/castle-window.png",
+  "shaft": 0.4,
+  "dust": 18
+}
