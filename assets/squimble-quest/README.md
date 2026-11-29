@@ -14,6 +14,7 @@ Everything the game is made of lives here, one JSON file per thing named after i
 | `particles/` | particle effect (pictures in `particles/pictures/`) | top of `particles.js` |
 | `atmospheres/` | map look: fog, colour, weather, sound, light (Light tab) | top of `atmosphere.js` |
 | `lights/` | kind of light (lamp, neon, window, spotlight...), a point or a bar, named by objects (each with its own spot and settings), tiles and items, or placed on its own as `light-<name>`. Stained glass and spotlight pictures in `lights/glass/` | editor Lights tab, the object box (Objects tab New/Edit), Help > Lights and buildings, top of `lighting.js` |
+| `worlds/` | world: maps sharing a clock (time of day, day length, sun) and what their windows look out on | editor Map > World, top of `worlds.js` |
 | `maps/` | map | [maps README](maps/README.md) |
 
 ## Adding something

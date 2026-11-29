@@ -1,14 +1,14 @@
 // checks lighting (lighting.js): every light file loads with no unknown settings, everything that names
 // a light names one that exists, shadows of boxes cover the box and fall away from the light, the sun
-// rises, goes over and sets with the moon out between, flickers stay between out and full, and dev
-// mode's clock winds round.
+// rises, goes over and sets with the moon out between, flickers stay between out and full, maps in a
+// world share its clock (worlds.js), and dev mode's clock winds round.
 // run it with node js/squimble-quest/tests/lighting-check.js
 // no output means it all passed
 const assert = require('assert');
 const { load, assetFolder } = require('./load');
 
 const warnings = [];
-const game = load(['utils.js', 'lighting.js'], {
+const game = load(['utils.js', 'lighting.js', 'worlds.js'], {
   console: { warn: (w) => warnings.push(w) },
   DataFiles: { register: () => {} },
   hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
@@ -165,10 +165,28 @@ for (let angle = 0; angle < 6.3; angle += 0.4) {
 assert.strictEqual(beamEnds({ x: 3, y: 4, length: 0, angle: 0 }).length, 1, 'a point light is one wedge');
 assert.strictEqual(beamBand({ x: 3, y: 4, length: 0, angle: 0, aim: 0 }, 50), null, 'with no band');
 
+// every world file loads, and maps in a world share its clock: held at its time, or going round once
+// a day length, the same for every map in it, from game seconds. a map in no world is at midday
+const { Lighting, WORLDS, defineWorld, worldHour, skyView } = game;
+for (const [name, settings] of assetFolder('worlds')) defineWorld(name, settings);
+assert.deepStrictEqual(warnings, [], 'every world file loads with no warnings');
+defineWorld('test-round', { time: 6, dayLength: 2 });
+assert.strictEqual(worldHour(WORLDS['test-round'], 0), 6);
+assert.strictEqual(worldHour(WORLDS['test-round'], 30), 12, 'a quarter of a 2 minute day is 6 hours');
+assert.strictEqual(worldHour(WORLDS['test-round'], 120), 6, 'and it goes all the way round');
+defineWorld('test-held', { time: 22 });
+assert.strictEqual(worldHour(WORLDS['test-held'], 999), 22, 'no day length holds it');
+Lighting.time = 30;
+const lodge = { world: 'test-round' };
+const village = { world: 'test-round' };
+assert.strictEqual(Lighting.hourOn(lodge), Lighting.hourOn(village), 'inside and out agree');
+assert.strictEqual(Lighting.hourOn({ world: '' }), 12, 'no world is midday');
+assert(skyView(WORLDS['test-held'], 0).night > 0.99 && skyView(WORLDS['test-held'], 12).night < 0.01, 'the sky through windows is night at midnight, day at midday');
+Lighting.time = 0;
+
 // dev mode's clock holds the hour over the map's own, winds round past midnight both ways, and does
 // nothing on a map with no lighting
-const { Lighting } = game;
-const lit = { lightOn: true, lightTime: 12, lightDayLength: 0 };
+const lit = { lightOn: true, world: '' };
 Lighting.settings = (map) => map;
 assert.strictEqual(Lighting.hourOn(lit), 12);
 assert(Lighting.windClock(lit, -13));
@@ -196,3 +214,26 @@ assert.strictEqual(windowPatch(pane), null, 'the sun along the wall doesn\'t com
 const spot = { x: 0, y: 0, z: 100, aim: 0, pool: { x: 50, y: 0, r: 10, stretch: 1.1 } };
 assert(near(at(goboAt(spot, glass, null, 1), glass.w / 2, glass.h / 2), [50, 0]), 'a pool is round where it\'s pointed');
 assert(near(at(goboAt(spot, glass, null, 0), glass.w / 2, glass.h / 2), [0, -100]), 'and its beam leaves from up where it hangs');
+
+// a window's room: from just inside it, through floor and wall faces, never through a wall or onto
+// nothing past the map. a room 3 wide behind its wall face, with a wall and the void beside it
+const { windowRoom } = game;
+const plan = [
+  'w w w w w w',
+  'w f f f w .',
+  'w o o o w o',
+  'w o o o w o',
+];
+const kinds = { w: { solid: true }, f: { solid: true, shadowHeight: 0 }, o: {}, '.': null };
+const room = {
+  left: 0, top: 0, cols: 6, rows: 4,
+  get: (col, row) => kinds[plan[row]?.split(' ')[col]] ?? null,
+};
+const glassAt = { x: 2.5 * 32, y: 2 * 32, aim: Math.PI / 2 };
+const rects = windowRoom(room, glassAt, { left: -500, right: 500, top: -500, bottom: 500 });
+const covers = (col, row) => rects.some((r) => col * 32 >= r.x && col * 32 < r.x + r.w && row * 32 >= r.y && row * 32 < r.y + r.h);
+assert(covers(1, 1) && covers(3, 1), 'the wall face is in its room');
+assert(covers(1, 3) && covers(3, 2), 'and the floor');
+assert(!covers(0, 2) && !covers(4, 2), 'but not the walls');
+assert(!covers(5, 2), 'or the floor past them');
+assert.strictEqual(windowRoom(room, { x: 4.5 * 32, y: 2 * 32, aim: Math.PI / 2 }, { left: -500, right: 500, top: -500, bottom: 500 }), null, 'a window in front of a wall isn\'t clipped');

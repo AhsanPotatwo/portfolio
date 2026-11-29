@@ -6,9 +6,6 @@
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/lodge-window.png"
   },
-  "glowImage": {
-    "image": "assets/squimble-quest/objects/indoor-test/lodge-window-glow.png"
-  },
   "light": [
     {
       "light": "lodge-window"

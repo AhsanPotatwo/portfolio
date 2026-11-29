@@ -8,6 +8,7 @@
     "y": -357
   },
   "atmosphere": "sun-cycle",
+  "world": "meadow",
   "legend": {
     "..": null,
     "gr": "grass",

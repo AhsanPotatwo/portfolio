@@ -13,5 +13,6 @@
   "sill": 30,
   "glass": "assets/squimble-quest/lights/glass/castle-window.png",
   "shaft": 0.35,
-  "dust": 14
+  "dust": 14,
+  "view": "glass"
 }

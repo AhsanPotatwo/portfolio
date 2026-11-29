@@ -36,6 +36,7 @@ const DATA_KINDS = {
   particle: 'particles/',
   atmosphere: 'atmospheres/',
   light:  'lights/',
+  world:  'worlds/',
   map:    'maps/',
 };
 

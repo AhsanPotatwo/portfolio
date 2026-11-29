@@ -10,5 +10,6 @@
   "window": true,
   "sill": 28,
   "shaft": 0.3,
-  "dust": 24
+  "dust": 24,
+  "horizon": 35
 }

@@ -88,10 +88,13 @@ const ATMOSPHERE_TINTS = {
 };
 
 const ATMOSPHERE_FLASH = {
-  // how much of a flash fades a second (a flash starts at 1)
+  // how much of a flash fades a second (a flash starts at 1, or less the further off it is)
   fade: 2.5,
   // how bright a flash is at most, 0 to 1
   bright: 0.7,
+  // the furthest strike (Sound after's seconds away) as a part of the nearest's brightness and
+  // loudness, and how fast its sound plays (lower is deeper, a rumble rather than a crack)
+  far: { bright: 0.35, volume: 0.4, rate: 0.75 },
 };
 
 // the two sheets' settings, which are the same apart from their normal values. sheet is 'fog' or
@@ -147,13 +150,11 @@ const ATMOSPHERE_SETTINGS = [
   { tab: 'Weather', key: 'flashes', label: 'Flashes', normal: 0, min: 0, max: 30, step: 0.5, unit: '/min', tip: 'Flashes of light a minute, on average, like lightning' },
   { tab: 'Weather', key: 'flashColour', label: 'Flash colour', normal: '#ffffff', colour: true, tip: 'The colour of the flashes' },
   { tab: 'Weather', key: 'flashSound', label: 'Flash sound', normal: '', choices: atmosphereSoundChoices, say: sayAtmosphereSound, tip: 'A sound each flash plays, like thunder. Silent in the editor' },
+  { tab: 'Weather', key: 'flashDelay', label: 'Sound after', normal: 4, min: 0, max: 10, step: 0.5, unit: 's', tip: 'The most seconds the sound comes after its flash, like thunder from far off. Each strike is somewhere between near (bright, loud, straight after) and this far (dimmer, quieter, deeper, later). 0 plays it with the flash' },
 
   // light and shadow (lighting.js), all off until Lighting is ticked
   { tab: 'Light', key: 'lightOn', label: 'Lighting', normal: false, tick: 'light and shadow here', tip: 'Lamps, fires and neon light up, and walls, buildings, trees and characters cast shadows. Experimental' },
-  { tab: 'Light', key: 'lightTime', label: 'Time', normal: 12, min: 0, max: 24, step: 0.25, unit: 'h', tip: 'The hour: where the sun or moon is and the colour of the sky. 12 is midday, 0 midnight' },
-  { tab: 'Light', key: 'lightDayLength', label: 'Day length', normal: 0, min: 0, max: 60, step: 0.5, unit: 'min', tip: 'Minutes for a whole day and night to go round, starting at Time. 0 stops the clock' },
-  { tab: 'Light', key: 'lightSun', label: 'Sky', normal: 100, min: 0, max: 100, unit: '%', tip: 'How much sun, moon and sky reach here. 0 for caves and indoors, where only lamps and Glow light it' },
-  { tab: 'Light', key: 'lightSunFrom', label: 'Sun from', normal: 270, min: 0, max: 355, step: 5, unit: '°', tip: 'Where the sun is at midday. 270 is the top of the screen, so shadows fall down it. It rises a quarter turn one way and sets a quarter turn the other' },
+  { tab: 'Light', key: 'lightSun', label: 'Sky', normal: 100, min: 0, max: 100, unit: '%', tip: "How much sun, moon and sky reach here. 0 for caves and indoors, where only lamps, windows and Glow light it. The time of day and the sun are the map's world's (Map > World)" },
   { tab: 'Light', key: 'lightAmbient', label: 'Glow', normal: '#000000', colour: true, tip: "Light everywhere on top of the sky, like a cave's dim glow or a city's orange night. Black is none" },
   { tab: 'Light', key: 'lightShadows', label: 'Shadows', normal: 80, min: 0, max: 100, unit: '%', tip: 'How much light shadows block. 0 turns them off' },
   { tab: 'Light', key: 'lightPlayer', label: 'Your light', normal: 80, min: 0, max: 300, step: 5, unit: 'px', tip: "A faint light round you, so you can always see yourself and what's next to you. 0 for none" },
@@ -678,9 +679,11 @@ const Atmosphere = {
   // middle of the screen in the editor
   update(map, dt, you) {
     this.flash = Math.max(0, this.flash - dt * ATMOSPHERE_FLASH.fade);
+    this.hearThunder(dt);
     const a = this.showing(map);
     if (a) {
-      if (this.flashes(a, dt, 1)) this.flash = 1;
+      const strike = this.flashes(a, dt, 1);
+      if (strike) this.flash = strike;
       // 0 volume would be stopped and started every frame
       if (!Editor.active && SOUNDS[a.sound] && a.soundVolume > 0) {
         const key = `atmosphere ${a.sound}`;
@@ -691,7 +694,8 @@ const Atmosphere = {
       const state = this.areaState(area);
       state.flash = Math.max(0, state.flash - dt * ATMOSPHERE_FLASH.fade);
       state.inside = areaAmount(area, you.x, you.y) * (area.strength / 100);
-      if (state.inside > 0 && this.flashes(own, dt, state.inside)) state.flash = 1;
+      const strike = state.inside > 0 ? this.flashes(own, dt, state.inside) : 0;
+      if (strike) state.flash = strike;
       const sound = SOUNDS[own.sound];
       if (Editor.active || !sound || own.soundVolume <= 0) continue;
       areaNearest(area, you.x, you.y, state.at);
@@ -702,12 +706,30 @@ const Atmosphere = {
     }
   },
 
-  // whether a starts a flash this frame (its flashes a minute, on average), playing its sound volume
-  // times as loud. nothing plays in the editor (Editor.open())
+  // how bright a flash a starts this frame (its flashes a minute, on average), or 0 for none. light
+  // gets here at once and sound a second for every 340 m, so each strike is somewhere from right here
+  // to Sound after's seconds off: the further, the dimmer the flash, and the later, quieter and deeper
+  // its sound (volume times as loud). nothing plays in the editor (Editor.open())
   flashes(a, dt, volume) {
-    if (a.flashes <= 0 || randomBetween(0, 1) >= (a.flashes / 60) * dt) return false; // utils.js
-    if (a.flashSound && !Editor.active) playSound(a.flashSound, null, null, { volume });
-    return true;
+    if (a.flashes <= 0 || randomBetween(0, 1) >= (a.flashes / 60) * dt) return 0; // utils.js
+    const far = randomBetween(0, 1);
+    const F = ATMOSPHERE_FLASH.far;
+    if (a.flashSound && !Editor.active) {
+      this.thunder.push({ in: far * a.flashDelay, sound: a.flashSound, volume: volume * (1 - far * (1 - F.volume)), rate: 1 - far * (1 - F.rate) });
+    }
+    return 1 - far * (1 - F.bright);
+  },
+
+  // flash sounds still on their way, each { in (seconds until it's heard), sound, volume, rate }
+  thunder: [],
+
+  // plays the flash sounds that have got here. they go on across maps, like real thunder would
+  hearThunder(dt) {
+    for (const t of this.thunder) {
+      t.in -= dt;
+      if (t.in <= 0) playSound(t.sound, null, null, { volume: t.volume, rate: t.rate });
+    }
+    this.thunder = this.thunder.filter((t) => t.in > 0);
   },
 
   // over the world (sketch.js), camera is the game's. areas go on top of the map's own

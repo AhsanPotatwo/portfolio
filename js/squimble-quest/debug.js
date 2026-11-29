@@ -101,7 +101,7 @@ const DEV_INFO = [
       const s = Lighting.stats;
       return [
         ['lighting', `${s.lights} lights, ${s.shadowed} shadowed, ${s.things} things, ${s.ms.toFixed(1)} ms`],
-        ['time', `${formatHour(Lighting.hourOn(a))}${Lighting.devHour === null ? '' : '  held'}`],
+        ['time', `${formatHour(Lighting.hourOn(map))}${Lighting.devHour === null ? '' : '  held'}`],
       ];
     },
   },

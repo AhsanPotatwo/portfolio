@@ -11,5 +11,6 @@
   "sill": 24,
   "glass": "assets/squimble-quest/lights/glass/stained-window.png",
   "shaft": 0.45,
-  "dust": 30
+  "dust": 30,
+  "view": "glass"
 }

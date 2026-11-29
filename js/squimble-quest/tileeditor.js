@@ -83,6 +83,18 @@ const TILE_BEHAVIOURS = [
   { tab: 'Liquid', key: 'dripParticles', label: 'Drips', field: (value) => particleMultiPicker(value), tip: 'Particle effects that drip off arrows shot by someone standing in it' },
   { tab: 'Liquid', key: 'rippleParticles', label: 'Ripples', field: (value) => particleMultiPicker(value), tip: "Particle effects round whoever's standing in it every so often. They start on the surface" },
   { tab: 'Liquid', key: 'splashSounds', label: 'Splash sound', field: (value) => soundMultiPicker(value), tip: 'One of these plays when someone steps in. Wading is Footsteps' },
+
+  // light and shadow (lighting.js)
+  {
+    tab: 'Light', key: 'shadowHeight', label: 'Shadow',
+    field: (value) => new Picker({ w: 180, choices: [...new Set([null, 0, 8, 16, 32, 48, 64, 96, 128, value])], value, label: (h) => (h === null ? 'normal (walls 32 px)' : h === 0 ? 'none, lit like floor' : `${h} px tall`) }),
+    tip: 'How tall a block of shadow it is. Normal is 32 px for solid tiles that block sight (walls) and none for the rest. None for a wall\'s face seen from the front, so lamps light it like the floor in front of it. Tall for cliffs and rock',
+  },
+  {
+    tab: 'Light', key: 'light', label: 'Light',
+    field: (value) => new Picker({ w: 180, choices: [...new Set([null, ...Object.keys(LIGHT_TYPES), value])], value, label: (name) => (name === null ? 'none' : typeof name === 'string' ? name : 'its own (file)'), art: (name, x, y, size) => name && typeof name === 'string' && drawLightChoice(name, x, y, size) }),
+    tip: 'A light every tile of this kind gives off, soft and with no shadows, like lava glowing (Lights tab to make one)',
+  },
 ];
 
 // the most rows on a tab. any more carry on in a numbered tab ("Effects 2"). the box is always this

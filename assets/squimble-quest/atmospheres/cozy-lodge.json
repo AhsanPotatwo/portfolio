@@ -2,8 +2,6 @@
   "sound": "fire",
   "soundVolume": 45,
   "lightOn": true,
-  "lightTime": 15.5,
-  "lightDayLength": 4,
   "lightSun": 0,
   "lightAmbient": "#120b07",
   "lightShadows": 85,

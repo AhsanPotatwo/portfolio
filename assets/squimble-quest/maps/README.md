@@ -52,6 +52,7 @@ Lighting is on for a map when its atmosphere ticks **Light > Lighting**. **Help 
 - **Right click a light on the map** to change just that one: colour, brightness, reach, where it sits and how high, a bar instead of a point (**Length** and **Lies at**), a beam, flicker and halo. It's saved in the map. **Save as** also makes it a kind of its own.
 - **Your own buildings**: Objects tab > **New** (or right click an object) opens the object box: a picture from your computer, a glow picture for its windows, its size and shadow, and each of its lights (Add a light, then where it is, how wide and how bright). **Save and export** downloads its file and pictures for `objects/`.
 - The boxes have a preview: a little world lit like the map, with night, dusk, day or cave, **just the light**, and someone to drag about to see their shadow.
+- **Worlds** (**Map > World**): the time of day, how long a day takes and the sun belong to the map's world, shared by every map in it, so inside a house it's the same hour as outside. A world also sets the sky's colours and the ground its windows look out on. Save the map after picking one.
 - **Indoors**: Sky at 0, then **Light inside** for light bouncing about and darker corners. A light's **Window** tab makes it a window to the sky outside (the sun, moon and lightning come through as a patch shaped like its glass), its **Spot** tab a spotlight throwing a pool or a picture, with its beam showing in the air. `light-lodge`, `light-castle` and `light-playhouse` show each of these.
 
 ## File format

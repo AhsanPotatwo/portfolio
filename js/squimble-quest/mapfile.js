@@ -9,6 +9,7 @@
 //     "top": -12,                           top edge row
 //     "spawn": { "x": 0, "y": 0 },          player start, world pixels
 //     "atmosphere": "underwater",           fog, colour, weather (atmosphere.js), only if it has one
+//     "world": "meadow",                    its clock and what's outside its windows (worlds.js), only if in one
 //     "legend": {                         code: tile
 //       "..": null,                         always empty
 //       "gr": "grass",
@@ -112,6 +113,7 @@ function mapToData(map) {
     spawn: { x: map.spawn.x, y: map.spawn.y },
     // left out when there isn't one (JSON leaves out undefined)
     atmosphere: map.atmosphere || undefined,
+    world: map.world || undefined,
     legend,
     rows,
     // a chest's items only go in if anything starts in it (JSON leaves out undefined)
@@ -170,6 +172,10 @@ function mapFromData(data) {
   if (typeof data.atmosphere === 'string') {
     map.atmosphere = data.atmosphere;
     if (data.atmosphere && !ATMOSPHERES[data.atmosphere]) console.warn(`A map uses the atmosphere "${data.atmosphere}", which isn't in atmospheres/index.json, so it has none`);
+  }
+  if (typeof data.world === 'string') {
+    map.world = data.world;
+    if (data.world && !WORLDS[data.world]) console.warn(`A map is in the world "${data.world}", which isn't in worlds/index.json, so it's in none`);
   }
   // older files might have a "showGrid" that isn't used any more (the grid is dev mode only now)
 

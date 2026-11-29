@@ -52,6 +52,7 @@
 //   particleeditor.js the particle editor box and its preview (after tileeditor.js)
 //   atmosphere.js a map's fog, colour, weather and background sound, and its editor box (after particleeditor.js)
 //   lighting.js   light and shadow: lamps, fires, neon, the sun and moon, shadows off walls, buildings and sprites
+//   worlds.js     worlds: maps sharing a clock and what their windows see outside, and the World box
 //   weaponeditor.js the weapon editor tabs, enemy weapons in the palette, and the combo preview (after editor.js)
 //   storageeditor.js the box for what starts in a chest, opened by right clicking one in the editor
 //   soundeditor.js the sound editor, a full screen synthesiser (after editor.js)
