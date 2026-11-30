@@ -12,6 +12,7 @@ Everything the game is made of lives here, one JSON file per thing named after i
 | `npcs/` | kind of NPC and what they say | top of `npcs.js` |
 | `parts/` | piece of a character's look | top of `looks.js` |
 | `particles/` | particle effect (pictures in `particles/pictures/`) | top of `particles.js` |
+| `fires/` | kind of fire (size, colours, how it moves), burnt by objects with `fire` | top of `fire.js` |
 | `atmospheres/` | look: light, air, fog, colour and sound, for outside, inside, underground or an area | editor Map > Atmosphere, top of `atmosphere.js` |
 | `lights/` | kind of light (lamp, neon, window, spotlight...), a point or a bar, named by objects (each with its own spot and settings), tiles and items, or placed on its own as `light-<name>`. Stained glass and spotlight pictures in `lights/glass/` | editor Lights tab, the object box (Objects tab New/Edit), Help > Lights and buildings, top of `lighting.js` |
 | `worlds/` | world: its maps' time of day, sky, weather, and looks outside, inside and underground | editor Map > New world and Map > Atmosphere, top of `worlds.js` |

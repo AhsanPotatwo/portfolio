@@ -10,6 +10,8 @@
   "glowImage": {
     "image": "assets/squimble-quest/objects/indoor-test/fireplace-glow.png"
   },
+  "fire": "hearth",
+  "fireY": -22,
   "particles": [
     "campfire-embers"
   ],

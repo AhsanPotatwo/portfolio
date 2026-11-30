@@ -536,9 +536,17 @@ const LIGHT_SOURCES = {
     const x = (obj.col + type.width / 2) * TILE + placedNumber(own, 'x', 0);
     const y = (obj.row + type.height) * TILE - (type.lightMarker ? TILE / 2 : 0) + placedNumber(own, 'y', 0);
     // each spot's own settings over its kind's, then the placed one's over those
+    // its fire's lights flare and lean with the flames (fire.js)
+    const fire = type.fire ? Fires.lightOf(obj) : null;
     return spots.map((spot, i) => {
       const light = placedLight(placedLight(LIGHT_TYPES[spot.light], spot), own);
-      return lightFrom(light, x + (spot.x ?? 0), y + (spot.y ?? 0), { owner: obj, seed: lightHash(obj.col * 7 + obj.row * 13 + i * 5 + (spot.x ?? 0), 4) });
+      const l = lightFrom(light, x + (spot.x ?? 0), y + (spot.y ?? 0), { owner: obj, seed: lightHash(obj.col * 7 + obj.row * 13 + i * 5 + (spot.x ?? 0), 4) });
+      if (fire && light.flicker === 'fire') {
+        l.rgb = l.rgb.map((c) => c * fire.glow);
+        l.glow *= fire.glow;
+        l.x += fire.x;
+      }
+      return l;
     });
   }),
   // what characters hold and wear. a beam points where they aim, starting a little in front
@@ -1701,8 +1709,10 @@ const Lighting = {
     for (const obj of map.standingObjects()) {
       const type = OBJECT_TYPES[obj.type];
       const size = artDrawnSize(getArt(type.image, 'object', type.name));
-      const w = Math.max(type.width * TILE, size?.w ?? 0) + 4;
-      const h = Math.max(type.height * TILE, size?.h ?? 0) + 4;
+      // a fire (fire.js) can reach up and out past its picture
+      const fire = Fires.reachOf(type);
+      const w = Math.max(type.width * TILE, size?.w ?? 0, (fire?.side ?? 0) * 2) + 4;
+      const h = Math.max(type.height * TILE, size?.h ?? 0, fire?.up ?? 0) + 4;
       const shadow = objectShadow(type);
       const glowArt = type.glowImage ? getArt(type.glowImage, 'object', type.name) : null;
       const x = (obj.col + type.width / 2) * TILE;
@@ -1712,7 +1722,11 @@ const Lighting = {
         shadow: shadow === 'none' ? 'none' : shadow === 'sprite' ? 'sprite' : 'box',
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
         drawBody: () => map.drawObject(obj, huge),
-        drawGlow: glowArt ? () => drawArt(glowArt, x, y, { time: millis() / 1000 }) : null,
+        // flames are glowing paint too
+        drawGlow: glowArt || fire ? () => {
+          if (glowArt) drawArt(glowArt, x, y, { time: millis() / 1000 });
+          if (fire) Fires.drawOn(obj, type);
+        } : null,
         flicker: lightSpots(type.light).length ? LIGHT_SOURCES.objects({ objects: [obj] })[0].flicker : 1,
       });
     }

@@ -617,13 +617,16 @@ class TileMap {
     if (x + w / 2 - sides > view.right || x + w / 2 + sides < view.left || top > view.bottom || y + h < view.top) return;
     // a lid opening plays from when it opened (StorageObjects.openedAt), anything else from page load
     const time = (millis() - (open ? StorageObjects.openedAt : 0)) / 1000;
-    if (drawArt(art, x + w / 2, y + h, { time })) return;
-    // placeholder: a rounded box a bit smaller than its tiles, so it looks like it's sitting on the
-    // floor instead of being part of it
-    fill(type.fill);
-    stroke(0, 0, 0, 90);
-    strokeWeight(2);
-    rect(x + 3, y + 3, w - 6, h - 6, 5);
-    noStroke();
+    if (!drawArt(art, x + w / 2, y + h, { time })) {
+      // placeholder: a rounded box a bit smaller than its tiles, so it looks like it's sitting on the
+      // floor instead of being part of it
+      fill(type.fill);
+      stroke(0, 0, 0, 90);
+      strokeWeight(2);
+      rect(x + 3, y + 3, w - 6, h - 6, 5);
+      noStroke();
+    }
+    // its fire on top (fire.js)
+    if (type.fire) Fires.drawOn(obj, type);
   }
 }

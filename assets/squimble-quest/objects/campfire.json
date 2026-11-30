@@ -1,8 +1,17 @@
 {
   "colour": "#5a3b22",
+  "standing": true,
   "solid": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/lighting-test/campfire.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/lighting-test/campfire-glow.png"
+  },
+  "fire": "campfire",
+  "fireY": -14,
   "particles": [
-    "campfire-flames",
     "campfire-smoke",
     "campfire-embers"
   ],

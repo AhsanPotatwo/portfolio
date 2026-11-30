@@ -20,6 +20,7 @@
 //   particles.js  particle effects: bits that fly up, fall and fade (blood when something's hit)
 //   wakes.js      the V behind whoever wades through a liquid
 //   surface.js    liquids' surfaces a picture px at a time: foam at the shore, glints, wakes and ripples
+//   fire.js       fire worked out a picture px at a time, leaning in the air, stoked by swings
 //   items.js      item kinds and their weapons, from items/
 //   tilemap.js    a tile map: storing, drawing, resizing, collision
 //   maps.js       start map, visited maps
@@ -444,6 +445,8 @@ function draw() {
   // (particles.js). tiles and objects on screen that keep making particles go first, but not under the
   // full screen editors, where you can't see them
   if (!WarpGraph.active && !SoundEditor.active && !paused) ParticleEmitters.update(dt, worldMap, gameCamera.view());
+  // fires on screen feel the air, swings and arrows round them (fire.js)
+  if (!paused) Fires.update(dt, worldMap, gameCamera.view());
   // the map's and its areas' flashes of lightning and background sounds (atmosphere.js), going by
   // where the player's feet are, or the middle of the screen in the editor. their weather is
   // particles, so it's in ParticleEmitters

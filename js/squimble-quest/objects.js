@@ -30,6 +30,8 @@
 //                   from the middle of the tiles it covers (ParticleEmitters in particles.js)
 //   particleRate    how often compared to each effect's own rate (its Keep going tab), 2 is twice
 //   particleX, particleY  px to move where they come from, like -20 for the top of a chimney
+//   fire            the fire it burns (fires/, fire.js), like "campfire", or null for none. it burns
+//                   from the middle of its base, moved fireX, fireY px (fireY -20 is up)
 //   storage         makes it something you keep items in (a chest, barrel, wardrobe), or null if it
 //                   isn't. it's its own settings, only the ones that differ from STORAGE_DEFAULTS, like
 //                   objects/chest.json's { "label": "Chest", "slots": 10 }. E opens it beside your
@@ -54,6 +56,9 @@ const OBJECT_DEFAULTS = {
   particleRate: 1,
   particleX: 0,
   particleY: 0,
+  fire: null,
+  fireX: 0,
+  fireY: 0,
   storage: null,
   // light and shadow (lighting.js explains them): the light it gives off, its shadow ("sprite",
   // "box", a list of boxes or "none"; null is sprite for standing ones), how tall it is for a box
