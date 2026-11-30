@@ -107,6 +107,9 @@ class Character {
     // the closest of 8 directions to aimAngle, x and y from -1 to 1, for 8 way things like sprites.
     // both start off facing down
     this.facing = { x: 0, y: 1 };
+    // last frame's facing, and whether standing still turns it to the aim (turn())
+    this.shownFacing = this.facing;
+    this.standingFacesAim = true;
 
     // the swing that's happening, or null
     this.swing = null;
@@ -190,8 +193,10 @@ class Character {
     if (this.rollBuffer > 0 && this.canRoll(staggered)) this.startRoll(controls.move);
     // before walk(), which keeps the head on the map
     if (this.roll) this.rollOn(dt, world);
-    this.walk(staggered || this.roll || this.pushedHard() ? STAND_STILL.move : controls.move, dt, world);
+    const move = staggered || this.roll || this.pushedHard() ? STAND_STILL.move : controls.move;
+    this.walk(move, dt, world);
     this.aimAt(controls.aim);
+    this.turn(move);
     const weapon = this.currentWeapon();
     if (chargesUp(weapon)) {
       this.updateCharge(controls, weapon, staggered || this.roll !== null, dt, world);
@@ -519,6 +524,17 @@ class Character {
 
     this.aimAngle = Math.atan2(dy, dx);
     this.facing = directionFromAngle(this.aimAngle);
+  }
+
+  // which way its picture faces, after aimAt(): where it's aiming while it fights (swinging, drawing a
+  // bow, or still in its weapon's cooldown and combo window, so it doesn't flick round between hits),
+  // otherwise the way it's walking, so it never walks backwards. standing still it faces its aim,
+  // apart from the player, who stays facing the last way they went (standingFacesAim, player.js)
+  turn(move) {
+    const fighting = this.swing || this.charge !== null || this.attackBuffer > 0 || this.comboLeft > 0;
+    if (!fighting && (move.x || move.y)) this.facing = directionFromAngle(Math.atan2(move.y, move.x));
+    else if (!fighting && !this.standingFacesAim) this.facing = this.shownFacing;
+    this.shownFacing = this.facing;
   }
 
   // the weapon it's using right now (its settings, makeWeapon() in weapons.js), or null. an enemy's is

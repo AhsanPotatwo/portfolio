@@ -4,6 +4,8 @@ class Player extends Character {
   constructor(x, y) {
     // PLAYER is in config.js
     super(x, y, PLAYER);
+    // the mouse is always somewhere, so standing still keeps facing the last way walked (turn())
+    this.standingFacesAim = false;
 
     // the hotbar, the bag, then what you're wearing (inventory.js). empty until giveStartingItems()
     this.inventory = new Inventory(HOTBAR_SIZE + BAG_SIZE, EQUIPMENT_SLOTS);
