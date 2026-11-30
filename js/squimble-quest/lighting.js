@@ -204,6 +204,14 @@ const LIGHTING = {
   // items on the ground, and glowing particles (their radius is their size times this)
   drop: { radius: 44, strength: 0.55, height: 6 },
   particleRadius: 7,
+  // fire (fire.js): fire particles light this much further than other glowing ones, and people and
+  // arrows on fire light round them this far (px) this brightly
+  fireRadius: 1.6,
+  // fire particles share a light per this many px square, at most this bright (1 is a full light)
+  fireGroup: 64,
+  fireMost: 1.6,
+  burning: { radius: 150, strength: 0.9, height: 24 },
+  burningArrow: { radius: 60, strength: 0.6 },
   // the faint light round the player, its colour and brightness (its size is Light > Your light)
   you: { colour: [1, 0.95, 0.86], strength: 0.4, height: 30 },
   // windows: how much of the sky spills in as their soft beam, how bright the sky is for their glass
@@ -560,6 +568,16 @@ const LIGHT_SOURCES = {
       return lightFrom(light, c.x + Math.cos(c.aimAngle) * ahead, feet + Math.sin(c.aimAngle) * ahead, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });
     }));
   }),
+  // people and arrows on fire (fire.js), flickering in their fire's bright band
+  burning: () => {
+    const light = (x, y, z, e, { radius, strength }, owner, seed) => {
+      const level = strength * LIGHT_FLICKERS.fire(Lighting.time, seed, 0.3);
+      return { x, y, z, rgb: hexToRgb(e.colour3).map((c) => (c / 255) * level), flicker: 1, radius, length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner, glow: 0, glowSize: 0 }; // particles.js
+    };
+    const people = [player, ...enemies, ...npcs].filter((c) => c.burning).map((c, i) => light(c.x, c.y + c.h / 2, LIGHTING.burning.height, c.burning.effect, { ...LIGHTING.burning, strength: LIGHTING.burning.strength * Math.min(1, c.burning.left) }, c, i * 7.3));
+    const shots = arrows.filter((a) => a.burning && (a.stuck === null || a.stuck < ARROW.stickTime)).map((a, i) => light(a.x, a.y, a.height + 4, a.burning.effect, LIGHTING.burningArrow, null, i * 3.1 + 50));
+    return [...people, ...shots];
+  },
   // in the dark only, like night lights
   drops: (map) => map.drops.map((drop) => {
     const spot = Drops.where(drop); // inventory.js
@@ -568,17 +586,40 @@ const LIGHT_SOURCES = {
   }),
   particles: (map, view) => {
     const middle = { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
-    const glowing = Particles.list.filter((p) => p.effect.glow && p.x > view.left && p.x < view.right && p.y > view.top && p.y < view.bottom);
+    const on = (p) => p.effect.glow && p.x > view.left && p.x < view.right && p.y > view.top && p.y < view.bottom;
+    const glowing = Particles.list.filter((p) => on(p) && p.effect.shape !== 'fire');
     if (glowing.length > LIGHTING.maxParticleLights) {
       glowing.sort((a, b) => Math.hypot(a.x - middle.x, a.y - middle.y) - Math.hypot(b.x - middle.x, b.y - middle.y));
       glowing.length = LIGHTING.maxParticleLights;
     }
-    return glowing.map((p) => {
+    const lights = glowing.map((p) => {
       // fades as it dies, like the particle does
       const left = 1 - p.age / p.life;
       const rgb = particleRgb(p).map((c) => (c / 255) * left); // particles.js
       return { x: p.x, y: p.y, z: p.z, rgb, flicker: 1, radius: Math.max(16, p.size * LIGHTING.particleRadius), length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 };
     });
+    // fire (fire.js) lights in its bright band, further, flickering. fires close together share one
+    // light (LIGHTING.fireGroup px squares), as bright as them all and reaching a bit further, so a
+    // burning field isn't hundreds of lights
+    const groups = new Map();
+    for (const p of Particles.list) {
+      if (p.effect.shape !== 'fire' || !on(p)) continue;
+      const key = `${Math.floor(p.x / LIGHTING.fireGroup)},${Math.floor(p.y / LIGHTING.fireGroup)}`;
+      const left = 1 - p.age / p.life;
+      const g = groups.get(key) ?? { x: 0, y: 0, size: 0, n: 0, rgb: [0, 0, 0] };
+      const bright = hexToRgb(p.effect.colour3).map((c) => (c / 255) * left * LIGHT_FLICKERS.fire(Lighting.time, p.phase * 10, 0.25)); // particles.js
+      g.rgb = g.rgb.map((c, i) => c + bright[i]);
+      g.x += p.x;
+      g.y += p.y;
+      g.size = Math.max(g.size, p.size);
+      g.n++;
+      groups.set(key, g);
+    }
+    for (const g of groups.values()) {
+      const spread = Math.sqrt(g.n);
+      lights.push({ x: g.x / g.n, y: g.y / g.n, z: g.size / 2, rgb: g.rgb.map((c) => Math.min(c, LIGHTING.fireMost)), flicker: 1, radius: g.size * LIGHTING.particleRadius * LIGHTING.fireRadius * (0.6 + 0.4 * spread), length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 });
+    }
+    return lights;
   },
 };
 
@@ -1701,9 +1742,11 @@ const Lighting = {
     };
     for (const c of characters) {
       const size = characterDrawnSize(c.settings); // character.js
-      const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24);
-      const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24);
-      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1 });
+      // on fire, its flames reach out and up past it, and glow (Burning in fire.js)
+      const fire = c.burning ? 2 : 0;
+      const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24, c.w * fire * 1.5);
+      const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24, c.h * fire);
+      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: c.burning ? () => Burning.drawGlow(c) : null, flicker: 1 });
     }
     const huge = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
     for (const obj of map.standingObjects()) {
@@ -2492,7 +2535,20 @@ const Lighting = {
     const ac = average.ctx;
     // the sky on roofs
     const roof = this.stored(ambient.map((c, i) => c + (sky.sun?.[i] ?? 0) * 0.85));
+    // fire that isn't a thing (fire particles, burning arrows, fire.js) is glowing paint too, painted
+    // in among the things by where it stands, so whatever's in front of it hides it
+    const loose = Fires.loose(f.view);
+    let painted = 0;
+    const paintLoose = (until) => {
+      for (; painted < loose.length && loose[painted].y < until; painted++) {
+        ec.setTransform(1 / cell, 0, 0, 1 / cell, -f.ox / cell, -f.oy / cell);
+        ec.globalCompositeOperation = 'source-over';
+        ec.globalAlpha = 1;
+        loose[painted].draw(ec);
+      }
+    };
     things.forEach((t, i) => {
+      paintLoose(t.foot.y);
       if (!t.slot) return;
       const at = { x: (t.box.x - f.ox) / cell, y: (t.box.y - f.oy) / cell };
       if (t.shadow !== 'none') {
@@ -2555,6 +2611,7 @@ const Lighting = {
       gc.globalCompositeOperation = 'lighter';
       for (const l of lights) if (l.owner === t.owner) this.drawHalo(gc, l);
     });
+    paintLoose(Infinity);
   },
 
   // a bright edge on the side of a character, tree or post facing the strongest light behind or beside

@@ -697,6 +697,8 @@ class Arrow {
     }
     this.height = this.startHeight;
     this.seed = Math.floor(Math.random() * 1e6);
+    // caught fire going through one: { effect, state } (fire.js), or null
+    this.burning = null;
   }
 
   // false once it's gone. world is what characters know (top of character.js)
@@ -733,6 +735,9 @@ class Arrow {
       if (target) {
         // knocked on the way the arrow was going
         hitWith(this.owner, target, this.weapon, this.angle);
+        // one that caught fire going through a fire sets them alight (fire.js)
+        const fire = this.burning?.effect;
+        if (fire) Burning.setAlight(target, fire, fire.alightFor, fire.burnDamage);
         return false;
       }
     }
@@ -781,9 +786,14 @@ class Arrow {
     return this.x >= body.x && this.x < body.x + body.w && tipY >= body.y && tipY < body.y + body.h;
   }
 
-  // world positions (inside camera.begin/end). its shadow is a line on the floor under it, and over a
-  // liquid it's mirrored in it too
+  // world positions (inside camera.begin/end), and its flame on its head if it's caught fire (fire.js)
   draw() {
+    this.drawShot();
+    if (this.burning) Fires.drawArrow(this);
+  }
+
+  // its shadow is a line on the floor under it, and over a liquid it's mirrored in it too
+  drawShot() {
     if (this.sinking) {
       this.drawSinking();
       return;

@@ -34,7 +34,6 @@ const DATA_KINDS = {
   npc:    'npcs/',
   part:   'parts/',
   particle: 'particles/',
-  fire:   'fires/',
   atmosphere: 'atmospheres/',
   light:  'lights/',
   world:  'worlds/',

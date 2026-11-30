@@ -1,0 +1,23 @@
+{
+  "count": 1,
+  "countRandom": 0,
+  "area": 6,
+  "speed": 0,
+  "speedRandom": 0,
+  "jumpHeight": 0,
+  "gravity": 0,
+  "shape": "fire",
+  "colour": "#c2361b",
+  "colour2": "#f2721f",
+  "colour3": "#ffc23d",
+  "colour4": "#fff3c2",
+  "size": 18,
+  "sizeRandom": 30,
+  "lifetime": 4,
+  "lifetimeRandom": 40,
+  "fadeIn": 0.3,
+  "fadeTime": 1.2,
+  "glow": true,
+  "shadow": false,
+  "hitsWalls": false
+}

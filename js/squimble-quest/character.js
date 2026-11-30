@@ -98,6 +98,8 @@ class Character {
     this.sink = 0;
     this.liquid = null;
     this.rippleIn = 0;
+    // on fire: { effect, left, damage, tick, behind, front } (Burning in fire.js), or null
+    this.burning = null;
 
     // the exact way it's facing in radians (0 is right, PI/2 is down), for things that need to be
     // precise like which way to swing
@@ -441,6 +443,8 @@ class Character {
     if (this.tile?.damagePerSecond) this.hurt(this.tile.damagePerSecond * dt);
     if (this.tile?.healPerSecond) this.heal(this.tile.healPerSecond * dt);
     this.inLiquid(was, map, dt);
+    // catching fire, and burning (fire.js)
+    if (typeof Burning !== 'undefined') Burning.check(this, map, dt);
   }
 
   // sinking into liquids and coming out (sink, LIQUID in config.js): a splash on stepping in from
@@ -632,7 +636,10 @@ class Character {
 
   // world positions (inside camera.begin/end). npcs have their own (npc.js)
   draw() {
+    // on fire, flames behind it and round its legs (fire.js)
+    if (this.burning) Burning.draw(this, 'behind');
     this.drawBody();
+    if (this.burning) Burning.draw(this, 'front');
     // health bar once it's been hurt
     if (this.trailHealth < this.maxHealth) this.drawHealthBar();
     // the swing and the shot it's drawing (how far it would fly, weapons.js) go down with the body in a

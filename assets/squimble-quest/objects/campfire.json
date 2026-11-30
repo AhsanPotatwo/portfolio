@@ -9,7 +9,7 @@
   "glowImage": {
     "image": "assets/squimble-quest/objects/lighting-test/campfire-glow.png"
   },
-  "fire": "campfire",
+  "fire": "campfire-fire",
   "fireY": -14,
   "particles": [
     "campfire-smoke",

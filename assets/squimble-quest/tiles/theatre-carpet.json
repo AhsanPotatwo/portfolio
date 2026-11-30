@@ -1,4 +1,6 @@
 {
   "colour": "#5e1823",
-  "texture": "theatre-carpet.png"
+  "texture": "theatre-carpet.png",
+  "flammable": true,
+  "fuel": 4
 }

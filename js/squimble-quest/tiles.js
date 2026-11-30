@@ -152,6 +152,19 @@ const TILE_DEFAULTS = {
   // sounds (sounds/) for stepping in, one at random. wading is just stepSounds
   splashSounds: null,
 
+  // ---------- fire (fire.js) ----------
+  // whoever's in it catches fire (lava), burning with burnFire (a fire particle effect) for alightFor
+  // seconds after they leave, hurt burnDamage a second while they burn
+  setsAlight: false,
+  burnFire: 'fire',
+  alightFor: 4,
+  burnDamage: 4,
+  // fire spreads across it (grass, wood): a fire on it catches the ground, which burns for fuel
+  // seconds, spreads to the flammable tiles next to it and is left scorched for a while. any liquid
+  // that isn't hot puts fire out
+  flammable: false,
+  fuel: 4,
+
   // light and shadow (lighting.js): a lights/ name every tile of this kind glows with (lava), and how
   // tall it is for shadows in px, null for a wall's height if it's solid and blocks sight
   light: null,

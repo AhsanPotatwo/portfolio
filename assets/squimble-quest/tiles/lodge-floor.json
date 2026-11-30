@@ -3,5 +3,7 @@
   "texture": "lodge-floor.png",
   "variants": [
     "lodge-floor-2.png"
-  ]
+  ],
+  "flammable": true,
+  "fuel": 6
 }

@@ -472,6 +472,8 @@ function draw() {
     // particles lying on the floor go under everything (particles.js). wakes and ripples are on
     // liquids' surfaces, with the tiles (surface.js)
     const view = gameCamera.view();
+    // burnt ground, on the tiles under everything else (fire.js)
+    Fires.drawScorch(view, worldMap);
     Particles.drawFloor(view, worldMap);
     // sort by feet so whatever's lower on screen is in front. drops sort by their shadow (even while
     // they're being thrown), and so do arrows and flying particles. drops show in the editor too,

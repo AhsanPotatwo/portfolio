@@ -42,8 +42,8 @@
 //     voice, or right click an npc to pick one (or make a new one). New, Edit, right click in the
 //     palette and Export work like sounds', since voices are made in the same editor and saved the
 //     same way (in voices/)
-//   - particles (particles.js): click the map to try one out there, fanned out to the right as if it
-//     was hit from the left. New, Edit or right click in the palette opens the particle editor
+//   - particles (particles.js): click or drag on the map to try one out there, fanned out to the right
+//     as if it was hit from the left. fire paints like a sandbox game (fire.js). New, Edit or right click in the palette opens the particle editor
 //     (particleeditor.js), and the inspector's Export downloads the files of new or changed effects
 //   - the tools (edittools.js, whose header says what each does): Erase empties tiles (like off the
 //     map, so they aren't drawn and can't be walked on) or removes things, Fill, Rectangle, Select with
@@ -178,9 +178,10 @@ const EDITOR_TABS = [
   { kind: 'sound', label: 'Sounds', types: SOUNDS, place: (map, name, col, row) => Editor.placeSoundBlock(map, name, col, row) },
   // npcs' voices (VOICES in sound.js). clicking an npc gives it the voice
   { kind: 'voice', label: 'Voices', types: VOICES, place: (map, name, col, row) => Editor.giveVoice(map, name, col, row) },
-  // particle effects (particles.js). clicking the map bursts one there to try it, as if it was hit from
-  // the left (so you can see the spread), from half a tile up
-  { kind: 'particle', label: 'Particles', types: PARTICLE_EFFECTS, place: (map, name, col, row) => Particles.burst(name, (col + 0.5) * TILE, (row + 0.5) * TILE, { height: TILE / 2, angle: 0 }) },
+  // particle effects (particles.js). the mouse held paints them where it goes (paint(map, name, from,
+  // to), paintParticles()): bursts as if hit from the left (so you can see the spread), and fire
+  // (fire.js) like a sandbox game, where holding still builds it up
+  { kind: 'particle', label: 'Particles', types: PARTICLE_EFFECTS, paint: (map, name, from, to) => paintParticles(name, from, to) },
   // lights on their own and objects that give off light, filled in by lighting.js (fillLightsTab()),
   // which also gives it its place(). empty, it says "Nothing here yet". if there are too many tabs to
   // fit, the rail's squares get shorter (CategoryRail)

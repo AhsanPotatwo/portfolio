@@ -26,7 +26,10 @@ class Npc extends Character {
   // just the body: no health bar or swing. the E over it when you can talk is drawn with the other
   // prompts (interact.js), so it's never behind someone or under the fog
   draw() {
+    // on fire (fire.js)
+    if (this.burning) Burning.draw(this, 'behind');
     this.drawBody();
+    if (this.burning) Burning.draw(this, 'front');
   }
 }
 

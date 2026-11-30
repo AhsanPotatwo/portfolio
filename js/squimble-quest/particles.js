@@ -14,7 +14,9 @@
 //
 // they're drawn like the rest of the art, a picture px at a time on its grid (pixel, fillPixels()):
 // each shape filled in at its size and angle, little stars, hearts and bubbles drawn by hand, and
-// steam, smoke and fire as shapes that draw themselves (wisps and flames). untick Pixel for smooth
+// steam, smoke and fire as shapes that draw themselves (wisps and flames). untick Pixel for smooth.
+// the fire shape is real fire, which stands where it's put, spreads and sets people alight, its Fire
+// tab saying how (fire.js)
 //
 // every effect is plain settings (one per PARTICLE_SETTINGS line), kept by name in PARTICLE_EFFECTS,
 // from a file each in assets/squimble-quest/particles/ (datafiles.js), like sounds. they're made in
@@ -133,6 +135,20 @@ const PARTICLE_SETTINGS = [
   { tab: 'Chain', key: 'trailRate', label: 'Trail rate', normal: 10, min: 0.5, max: 60, step: 0.5, unit: '/s', curve: 'log', tip: 'Trail bursts a second from each one' },
   { tab: 'Chain', key: 'then', label: 'Then', normal: '', choices: particleEffectChoices, say: sayParticleEffect, art: (name, x, y, size) => drawParticleChoice(name, x, y, size), tip: 'Each one bursts this where it goes, like a firework rocket going bang' },
   { tab: 'Chain', key: 'goesAt', label: 'Goes', normal: 'end', choices: () => Object.keys(PARTICLE_GOES_AT), say: (when) => PARTICLE_GOES_AT[when], tip: 'Going at the top of its jump suits rockets, and when it lands suits rain splashing' },
+  { tab: 'Chain', key: 'fireSparks', label: 'Fire sparks', normal: 'fire-sparks', choices: particleEffectChoices, say: sayParticleEffect, art: (name, x, y, size) => drawParticleChoice(name, x, y, size), tip: 'Fire: what it throws when a swing or an arrow goes through it, or someone catches it' },
+
+  // fire (fire.js): the fire shape's flames, and what it does where it burns. its four colours are the
+  // Colour tab's, edge to core, and its Size how wide it is
+  { tab: 'Fire', key: 'tall', label: 'Tall', normal: 160, min: 30, max: 400, step: 5, unit: '%', tip: "Fire: how tall its flames are for how wide (its Size). Its four colours are the Colour tab's, the edge to the white hot core" },
+  { tab: 'Fire', key: 'tongues', label: 'Flames', normal: 3, min: 1, max: 8, tip: 'Fire: how many flames lick up side by side (a small fire has room for fewer)' },
+  { tab: 'Fire', key: 'flameRate', label: 'Frames', normal: 12, min: 4, max: 60, unit: '/s', tip: 'Fire: worked out this many times a second, like hand animated fire. 60 is smooth' },
+  { tab: 'Fire', key: 'rise', label: 'Rises', normal: 1.6, min: 0.2, max: 5, step: 0.1, unit: ' x/s', tip: 'Fire: how fast the air goes up through it, in its own height a second' },
+  { tab: 'Fire', key: 'rough', label: 'Ragged', normal: 55, min: 0, max: 100, unit: '%', tip: 'Fire: how much the rising air breaks it up into licks and bits flying off' },
+  { tab: 'Fire', key: 'stir', label: 'Stirred', normal: 100, min: 0, max: 300, step: 5, unit: '%', tip: 'Fire: how much people walking past lean it, and swings and arrows stoke it' },
+  { tab: 'Fire', key: 'setsAlight', label: 'Sets alight', normal: true, tick: 'whoever touches it', tip: 'Fire: anyone who walks into it catches fire. Water puts them out, and rolling burns it out quicker' },
+  { tab: 'Fire', key: 'alightFor', label: 'Burns them', normal: 4, min: 0.5, max: 30, step: 0.5, unit: 's', tip: 'Fire: how long someone it sets alight burns for' },
+  { tab: 'Fire', key: 'burnDamage', label: 'Burn damage', normal: 4, min: 0, max: 100, unit: '/s', tip: 'Fire: how much someone it sets alight is hurt a second while they burn' },
+  { tab: 'Fire', key: 'spreads', label: 'Spreads', normal: true, tick: 'over flammable ground', tip: "Fire: on flammable tiles (grass, wood) the ground catches, burns for the tile's Fuel, spreads to the next and is left scorched. Water always puts it out" },
 
   // ParticleEmitters (below) uses it, times the tile's or object's particleRate. 'log' gives slow
   // rates (one every few seconds) as much room on the slider as fast ones
@@ -174,6 +190,8 @@ const PARTICLE_SHAPES = {
   // flames licking up for fires
   wisp: { say: 'pixel wisps', pixel: { runs: wispRuns, tones: (rgb) => [1, WISP.body, WISP.shade].map((k) => rgb.map((v) => v * k)) } },
   flame: { say: 'pixel flames', pixel: { runs: flameRuns, tones: flameTones } },
+  // real fire, that stands where it's put, burns and spreads (fire.js, the Fire tab)
+  fire: { say: 'fire', fire: true },
   picture: { say: 'the whole picture' },
   bits: { say: 'bits of the picture' },
 };
@@ -569,6 +587,8 @@ class ParticleSystem {
     for (const p of this.list) {
       const e = p.effect;
       p.age += dt;
+      // fire does what it does where it is (fire.js)
+      if (e.shape === 'fire' && Fires.burnOn(p, dt, map, this)) continue;
       if (e.trail) for (let i = burstsIn(e.trailRate, dt); i > 0; i--) chain.push([e.trail, p]);
       if (p.floating) {
         this.floatOn(p, dt, map, waders, chain);
@@ -825,6 +845,12 @@ class ParticleSystem {
     const twinkle = e.twinkle ? 1 - (Math.random() * e.twinkle) / 100 : 1;
     let alpha = particleAlpha(p) * twinkle;
     if (alpha <= 0) return;
+    // fire draws itself, burning down as it fades (fire.js)
+    if (e.shape === 'fire') {
+      if (batch.turned) unturnParticles(batch);
+      Fires.drawParticle(p, batch.ctx);
+      return;
+    }
     // fading by shrinking or breaking up (fadeStyle), it stays as solid as its opacity. wisps and
     // flames have their own way of fading (fillPixelShape())
     p.drawGone = 0;
@@ -1134,9 +1160,41 @@ function burstsIn(rate, dt) {
   return whole + (randomBetween(0, 1) < expected - whole ? 1 : 0);
 }
 
+// the editor's Particles tab (editor.js) with the mouse held, dragged from `from` to `to` (world px,
+// from is null on the press): a burst where it's pressed and every PARTICLE_PAINT_EVERY px it's
+// dragged, as if hit from the left, from half a tile up. fire paints a fire every FIRE.paintEvery px
+// instead (fire.js), and held still it feeds the one under the mouse bigger
+const PARTICLE_PAINT_EVERY = 40;
+// px dragged since the last burst
+let particlePainted = 0;
+function paintParticles(name, from, to) {
+  const e = PARTICLE_EFFECTS[name];
+  if (!e) return;
+  const fire = e.shape === 'fire';
+  const every = fire ? FIRE.paintEvery : PARTICLE_PAINT_EVERY;
+  const dab = (x, y) => (fire ? Fires.dab(e, x, y) : Particles.burst(e, x, y, { height: TILE / 2, angle: 0 }));
+  if (!from) {
+    particlePainted = 0;
+    dab(to.x, to.y);
+    return;
+  }
+  const d = Math.hypot(to.x - from.x, to.y - from.y);
+  if (d < 0.5) {
+    if (fire) Fires.feedAt(e, to.x, to.y, deltaTime / 1000);
+    return;
+  }
+  let at = every - particlePainted;
+  for (; at <= d; at += every) dab(from.x + ((to.x - from.x) * at) / d, from.y + ((to.y - from.y) * at) / d);
+  particlePainted = d - (at - every);
+}
+
 // a little fountain of an effect's bits for the editor's palette, always the same, size px square
 // round the middle x, y
 function drawParticleArt(effect, x, y, size) {
+  if (effect.shape === 'fire') {
+    Fires.drawArt(effect, x, y, size); // fire.js
+    return;
+  }
   const spots = [[0, -0.28], [-0.22, -0.12], [0.24, -0.16], [-0.3, 0.12], [0.08, 0.04], [0.3, 0.14], [-0.08, 0.24], [0.16, 0.3]];
   const bit = Math.max(2, Math.min(size / 6, effect.size));
   spots.forEach(([dx, dy], i) => fillParticleShape(effect.shape, x + dx * size, y + dy * size, bit, particleColour(effect, null, i / spots.length)));
@@ -1164,7 +1222,8 @@ function fillParticleShape(shape, x, y, size, rgb) {
 
 // a shape's little picture in the particle editor's Shape picker (size px square at x, y)
 function drawShapeChoice(shape, x, y, size) {
-  if (PARTICLE_SHAPES[shape].path || PARTICLE_SHAPES[shape].pixel) fillParticleShape(shape, x + size / 2, y + size / 2, size * 0.7, [255, 255, 255]);
+  if (PARTICLE_SHAPES[shape].fire) Fires.drawArt({ ...PARTICLE_DEFAULTS, ...PARTICLE_EFFECTS.fire, colour: '#c2361b', colour2: '#f2721f', colour3: '#ffc23d', colour4: '#fff3c2' }, x + size / 2, y + size / 2, size);
+  else if (PARTICLE_SHAPES[shape].path || PARTICLE_SHAPES[shape].pixel) fillParticleShape(shape, x + size / 2, y + size / 2, size * 0.7, [255, 255, 255]);
 }
 
 // ---------- pixel shapes ----------

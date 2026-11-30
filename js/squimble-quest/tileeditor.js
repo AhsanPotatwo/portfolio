@@ -84,6 +84,14 @@ const TILE_BEHAVIOURS = [
   { tab: 'Liquid', key: 'rippleParticles', label: 'Ripples', field: (value) => particleMultiPicker(value), tip: "Particle effects round whoever's standing in it every so often. They start on the surface" },
   { tab: 'Liquid', key: 'splashSounds', label: 'Splash sound', field: (value) => soundMultiPicker(value), tip: 'One of these plays when someone steps in. Wading is Footsteps' },
 
+  // fire (fire.js): setting people alight, and fire spreading across it
+  { tab: 'Fire', key: 'setsAlight', label: 'Sets alight', field: (value) => new Checkbox({ w: 180, value, label: 'whoever is in it' }), tip: 'Lava: anyone in it catches fire, and keeps burning a while after they get out. Water puts them out, and rolling burns it out quicker' },
+  { tab: 'Fire', key: 'burnFire', label: 'Burns with', field: (value) => new Picker({ w: 180, choices: [...new Set([...fireEffectNames(), value])], value, label: (name) => (PARTICLE_EFFECTS[name] ? name : `${name} (missing)`), art: (name, x, y, size) => drawParticleChoice(name, x, y, size) }), tip: 'The fire they burn with: any particle effect with the fire shape (Particles tab)' },
+  { tab: 'Fire', key: 'alightFor', label: 'Burns for', after: 's after', field: (value) => new NumberField({ w: 90, value, max: 60 }), tip: 'How long they keep burning once they get out' },
+  { tab: 'Fire', key: 'burnDamage', label: 'Burn damage', after: 'a second', field: (value) => new NumberField({ w: 90, value, max: 999 }), tip: 'How much burning hurts them a second, on top of its own Damage while they stand in it' },
+  { tab: 'Fire', key: 'flammable', label: 'Flammable', field: (value) => new Checkbox({ w: 180, value, label: 'fire spreads across it' }), tip: 'Grass, wood, carpet: fire on it catches the ground, which burns, spreads to the flammable tiles next to it and is left scorched until it grows back' },
+  { tab: 'Fire', key: 'fuel', label: 'Fuel', after: 'seconds', field: (value) => new NumberField({ w: 90, value, min: 1, max: 120 }), tip: 'How long each tile burns once it catches. Longer burns hotter for longer and spreads further' },
+
   // light and shadow (lighting.js)
   {
     tab: 'Light', key: 'shadowHeight', label: 'Shadow',
@@ -251,6 +259,8 @@ const TileEditor = {
         ...tabs,
       ],
       minRows: TILE_EDITOR_ROWS,
+      // wider than most, so its many tabs have room
+      sideWidth: 240,
       // the previews, with Choose picture (and Delete tile for one that exists) under them
       side: (x, y, w, h) => [
         new TilePreview({

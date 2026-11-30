@@ -88,6 +88,15 @@ const EditTools = {
     const tool = Editor.tool;
     const picked = Editor.selected;
     const tile = picked.kind === 'tile' && TILE_TYPES[picked.name];
+    // a tab that paints (particles) keeps going while the mouse is held, at exactly where it is
+    const painter = tool === 'paint' && EDITOR_TABS.find((t) => t.kind === picked.kind)?.paint;
+    if (painter) {
+      if (over && held && aim) {
+        painter(map, picked.name, this.lastPaint, aim);
+        this.lastPaint = { x: aim.x, y: aim.y };
+      } else this.lastPaint = null;
+      return;
+    }
     if (pressed) {
       if (tool === 'pick') return this.pickAt(map, over);
       if (tool === 'select') {
