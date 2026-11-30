@@ -1,0 +1,11 @@
+{
+  "label": "Final Squimble",
+  "dialogue": [
+    "Do I look like a squimble yet?"
+  ],
+  "voice": "villager-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "ai": "spin",
+  "image": { "image": "assets/squimble-quest/npcs/squimble-final.png", "frames": 4, "fps": 5, "directions": 4 }
+}

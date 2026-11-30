@@ -503,6 +503,8 @@ function draw() {
     DamageNumbers.draw();
     // dev mode: each enemy's ai and its route (pathfinding.js)
     if (Debug.shows('paths')) drawEnemyPlans(enemies, gameCamera);
+    // dev mode: red boxes round what attacks hit (character.js)
+    if (Debug.shows('bodies')) drawHitboxes([player, ...enemies, ...npcs], gameCamera);
     // sound blocks set to be seen (soundblocks.js). the editor draws every block its own way
     if (!Editor.active) SoundBlocks.draw(worldMap);
     // the E over whatever's in reach (interact.js)

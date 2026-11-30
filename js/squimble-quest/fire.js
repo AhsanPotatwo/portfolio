@@ -122,8 +122,10 @@ const FIRE = {
   arrowHeat: 0.75,
   arrowEmbers: 18,
   arrowCatch: 0.3,
-  // the lights the sheet makes: heat fed a step that makes a full light
+  // the lights the sheet makes: heat fed a step that makes a full light, and how much of the way to
+  // where and how bright it is now each one goes a frame
   lightHeat: 6,
+  lightEase: 0.25,
 };
 
 // a fire effect's settings worked out for the sheet: how much it cools a step, how far it climbs,
@@ -243,8 +245,9 @@ class FireField {
   }
 
   // a row of fire w art px wide, its middle at x, y (world px): hottest in the middle, falling off to
-  // nothing at its sides. base is the world y it stands on (y unless it floats above it)
-  feed(x, y, w, heat, f, base = y) {
+  // nothing at its sides. base is the world y it stands on (y unless it floats above it). glow false
+  // leaves it out of the sheet's lights, for fire that has a light of its own
+  feed(x, y, w, heat, f, base = y, glow = true) {
     if (!(heat > 0) || w <= 0) return;
     const cy = Math.floor(y / ART_SCALE);
     const up = Math.floor(base / ART_SCALE) - cy;
@@ -257,7 +260,7 @@ class FireField {
       this.put(left + k, cy, h, f, up, FIRE.merge);
       fed += h;
     }
-    this.glowAt(x, base, fed, f);
+    if (glow) this.glowAt(x, base, fed, f);
   }
 
   // heat fed near x, y, for the sheet's lights
@@ -525,7 +528,8 @@ const Fires = {
     const near = (x, y) => x > view.left - TILE * 2 && x < view.right + TILE * 2 && y > view.top - TILE * 2 && y < view.bottom + TILE * 6;
     field.step();
     this.feedParticles(field, Particles, near);
-    // objects' fires, standing on the object's base so they're drawn in front of it
+    // objects' fires, standing on the object's base so they're drawn in front of it. one with a light
+    // of its own (a campfire's, lights/) lights by that, which casts its own shadows
     for (const obj of map.objects) {
       const type = OBJECT_TYPES[obj.type];
       const e = PARTICLE_EFFECTS[type?.fire];
@@ -533,7 +537,7 @@ const Fires = {
       const { x, y } = this.spotOf(obj, type);
       const s = this.stateOf(obj);
       s.flare -= s.flare * Math.min(1, FIRE.settle * step);
-      if (near(x, y)) field.feed(x, y, e.size / ART_SCALE, 1 + s.flare * FIRE.flareHot, this.numberOf(e), Math.max(y, (obj.row + type.height) * TILE));
+      if (near(x, y)) field.feed(x, y, e.size / ART_SCALE, 1 + s.flare * FIRE.flareHot, this.numberOf(e), Math.max(y, (obj.row + type.height) * TILE), !type.light);
     }
     this.burnGround(field, map, step, near);
     const who = [player, ...enemies, ...npcs].filter((c) => !c.dead); // sketch.js
@@ -578,28 +582,30 @@ const Fires = {
   },
 
   // someone burning feeds it round their legs and up their sides, dying down over its last second.
-  // where they were a step ago is still burning as it rises, so running leaves flames behind them
+  // where they were a step ago is still burning as it rises, so running leaves flames behind them.
+  // they light by their own light (LIGHT_SOURCES.burning in lighting.js), not the sheet's
   feedPerson(field, c) {
     const b = c.burning;
     const f = this.numberOf(b.effect);
     const left = Math.min(1, b.left);
     const feet = c.y + c.h / 2;
-    field.feed(c.x, feet, (c.w * 0.9) / ART_SCALE, FIRE.legs * left, f);
+    field.feed(c.x, feet, (c.w * 0.9) / ART_SCALE, FIRE.legs * left, f, feet, false);
     const top = c.h * FIRE.up;
     for (let up = ART_SCALE; up < top; up += ART_SCALE * 2) {
       const h = FIRE.sides * left * (1 - (up / top) * 0.5);
-      for (const side of [-1, 1]) field.feed(c.x + side * (c.w / 2 + 1), feet - up, 2, h, f, feet);
+      for (const side of [-1, 1]) field.feed(c.x + side * (c.w / 2 + 1), feet - up, 2, h, f, feet, false);
     }
   },
 
   // a burning arrow feeds it all along where it's flown since the last step, a streak that rises
-  // and cools off behind it. stuck in something it burns down over its time there
+  // and cools off behind it. stuck in something it burns down over its time there. it lights by its
+  // own light too (LIGHT_SOURCES.burning)
   feedArrow(field, a) {
     const b = a.burning;
     const f = this.numberOf(b.effect);
     if (a.stuck !== null) {
       const left = Math.max(0, 1 - a.stuck / ARROW.stickTime) ** 0.5; // config.js
-      if (left > 0) field.feed(a.x - Math.cos(a.angle) * 3, a.y - a.height, 3, FIRE.arrowHeat * left, f, a.y);
+      if (left > 0) field.feed(a.x - Math.cos(a.angle) * 3, a.y - a.height, 3, FIRE.arrowHeat * left, f, a.y, false);
       return;
     }
     const n = Math.max(1, Math.ceil(Math.hypot(a.x - b.x, a.y - a.height - (b.y - b.z)) / ART_SCALE));
@@ -609,8 +615,8 @@ const Fires = {
       const x = b.x + (a.x - b.x) * t;
       const z = b.z + (a.height - b.z) * t;
       // two px deep, so it's a streak of flame rather than a line
-      field.feed(x, y - z, 2, FIRE.arrowHeat * (0.6 + 0.4 * t), f, y);
-      field.feed(x, y - z - ART_SCALE, 2, FIRE.arrowHeat * (0.4 + 0.4 * t), f, y);
+      field.feed(x, y - z, 2, FIRE.arrowHeat * (0.6 + 0.4 * t), f, y, false);
+      field.feed(x, y - z - ART_SCALE, 2, FIRE.arrowHeat * (0.4 + 0.4 * t), f, y, false);
     }
     Object.assign(b, { x: a.x, y: a.y, z: a.height });
   },
@@ -697,16 +703,31 @@ const Fires = {
   },
 
   // the map's sheet's lights: [{ x, y, heat (1 is a full light), effect }], by LIGHTING_FIRE_GROUP
-  // squares, from what was fed into it this step
+  // squares, from what was fed into it this step. each eases towards where and how bright it is now
+  // (once a frame, lighting.js), so the shadows it casts sway rather than jump 20 times a second, and
+  // it dies down rather than going out at once
   lights(view) {
     const field = Particles.fireField;
     if (!field) return [];
-    const list = [];
-    for (const g of field.glow.values()) {
+    const lit = (field.lit ??= new Map());
+    const k = FIRE.lightEase;
+    for (const [key, g] of field.glow) {
       const x = g.x / g.heat;
       const y = g.y / g.heat;
-      if (x < view.left - TILE || x > view.right + TILE || y < view.top - TILE || y > view.bottom + TILE * 4) continue;
-      list.push({ x, y, heat: g.heat / FIRE.lightHeat, effect: this.effects[g.fire] });
+      const heat = g.heat / FIRE.lightHeat;
+      const l = lit.get(key);
+      if (!l) lit.set(key, { x, y, heat: heat * k, fire: g.fire });
+      else Object.assign(l, { x: l.x + (x - l.x) * k, y: l.y + (y - l.y) * k, heat: l.heat + (heat - l.heat) * k, fire: g.fire });
+    }
+    const list = [];
+    for (const [key, l] of lit) {
+      if (!field.glow.has(key)) l.heat *= 1 - k;
+      if (l.heat < 0.02) {
+        lit.delete(key);
+        continue;
+      }
+      if (l.x < view.left - TILE || l.x > view.right + TILE || l.y < view.top - TILE || l.y > view.bottom + TILE * 4) continue;
+      list.push({ x: l.x, y: l.y, heat: l.heat, effect: this.effects[l.fire] });
     }
     return list;
   },

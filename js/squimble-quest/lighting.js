@@ -210,6 +210,9 @@ const LIGHTING = {
   // fire particles share a light per this many px square, at most this bright (1 is a full light)
   fireGroup: 64,
   fireMost: 1.6,
+  // the brightest this many of those cast shadows (the rest just light up), leaving lamps room in
+  // maxShadowed
+  fireShadowed: 6,
   burning: { radius: 150, strength: 0.9, height: 24 },
   burningArrow: { radius: 60, strength: 0.6 },
   // the faint light round the player, its colour and brightness (its size is Light > Your light)
@@ -568,13 +571,14 @@ const LIGHT_SOURCES = {
       return lightFrom(light, c.x + Math.cos(c.aimAngle) * ahead, feet + Math.sin(c.aimAngle) * ahead, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });
     }));
   }),
-  // people and arrows on fire (fire.js), flickering in their fire's bright band
+  // people and arrows on fire (fire.js), flickering in their fire's bright band. people's cast
+  // shadows (not their own: it's their light), arrows' are too small to
   burning: () => {
-    const light = (x, y, z, e, { radius, strength }, owner, seed) => {
+    const light = (x, y, z, e, { radius, strength }, owner, seed, shadows = false) => {
       const level = strength * LIGHT_FLICKERS.fire(Lighting.time, seed, 0.3);
-      return { x, y, z, rgb: hexToRgb(e.colour3).map((c) => (c / 255) * level), flicker: 1, radius, length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner, glow: 0, glowSize: 0 }; // particles.js
+      return { x, y, z, rgb: hexToRgb(e.colour3).map((c) => (c / 255) * level), flicker: 1, radius, length: 0, angle: 0, cone: null, aim: 0, shadows, owner, glow: 0, glowSize: 0 }; // particles.js
     };
-    const people = [player, ...enemies, ...npcs].filter((c) => c.burning).map((c, i) => light(c.x, c.y + c.h / 2, LIGHTING.burning.height, c.burning.effect, { ...LIGHTING.burning, strength: LIGHTING.burning.strength * Math.min(1, c.burning.left) }, c, i * 7.3));
+    const people = [player, ...enemies, ...npcs].filter((c) => c.burning).map((c, i) => light(c.x, c.y + c.h / 2, LIGHTING.burning.height, c.burning.effect, { ...LIGHTING.burning, strength: LIGHTING.burning.strength * Math.min(1, c.burning.left) }, c, i * 7.3, true));
     const shots = arrows.filter((a) => a.burning && (a.stuck === null || a.stuck < ARROW.stickTime)).map((a, i) => light(a.x, a.y, a.height + 4, a.burning.effect, LIGHTING.burningArrow, null, i * 3.1 + 50));
     return [...people, ...shots];
   },
@@ -600,13 +604,13 @@ const LIGHT_SOURCES = {
     });
     // the map's fire (fire.js) lights in its bright band, further, flickering. what burns close
     // together shares one light (LIGHTING.fireGroup px squares), as bright as all of it and reaching
-    // a bit further, so a burning field isn't hundreds of lights
-    for (const g of Fires.lights(view)) {
-      if (!g.effect) continue;
+    // a bit further, so a burning field isn't hundreds of lights. the brightest cast shadows
+    const fires = Fires.lights(view).filter((g) => g.effect).sort((p, q) => q.heat - p.heat);
+    fires.forEach((g, i) => {
       const level = Math.min(LIGHTING.fireMost, g.heat) * LIGHT_FLICKERS.fire(Lighting.time, Math.floor(g.x / LIGHTING.fireGroup) * 3.7 + Math.floor(g.y / LIGHTING.fireGroup), 0.25);
       const size = 18;
-      lights.push({ x: g.x, y: g.y, z: size / 2, rgb: hexToRgb(g.effect.colour3).map((c) => (c / 255) * level), flicker: 1, radius: size * LIGHTING.particleRadius * LIGHTING.fireRadius * (0.6 + 0.4 * Math.sqrt(g.heat)), length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 }); // particles.js
-    }
+      lights.push({ x: g.x, y: g.y, z: size / 2, rgb: hexToRgb(g.effect.colour3).map((c) => (c / 255) * level), flicker: 1, radius: size * LIGHTING.particleRadius * LIGHTING.fireRadius * (0.6 + 0.4 * Math.sqrt(g.heat)), length: 0, angle: 0, cone: null, aim: 0, shadows: i < LIGHTING.fireShadowed, owner: null, glow: 0, glowSize: 0 }); // particles.js
+    });
     return lights;
   },
 };

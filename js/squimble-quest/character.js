@@ -691,7 +691,7 @@ class Character {
   //
   // shortcut: the placeholder rectangle is its hitbox (bodyBox()), so you see exactly what attacks hit,
   // squashed while rolling. a picture is drawn at its own size instead (drawCharacter()), so with one
-  // you can't see the hitbox. a dev mode overlay could show it (DEV_OVERLAYS, debug.js)
+  // you can't see the hitbox. dev mode's Character hitboxes tick shows it (drawHitboxes())
   //
   // just hit, it's squashed wide and short on its feet (COMBAT.squash), and while it can't be hit
   // again (invincible, or safe) it blinks see-through
@@ -714,6 +714,19 @@ class Character {
     else draw();
     pop();
   }
+}
+
+// dev mode's red box round each one's hitbox (bodyBox()), a screen px wide at any zoom
+function drawHitboxes(characters, camera) {
+  noFill();
+  stroke(255, 40, 40);
+  strokeWeight(1 / camera.zoom);
+  for (const c of characters) {
+    if (c.dead) continue;
+    const box = c.bodyBox();
+    rect(box.x, box.y, box.w, box.h);
+  }
+  noStroke();
 }
 
 // what a character's picture shows (Character.artState()), and the picture setting for each

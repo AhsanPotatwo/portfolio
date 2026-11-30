@@ -261,6 +261,13 @@ function chasePlayer(enemy, world, dt) {
   };
 }
 
+// stands still and turns a quarter every 1.6 s (down, left, up, right), to show off a sheet's directions
+function spin(c, world, dt) {
+  c.spinTime = (c.spinTime ?? 0) + dt;
+  const angle = Math.PI / 2 * (1 + Math.floor(c.spinTime / 1.6));
+  return { ...STAND_STILL, aim: { x: c.x + Math.cos(angle) * TILE, y: c.y + Math.sin(angle) * TILE } };
+}
+
 // the ais an enemy file or a spawn can pick by name. a spawn's (right click an enemy in the editor) gets
 // saved as its "ai" in the map file and read back by addSpawn() in tilemap.js and Enemy's constructor. the pathfinders
 // (pathfinding.js) go round walls, weigh up getting hurt against taking longer, and work round each
@@ -273,6 +280,7 @@ const ENEMY_AIS = {
   reckless: pathfinder(0.03), // takes damage whenever it's quicker (but won't walk to its death)
   direct: chasePlayer,       // the first one: straight at you, gets stuck behind walls
   still: null,
+  spin,                      // turns on the spot, for looking at a sheet's directions
 };
 
 // what can happen at 0 health, by name (an enemy's onDeath). each one gets the enemy, and if it's

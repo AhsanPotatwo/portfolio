@@ -244,9 +244,11 @@ const PLAYER = {
   // its pictures (art.js: a file, or a sheet of frames and directions), or null for the placeholder
   // rectangle. drawn at their own size with their bottom middle on the feet (drawCharacter() in
   // character.js), so they can be bigger than the hitbox. image is standing still, and the rest are
-  // what it's doing, each falling back to image if it's null (characterArt())
-  image: null,
-  walkImage: null,
+  // what it's doing, each falling back to image if it's null (characterArt()). standing is the walk's
+  // first frame (fps 0 holds it). walking at 8 fps puts a foot down about as often as the footsteps
+  // (FOOTSTEPS.stride)
+  image: { image: 'assets/squimble-quest/npcs/squimble-final.png', frames: 4, fps: 0, directions: 4 },
+  walkImage: { image: 'assets/squimble-quest/npcs/squimble-final.png', frames: 4, fps: 8, directions: 4 },
   attackImage: null,
   hurtImage: null,
   rollImage: null,
