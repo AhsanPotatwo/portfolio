@@ -786,10 +786,9 @@ class Arrow {
     return this.x >= body.x && this.x < body.x + body.w && tipY >= body.y && tipY < body.y + body.h;
   }
 
-  // world positions (inside camera.begin/end), and its flame on its head if it's caught fire (fire.js)
+  // world positions (inside camera.begin/end). its flames if it's caught fire are the map's fire's (fire.js)
   draw() {
     this.drawShot();
-    if (this.burning) Fires.drawArrow(this);
   }
 
   // its shadow is a line on the floor under it, and over a liquid it's mirrored in it too

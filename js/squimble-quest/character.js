@@ -636,10 +636,7 @@ class Character {
 
   // world positions (inside camera.begin/end). npcs have their own (npc.js)
   draw() {
-    // on fire, flames behind it and round its legs (fire.js)
-    if (this.burning) Burning.draw(this, 'behind');
     this.drawBody();
-    if (this.burning) Burning.draw(this, 'front');
     // health bar once it's been hurt
     if (this.trailHealth < this.maxHealth) this.drawHealthBar();
     // the swing and the shot it's drawing (how far it would fly, weapons.js) go down with the body in a

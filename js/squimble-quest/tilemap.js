@@ -626,7 +626,5 @@ class TileMap {
       rect(x + 3, y + 3, w - 6, h - 6, 5);
       noStroke();
     }
-    // its fire on top (fire.js)
-    if (type.fire) Fires.drawOn(obj, type);
   }
 }

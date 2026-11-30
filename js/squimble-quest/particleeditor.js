@@ -341,7 +341,8 @@ class ParticlePreview extends UIElement {
       camera.begin();
       this.map.drawTiles(camera);
       this.system.drawFloor(view, this.map);
-      this.system.drawFlyingWith([{ y: feetY, draw: () => this.drawBody(this.keepGoing() ? this.keepGoingTile(origin) : null, origin) }], view);
+      const things = [{ y: feetY, draw: () => this.drawBody(this.keepGoing() ? this.keepGoingTile(origin) : null, origin) }, ...Fires.things(this.system.fireField, view)]; // fire.js
+      this.system.drawFlyingWith(things.sort((a, b) => a.y - b.y), view);
       camera.end();
       pop();
     });

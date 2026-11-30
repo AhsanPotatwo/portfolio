@@ -20,7 +20,7 @@
 //   particles.js  particle effects: bits that fly up, fall and fade (blood when something's hit)
 //   wakes.js      the V behind whoever wades through a liquid
 //   surface.js    liquids' surfaces a picture px at a time: foam at the shore, glints, wakes and ripples
-//   fire.js       fire worked out a picture px at a time, leaning in the air, stoked by swings
+//   fire.js       fire: one sheet of it over the map, a cell a picture px, rising and spreading like a sand game
 //   items.js      item kinds and their weapons, from items/
 //   tilemap.js    a tile map: storing, drawing, resizing, collision
 //   maps.js       start map, visited maps
@@ -445,7 +445,7 @@ function draw() {
   // (particles.js). tiles and objects on screen that keep making particles go first, but not under the
   // full screen editors, where you can't see them
   if (!WarpGraph.active && !SoundEditor.active && !paused) ParticleEmitters.update(dt, worldMap, gameCamera.view());
-  // fires on screen feel the air, swings and arrows round them (fire.js)
+  // the map's fire burns and spreads, fed by everything burning (fire.js)
   if (!paused) Fires.update(dt, worldMap, gameCamera.view());
   // the map's and its areas' flashes of lightning and background sounds (atmosphere.js), going by
   // where the player's feet are, or the middle of the screen in the editor. their weather is
@@ -487,6 +487,8 @@ function draw() {
       ...Remains.list.map((r) => ({ y: r.bottom, draw: () => Remains.draw(r) })),
       ...worldMap.drops.map((d) => ({ y: Drops.where(d).y, draw: () => Drops.draw(d) })),
       ...arrows.map((a) => ({ y: a.y, draw: () => a.draw() })),
+      // the fire on the map, in bands by where it stands (fire.js)
+      ...Fires.things(Particles.fireField, view),
     ];
     things.sort((a, b) => a.y - b.y);
     Particles.drawFlyingWith(things, view);

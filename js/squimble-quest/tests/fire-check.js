@@ -1,11 +1,10 @@
-// checks fire (fire.js): every fire particle effect draws frames that never have a lone px or a little
-// plus (they read as sparkles), always have some flame, stay inside the box the lighting keeps for an
-// object's fire (Fires.reachOf()) however flared up and leaning, and come out the same for the same
-// moment. it reacts: someone walking past leans it their way and it stands back up, a swing stokes it
-// once, and an arrow going through it flares it and catches fire. people burn: damage in ticks,
-// rolling burns it out quicker, water puts it out, lava sets them alight. flammable ground catches,
-// spreads, burns out scorched and grows back, and setting someone alight. painting drops a fire every
-// so often along a drag.
+// checks fire (fire.js): every fire particle effect fed steadily makes a whole flame (tall, no lone
+// px, its middle unbroken) that's sorted by where it stands, and two fires side by side run together
+// into one. air leans it, a swing stokes it once and throws sparks, an arrow flying through catches
+// and one high over doesn't. people burn: damage in ticks, rolling burns it out quicker, water puts
+// it out, lava and burning ground set them alight. flammable ground catches a px at a time, spreads,
+// burns out, can't burn again till it's grown back, and stone doesn't catch. painting drops a fire
+// every so often along a drag.
 // run it with node js/squimble-quest/tests/fire-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -16,106 +15,130 @@ const bursts = [];
 class Path2D { lineTo() {} moveTo() {} arc() {} ellipse() {} bezierCurveTo() {} closePath() {} }
 const game = load(['config.js', 'utils.js', 'datafiles.js', 'particles.js', 'surface.js', 'fire.js'], {
   console: { warn: (w) => warnings.push(w) }, Path2D, radians: (d) => (d * Math.PI) / 180, loadImage: () => ({}),
-  player: null, enemies: [], npcs: [], arrows: [], deltaTime: 16,
+  player: null, enemies: [], npcs: [], arrows: [], deltaTime: 16, OBJECT_TYPES: {}, ARROW: { stickTime: 4 },
 });
-const { Fires, Burning, FIRE, PARTICLE_EFFECTS, defineParticles, fireRuns, fireLook, paintParticles, ART_SCALE, TILE } = game;
-game.Particles.burst = (e, x, y) => bursts.push([typeof e === 'string' ? e : e.shape, x, y]);
+const { Fires, Burning, FIRE, FireField, PARTICLE_EFFECTS, defineParticles, paintParticles, ART_SCALE, TILE } = game;
+game.Particles.burst = (e, x, y) => bursts.push([typeof e === 'string' ? e : e.name ?? e.shape, x, y]);
 
 for (const [name, settings] of assetFolder('particles')) defineParticles(name, settings);
 assert.deepStrictEqual(warnings, []);
 const fires = Object.keys(PARTICLE_EFFECTS).filter((name) => PARTICLE_EFFECTS[name].shape === 'fire');
 assert(fires.includes('fire') && fires.includes('campfire-fire'), 'the fire effects load');
 
-const pixels = (runs) => {
-  const on = new Set();
-  for (let i = 0; i < runs.length; i += 4) for (let k = 0; k < runs[i + 2]; k++) on.add(`${runs[i] + k},${runs[i + 1]}`);
+// the px drawn, "x,y" => the base they're sorted by
+const drawn = (field) => {
+  const on = new Map();
+  for (const { base, cells } of field.paint(null)) for (let i = 0; i < cells.length; i += 3) on.set(`${cells[i]},${cells[i + 1]}`, base);
   return on;
 };
-const problems = [];
+const fed = (feeds, steps = 40) => {
+  const field = new FireField();
+  for (let i = 0; i < steps; i++) {
+    field.step();
+    for (const [x, e] of feeds) field.feed(x, 0, e.size / ART_SCALE, 1, Fires.numberOf(e));
+  }
+  return field;
+};
+
 for (const name of fires) {
   const e = PARTICLE_EFFECTS[name];
-  const look = fireLook(e, e.size / ART_SCALE);
-  const reach = Fires.reachOf({ fire: name, fireX: 0, fireY: 0 });
-  for (let seed = 0; seed < 3; seed++) for (const flare of [0, 0.5, FIRE.most]) for (const lean of [0, look.width * FIRE.maxLean * 1.3, -look.width * FIRE.maxLean * 1.3]) for (const duck of [0, FIRE.maxDuck]) {
-    const s = { ...Fires.newState(seed * 977), flare, lean, duck };
-    for (let f = 0; f < 8; f++) {
-      const time = seed * 3.1 + f / look.rate;
-      const runs = fireRuns(look, s, time);
-      const on = pixels(runs);
-      const at = (x, y) => on.has(`${x},${y}`);
-      const where = `${name} seed ${seed} flare ${flare} lean ${lean} duck ${duck} t ${time.toFixed(2)}`;
-      if (on.size === 0) problems.push(`${where}: no flame`);
-      for (const key of on) {
-        const [x, y] = key.split(',').map(Number);
-        if (!at(x - 1, y) && !at(x + 1, y) && !at(x, y - 1) && !at(x, y + 1)) problems.push(`${where}: lone px at ${key}`);
-        // a middle with all four arms and nothing else round it
-        if (at(x - 1, y) && at(x + 1, y) && at(x, y - 1) && at(x, y + 1) && !at(x - 1, y - 1) && !at(x + 1, y - 1) && !at(x - 1, y + 1) && !at(x + 1, y + 1) && !at(x, y - 2) && !at(x, y + 2) && !at(x - 2, y) && !at(x + 2, y)) problems.push(`${where}: plus at ${key}`);
-        if (-y * ART_SCALE > reach.up || (Math.abs(x) + 1) * ART_SCALE > reach.side) problems.push(`${where}: ${key} is outside its box`);
-      }
-      if (f === 0) assert.deepStrictEqual(fireRuns(look, s, time), runs, 'the same moment draws the same');
+  const tall = ((e.size / ART_SCALE) * e.tall) / 100;
+  for (let run = 0; run < 2; run++) {
+    const field = fed([[0, e]]);
+    const on = drawn(field);
+    let top = 0;
+    for (const [key, base] of on) {
+      const [x, y] = key.split(',').map(Number);
+      top = Math.min(top, y);
+      assert([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => on.has(`${x + dx},${y + dy}`)), `${name}: lone px at ${key}`);
+      assert.strictEqual(base, 0, `${name}: ${key} is sorted by where the fire stands`);
     }
+    assert(-top > tall * 0.5, `${name}: tall enough (${-top} px of ${tall.toFixed(1)})`);
+    for (let y = -Math.floor(tall / 3); y <= 0; y++) assert(field.heatAt(0, y) > 0, `${name}: its middle is unbroken (${y})`);
   }
 }
-// small fires (a burning arrow's, ones burning down) still never sparkle
-for (let seed = 0; seed < 15; seed++) for (const w of [1, 1.5, 2, 3, 4, 5]) {
-  const on = pixels(fireRuns(fireLook(PARTICLE_EFFECTS.fire, w), Fires.newState(seed), seed * 0.37));
-  for (const key of on) {
-    const [x, y] = key.split(',').map(Number);
-    if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => on.has(`${x + dx},${y + dy}`))) problems.push(`width ${w} seed ${seed}: lone px at ${key}`);
+
+// two fires side by side burn into each other: one flame from one to the other, not two drawn over
+// each other (bits break off the tips on their own, so it's from the bottom of one to the other)
+const e = PARTICLE_EFFECTS.fire;
+const pair = drawn(fed([[-9, e], [9, e]]));
+const seen = new Set();
+const flood = ['-5,-1'];
+while (flood.length) {
+  const key = flood.pop();
+  if (seen.has(key) || !pair.has(key)) continue;
+  seen.add(key);
+  const [x, y] = key.split(',').map(Number);
+  flood.push(`${x + 1},${y}`, `${x - 1},${y}`, `${x},${y + 1}`, `${x},${y - 1}`);
+}
+assert(seen.has('4,-1') && seen.size > pair.size * 0.6, `two fires close by are one (${seen.size} of ${pair.size} px joined)`);
+
+// air leans it the way it blows
+const middle = (field) => {
+  let sum = 0;
+  let n = 0;
+  for (const b of field.blocks.values()) for (let i = 0; i < 256; i++) if (b.heat[i] > 0 && (b.by << 4) + (i >> 4) < -4) {
+    sum += (b.bx << 4) + (i & 15);
+    n++;
   }
+  return sum / n;
+};
+const still = fed([[0, e]], 30);
+const windy = new FireField();
+for (let i = 0; i < 30; i++) {
+  windy.step();
+  windy.feed(0, 0, 9, 1, Fires.numberOf(e));
+  windy.push(0, 0, 40, 200);
 }
-assert.deepStrictEqual(problems.slice(0, 10), [], `${problems.length} problems`);
+assert(middle(windy) > middle(still) + 1.5, `air leans it (${middle(still).toFixed(1)} to ${middle(windy).toFixed(1)})`);
 
-// someone walking right past leans it right, and it stands back up once they've gone
-const fire = PARTICLE_EFFECTS['campfire-fire'];
-const look = fireLook(fire, fire.size / ART_SCALE);
-const s = Fires.newState(5);
-const walker = { x: -60, y: -28, h: 56, velocity: { x: 170, y: 0 }, swing: null };
-let most = 0;
-for (let t = 0; t < 0.7; t += 1 / 60) {
-  walker.x += 170 / 60;
-  Fires.stir(look, s, 1 / 60, 0, 0, [walker], []);
-  most = Math.max(most, s.lean);
-}
-assert(most > 2, `it leans the way they walk (${most})`);
-walker.velocity.x = 0;
-walker.x = 500;
-for (let t = 0; t < 3; t += 1 / 60) Fires.stir(look, s, 1 / 60, 0, 0, [walker], []);
-assert(Math.abs(s.lean) < 0.1, `then stands back up (${s.lean})`);
-
-// a swing through it stokes it once, however many frames it's in there, and throws sparks
-const swinger = { x: 30, y: -28, h: 56, velocity: { x: 0, y: 0 }, swing: { windingUp: false, weapon: { reach: 60 }, inArc: () => true } };
-let peak = 0;
-bursts.length = 0;
-for (let i = 0; i < 10; i++) {
-  Fires.stir(look, s, 1 / 60, 0, 0, [swinger], []);
-  peak = Math.max(peak, s.flare);
-}
-assert(peak > 0.9 && peak <= FIRE.flare, `a swing flares it once (${peak})`);
-assert.deepStrictEqual(bursts.map(([name]) => name), [fire.fireSparks]);
-assert(s.lean < 0, 'knocked away from whoever swung');
-assert(Fires.lightOf({}).glow === 1, 'no state, its light is as it is');
-
-// an arrow flying through it flares it and catches fire, one going over it doesn't
-const arrow = (height) => ({ x: 4, y: 6, height, angle: Math.PI, stuck: null, sinking: null, burning: null });
-const t = Fires.newState(6);
-const through = arrow(20);
-Fires.stir(look, t, 1 / 60, 0, 0, [], [through]);
-assert(t.flare > 0.3, 'an arrow through it flares it');
-assert.strictEqual(through.burning.effect, fire, 'and catches fire');
-const u = Fires.newState(7);
-const over = arrow(400);
-Fires.stir(look, u, 1 / 60, 0, 0, [], [over]);
-assert(u.flare === 0 && over.burning === null, 'one high over it does nothing');
-
-// people burning: damage in ticks, rolling burns it out three times as fast, water puts it out, lava
-// sets them alight
+// the map a step at a time: a 6 x 6 patch of ground, stone round it
 const grass = { name: 'grass', flammable: true, fuel: 8 };
 const stone = { name: 'stone' };
 let ground = stone;
-// the ground is a 6 x 6 patch of it, with stone round it
-const map = { get: (col, row) => (col >= 0 && row >= 0 && col < 6 && row < 6 ? ground : stone), colAt: (x) => Math.floor(x / TILE), rowAt: (y) => Math.floor(y / TILE) };
-const person = (extra = {}) => ({ x: 16, y: 0, w: 28, h: 56, velocity: { x: 0, y: 0 }, dead: false, health: 100, roll: null, sink: 0, tile: stone, tileCol: 0, tileRow: 0, burning: null, hurt(n) { this.health -= n; }, ...extra });
+const map = { objects: [], get: (col, row) => (col >= 0 && row >= 0 && col < 6 && row < 6 ? ground : stone), colAt: (x) => Math.floor(x / TILE), rowAt: (y) => Math.floor(y / TILE) };
+const view = { left: -1000, right: 1000, top: -1000, bottom: 1000 };
+const person = (extra = {}) => ({ x: 96, y: 60, w: 28, h: 56, velocity: { x: 0, y: 0 }, dead: false, health: 100, roll: null, sink: 0, tile: stone, burning: null, hurt(n) { this.health -= n; }, ...extra });
+const field = Fires.fieldOf(game.Particles);
+const stepMap = (n) => {
+  for (let i = 0; i < n; i++) {
+    Fires.clock += 1 / FIRE.steps;
+    Fires.stepMap(field, map, view);
+  }
+};
+game.player = person({ x: 5000 });
+
+// a swing through it stokes it once, however long it's in there, and throws sparks
+for (let i = 0; i < 30; i++) {
+  field.step();
+  field.feed(0, 0, 12, 1, Fires.numberOf(PARTICLE_EFFECTS['campfire-fire']));
+}
+const heat = () => [...field.blocks.values()].reduce((n, b) => n + b.heat.reduce((m, h) => m + h, 0), 0);
+const swinger = person({ x: 20, y: -10, swing: { windingUp: false, weapon: { reach: 60 }, inArc: () => true } });
+const before = heat();
+bursts.length = 0;
+Fires.swingThrough(field, map, swinger);
+assert(heat() > before * 1.2, `a swing stokes it (${before.toFixed(0)} to ${heat().toFixed(0)})`);
+Fires.swingThrough(field, map, swinger);
+assert.deepStrictEqual(bursts.map(([name]) => name), ['fire-sparks'], 'once, throwing sparks');
+
+// an arrow flying through it catches fire, one high over it doesn't
+const arrow = (height) => ({ x: -40, y: 0, height, angle: 0, stuck: null, sinking: null, burning: null, weapon: { arrowSpeed: 400 } });
+const through = arrow(8);
+const over = arrow(400);
+game.arrows.push(through, over);
+for (let i = 0; i < 8; i++) {
+  field.feed(0, 0, 12, 1, Fires.numberOf(PARTICLE_EFFECTS['campfire-fire']));
+  stepMap(1);
+  for (const a of game.arrows) a.x += 20;
+}
+assert(through.burning?.effect === PARTICLE_EFFECTS['campfire-fire'], 'an arrow through it catches fire');
+assert.strictEqual(over.burning, null, 'one high over it does nothing');
+game.arrows.length = 0;
+field.clear();
+
+// people burning: damage in ticks, rolling burns it out three times as fast, water puts it out, lava
+// sets them alight
 const run = (c, seconds) => {
   for (let k = 0; k < seconds * 60; k++) Burning.check(c, map, 1 / 60);
 };
@@ -130,10 +153,8 @@ const rolling = person({ roll: { angle: 0, time: 0 } });
 Burning.setAlight(rolling, 'fire', 4, 0);
 run(rolling, 1.4);
 assert.strictEqual(rolling.burning, null, 'rolling puts it out three times as fast');
-const wading = person();
+const wading = person({ tile: { liquid: true, hot: false }, sink: 0.3 });
 Burning.setAlight(wading, 'fire', 4, 0);
-wading.tile = { liquid: true, hot: false };
-wading.sink = 0.3;
 run(wading, 0.05);
 assert.strictEqual(wading.burning, null, 'water puts it out');
 const inLava = person({ tile: { liquid: true, hot: true, setsAlight: true, burnFire: 'fire', alightFor: 4, burnDamage: 5 }, sink: 0.3 });
@@ -142,34 +163,39 @@ assert(inLava.burning && inLava.burning.left > 3.9, 'lava sets them alight, and 
 Burning.setAlight(inLava, 'not-a-fire', 9, 9);
 assert(inLava.burning.left < 4.1, 'only fire effects set anyone alight');
 
-// flammable ground: catches, spreads to the next, burns out scorched, can't burn again till it's grown
-// back, and sets whoever's on it alight
+// flammable ground: catches a px at a time, spreads, burns out, can't burn again till it's grown back,
+// and sets whoever's on it alight
 ground = grass;
-Fires.ground = new WeakMap();
-assert(Fires.catchGround(map, 0, 0, PARTICLE_EFFECTS.fire), 'grass catches');
-assert(!Fires.catchGround(map, 0, 0, PARTICLE_EFFECTS.fire), 'but only once');
-const view = { left: -1000, right: 1000, top: -1000, bottom: 1000 };
-const burnFor = (seconds) => {
-  for (let k = 0; k < seconds * 60; k++) {
-    Fires.clock += 1 / 60;
-    Fires.burnGround(map, 1 / 60, view);
-  }
-};
+const g = () => Fires.groundOf(map);
+const burning = () => [...g().tiles.values()].reduce((n, t) => n + t.burning, 0);
+const burnt = () => [...g().tiles.values()].reduce((n, t) => n + t.state.filter((s) => s === 2).length, 0);
+let lit = 0;
+for (let x = 90; x < 104; x += 2) lit += Fires.catchGround(map, x, 88, PARTICLE_EFFECTS.fire);
+assert(lit > 4, `grass catches (${lit} px)`);
+const spot = [...g().tiles.values()][0];
+const i = spot.state.indexOf(1);
+const n = TILE / ART_SCALE;
+const px = { x: spot.col * n + (i % n), y: spot.row * n + Math.floor(i / n) };
+assert(!Fires.catchPx(map, px.x, px.y, 0), 'but only once');
 const standing = person();
 game.player = standing;
-burnFor(0.1);
 Burning.check(standing, map, 1 / 60);
 assert(standing.burning, 'burning ground sets whoever is on it alight');
-burnFor(6);
-assert(Fires.groundOf(map).size > 1, `it spreads (${Fires.groundOf(map).size} tiles)`);
-burnFor(10);
-const first = Fires.groundOf(map).get('0,0');
-assert(first && first.scorched !== null, 'then it burns out scorched');
-assert(!Fires.catchGround(map, 0, 0, PARTICLE_EFFECTS.fire), "scorched ground doesn't catch");
-burnFor(FIRE.scorched + 20);
-assert(!Fires.groundOf(map).has('0,0'), 'and grows back');
+game.player = person({ x: 5000 });
+stepMap(FIRE.steps * 3);
+assert(burning() > lit * 3, `it spreads (${burning()} px burning)`);
+stepMap(FIRE.steps * 4);
+assert(burnt() > 50, `burns out (${burnt()} px)`);
+assert(g().paint.length > 0, 'leaving scorch to draw');
+const out = [...g().tiles.values()].find((t) => t.state.includes(2));
+const j = out.state.indexOf(2);
+assert(!Fires.catchPx(map, out.col * n + (j % n), out.row * n + Math.floor(j / n), 0), "burnt ground doesn't catch");
+assert(field.blocks.size > 0, 'burning ground feeds the fire');
+// (stone from here, so what grows back doesn't catch again off what's still burning)
 ground = stone;
-assert(!Fires.catchGround(map, 50, 50, PARTICLE_EFFECTS.fire), "stone doesn't catch");
+for (let k = 0; k < 4; k++) stepMap(FIRE.steps * 20);
+assert.strictEqual(burnt(), 0, 'and grows back');
+assert(!Fires.catchGround(map, 2000, 2000, PARTICLE_EFFECTS.fire), "stone doesn't catch");
 
 // painting: a fire every paintEvery px along a drag
 bursts.length = 0;

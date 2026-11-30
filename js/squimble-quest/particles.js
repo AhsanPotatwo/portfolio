@@ -140,10 +140,9 @@ const PARTICLE_SETTINGS = [
   // fire (fire.js): the fire shape's flames, and what it does where it burns. its four colours are the
   // Colour tab's, edge to core, and its Size how wide it is
   { tab: 'Fire', key: 'tall', label: 'Tall', normal: 160, min: 30, max: 400, step: 5, unit: '%', tip: "Fire: how tall its flames are for how wide (its Size). Its four colours are the Colour tab's, the edge to the white hot core" },
-  { tab: 'Fire', key: 'tongues', label: 'Flames', normal: 3, min: 1, max: 8, tip: 'Fire: how many flames lick up side by side (a small fire has room for fewer)' },
-  { tab: 'Fire', key: 'flameRate', label: 'Frames', normal: 12, min: 4, max: 60, unit: '/s', tip: 'Fire: worked out this many times a second, like hand animated fire. 60 is smooth' },
-  { tab: 'Fire', key: 'rise', label: 'Rises', normal: 1.6, min: 0.2, max: 5, step: 0.1, unit: ' x/s', tip: 'Fire: how fast the air goes up through it, in its own height a second' },
-  { tab: 'Fire', key: 'rough', label: 'Ragged', normal: 55, min: 0, max: 100, unit: '%', tip: 'Fire: how much the rising air breaks it up into licks and bits flying off' },
+  { tab: 'Fire', key: 'tongues', label: 'Flames', normal: 3, min: 1, max: 8, tip: 'Fire: how thin the tongues it tears into are. More is more, thinner ones' },
+  { tab: 'Fire', key: 'rise', label: 'Rises', normal: 1.6, min: 0.3, max: 4, step: 0.1, unit: ' x', tip: 'Fire: how fast its flames climb. Slow ones are lazy and round, fast ones leap' },
+  { tab: 'Fire', key: 'rough', label: 'Ragged', normal: 55, min: 0, max: 100, unit: '%', tip: 'Fire: how much the rising air tears it into tongues and bits breaking off the tips' },
   { tab: 'Fire', key: 'stir', label: 'Stirred', normal: 100, min: 0, max: 300, step: 5, unit: '%', tip: 'Fire: how much people walking past lean it, and swings and arrows stoke it' },
   { tab: 'Fire', key: 'setsAlight', label: 'Sets alight', normal: true, tick: 'whoever touches it', tip: 'Fire: anyone who walks into it catches fire. Water puts them out, and rolling burns it out quicker' },
   { tab: 'Fire', key: 'alightFor', label: 'Burns them', normal: 4, min: 0.5, max: 30, step: 0.5, unit: 's', tip: 'Fire: how long someone it sets alight burns for' },
@@ -461,6 +460,7 @@ class ParticleSystem {
   clear() {
     this.list = [];
     this.order = [];
+    this.fireField?.clear();
   }
 
   // landing on the floor where it's a liquid (a tile with sink, tiles.js), or sliding onto one, it goes
@@ -685,6 +685,8 @@ class ParticleSystem {
     for (const [name, p] of chain) {
       if (p.depth < PARTICLE_CHAIN_DEPTH) this.burst(name, p.x, p.y, { height: Math.max(0, p.z), img: p.img, rgb: particleRgb(p), depth: p.depth + 1 });
     }
+    // the preview's fire (the map's goes with everything else burning, in Fires.update(), fire.js)
+    if (this !== Particles && typeof Fires !== 'undefined') Fires.updatePreview(this, dt);
   }
 
   // the ones lying on the floor, in world positions (inside camera.begin/end). they go under
@@ -767,6 +769,7 @@ class ParticleSystem {
   drawAll() {
     this.drawFloor();
     this.drawRange(this.list.filter((p) => p.z > 0));
+    if (typeof Fires !== 'undefined') Fires.drawField(this); // fire.js
   }
 
   // list[from] to list[to - 1]
@@ -845,12 +848,8 @@ class ParticleSystem {
     const twinkle = e.twinkle ? 1 - (Math.random() * e.twinkle) / 100 : 1;
     let alpha = particleAlpha(p) * twinkle;
     if (alpha <= 0) return;
-    // fire draws itself, burning down as it fades (fire.js)
-    if (e.shape === 'fire') {
-      if (batch.turned) unturnParticles(batch);
-      Fires.drawParticle(p, batch.ctx);
-      return;
-    }
+    // fire isn't drawn: it feeds its system's sheet of fire, which is (fire.js)
+    if (e.shape === 'fire') return;
     // fading by shrinking or breaking up (fadeStyle), it stays as solid as its opacity. wisps and
     // flames have their own way of fading (fillPixelShape())
     p.drawGone = 0;
@@ -1222,7 +1221,9 @@ function fillParticleShape(shape, x, y, size, rgb) {
 
 // a shape's little picture in the particle editor's Shape picker (size px square at x, y)
 function drawShapeChoice(shape, x, y, size) {
-  if (PARTICLE_SHAPES[shape].fire) Fires.drawArt({ ...PARTICLE_DEFAULTS, ...PARTICLE_EFFECTS.fire, colour: '#c2361b', colour2: '#f2721f', colour3: '#ffc23d', colour4: '#fff3c2' }, x + size / 2, y + size / 2, size);
+  if (PARTICLE_SHAPES[shape].fire) {
+    if (PARTICLE_EFFECTS.fire) Fires.drawArt(PARTICLE_EFFECTS.fire, x + size / 2, y + size / 2, size);
+  }
   else if (PARTICLE_SHAPES[shape].path || PARTICLE_SHAPES[shape].pixel) fillParticleShape(shape, x + size / 2, y + size / 2, size * 0.7, [255, 255, 255]);
 }
 

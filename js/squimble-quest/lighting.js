@@ -598,26 +598,14 @@ const LIGHT_SOURCES = {
       const rgb = particleRgb(p).map((c) => (c / 255) * left); // particles.js
       return { x: p.x, y: p.y, z: p.z, rgb, flicker: 1, radius: Math.max(16, p.size * LIGHTING.particleRadius), length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 };
     });
-    // fire (fire.js) lights in its bright band, further, flickering. fires close together share one
-    // light (LIGHTING.fireGroup px squares), as bright as them all and reaching a bit further, so a
-    // burning field isn't hundreds of lights
-    const groups = new Map();
-    for (const p of Particles.list) {
-      if (p.effect.shape !== 'fire' || !on(p)) continue;
-      const key = `${Math.floor(p.x / LIGHTING.fireGroup)},${Math.floor(p.y / LIGHTING.fireGroup)}`;
-      const left = 1 - p.age / p.life;
-      const g = groups.get(key) ?? { x: 0, y: 0, size: 0, n: 0, rgb: [0, 0, 0] };
-      const bright = hexToRgb(p.effect.colour3).map((c) => (c / 255) * left * LIGHT_FLICKERS.fire(Lighting.time, p.phase * 10, 0.25)); // particles.js
-      g.rgb = g.rgb.map((c, i) => c + bright[i]);
-      g.x += p.x;
-      g.y += p.y;
-      g.size = Math.max(g.size, p.size);
-      g.n++;
-      groups.set(key, g);
-    }
-    for (const g of groups.values()) {
-      const spread = Math.sqrt(g.n);
-      lights.push({ x: g.x / g.n, y: g.y / g.n, z: g.size / 2, rgb: g.rgb.map((c) => Math.min(c, LIGHTING.fireMost)), flicker: 1, radius: g.size * LIGHTING.particleRadius * LIGHTING.fireRadius * (0.6 + 0.4 * spread), length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 });
+    // the map's fire (fire.js) lights in its bright band, further, flickering. what burns close
+    // together shares one light (LIGHTING.fireGroup px squares), as bright as all of it and reaching
+    // a bit further, so a burning field isn't hundreds of lights
+    for (const g of Fires.lights(view)) {
+      if (!g.effect) continue;
+      const level = Math.min(LIGHTING.fireMost, g.heat) * LIGHT_FLICKERS.fire(Lighting.time, Math.floor(g.x / LIGHTING.fireGroup) * 3.7 + Math.floor(g.y / LIGHTING.fireGroup), 0.25);
+      const size = 18;
+      lights.push({ x: g.x, y: g.y, z: size / 2, rgb: hexToRgb(g.effect.colour3).map((c) => (c / 255) * level), flicker: 1, radius: size * LIGHTING.particleRadius * LIGHTING.fireRadius * (0.6 + 0.4 * Math.sqrt(g.heat)), length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 }); // particles.js
     }
     return lights;
   },
@@ -1742,20 +1730,16 @@ const Lighting = {
     };
     for (const c of characters) {
       const size = characterDrawnSize(c.settings); // character.js
-      // on fire, its flames reach out and up past it, and glow (Burning in fire.js)
-      const fire = c.burning ? 2 : 0;
-      const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24, c.w * fire * 1.5);
-      const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24, c.h * fire);
-      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: c.burning ? () => Burning.drawGlow(c) : null, flicker: 1 });
+      const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24);
+      const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24);
+      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1 });
     }
     const huge = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
     for (const obj of map.standingObjects()) {
       const type = OBJECT_TYPES[obj.type];
       const size = artDrawnSize(getArt(type.image, 'object', type.name));
-      // a fire (fire.js) can reach up and out past its picture
-      const fire = Fires.reachOf(type);
-      const w = Math.max(type.width * TILE, size?.w ?? 0, (fire?.side ?? 0) * 2) + 4;
-      const h = Math.max(type.height * TILE, size?.h ?? 0, fire?.up ?? 0) + 4;
+      const w = Math.max(type.width * TILE, size?.w ?? 0) + 4;
+      const h = Math.max(type.height * TILE, size?.h ?? 0) + 4;
       const shadow = objectShadow(type);
       const glowArt = type.glowImage ? getArt(type.glowImage, 'object', type.name) : null;
       const x = (obj.col + type.width / 2) * TILE;
@@ -1765,11 +1749,8 @@ const Lighting = {
         shadow: shadow === 'none' ? 'none' : shadow === 'sprite' ? 'sprite' : 'box',
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
         drawBody: () => map.drawObject(obj, huge),
-        // flames are glowing paint too
-        drawGlow: glowArt || fire ? () => {
-          if (glowArt) drawArt(glowArt, x, y, { time: millis() / 1000 });
-          if (fire) Fires.drawOn(obj, type);
-        } : null,
+        // its fire is the map's (Fires.loose() in drawThings())
+        drawGlow: glowArt ? () => drawArt(glowArt, x, y, { time: millis() / 1000 }) : null,
         flicker: lightSpots(type.light).length ? LIGHT_SOURCES.objects({ objects: [obj] })[0].flicker : 1,
       });
     }
@@ -2535,7 +2516,7 @@ const Lighting = {
     const ac = average.ctx;
     // the sky on roofs
     const roof = this.stored(ambient.map((c, i) => c + (sky.sun?.[i] ?? 0) * 0.85));
-    // fire that isn't a thing (fire particles, burning arrows, fire.js) is glowing paint too, painted
+    // fire (fire.js) is glowing paint too, painted
     // in among the things by where it stands, so whatever's in front of it hides it
     const loose = Fires.loose(f.view);
     let painted = 0;
