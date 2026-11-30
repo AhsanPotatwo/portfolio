@@ -110,3 +110,37 @@ class Player extends Character {
     this.tileRow = null;
   }
 }
+
+// ---------- its look ----------
+
+// where this browser keeps the look picked with dev mode's Player look
+const PLAYER_LOOK_STORAGE_KEY = 'sq-player-look';
+
+// PLAYER.look (config.js, looks.js) from this browser if one's been picked, then gives PLAYER its
+// picture from it (preload() in sketch.js)
+function loadPlayerLook() {
+  try {
+    PLAYER.look = JSON.parse(localStorage.getItem(PLAYER_LOOK_STORAGE_KEY)) ?? PLAYER.look;
+  } catch (e) {}
+  giveLooks({ player: PLAYER });
+}
+
+// dev mode's Player look: the NPC box's Look and Colours tabs (lookFields()) for the player, with a
+// preview. saving changes PLAYER.look, which the player's picture reads (giveLooks())
+function editPlayerLook() {
+  const look = lookFields(PLAYER.look ?? {});
+  FormBox.open({
+    title: 'Player look',
+    hint: 'Kept in this browser. Empty colours follow the main one',
+    confirmLabel: 'Save',
+    side: (x, y, w, h) => [new CharacterPreview({ x, y, w, h, look: () => ({ settings: withLook(PLAYER, look.read()) }) })], // inventory.js
+    minRows: 6,
+    tabs: look.tabs,
+    onConfirm: () => {
+      PLAYER.look = look.read();
+      try {
+        localStorage.setItem(PLAYER_LOOK_STORAGE_KEY, JSON.stringify(PLAYER.look));
+      } catch (e) {}
+    },
+  });
+}

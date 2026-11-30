@@ -1,0 +1,16 @@
+{
+  "slot": "body",
+  "image": "assets/squimble-quest/parts/squimble-final-body.png",
+  "frames": 4,
+  "directions": 4,
+  "recolour": {
+    "skin": "#eec39a",
+    "shading": "#d6985d",
+    "outline": "#4f1e03",
+    "belly": "#fff0e2",
+    "soles": "#eacfb7",
+    "horns": "#fff0e1",
+    "stripe": "#d6985c"
+  },
+  "colours": "squimble"
+}

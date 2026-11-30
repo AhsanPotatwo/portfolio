@@ -92,6 +92,8 @@ function preload() {
   // and the ui's (UI_ART, BUTTON_STYLES), so they're there from the first frame (art.js)
   prepareArt(RARITIES, 'rarity');
   prepareArt({ player: PLAYER }, 'player');
+  // its look over those, as picked in this browser (player.js)
+  loadPlayerLook();
   loadUiArt();
 }
 
@@ -431,8 +433,9 @@ function draw() {
   // multiplayer: both of these stop the whole world: enemies, arrows, warps, particles. one player
   // can't pause everyone else's game, so the pause menu (and Auto pause when the window loses focus)
   // would become just a menu over a world that keeps going, with your player standing still like the
-  // inventory does. the editor opening would need the same, or to only work alone
-  const paused = !Editor.active && PauseMenu.active;
+  // inventory does. the editor opening would need the same, or to only work alone. any other box open
+  // while playing (dev mode's Player look, player.js) pauses it the same way, so typing doesn't walk
+  const paused = !Editor.active && (PauseMenu.active || FormBox.active);
   if (Editor.active) {
     Editor.update(worldMap, gameCamera, aim, dt);
   } else if (paused) {

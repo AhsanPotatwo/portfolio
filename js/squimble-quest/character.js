@@ -757,20 +757,16 @@ const CHARACTER_STATES = {
 };
 
 // the picture (art.js) for a character doing `state`, or null for none. one with a look (looks.js)
-// uses that instead
+// uses that instead, played at its own picture's speed for `state` (lookArt()), and has none dead
 function characterArt(settings, state) {
-  if (settings.hasLook) return null;
-  const own = getArt(settings[CHARACTER_STATES[state]], 'character', settings.name);
-  return own ?? (state === 'death' ? null : getArt(settings.image, 'character', settings.name));
+  const setting = settings[CHARACTER_STATES[state]] ?? (state === 'death' ? null : settings.image);
+  if (settings.hasLook) return state === 'death' ? null : lookArt(settings.look, setting);
+  return getArt(setting, 'character', settings.name);
 }
 
-// its picture's size standing still in game px ({ w, h }), its look's if it has one, or null for none
-// or not loaded yet
+// its picture's size standing still in game px ({ w, h }), or null for none or not loaded yet
 function characterDrawnSize(settings) {
-  const size = artDrawnSize(characterArt(settings, 'idle'));
-  if (size || !settings.hasLook) return size;
-  const img = settings.img;
-  return img ? { w: img.width * ART_SCALE, h: img.height * ART_SCALE } : null;
+  return artDrawnSize(characterArt(settings, 'idle'));
 }
 
 // where each wear place (WEAR_PLACES in items.js) goes on the placeholder body, as the top and bottom
@@ -807,14 +803,8 @@ function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, 
   const art = characterArt(settings, state);
   if (state === 'death' && !art) return;
 
-  // read once, since a look's picture is worked out by a getter (withLook() in looks.js)
-  const img = art ? null : settings.img;
-  const pictured = drawArt(art, x, bottom, { time, facing, ...stretch }) || Boolean(img); // art.js
-  if (img) {
-    const imgW = Math.round(img.width * ART_SCALE * stretch.sx);
-    const imgH = Math.round(img.height * ART_SCALE * stretch.sy);
-    image(img, Math.round(x - imgW / 2), Math.round(bottom) - imgH, imgW, imgH);
-  } else if (!pictured) {
+  const pictured = drawArt(art, x, bottom, { time, facing, ...stretch }); // art.js
+  if (!pictured) {
     stroke(settings.outline);
     strokeWeight(2);
     fill(hurt ? settings.hurtColour : settings.colour);

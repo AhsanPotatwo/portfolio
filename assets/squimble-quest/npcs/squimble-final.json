@@ -7,5 +7,10 @@
   "colour": "#fff8c8",
   "outline": "#4f1e03",
   "ai": "spin",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body"
+    }
+  },
   "image": { "image": "assets/squimble-quest/npcs/squimble-final.png", "frames": 4, "fps": 5, "directions": 4 }
 }

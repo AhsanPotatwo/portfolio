@@ -249,6 +249,9 @@ const PLAYER = {
   // (FOOTSTEPS.stride)
   image: { image: 'assets/squimble-quest/npcs/squimble-final.png', frames: 4, fps: 0, directions: 4 },
   walkImage: { image: 'assets/squimble-quest/npcs/squimble-final.png', frames: 4, fps: 8, directions: 4 },
+  // what it looks like, built from parts and recoloured (looks.js), drawn instead of the pictures above
+  // but at their speeds. dev mode's Player look changes it in this browser (player.js)
+  look: { parts: { body: 'squimble-final-body' } },
   attackImage: null,
   hurtImage: null,
   rollImage: null,

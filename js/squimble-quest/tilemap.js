@@ -321,7 +321,7 @@ class TileMap {
       }
       if (Object.keys(kept).length > 0) spawn.stats = kept;
     }
-    // shortcut: only checks it's an object. a missing part is just left out when it's drawn (lookImage())
+    // shortcut: only checks it's an object. a missing part is just left out when it's drawn (lookSheet())
     if (kind === 'npc' && look && typeof look === 'object') spawn.look = look;
     spawn.id = this.takeId(id);
     this[info.list].push(spawn);

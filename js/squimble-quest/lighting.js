@@ -169,6 +169,10 @@ const LIGHTING = {
   wallHeight: 32,
   // light pixels lamp and sun shadows' edges are softened over
   softness: 1,
+  // light pixels a standing thing's shadow starts up under its feet (layShadow()), hidden by it, so the
+  // softened edge is too and the shadow's full where it comes out. 0 leaves a pale line under the
+  // feet that makes characters look like they're floating
+  contact: 1.5,
   // how soft a beam's sides are, as a part of its width
   beamSoftness: 0.35,
   // a character's or tree's shadow starts lying down when the light's this many degrees from side on,
@@ -2362,10 +2366,11 @@ const Lighting = {
     // a silhouette px (i, j) is s = bx + i cell - feet across from its feet and v = up - j cell up, and
     // goes to the ground at feet + s row + v along
     const s0 = bx - t.foot.x;
+    const lift = LIGHTING.contact * cell;
     for (const { row, along: a, alpha } of shadowLay(along)) {
       ctx.save();
       ctx.globalAlpha = alpha;
-      ctx.transform(row.x * cell, row.y * cell, -a.x * cell, -a.y * cell, t.foot.x + s0 * row.x + up * a.x, fy + s0 * row.y + up * a.y);
+      ctx.transform(row.x * cell, row.y * cell, -a.x * cell, -a.y * cell, t.foot.x + s0 * row.x + up * a.x, fy - lift + s0 * row.y + up * a.y);
       ctx.drawImage(this.atlas.canvas, t.slot.x, t.slot.y, t.cols, above, 0, 0, t.cols, above);
       ctx.restore();
     }

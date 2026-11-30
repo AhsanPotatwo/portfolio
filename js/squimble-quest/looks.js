@@ -11,6 +11,8 @@
 //
 //   slot      which LOOK_SLOTS it goes in (below). a look has one part per slot
 //   image     its picture
+//   frames, directions  optional, for a sheet like a character's (art.js): how many frames across,
+//             and how many rows of directions (1, 4: down, left, right, up, or 8). 1 and 1 is a still
 //   recolour  optional. the exact colours in its picture that change with the picked colours, by name.
 //             the first one is the main colour, which you pick, and the rest follow it the way they
 //             do in the picture (recolourSwaps() below): a shading that's warmer and darker than the
@@ -24,8 +26,14 @@
 // ---------- drawing them ----------
 // - draw every part on a picture the same size as the body, lined up with it, and leave everything
 //   that isn't that part see-through. that way they always line up and there are no numbers to set.
-//   pictures of different sizes still work: each one is lined up by its bottom middle (lookImage()), so
+//   pictures of different sizes still work: each one is lined up by its bottom middle (lookSheet()), so
 //   a tall hat can be drawn on a taller picture
+// - sheets stack frame by frame and direction by direction, so draw a part's sheet to match the body's.
+//   a still part goes on every frame the same. how fast a look plays is the character's own picture
+//   settings' (fps and loop of its image, walkImage... lookArt()), so the player stands still and walks
+//   the way PLAYER's sheets say
+// - to recolour bits of one colour on their own (the squimble's horns are its belly colour), give them
+//   a colour one step off (#fff0e1 for #fff0e2): it looks the same, but it's a different exact colour
 // - the recolour colours have to be exact, with no soft edges or in-between shades of them, or those
 //   pixels won't change. different parts can reuse the same colours, since each part is only
 //   recoloured with its own group
@@ -50,13 +58,9 @@
 //            picks the skin and the outline, and the shading follows the skin
 //
 // npcs get one from "look" in their file, and each one on a map can have its own (the editor's NPC box,
-// saved in the map). to give the player one, which is what the character creator would do:
-//   player.settings = withLook(PLAYER, look)
-// and enemies the same way as npcs (see giveLooks() and its call at the bottom of npcs.js)
-//
-// ---------- later ----------
-// there's one picture per look, so no walking animation or 8 directions yet. when there are, a part's
-// picture could become a strip with a frame for each, and lookImage() would stack them frame by frame
+// saved in the map). the player's is PLAYER.look (config.js), picked with dev mode's Player look
+// (player.js) and remembered by this browser, which is where the character creator would go. enemies
+// would work like npcs (giveLooks() and its call at the bottom of npcs.js)
 //
 // ====================================================================================
 
@@ -80,6 +84,8 @@ const LOOK_SLOTS = [
 const PART_DEFAULTS = {
   slot: null,
   image: null,
+  frames: 1,
+  directions: 1,
   recolour: null,
   // null means its slot
   colours: null,
@@ -130,11 +136,16 @@ function lookFields(look) {
       label: (name) => (name === null ? 'none' : PART_TYPES[name] ? name : `${name} (missing)`),
     });
   });
-  const colours = Object.entries(lookColourGroups()).flatMap(([group, recolour]) => Object.keys(recolour).map((name, i) => ({
+  // the colour groups its parts use (all of them for a look with none). picking other parts on the
+  // Look tab shows their colours next time the box opens
+  const used = Object.values(look.parts ?? {}).map((name) => PART_TYPES[name]).filter((part) => part?.recolour).map(partColours);
+  const groups = Object.entries(lookColourGroups()).filter(([group]) => used.length === 0 || used.includes(group));
+  const colours = groups.flatMap(([group, recolour]) => Object.keys(recolour).map((name, i) => ({
     group,
     name,
-    label: i === 0 ? capital(group) : `${capital(group)} ${name}`,
-    tip: i === 0 ? `The ${group} colour. The rest of the ${group} colours follow it unless you pick them` : `Leave empty to follow the ${group} colour`,
+    // just "Shading" with one group, "Skin shading" (or "Skin" for its main one) with more
+    label: groups.length === 1 ? capital(name) : name === group ? capital(group) : `${capital(group)} ${name}`,
+    tip: i === 0 ? `The ${name} colour. The rest of the ${group} colours follow it unless you pick them` : `Leave empty to follow the ${Object.keys(recolour)[0]} colour`,
     field: new ColourField({ w: 180, value: look.colours?.[group]?.[name] ?? (i === 0 ? recolour[name] : '') }), // textfield.js
   })));
 
@@ -246,43 +257,65 @@ function recolouredImage(part, picked) {
   });
 }
 
-// a look's parts recoloured and stacked into one picture, in LOOK_SLOTS order, each lined up by its
-// bottom middle. null until they've all loaded, or if it has no parts (so it's drawn as the
-// placeholder). a part that's missing or whose picture couldn't load is left out
-function lookImage(look) {
+// a look's parts recoloured and stacked into one sheet, in LOOK_SLOTS order: { img, frames,
+// directions }, as many frames and directions as its part with the most. each part goes in every
+// frame lined up by its bottom middle, a still part the same in all of them. null until they've all
+// loaded, or if it has no parts (so it's drawn as the placeholder). a part that's missing or whose
+// picture couldn't load is left out
+function lookSheet(look) {
   const parts = LOOK_SLOTS.map((slot) => PART_TYPES[look.parts?.[slot]]).filter((part) => part?.img);
   // loadImage() gives back a 1 x 1 picture until it's loaded
   if (parts.length === 0 || parts.some((part) => part.img.width <= 1)) return null;
   return cached(LOOK_IMAGES, JSON.stringify(look), () => {
-    const layers = parts.map((part) => recolouredImage(part, look.colours?.[partColours(part)] ?? {}));
-    const w = Math.max(...layers.map((img) => img.width));
-    const h = Math.max(...layers.map((img) => img.height));
-    const g = createGraphics(w, h);
+    const layers = parts.map((part) => ({ part, img: recolouredImage(part, look.colours?.[partColours(part)] ?? {}) }));
+    const frames = Math.max(...parts.map((part) => part.frames));
+    const directions = Math.max(...parts.map((part) => part.directions));
+    const fw = Math.max(...layers.map(({ part, img }) => img.width / part.frames));
+    const fh = Math.max(...layers.map(({ part, img }) => img.height / part.directions));
+    const g = createGraphics(fw * frames, fh * directions);
     g.pixelDensity(1);
-    for (const img of layers) g.image(img, Math.floor((w - img.width) / 2), h - img.height);
+    for (const { part, img } of layers) {
+      const w = img.width / part.frames;
+      const h = img.height / part.directions;
+      for (let f = 0; f < frames; f++) {
+        for (let d = 0; d < directions; d++) {
+          g.image(img, f * fw + Math.floor((fw - w) / 2), (d + 1) * fh - h, w, h, (f % part.frames) * w, (d % part.directions) * h, w, h);
+        }
+      }
+    }
     const img = g.get();
     g.remove();
-    return img;
+    return { img, frames, directions, arts: {} };
   });
 }
 
-// settings (PLAYER, or an npc or enemy type) with its picture made from look, for a Character or
-// drawCharacter() (character.js). the same settings back if there's no look. the picture's a getter,
-// so it turns up once the parts have loaded. hasLook makes it win over the kind's own picture settings
-// (characterArt() in character.js). a look is one still picture for now: animating it would make each
-// part a sheet of frames (art.js), stacked frame by frame
+// a look's sheet as a picture (art.js) to draw, playing with the fps and loop of timing, a picture
+// setting (the character's own for what it's doing, characterArt() in character.js). null until its
+// parts have loaded
+function lookArt(look, timing = null) {
+  const sheet = lookSheet(look);
+  if (!sheet) return null;
+  const { fps, loop } = { ...PICTURE_DEFAULTS, ...(typeof timing === 'object' ? timing : {}) };
+  sheet.arts[`${fps} ${loop}`] ??= { ...PICTURE_DEFAULTS, fps, loop, img: sheet.img, frames: sheet.frames, directions: sheet.directions, scale: ART_SCALE, still: null, kind: 'look', name: '' };
+  return sheet.arts[`${fps} ${loop}`];
+}
+
+// settings (PLAYER, or an npc or enemy type) with look instead of its picture, for a Character or
+// drawCharacter() (character.js). the same settings back if there's no look. hasLook makes it win over
+// the kind's own pictures (characterArt()), and img is its still, for icons and particles (artStill())
 function withLook(settings, look) {
   if (!look) return settings;
-  return Object.defineProperty({ ...settings, hasLook: true }, 'img', { get: () => lookImage(look), configurable: true });
+  return Object.defineProperty({ ...settings, hasLook: true, look }, 'img', { get: () => artStill(lookArt(look)), configurable: true });
 }
 
 // gives every type with a "look" setting its picture from it, so the editor's palette and previews
-// show it too. a kind's loaded() runs it after prepareArt() (utils.js), like npcs.js does
+// show it too. a kind's loaded() runs it after prepareArt() (utils.js), like npcs.js does, and
+// sketch.js for PLAYER. it reads type.look each time, so changing it changes the picture
 function giveLooks(types) {
   for (const type of Object.values(types)) {
     if (!type.look) continue;
     type.hasLook = true;
-    Object.defineProperty(type, 'img', { get: () => lookImage(type.look), configurable: true });
+    Object.defineProperty(type, 'img', { get: () => artStill(lookArt(type.look)), configurable: true });
   }
 }
 
@@ -290,7 +323,7 @@ function giveLooks(types) {
 
 DataFiles.register('part', {
   define: definePart,
-  // the pictures start loading now, and lookImage() waits for them
+  // the pictures start loading now, and lookSheet() waits for them
   loaded: () => {
     for (const part of Object.values(PART_TYPES)) {
       part.img = part.image ? loadImage(part.image, undefined, () => {

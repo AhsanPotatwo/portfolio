@@ -120,6 +120,8 @@ const DEV_OVERLAYS = [
 const DEV_TOOLS = [
   { label: 'Map editor', keys: ['editor'], run: () => Editor.toggle(player, gameCamera) },
   { label: 'Next map', keys: ['nextMap'], run: () => Debug.nextMap() },
+  // its parts and colours (player.js)
+  { label: 'Player look', keys: [], run: () => editPlayerLook() },
   { label: 'Teleport to mouse', keys: ['teleport'] },
   { label: 'Zoom out, in, reset', keys: ['zoomOut', 'zoomIn', 'zoomReset'], run: () => gameCamera.zoomTo(1) },
   // Shift + J shows just the light (lighting.js)
