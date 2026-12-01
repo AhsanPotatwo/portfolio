@@ -13,7 +13,8 @@
     {
       "light": "candle",
       "x": -12,
-      "height": 44,
+      "y": -11,
+      "height": 43,
       "shadows": true
     }
   ]

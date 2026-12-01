@@ -98,7 +98,7 @@ class Character {
     this.sink = 0;
     this.liquid = null;
     this.rippleIn = 0;
-    // on fire: { effect, left, damage, tick, behind, front } (Burning in fire.js), or null
+    // on fire: { effect, left, damage, tick, field (its own sheet of fire) } (Burning in fire.js), or null
     this.burning = null;
 
     // the exact way it's facing in radians (0 is right, PI/2 is down), for things that need to be

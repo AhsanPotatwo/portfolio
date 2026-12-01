@@ -196,6 +196,8 @@ const LIGHTING = {
   maxBeams: 24,
   // the most glowing particles that light up round themselves, the closest to the middle
   maxParticleLights: 40,
+  // how many times a second a window's view outside is painted again (drawWindowView())
+  viewsEvery: 10,
   // the box a character's silhouette is drawn into, at least, px. bigger art makes it bigger
   characterBox: { w: 96, h: 128 },
   // how dark anywhere gets at the darkest, [r, g, b] 0 to 1, so nothing's ever pure black
@@ -623,7 +625,7 @@ const LIGHT_SOURCES = {
     fires.forEach((g, i) => {
       const level = Math.min(LIGHTING.fireMost, g.heat) * LIGHT_FLICKERS.fire(Lighting.time, Math.floor(g.x / LIGHTING.fireGroup) * 3.7 + Math.floor(g.y / LIGHTING.fireGroup), 0.25);
       const size = 18;
-      lights.push({ x: g.x, y: g.y, z: size / 2, rgb: hexToRgb(g.effect.colour3).map((c) => (c / 255) * level), flicker: 1, radius: size * LIGHTING.particleRadius * LIGHTING.fireRadius * (0.6 + 0.4 * Math.sqrt(g.heat)), length: 0, angle: 0, cone: null, aim: 0, shadows: i < LIGHTING.fireShadowed, owner: null, glow: 0, glowSize: 0 }); // particles.js
+      lights.push({ x: g.x, y: g.y, z: size / 2, rgb: hexToRgb(g.effect.colour3).map((c) => (c / 255) * level), flicker: 1, radius: size * LIGHTING.particleRadius * LIGHTING.fireRadius * (0.6 + 0.4 * Math.sqrt(g.reach)), length: 0, angle: 0, cone: null, aim: 0, shadows: i < LIGHTING.fireShadowed, owner: null, glow: 0, glowSize: 0 }); // particles.js
     });
     return lights;
   },
@@ -1577,7 +1579,7 @@ const Lighting = {
   // map's objects' lights plus scene.lights, and scene.characters instead of the game's
   build(camera, map, a, scene = null) {
     if (!this.canvases) {
-      this.canvases = Object.fromEntries(['light', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'core', 'patch', 'tints', 'shaft', 'bounce', 'spread', 'corners', 'solids'].map((name) => [name, lightCanvas()]));
+      this.canvases = Object.fromEntries(['light', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'shaft', 'bounce', 'spread', 'corners', 'solids'].map((name) => [name, lightCanvas()]));
       this.atlas = lightGraphics(1024, 512);
       this.glowAtlas = lightGraphics(1024, 512);
       this.headroom = 'filter' in CanvasRenderingContext2D.prototype ? LIGHTING.headroom : 1;
@@ -1781,26 +1783,30 @@ const Lighting = {
   // copy shrunk a little (core: each pixel's coverage to the power of 8, so only the ones the thing
   // covers all of are left) that its light goes on, so light never spills onto the ground round it
   drawSilhouettes(things, cell) {
-    let x = 0;
-    let y = 0;
+    // 2 px apart and in from the edge, so what's worked out round each one a px out (its glow's
+    // bloom, drawThings()) never runs into the next
+    let x = 1;
+    let y = 1;
     let rowH = 0;
     const W = this.atlas.width;
     const H = this.atlas.height;
     for (const t of things) {
-      if (x + t.cols > W) {
-        x = 0;
-        y += rowH + 1;
+      if (x + t.cols + 1 > W) {
+        x = 1;
+        y += rowH + 2;
         rowH = 0;
       }
       // out of room (hundreds of things on screen): the rest get no silhouette
-      if (y + t.rows > H || t.cols > W) {
+      if (y + t.rows + 1 > H || t.cols + 2 > W) {
         t.slot = null;
         continue;
       }
       t.slot = { x, y };
-      x += t.cols + 1;
+      x += t.cols + 2;
       rowH = Math.max(rowH, t.rows);
     }
+    // how far down the atlas is used
+    this.atlasRows = Math.min(H, y + rowH + 2);
     for (const g of [this.atlas, this.glowAtlas]) {
       const ctx = g.drawingContext;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -2251,32 +2257,42 @@ const Lighting = {
     const { cell } = f;
     const w = Math.max(1, Math.round(l.length / cell));
     const h = Math.max(1, Math.round((l.z - l.window.sill) / cell));
-    this.canvases.view ??= lightCanvas();
-    const v = this.canvases.view;
-    fitCanvas(v, w, h);
-    const c = v.ctx;
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.globalAlpha = 1;
-    c.globalCompositeOperation = 'source-over';
     const o = this.outside;
     const { world, hour } = this.frameWorld;
-    paintView(c, w, h, world, hour, {
-      horizon: l.kind.horizon,
-      ground: l.kind.ground || world.ground,
-      light: o.sky.map((sky, i) => sky + (o.sun?.[i] ?? 0)),
-      seed: lightHash(Math.round(l.x) * 0.7 + Math.round(l.y) * 0.3, 11) * 100,
-      t: this.time,
-    });
-    if (Math.max(...this.flashRgb) > 0) {
-      c.globalCompositeOperation = 'lighter';
-      c.fillStyle = rgbText(this.flashRgb.map((k) => k * 0.8));
-      c.fillRect(0, 0, w, h);
+    // each window's view is kept and painted again only LIGHTING.viewsEvery a second (the sky's slow
+    // and the stars twinkle slowly), or straight away when it's changed or lightning flashes
+    const views = (this.views ??= new Map());
+    if (views.size > 64) views.clear();
+    const where = `${Math.round(l.x)},${Math.round(l.y)},${w},${h}`;
+    const flash = Math.max(...this.flashRgb);
+    const now = [world, Math.round(hour * 20), l.kind.horizon, l.kind.ground, lightGobo(l).canvas, flash > 0 ? this.time : Math.floor(this.time * LIGHTING.viewsEvery)];
+    let v = views.get(where);
+    if (!v) views.set(where, (v = { ...lightCanvas(), was: [] }));
+    if (now.some((k, i) => k !== v.was[i])) {
+      v.was = now;
+      fitCanvas(v, w, h);
+      const c = v.ctx;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'source-over';
+      paintView(c, w, h, world, hour, {
+        horizon: l.kind.horizon,
+        ground: l.kind.ground || world.ground,
+        light: o.sky.map((sky, i) => sky + (o.sun?.[i] ?? 0)),
+        seed: lightHash(Math.round(l.x) * 0.7 + Math.round(l.y) * 0.3, 11) * 100,
+        t: this.time,
+      });
+      if (flash > 0) {
+        c.globalCompositeOperation = 'lighter';
+        c.fillStyle = rgbText(this.flashRgb.map((k) => k * 0.8));
+        c.fillRect(0, 0, w, h);
+      }
+      const g = lightGobo(l);
+      c.globalCompositeOperation = 'destination-in';
+      c.imageSmoothingEnabled = false;
+      c.drawImage(g.canvas, 0, 0, g.w, g.h, 0, 0, w, h);
+      c.globalCompositeOperation = 'source-over';
     }
-    const g = lightGobo(l);
-    c.globalCompositeOperation = 'destination-in';
-    c.imageSmoothingEnabled = false;
-    c.drawImage(g.canvas, 0, 0, g.w, g.h, 0, 0, w, h);
-    c.globalCompositeOperation = 'source-over';
     // the glass's left end (or right, for one lying the other way) and top, on the light grid
     const x = Math.round((l.x - Math.abs(Math.cos(l.angle)) * l.length / 2) / cell) * cell;
     const y = Math.round((l.y - l.z) / cell) * cell;
@@ -2531,16 +2547,71 @@ const Lighting = {
     const lc = this.canvases.light.ctx;
     const gc = this.canvases.glow.ctx;
     const ec = this.canvases.emit.ctx;
-    const thing = this.canvases.thing;
-    const average = this.canvases.average;
+    const { thing, average, rim, bloom } = this.canvases;
     const strips = this.canvases.strips.canvas;
     const core = this.canvases.core.canvas;
-    fitCanvas(thing, Math.max(1, ...things.map((t) => t.cols)), Math.max(1, ...things.map((t) => t.rows)));
-    fitCanvas(average, 64, 1);
+    const glowAtlas = this.glowAtlas.canvas;
+    // each thing's light, rim and bloom are worked out first, all of them at once, in their slots of
+    // the atlas (drawSilhouettes()), then put down back to front. working each one out on a little
+    // canvas of its own between putting the last one down had the browser copying canvases over and
+    // over, and it was most of the time the light took
+    const W = this.atlas.width;
+    const H = this.atlasRows;
+    for (const c of [thing, rim, bloom]) fitCanvas(c, W, H);
+    fitCanvas(average, 64, things.length * 3);
+    for (const c of [thing, rim, bloom, average]) {
+      c.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      c.ctx.globalAlpha = 1;
+      c.ctx.globalCompositeOperation = 'source-over';
+      c.ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
+    }
     const tc = thing.ctx;
     const ac = average.ctx;
-    // the sky on roofs
-    const roof = this.stored(ambient.map((c, i) => c + (sky.sun?.[i] ?? 0) * 0.85));
+    const rc = rim.ctx;
+    // its feet's light, averaged into a few pixels so a thin shadow crossing its feet doesn't stripe
+    // it: two for a character or tree (the sides nearer and further from a light), one every six light
+    // pixels along a building's front. then stretched over it smoothly. each is put in three rows and
+    // stretched from the middle one, or stretching it would blend in the rows round it
+    const lit = things.filter((t) => t.slot && t.shadow !== 'none');
+    const row = new Map(things.map((t, i) => [t, i]));
+    const across = (t) => (t.shadow === 'box' ? Math.max(2, Math.min(64, Math.round(t.cols / 6))) : 2);
+    ac.imageSmoothingEnabled = true;
+    ac.imageSmoothingQuality = 'high';
+    for (const t of lit) for (let k = 0; k < 3; k++) ac.drawImage(strips, 0, row.get(t), t.cols, 1, 0, row.get(t) * 3 + k, across(t), 1);
+    tc.imageSmoothingEnabled = true;
+    for (const t of lit) tc.drawImage(average.canvas, 0, row.get(t) * 3 + 1, across(t), 1, t.slot.x, t.slot.y, t.cols, t.rows);
+    tc.imageSmoothingEnabled = false;
+    // a building's front is its bottom shadowHeight px, and above that is roof, which gets the sky
+    tc.fillStyle = this.stored(ambient.map((c, i) => c + (sky.sun?.[i] ?? 0) * 0.85));
+    for (const t of lit) if (t.roofAt !== null && t.roofAt !== undefined) tc.fillRect(t.slot.x, t.slot.y, t.cols, Math.max(0, Math.round((t.roofAt - t.box.y) / cell)));
+    // only on them (destination-in clears all the rest of the canvas, so it's done once for them all)
+    tc.globalCompositeOperation = 'destination-in';
+    tc.drawImage(core, 0, 0);
+    tc.globalCompositeOperation = 'source-over';
+    // rims (rimOf()): their colour, minus their silhouette moved a px towards the light, on them
+    const rims = a.lightRim > 0 ? lit.filter((t) => t.shadow === 'sprite' && (t.rim = this.rimOf(t, lights, f))) : [];
+    for (const t of rims) {
+      rc.fillStyle = t.rim.fill;
+      rc.fillRect(t.slot.x, t.slot.y, t.cols, t.rows);
+    }
+    rc.globalCompositeOperation = 'destination-out';
+    for (const t of rims) rc.drawImage(core, t.slot.x, t.slot.y, t.cols, t.rows, t.slot.x - t.rim.sx, t.slot.y - t.rim.sy, t.cols, t.rows);
+    rc.globalCompositeOperation = 'destination-in';
+    if (rims.length) rc.drawImage(core, 0, 0);
+    rc.globalCompositeOperation = 'source-over';
+    // glowing paint blooms a light pixel out round itself, the corners too, fainter, so a lone glowing
+    // pixel blooms round instead of into a plus (which reads as a sparkle)
+    const glows = things.filter((t) => t.slot && t.drawGlow && t.flicker > 0.01);
+    if (glows.length) {
+      const bc = bloom.ctx;
+      bc.globalCompositeOperation = 'lighter';
+      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        bc.globalAlpha = dx && dy ? 0.15 : 0.3;
+        bc.drawImage(glowAtlas, 0, 0, W, H, dx, dy, W, H);
+      }
+      bc.globalAlpha = 1;
+      bc.globalCompositeOperation = 'source-over';
+    }
     // fire (fire.js) is glowing paint too, painted
     // in among the things by where it stands, so whatever's in front of it hides it
     const loose = Fires.loose(f.view);
@@ -2553,62 +2624,43 @@ const Lighting = {
         loose[painted].draw(ec);
       }
     };
-    things.forEach((t, i) => {
+    for (const t of things) {
       paintLoose(t.foot.y);
-      if (!t.slot) return;
+      if (!t.slot) continue;
       const at = { x: (t.box.x - f.ox) / cell, y: (t.box.y - f.oy) / cell };
+      const { x, y } = t.slot;
       if (t.shadow !== 'none') {
-        // its feet's light, averaged into a few pixels so a thin shadow crossing its feet doesn't stripe
-        // it: two for a character or tree (the sides nearer and further from a light), one every six
-        // light pixels along a building's front. then stretched over it smoothly
-        const n = t.shadow === 'box' ? Math.max(2, Math.min(64, Math.round(t.cols / 6))) : 2;
-        ac.setTransform(1, 0, 0, 1, 0, 0);
-        ac.globalCompositeOperation = 'copy';
-        ac.imageSmoothingEnabled = true;
-        ac.imageSmoothingQuality = 'high';
-        ac.drawImage(strips, 0, i, t.cols, 1, 0, 0, n, 1);
-        tc.setTransform(1, 0, 0, 1, 0, 0);
-        tc.globalAlpha = 1;
-        tc.imageSmoothingEnabled = true;
-        tc.globalCompositeOperation = 'copy';
-        tc.drawImage(average.canvas, 0, 0, n, 1, 0, 0, t.cols, t.rows);
-        tc.imageSmoothingEnabled = false;
-        // a building's front is its bottom shadowHeight px, and above that is roof
-        if (t.roofAt !== null && t.roofAt !== undefined) {
-          tc.globalCompositeOperation = 'source-over';
-          tc.fillStyle = roof;
-          tc.fillRect(0, 0, t.cols, Math.max(0, Math.round((t.roofAt - t.box.y) / cell)));
-        }
-        tc.globalCompositeOperation = 'destination-in';
-        tc.drawImage(core, t.slot.x, t.slot.y, t.cols, t.rows, 0, 0, t.cols, t.rows);
         lc.setTransform(1, 0, 0, 1, 0, 0);
         lc.globalCompositeOperation = 'source-over';
-        lc.drawImage(thing.canvas, 0, 0, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
-        if (a.lightRim > 0 && t.shadow === 'sprite') this.drawRim(t, lights, f);
+        lc.drawImage(thing.canvas, x, y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
+        if (t.rim) {
+          lc.globalCompositeOperation = 'lighter';
+          lc.drawImage(rim.canvas, x, y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
+          t.rim = null;
+        }
         // whatever glowed behind it is hidden by it
         for (const c of [gc, ec]) {
           c.setTransform(1, 0, 0, 1, 0, 0);
           c.globalCompositeOperation = 'destination-out';
-          c.drawImage(this.atlas.canvas, t.slot.x, t.slot.y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
+          c.drawImage(this.atlas.canvas, x, y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
         }
       }
       // glowing paint goes over it in its lit colours, as bright as its light is now (off by day for
-      // night lights), and blooms a light pixel out round itself in the glow
+      // night lights), with its bloom round it in the glow
       if (t.drawGlow && t.flicker > 0.01) {
-        const glowAtlas = this.glowAtlas.canvas;
         ec.setTransform(1, 0, 0, 1, 0, 0);
         ec.globalCompositeOperation = 'source-over';
         ec.globalAlpha = t.flicker;
-        ec.drawImage(glowAtlas, t.slot.x, t.slot.y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
+        ec.drawImage(glowAtlas, x, y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
         ec.globalAlpha = 1;
         gc.setTransform(1, 0, 0, 1, 0, 0);
         gc.globalCompositeOperation = 'lighter';
-        gc.globalAlpha = 0.3 * t.flicker;
-        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) gc.drawImage(glowAtlas, t.slot.x, t.slot.y, t.cols, t.rows, at.x + dx, at.y + dy, t.cols, t.rows);
+        gc.globalAlpha = t.flicker;
+        gc.drawImage(bloom.canvas, x - 1, y - 1, t.cols + 2, t.rows + 2, at.x - 1, at.y - 1, t.cols + 2, t.rows + 2);
         // only round it, not over it, which would wash its colours out to white
         gc.globalAlpha = 1;
         gc.globalCompositeOperation = 'destination-out';
-        gc.drawImage(glowAtlas, t.slot.x, t.slot.y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
+        gc.drawImage(glowAtlas, x, y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
       }
       // its windows' views (on the glowing paint, so things in front hide them), and its own lights'
       // halos in front of it
@@ -2616,14 +2668,14 @@ const Lighting = {
       world(gc);
       gc.globalCompositeOperation = 'lighter';
       for (const l of lights) if (l.owner === t.owner) this.drawHalo(gc, l);
-    });
+    }
     paintLoose(Infinity);
   },
 
   // a bright edge on the side of a character, tree or post facing the strongest light behind or beside
-  // it (its front's darker from it, facing()), one light pixel wide, inside its outline
-  drawRim(t, lights, f) {
-    const { cell } = f;
+  // it (its front's darker from it, facing()), one light pixel wide, inside its outline: which way the
+  // light is { sx, sy } and its fill, or null for none (drawn in drawThings())
+  rimOf(t, lights, f) {
     let best = null;
     let bestAmount = 0.08;
     for (const l of lights) {
@@ -2652,29 +2704,15 @@ const Lighting = {
         bestAmount = amount;
       }
     }
-    if (!best) return;
+    if (!best) return null;
     // which way the light is on screen from the thing's middle, to the nearest of 8
     const mx = t.foot.x;
     const my = t.foot.y - t.height / 2;
     const angle = Math.atan2(best.y - best.z - my, best.x - mx);
     const sx = Math.round(Math.cos(angle));
     const sy = Math.round(Math.sin(angle));
-    const tc = this.canvases.thing.ctx;
-    const core = this.canvases.core.canvas;
-    tc.setTransform(1, 0, 0, 1, 0, 0);
-    tc.globalAlpha = 1;
-    tc.globalCompositeOperation = 'copy';
-    tc.drawImage(core, t.slot.x, t.slot.y, t.cols, t.rows, 0, 0, t.cols, t.rows);
-    tc.globalCompositeOperation = 'destination-out';
-    tc.drawImage(core, t.slot.x, t.slot.y, t.cols, t.rows, -sx, -sy, t.cols, t.rows);
-    tc.globalCompositeOperation = 'source-in';
     const brightest = Math.max(...best.rgb, 0.001);
-    tc.fillStyle = this.stored(best.rgb.map((c) => (c / brightest) * Math.min(1, bestAmount * 1.6)), Math.min(1, f.settings.lightRim / 100));
-    tc.fillRect(0, 0, t.cols, t.rows);
-    const lc = this.canvases.light.ctx;
-    lc.setTransform(1, 0, 0, 1, 0, 0);
-    lc.globalCompositeOperation = 'lighter';
-    lc.drawImage(this.canvases.thing.canvas, 0, 0, t.cols, t.rows, (t.box.x - f.ox) / cell, (t.box.y - f.oy) / cell, t.cols, t.rows);
+    return { sx, sy, fill: this.stored(best.rgb.map((c) => (c / brightest) * Math.min(1, bestAmount * 1.6)), Math.min(1, f.settings.lightRim / 100)) };
   },
 };
 

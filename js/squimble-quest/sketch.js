@@ -492,6 +492,7 @@ function draw() {
       ...arrows.map((a) => ({ y: a.y, draw: () => a.draw() })),
       // the fire on the map, in bands by where it stands (fire.js)
       ...Fires.things(Particles.fireField, view),
+      ...Fires.people(),
     ];
     things.sort((a, b) => a.y - b.y);
     Particles.drawFlyingWith(things, view);

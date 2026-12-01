@@ -17,8 +17,8 @@
 //                Lasts (painted with the mouse in the editor's Particles tab, paintParticles())
 //   objects      "fire": "campfire-fire" on an object's file burns one on it for good (objects.js)
 //   tiles        a tile that sets whoever's in it alight burns them with its burnFire (tiles.js)
-//   people       someone burning (Burning, below) feeds it round their legs and up their sides, so it
-//                streams behind them as they run
+//   people       someone burning (Burning, below) has a little sheet of their own that goes with them,
+//                fed round their legs and up their sides, leaning back as they run
 //   arrows       an arrow through fire catches it and feeds it along its way, a streak of flame
 //
 // ---------- what fire does where it is ----------
@@ -117,6 +117,10 @@ const FIRE = {
   up: 0.7,
   embers: 6,
   smoke: 2.5,
+  // how much a px/s of running blows their flames back (px/s of air), and the chance a bit up their
+  // sides isn't fed a step
+  runLean: 0.3,
+  sideGaps: 0.3,
   // a burning arrow: how hot it feeds the sheet along its way and stuck in something, embers a second
   // off it while it flies, and heat that catches one going through
   arrowHeat: 0.75,
@@ -126,6 +130,8 @@ const FIRE = {
   // where and how bright it is now each one goes a frame
   lightHeat: 6,
   lightEase: 0.25,
+  // the most lights the map's fire makes before it groups its heat in bigger squares (lights())
+  mostLights: 24,
 };
 
 // a fire effect's settings worked out for the sheet: how much it cools a step, how far it climbs,
@@ -133,7 +139,7 @@ const FIRE = {
 function fireParams(e) {
   const tall = Math.max(2, ((e.size / ART_SCALE) * e.tall) / 100);
   const climb = Math.max(0.2, e.rise * FIRE.climb);
-  return { effect: e, climb, cool: climb / tall, rough: e.rough / 100, across: 0.08 * e.tongues, stir: e.stir / 100 };
+  return { effect: e, climb, rows: Math.floor(climb), part: climb % 1, cool: climb / tall, rough: e.rough / 100, across: 0.08 * e.tongues, stir: e.stir / 100 };
 }
 
 // is this effect a fire?
@@ -190,7 +196,9 @@ class FireField {
     this.count = 0;
     this.glow = new Map();
     this.pictures = null;
-    this.canvases = [];
+    // air blowing through all of it (px/s, + is right), on top of each block's: a burning person's
+    // sheet leans away from the way they're running
+    this.wind = 0;
   }
 
   clear() {
@@ -278,76 +286,145 @@ class FireField {
     this.glow.set(key, at);
   }
 
+  // the box of blocks with fire in: [bx0, by0, bx1, by1], or null
+  bounds() {
+    let bx0 = Infinity;
+    let by0 = Infinity;
+    let bx1 = -Infinity;
+    let by1 = -Infinity;
+    for (const b of this.blocks.values()) {
+      bx0 = Math.min(bx0, b.bx);
+      by0 = Math.min(by0, b.by);
+      bx1 = Math.max(bx1, b.bx);
+      by1 = Math.max(by1, b.by);
+    }
+    return bx0 > bx1 ? null : [bx0, by0, bx1, by1];
+  }
+
+  // the blocks from bx0, by0 to bx1, by1 laid out on one flat grid (kept and reused), a cell more each
+  // side and above and `below` more under, so every cell has the ones round it: { x0, y0 (the art px
+  // at its top left), w, h, n, heat, fire, up, colour, base }. only heat is cleared. looking things up
+  // on it is much quicker than going block to block
+  toGrid(bx0, by0, bx1, by1, below) {
+    const x0 = (bx0 << 4) - 1;
+    const y0 = (by0 << 4) - 1;
+    const w = ((bx1 - bx0 + 1) << 4) + 2;
+    const h = ((by1 - by0 + 1) << 4) + 1 + below;
+    const n = w * h;
+    let g = this.grid;
+    if (!g || g.heat.length < n) {
+      g = this.grid = { heat: new Float32Array(n), fire: new Uint8Array(n), up: new Uint8Array(n), colour: new Uint32Array(n), base: new Int32Array(n) };
+    }
+    const { heat, fire, up } = g;
+    heat.fill(0, 0, n);
+    for (const b of this.blocks.values()) {
+      if (b.bx < bx0 || b.bx > bx1 || b.by < by0 || b.by > by1) continue;
+      let at = ((b.by << 4) - y0) * w + (b.bx << 4) - x0;
+      for (let i = 0; i < 256; at += w - 16) {
+        for (let k = 0; k < 16; k++, i++, at++) {
+          heat[at] = b.heat[i];
+          fire[at] = b.fire[i];
+          up[at] = b.up[i];
+        }
+      }
+    }
+    return Object.assign(g, { x0, y0, w, h, n });
+  }
+
   // one step: every cell takes the heat of one just below it (straight below, or one to the side the
   // air's carrying it from), a bit cooler. taking rather than giving means none is left empty where
-  // two bits of air would've landed on one cell, so the flames stay whole
+  // two bits of air would've landed on one cell, so the flames stay whole. it's worked out on a flat
+  // grid over every block with fire and the ones above and beside them it rises into
+  // ponytail: one grid over all of it, so two small fires far apart (only zoomed right out in the
+  // editor) step every empty cell between them. split it into a grid per bunch of blocks if that's slow
   step() {
-    const old = this.blocks;
-    this.blocks = new Map();
     this.glow.clear();
     this.pictures = null;
     const t = ++this.count;
-    const params = Fires.effects.map(fireParams);
-    // every block with fire, and the ones above and beside it that it rises into
-    const want = new Map();
-    for (const b of old.values()) {
-      for (let dy = -1; dy <= 0; dy++) for (let dx = -1; dx <= 1; dx++) want.set(FireField.key(b.bx + dx, b.by + dy), [b.bx + dx, b.by + dy]);
+    const box = this.bounds();
+    if (!box) {
+      this.air.clear();
+      return;
     }
-    // the six blocks a block takes from: beside it and below, left to right
-    const from = new Array(6);
-    const lean = new Float32Array(16);
-    for (const [key, [bx, by]] of want) {
-      for (let j = 0; j < 6; j++) from[j] = old.get(FireField.key(bx - 1 + (j % 3), by + Math.floor(j / 3))) ?? null;
-      const air = this.air.get(key) ?? 0;
-      const x0 = bx << 4;
-      const y0 = by << 4;
-      // the whole fire sways together a bit, a column at a time
-      for (let k = 0; k < 16; k++) lean[k] = (fireNoise((x0 + k) * 0.09, t * 0.06, 5) - 0.5) * FIRE.sway;
-      // the block holding the cell sx, sy (from this block's top left, below and beside it too) if
-      // it's hot, with the cell's index in `at`
-      let at = 0;
-      const hot = (sx, sy) => {
-        const b = from[(sy > 15 ? 3 : 0) + (sx < 0 ? 0 : sx > 15 ? 2 : 1)];
-        if (!b) return null;
-        at = ((sy & 15) << 4) | (sx & 15);
-        return b.heat[at] > 0 ? b : null;
-      };
-      let into = null;
-      for (let i = 0; i < 256; i++) {
-        const lx = i & 15;
-        const ly = i >> 4;
+    const params = Fires.effects.map(fireParams);
+    let most = 1;
+    for (const p of params) if (p) most = Math.max(most, Math.ceil(p.climb));
+    const bx0 = box[0] - 1;
+    const by0 = box[1] - 1;
+    const bx1 = box[2] + 1;
+    const by1 = box[3];
+    const g = this.toGrid(bx0, by0, bx1, by1, most);
+    const { heat, fire, up, w } = g;
+    for (const b of this.blocks.values()) this.spare.push(b);
+    this.blocks = new Map();
+    // what it'll be, a cell for each one of the blocks (no border)
+    const bw = bx1 - bx0 + 1;
+    const W = bw << 4;
+    const H = (by1 - by0 + 1) << 4;
+    let next = this.next;
+    if (!next || next.heat.length < W * H) next = this.next = { heat: new Float32Array(W * H), fire: new Uint8Array(W * H), up: new Uint8Array(W * H) };
+    next.heat.fill(0, 0, W * H);
+    const x0 = bx0 << 4;
+    const y0 = by0 << 4;
+    // the whole fire sways together a bit, a column at a time, and the air in each block
+    const lean = new Float32Array(W);
+    for (let x = 0; x < W; x++) lean[x] = (fireNoise((x0 + x) * 0.09, t * 0.06, 5) - 0.5) * FIRE.sway;
+    const airs = new Float32Array(bw * (by1 - by0 + 1)).fill(this.wind);
+    if (this.air.size) for (let k = 0; k < airs.length; k++) airs[k] += this.air.get(FireField.key(bx0 + (k % bw), by0 + Math.floor(k / bw))) ?? 0;
+    const half = FIRE.wander / 2;
+    for (let y = 0; y < H; y++) {
+      const ab = (y >> 4) * bw;
+      for (let x = 0, i = (y + 1) * w + 1, o = y * W; x < W; x++, i++, o++) {
         // which fire's below (or below to a side), for how fast it climbs and leans
-        let b = hot(lx, ly + 1) ?? hot(lx - 1, ly + 1) ?? hot(lx + 1, ly + 1);
-        if (!b) continue;
-        const p = params[b.fire[at]];
+        let s = i + w;
+        if (!(heat[s] > 0)) {
+          s = i + w - 1;
+          if (!(heat[s] > 0)) {
+            s = i + w + 1;
+            if (!(heat[s] > 0)) continue;
+          }
+        }
+        const p = params[fire[s]];
         if (!p) continue;
-        let rise = Math.floor(p.climb) + (Math.random() < p.climb % 1 ? 1 : 0);
-        const l = lean[lx] + air * FIRE.airLean * p.stir;
+        let rise = p.rows + (Math.random() < p.part ? 1 : 0);
+        const l = lean[x] + airs[ab + (x >> 4)] * FIRE.airLean * p.stir;
         const r = Math.random();
-        const right = Math.max(0, FIRE.wander / 2 + l);
-        const left = Math.max(0, FIRE.wander / 2 - l);
+        const right = Math.max(0, half + l);
+        const left = Math.max(0, half - l);
         // drifting right, it comes from the left
         // and if there's nothing that far down (the bottom of the fire), just below
-        const sx = lx + (r < right ? -1 : r < right + left ? 1 : 0);
-        b = hot(sx, ly + rise);
-        if (!b && rise > 1) b = hot(sx, ly + (rise = 1));
-        if (!b) continue;
-        let h = b.heat[at];
-        const q = params[b.fire[at]];
+        const dx = r < right ? -1 : r < right + left ? 1 : 0;
+        let from = i + rise * w + dx;
+        if (!(heat[from] > 0) && rise > 1) from = i + (rise = 1) * w + dx;
+        if (!(heat[from] > 0)) continue;
+        const q = params[fire[from]];
         if (!q) continue;
-        const x = x0 + lx;
-        const y = y0 + ly;
         // the noise rises with the air, so a gap in it is a gap that rises through the flames
-        const worn = fireNoise(x * q.across, (y + t * q.climb) * 0.22, 11);
-        h -= q.cool * (1 + q.rough * (worn - 0.45) * 2.6) * (0.85 + 0.3 * Math.random());
-        if (h <= 0) continue;
-        into ??= this.block(bx, by);
-        into.heat[i] = h;
-        into.fire[i] = b.fire[at];
-        into.up[i] = Math.min(255, b.up[at] + rise);
+        const worn = fireNoise((x0 + x) * q.across, (y0 + y + t * q.climb) * 0.22, 11);
+        const hot = heat[from] - q.cool * (1 + q.rough * (worn - 0.45) * 2.6) * (0.85 + 0.3 * Math.random());
+        if (hot <= 0) continue;
+        next.heat[o] = hot;
+        next.fire[o] = fire[from];
+        next.up[o] = Math.min(255, up[from] + rise);
       }
     }
-    for (const b of old.values()) this.spare.push(b);
+    // back into blocks, only where there's fire
+    for (let by = by0; by <= by1; by++) {
+      for (let bx = bx0; bx <= bx1; bx++) {
+        const start = ((by - by0) << 4) * W + ((bx - bx0) << 4);
+        let any = false;
+        for (let ly = 0, o = start; ly < 16 && !any; ly++, o += W) for (let k = 0; k < 16; k++) if (next.heat[o + k] > 0) any = true;
+        if (!any) continue;
+        const b = this.block(bx, by);
+        for (let ly = 0, i = 0, o = start; ly < 16; ly++, o += W) {
+          for (let k = 0; k < 16; k++, i++) {
+            b.heat[i] = next.heat[o + k];
+            b.fire[i] = next.fire[o + k];
+            b.up[i] = next.up[o + k];
+          }
+        }
+      }
+    }
     for (const [key, a] of this.air) {
       if (Math.abs(a) < 1) this.air.delete(key);
       else this.air.set(key, a * FIRE.airKept);
@@ -365,97 +442,115 @@ class FireField {
     }
   }
 
-  // the px on screen to draw, in bands sorted in by where they stand: [{ base, cells: [x, y, colour,
-  // ...] }] by base (art px rows of FIRE.bucket). each cell's heat is softened with the ones round it
-  // before it's cut into bands, and a px with nothing beside it or above it but one side (a speck)
-  // isn't drawn. view (world px) or all of it
+  // the px on screen to draw, worked out on one flat grid (art px) over the view (world px, a block
+  // round it) or over all of it: { x0, y0, w, h, colour (a px each, 0 for none), base (the FIRE.bucket
+  // row each px is sorted in by, where it stands) }, or null for none. each cell's heat is softened
+  // with the ones round it before it's cut into bands, and a px with nothing beside it or above it but
+  // one side (a speck) isn't drawn
   paint(view) {
-    // first every px hot enough, by where it is
-    const on = new Map();
-    const where = (x, y) => (y + 1048576) * 2097152 + x + 1048576;
-    const s = 16 * ART_SCALE;
+    const box = this.bounds();
+    if (!box) return null;
+    let [bx0, by0, bx1, by1] = box;
+    if (view) {
+      const s = 16 * ART_SCALE;
+      bx0 = Math.max(bx0, Math.floor(view.left / s) - 1);
+      bx1 = Math.min(bx1, Math.floor(view.right / s) + 1);
+      by0 = Math.max(by0, Math.floor(view.top / s) - 1);
+      by1 = Math.min(by1, Math.floor(view.bottom / s) + 4);
+    }
+    if (bx0 > bx1 || by0 > by1) return null;
+    const g = this.toGrid(bx0, by0, bx1, by1, 1);
+    const { x0, y0, w, h, n, heat, fire, up, colour, base } = g;
+    colour.fill(0, 0, n);
     const b0 = FIRE.bands[0];
+    const [, b1, b2, b3] = FIRE.bands;
     const tones = Fires.effects.map((e) => [e.colour, e.colour2, e.colour3, e.colour4].map(fireColour));
-    const at = (b, x, y, i, dx, dy) => {
-      const nx = (i & 15) + dx;
-      const ny = (i >> 4) + dy;
-      if (nx >= 0 && nx < 16 && ny >= 0 && ny < 16) return b.heat[(ny << 4) | nx];
-      return this.heatAt(x + dx, y + dy);
-    };
-    for (const b of this.blocks.values()) {
-      if (view && ((b.bx + 1) * s < view.left - s || b.bx * s > view.right + s || (b.by + 1) * s < view.top - s || b.by * s > view.bottom + s * 4)) continue;
-      const x0 = b.bx << 4;
-      const y0 = b.by << 4;
-      for (let i = 0; i < 256; i++) {
-        const h = b.heat[i];
-        if (h <= b0 * 0.4) continue;
-        const x = x0 + (i & 15);
-        const y = y0 + (i >> 4);
-        const l = at(b, x, y, i, -1, 0);
-        const r = at(b, x, y, i, 1, 0);
-        const u = at(b, x, y, i, 0, -1);
-        const d = at(b, x, y, i, 0, 1);
-        const soft = (h * 2 + l + r + u + d) / 6;
+    for (let y = 1; y < h - 1; y++) {
+      for (let i = y * w + 1, end = i + w - 2; i < end; i++) {
+        const hot = heat[i];
+        if (hot <= b0 * 0.4) continue;
+        const soft = (hot * 2 + heat[i - 1] + heat[i + 1] + heat[i - w] + heat[i + w]) / 6;
         if (soft <= b0) continue;
-        let band = 0;
-        for (let k = 1; k < 4; k++) if (soft > FIRE.bands[k]) band = k;
-        const tone = tones[b.fire[i]];
+        const tone = tones[fire[i]];
         if (!tone) continue;
-        on.set(where(x, y), [x, y, tone[band], Math.floor((y + b.up[i]) / FIRE.bucket)]);
+        colour[i] = tone[soft > b3 ? 3 : soft > b2 ? 2 : soft > b1 ? 1 : 0];
+        base[i] = Math.floor((y0 + y + up[i]) / FIRE.bucket);
       }
     }
-    // then the specks go: px with nothing beside them, or hanging on by one side that isn't below
-    // (over and over, since each one going can leave another)
-    for (let drop = [null]; drop.length;) {
-      drop = [];
-      for (const [key, [x, y]] of on) {
-        const below = on.has(where(x, y + 1));
-        const sides = on.has(where(x - 1, y)) + on.has(where(x + 1, y)) + on.has(where(x, y - 1)) + below;
-        if (sides === 0 || (sides === 1 && !below)) drop.push(key);
-      }
-      for (const key of drop) on.delete(key);
+    // then the specks go: px with nothing beside them, or hanging on by one side that isn't below.
+    // each one going can leave the px round it a speck, so those are looked at again
+    const speck = (i) => {
+      const below = colour[i + w] !== 0;
+      const sides = (colour[i - 1] !== 0) + (colour[i + 1] !== 0) + (colour[i - w] !== 0) + below;
+      return sides === 0 || (sides === 1 && !below);
+    };
+    const look = [];
+    for (let i = w; i < n - w; i++) if (colour[i] && speck(i)) look.push(i);
+    while (look.length) {
+      const i = look.pop();
+      if (!colour[i] || !speck(i)) continue;
+      colour[i] = 0;
+      look.push(i - 1, i + 1, i - w, i + w);
     }
-    const out = new Map();
-    for (const [x, y, colour, base] of on.values()) {
-      let list = out.get(base);
-      if (!list) out.set(base, list = []);
-      list.push(x, y, colour);
-    }
-    return [...out].sort((p, q) => p[0] - q[0]).map(([base, cells]) => ({ base, cells }));
+    return { x0, y0, w, h, colour, base };
   }
 
-  // paint() as pictures: [{ y (world px it's sorted by), canvas, x, top, w, h (art px) }], made once a
-  // step, each a little canvas of its own that's stamped down scaled up without blending
+  // paint() as pictures: [{ y (world px it's sorted by), canvas, x, top, w, h (art px), sy (its row
+  // in the canvas) }], a picture for each bucket of FIRE.bucket rows, made once a step. they're all
+  // stacked in one canvas, put down in one go, and each stamped down scaled up without blending
   picturesOf(view) {
     if (this.pictures) return this.pictures;
-    const list = [];
-    for (const { base, cells } of this.paint(view)) {
-      let x0 = Infinity;
-      let y0 = Infinity;
-      let x1 = -Infinity;
-      let y1 = -Infinity;
-      for (let i = 0; i < cells.length; i += 3) {
-        x0 = Math.min(x0, cells[i]);
-        x1 = Math.max(x1, cells[i]);
-        y0 = Math.min(y0, cells[i + 1]);
-        y1 = Math.max(y1, cells[i + 1]);
+    const list = (this.pictures = []);
+    const g = this.paint(view);
+    if (!g) return list;
+    const { x0, y0, w, h, colour, base } = g;
+    // each bucket's box, by its base from the lowest (a cell's base is never above its row's bucket,
+    // and at most 255 px under it)
+    const first = Math.floor(y0 / FIRE.bucket);
+    const boxes = [];
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
+        if (!colour[i]) continue;
+        const box = boxes[base[i] - first];
+        if (!box) boxes[base[i] - first] = { base: base[i], left: x, right: x, top: y, bottom: y };
+        else {
+          if (x < box.left) box.left = x;
+          if (x > box.right) box.right = x;
+          if (y > box.bottom) box.bottom = y;
+        }
       }
-      const w = x1 - x0 + 1;
-      const h = y1 - y0 + 1;
-      const canvas = this.canvases[list.length] ?? (this.canvases[list.length] = document.createElement('canvas'));
-      if (canvas.width < w || canvas.height < h) {
-        canvas.width = Math.max(canvas.width, w);
-        canvas.height = Math.max(canvas.height, h);
-      }
-      const ctx = canvas.getContext('2d');
-      const img = ctx.createImageData(w, h);
-      const px = new Uint32Array(img.data.buffer);
-      for (let i = 0; i < cells.length; i += 3) px[(cells[i + 1] - y0) * w + cells[i] - x0] = cells[i + 2];
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.putImageData(img, 0, 0);
-      list.push({ y: (base + 1) * FIRE.bucket * ART_SCALE, canvas, x: x0, top: y0, w, h });
     }
-    this.pictures = list;
+    let width = 0;
+    let height = 0;
+    for (const box of boxes) {
+      if (!box) continue;
+      box.sy = height;
+      width = Math.max(width, box.right - box.left + 1);
+      height += box.bottom - box.top + 1;
+      list.push({ y: (box.base + 1) * FIRE.bucket * ART_SCALE, x: x0 + box.left, top: y0 + box.top, w: box.right - box.left + 1, h: box.bottom - box.top + 1, sy: box.sy });
+    }
+    if (!height) return list;
+    // the canvas and the px under it, kept and only ever grown
+    let canvas = this.canvas;
+    if (!canvas || canvas.width < width || canvas.height < height) {
+      canvas = this.canvas = document.createElement('canvas');
+      canvas.width = Math.max(width, this.img?.width ?? 0);
+      canvas.height = Math.max(height, this.img?.height ?? 0);
+      this.img = canvas.getContext('2d').createImageData(canvas.width, canvas.height);
+      this.px = new Uint32Array(this.img.data.buffer);
+    }
+    const stride = canvas.width;
+    const px = this.px;
+    px.fill(0, 0, height * stride);
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
+        if (!colour[i]) continue;
+        const box = boxes[base[i] - first];
+        px[(box.sy + y - box.top) * stride + x - box.left] = colour[i];
+      }
+    }
+    canvas.getContext('2d').putImageData(this.img, 0, 0, 0, 0, width, height);
+    for (const pic of list) pic.canvas = canvas;
     return list;
   }
 }
@@ -463,11 +558,12 @@ class FireField {
 // px of world in one of the sheet's lights (LIGHTING.fireGroup in lighting.js, which loads later)
 const LIGHTING_FIRE_GROUP = 64;
 
-// one picture of the sheet onto ctx, in world px
-function drawFirePicture(pic, ctx = drawingContext) {
+// one picture of the sheet onto ctx, in world px, moved ox, oy art px (a burning person's sheet,
+// which is kept from their feet)
+function drawFirePicture(pic, ctx = drawingContext, ox = 0, oy = 0) {
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(pic.canvas, 0, 0, pic.w, pic.h, pic.x * ART_SCALE, pic.top * ART_SCALE, pic.w * ART_SCALE, pic.h * ART_SCALE);
+  ctx.drawImage(pic.canvas, 0, pic.sy, pic.w, pic.h, (pic.x + ox) * ART_SCALE, (pic.top + oy) * ART_SCALE, pic.w * ART_SCALE, pic.h * ART_SCALE);
   ctx.imageSmoothingEnabled = smooth;
 }
 
@@ -542,7 +638,7 @@ const Fires = {
     this.burnGround(field, map, step, near);
     const who = [player, ...enemies, ...npcs].filter((c) => !c.dead); // sketch.js
     for (const c of who) {
-      if (c.burning) this.feedPerson(field, c);
+      if (c.burning) this.stepPerson(c);
       const feet = c.y + c.h / 2;
       if (Math.abs(c.velocity.x) > 1) field.push(c.x, feet, FIRE.reach, c.velocity.x * 0.25);
       this.swingThrough(field, map, c);
@@ -556,7 +652,7 @@ const Fires = {
         for (let k = 1; k <= n && !a.burning; k++) {
           const x = was.x + ((a.x - was.x) * k) / n;
           const y = was.y + ((a.y - a.height - was.y) * k) / n;
-          const cell = field.cellAt(Math.floor(x / ART_SCALE), Math.floor(y / ART_SCALE));
+          const cell = this.cellAt(field, Math.floor(x / ART_SCALE), Math.floor(y / ART_SCALE));
           if (!cell || cell.heat <= FIRE.arrowCatch) continue;
           const e = this.effects[cell.fire];
           a.burning = { effect: e, x: a.x, y: a.y, z: a.height };
@@ -581,20 +677,46 @@ const Fires = {
     }
   },
 
-  // someone burning feeds it round their legs and up their sides, dying down over its last second.
-  // where they were a step ago is still burning as it rises, so running leaves flames behind them.
-  // they light by their own light (LIGHT_SOURCES.burning in lighting.js), not the sheet's
-  feedPerson(field, c) {
+  // someone burning has a little sheet of their own that goes where they go (cells kept in art px
+  // from their feet, originOf()), fed round their legs and up their sides, dying down over its last
+  // second. on the map's sheet what they fed a step ago stayed there as it rose, so moving left a
+  // trail the shape of their body. this one leans away from the way they're running instead. they
+  // light by their own light (LIGHT_SOURCES.burning in lighting.js), not the sheet's
+  stepPerson(c) {
     const b = c.burning;
+    const field = (b.field ??= new FireField());
+    field.wind = -c.velocity.x * FIRE.runLean;
+    field.step();
     const f = this.numberOf(b.effect);
     const left = Math.min(1, b.left);
-    const feet = c.y + c.h / 2;
-    field.feed(c.x, feet, (c.w * 0.9) / ART_SCALE, FIRE.legs * left, f, feet, false);
+    field.feed(0, 0, (c.w * 0.9) / ART_SCALE, FIRE.legs * left, f, 0, false);
+    // up their sides, each bit a px or two in or out and some missed out each step, so it licks up
+    // them raggedly rather than standing round them in two straight lines
     const top = c.h * FIRE.up;
     for (let up = ART_SCALE; up < top; up += ART_SCALE * 2) {
       const h = FIRE.sides * left * (1 - (up / top) * 0.5);
-      for (const side of [-1, 1]) field.feed(c.x + side * (c.w / 2 + 1), feet - up, 2, h, f, feet, false);
+      for (const side of [-1, 1]) {
+        if (Math.random() < FIRE.sideGaps) continue;
+        field.feed(side * (c.w / 2 + 1 - Math.floor(Math.random() * 3) * ART_SCALE), -up, 2, h, f, 0, false);
+      }
     }
+  },
+
+  // where a burning person's sheet is (art px): under their feet
+  originOf(c) {
+    return { x: Math.round(c.x / ART_SCALE), y: Math.floor((c.y + c.h / 2) / ART_SCALE) };
+  },
+
+  // the hot cell at art px x, y in the map's sheet or on someone burning: { heat, fire, up }, or null
+  cellAt(field, x, y) {
+    let cell = field.cellAt(x, y);
+    for (const c of [player, ...enemies, ...npcs]) {
+      if (cell) break;
+      if (!c.burning?.field) continue;
+      const o = this.originOf(c);
+      cell = c.burning.field.cellAt(x - o.x, y - o.y);
+    }
+    return cell;
   },
 
   // a burning arrow feeds it all along where it's flown since the last step, a streak that rises
@@ -698,36 +820,78 @@ const Fires = {
   // behind it (Lighting.drawThings()), each { y, draw(ctx) }
   loose(view) {
     const field = Particles.fireField;
-    if (!field) return [];
-    return field.picturesOf(view).map((pic) => ({ y: pic.y, draw: (ctx) => drawFirePicture(pic, ctx) }));
+    const map = field ? field.picturesOf(view).map((pic) => ({ y: pic.y, draw: (ctx) => drawFirePicture(pic, ctx) })) : [];
+    return [...map, ...this.people()].sort((p, q) => p.y - q.y);
   },
 
-  // the map's sheet's lights: [{ x, y, heat (1 is a full light), effect }], by LIGHTING_FIRE_GROUP
+  // burning people's sheets (stepPerson()) as things to sort in, just in front of them, each
+  // { y, draw(ctx) }
+  people() {
+    return [player, ...enemies, ...npcs].flatMap((c) => {
+      const field = c.burning?.field;
+      if (!field || c.dead) return [];
+      const o = this.originOf(c);
+      return field.picturesOf(null).map((pic) => ({ y: pic.y + o.y * ART_SCALE, draw: (ctx = drawingContext) => drawFirePicture(pic, ctx, o.x, o.y) }));
+    });
+  },
+
+  // the map's sheet's lights: [{ x, y, heat (1 is a full light), reach (its heat for how far it reaches:
+  // a bigger square's is spread over it), effect }], by LIGHTING_FIRE_GROUP
   // squares, from what was fed into it this step. each eases towards where and how bright it is now
   // (once a frame, lighting.js), so the shadows it casts sway rather than jump 20 times a second, and
   // it dies down rather than going out at once
+  // a big fire would be hundreds of lights, so past FIRE.mostLights the squares get twice as big (and
+  // back again once half as many would do). the lights at the old size die down as the new ones
+  // come up, so it cross-fades
   lights(view) {
     const field = Particles.fireField;
     if (!field) return [];
     const lit = (field.lit ??= new Map());
     const k = FIRE.lightEase;
-    for (const [key, g] of field.glow) {
+    // the heat fed by squares `scale` times LIGHTING_FIRE_GROUP across, keyed apart from other scales
+    const grouped = (scale) => {
+      const out = new Map();
+      const size = LIGHTING_FIRE_GROUP * scale;
+      for (const g of field.glow.values()) {
+        const key = FireField.key(Math.floor(g.x / g.heat / size), Math.floor(g.y / g.heat / size)) + scale * 2 ** 33;
+        const at = out.get(key);
+        if (!at) out.set(key, { ...g });
+        else {
+          at.x += g.x;
+          at.y += g.y;
+          at.heat += g.heat;
+          if (g.most > at.most) Object.assign(at, { most: g.most, fire: g.fire });
+        }
+      }
+      return out;
+    };
+    let scale = field.lightScale ?? 1;
+    let groups = grouped(scale);
+    while (groups.size > Math.max(1, FIRE.mostLights)) groups = grouped((scale *= 2));
+    while (scale > 1) {
+      const finer = grouped(scale / 2);
+      if (finer.size > FIRE.mostLights / 2) break;
+      scale /= 2;
+      groups = finer;
+    }
+    field.lightScale = scale;
+    for (const [key, g] of groups) {
       const x = g.x / g.heat;
       const y = g.y / g.heat;
       const heat = g.heat / FIRE.lightHeat;
       const l = lit.get(key);
-      if (!l) lit.set(key, { x, y, heat: heat * k, fire: g.fire });
+      if (!l) lit.set(key, { x, y, heat: heat * k, fire: g.fire, scale });
       else Object.assign(l, { x: l.x + (x - l.x) * k, y: l.y + (y - l.y) * k, heat: l.heat + (heat - l.heat) * k, fire: g.fire });
     }
     const list = [];
     for (const [key, l] of lit) {
-      if (!field.glow.has(key)) l.heat *= 1 - k;
+      if (!groups.has(key)) l.heat *= 1 - k;
       if (l.heat < 0.02) {
         lit.delete(key);
         continue;
       }
       if (l.x < view.left - TILE || l.x > view.right + TILE || l.y < view.top - TILE || l.y > view.bottom + TILE * 4) continue;
-      list.push({ x: l.x, y: l.y, heat: l.heat, effect: this.effects[l.fire] });
+      list.push({ x: l.x, y: l.y, heat: l.heat, reach: l.heat / l.scale ** 2, effect: this.effects[l.fire] });
     }
     return list;
   },
@@ -878,6 +1042,7 @@ const Fires = {
     if (!g) return;
     const n = TILE / ART_SCALE;
     const around = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, FIRE.corner], [-1, 1, FIRE.corner], [1, -1, FIRE.corner], [-1, -1, FIRE.corner]];
+    const spreads = FIRE.spread * (4 + 4 * FIRE.corner);
     for (const [key, t] of g.tiles) {
       if (!t.burning) {
         if (!t.state.some((s) => s)) g.tiles.delete(key);
@@ -903,7 +1068,17 @@ const Fires = {
           const life = Math.min(1, (t.full[i] - t.left[i]) * 5, t.left[i] * 2.5);
           field.feed((x + 0.5) * ART_SCALE, (y + 0.5) * ART_SCALE, 1, FIRE.groundHeat * life, t.fire[i]);
         }
-        for (const [dx, dy, k] of around) if (Math.random() < FIRE.spread * k) this.catchPx(map, x + dx, y + dy, t.fire[i]);
+        // one roll for whether it catches a px round it this step, then which (thousands of px burn)
+        let r = Math.random();
+        if (r < spreads) {
+          for (const [dx, dy, k] of around) {
+            r -= FIRE.spread * k;
+            if (r < 0) {
+              this.catchPx(map, x + dx, y + dy, t.fire[i]);
+              break;
+            }
+          }
+        }
       }
       if (shown) {
         const spot = () => ({ x: (t.col + Math.random()) * TILE, y: (t.row + Math.random()) * TILE });

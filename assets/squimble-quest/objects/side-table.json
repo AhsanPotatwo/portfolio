@@ -11,7 +11,8 @@
   "light": [
     {
       "light": "candle",
-      "height": 40,
+      "y": -6,
+      "height": 34,
       "shadows": true
     }
   ]

@@ -28,7 +28,8 @@ assert(fires.includes('fire') && fires.includes('campfire-fire'), 'the fire effe
 // the px drawn, "x,y" => the base they're sorted by
 const drawn = (field) => {
   const on = new Map();
-  for (const { base, cells } of field.paint(null)) for (let i = 0; i < cells.length; i += 3) on.set(`${cells[i]},${cells[i + 1]}`, base);
+  const g = field.paint(null);
+  for (let i = 0; i < g.w * g.h; i++) if (g.colour[i]) on.set(`${g.x0 + (i % g.w)},${g.y0 + Math.floor(i / g.w)}`, g.base[i]);
   return on;
 };
 const fed = (feeds, steps = 40) => {
@@ -136,6 +137,27 @@ assert(through.burning?.effect === PARTICLE_EFFECTS['campfire-fire'], 'an arrow 
 assert.strictEqual(over.burning, null, 'one high over it does nothing');
 game.arrows.length = 0;
 field.clear();
+
+// someone on fire carries their flames with them: nothing's left on the map's sheet as they run up
+// the screen (it used to leave a trail the shape of them), and the flames lean back as they run
+const runner = person({ x: 0, velocity: { x: 170, y: -120 } });
+const stander = person({ x: 3000 });
+game.player = runner;
+game.npcs.push(stander);
+Burning.setAlight(runner, 'fire', 99, 0);
+Burning.setAlight(stander, 'fire', 99, 0);
+const leans = [0, 0];
+for (let i = 0; i < 80; i++) {
+  runner.x += 8;
+  runner.y -= 6;
+  stepMap(1);
+  if (i >= 20) [runner, stander].forEach((c, k) => (leans[k] += middle(c.burning.field) / 60));
+}
+assert.strictEqual(field.blocks.size, 0, 'running on fire leaves no trail on the map');
+assert(runner.burning.field.blocks.size > 0, 'their own sheet burns');
+assert(leans[0] < leans[1] - 1, `their flames lean back as they run (${leans[0].toFixed(1)} to ${leans[1].toFixed(1)} standing)`);
+game.player = person({ x: 5000 });
+game.npcs.length = 0;
 
 // people burning: damage in ticks, rolling burns it out three times as fast, water puts it out, lava
 // sets them alight
