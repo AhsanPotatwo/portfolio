@@ -117,9 +117,10 @@ const FIRE = {
   up: 0.7,
   embers: 6,
   smoke: 2.5,
-  // how much a px/s of running blows their flames back (px/s of air), and the chance a bit up their
-  // sides isn't fed a step
-  runLean: 0.3,
+  // how much of the way they move across the screen their flames are left behind each step (the air
+  // they've let go of doesn't come with them, so it streams out behind; up and down it just rises,
+  // shifting it squashed it into stripes), and the chance a bit up their sides isn't fed a step
+  trail: 0.4,
   sideGaps: 0.3,
   // a burning arrow: how hot it feeds the sheet along its way and stuck in something, embers a second
   // off it while it flies, and heat that catches one going through
@@ -196,9 +197,6 @@ class FireField {
     this.count = 0;
     this.glow = new Map();
     this.pictures = null;
-    // air blowing through all of it (px/s, + is right), on top of each block's: a burning person's
-    // sheet leans away from the way they're running
-    this.wind = 0;
   }
 
   clear() {
@@ -369,7 +367,7 @@ class FireField {
     // the whole fire sways together a bit, a column at a time, and the air in each block
     const lean = new Float32Array(W);
     for (let x = 0; x < W; x++) lean[x] = (fireNoise((x0 + x) * 0.09, t * 0.06, 5) - 0.5) * FIRE.sway;
-    const airs = new Float32Array(bw * (by1 - by0 + 1)).fill(this.wind);
+    const airs = new Float32Array(bw * (by1 - by0 + 1));
     if (this.air.size) for (let k = 0; k < airs.length; k++) airs[k] += this.air.get(FireField.key(bx0 + (k % bw), by0 + Math.floor(k / bw))) ?? 0;
     const half = FIRE.wander / 2;
     for (let y = 0; y < H; y++) {
@@ -429,6 +427,18 @@ class FireField {
       if (Math.abs(a) < 1) this.air.delete(key);
       else this.air.set(key, a * FIRE.airKept);
     }
+  }
+
+  // every cell moved x art px (a burning person's flames left behind as they move)
+  shift(x) {
+    if (!x) return;
+    const old = this.blocks;
+    this.blocks = new Map();
+    for (const b of old.values()) {
+      for (let i = 0; i < 256; i++) if (b.heat[i] > 0) this.put((b.bx << 4) + (i & 15) + x, (b.by << 4) + (i >> 4), b.heat[i], b.fire[i], b.up[i]);
+    }
+    for (const b of old.values()) this.spare.push(b);
+    this.pictures = null;
   }
 
   // air (px/s) pushed into the blocks round x, y (world px) out to r px, where there's fire
@@ -680,12 +690,21 @@ const Fires = {
   // someone burning has a little sheet of their own that goes where they go (cells kept in art px
   // from their feet, originOf()), fed round their legs and up their sides, dying down over its last
   // second. on the map's sheet what they fed a step ago stayed there as it rose, so moving left a
-  // trail the shape of their body. this one leans away from the way they're running instead. they
-  // light by their own light (LIGHT_SOURCES.burning in lighting.js), not the sheet's
+  // trail the shape of their body. here it's shifted back a bit of the way they've moved across each
+  // step instead, so the longer a bit's been rising the further behind it is and the flames stream
+  // back from them. they light by their own light (LIGHT_SOURCES.burning in lighting.js), not the
+  // sheet's
   stepPerson(c) {
     const b = c.burning;
     const field = (b.field ??= new FireField());
-    field.wind = -c.velocity.x * FIRE.runLean;
+    const dx = c.x - (b.wasX ?? c.x);
+    b.wasX = c.x;
+    // a jump further than a run (a door to another map) leaves nothing behind
+    b.drift ??= 0;
+    if (Math.abs(dx) < TILE * 2) b.drift -= (dx * FIRE.trail) / ART_SCALE;
+    const sx = Math.trunc(b.drift);
+    b.drift -= sx;
+    field.shift(sx);
     field.step();
     const f = this.numberOf(b.effect);
     const left = Math.min(1, b.left);
