@@ -1,0 +1,17 @@
+{
+  "colour": "#5e4012",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/aisle-light.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/aisle-light-glow.png"
+  },
+  "light": [
+    {
+      "light": "aisle-light",
+      "y": -4
+    }
+  ]
+}

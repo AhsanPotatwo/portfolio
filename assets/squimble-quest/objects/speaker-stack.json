@@ -1,0 +1,11 @@
+{
+  "colour": "#1a1a20",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/speaker-stack.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/speaker-stack-glow.png"
+  }
+}

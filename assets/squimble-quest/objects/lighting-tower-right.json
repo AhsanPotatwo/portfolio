@@ -1,0 +1,31 @@
+{
+  "colour": "#2c2e38",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/lighting-tower-right.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/lighting-tower-right-glow.png"
+  },
+  "light": [
+    {
+      "light": "gel-green",
+      "x": -22,
+      "height": 150,
+      "aim": 204,
+      "throw": 335
+    },
+    {
+      "light": "gel-green",
+      "x": -14,
+      "height": 140,
+      "pool": 0,
+      "throw": 0,
+      "radius": 90,
+      "strength": 0.45,
+      "shaft": 0,
+      "shadows": false
+    }
+  ]
+}

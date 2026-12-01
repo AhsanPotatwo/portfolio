@@ -12,7 +12,8 @@
 // round in 3 minutes) and light-cave (no sky at all), joined by warps. their stand-in art is in
 // objects/lighting-test/. indoors there's light-lodge (a day going round in 4 minutes through its
 // windows, a fire), light-castle (moonlight through barred and stained glass, lightning, torches) and
-// light-playhouse (spotlights, coloured gels, a follow spot, a leaf gobo, a mirror ball), joined in a
+// light-playhouse (a raised stage lit by gels on lighting towers and a lamp under the valance, a
+// follow spot on its stand, a turning mirror ball over a lit dance floor, table lamps), joined in a
 // ring by their doors. their art is in objects/indoor-test/ and lights/glass/.
 //
 // ---------- indoors ----------
@@ -338,6 +339,14 @@ const LIGHT_FLICKERS = {
     if (t < start || t > start + length) return 1;
     const edge = Math.min(t - start, start + length - t) < 0.12;
     return edge && lightHash(Math.floor(t / 0.03), seed + 3) < 0.5 ? 1 : 1 - amount;
+  },
+  // a lit dance floor panel: on the beat (two a second) it's on or off at random, each panel its own
+  // way, switching over a moment rather than snapping
+  panels: (t, seed, amount) => {
+    const beat = Math.floor(t * 2);
+    const on = (b) => (lightHash(b, seed) < 0.55 ? 1 : 0);
+    const level = on(beat - 1) + (on(beat) - on(beat - 1)) * Math.min(1, (t * 2 - beat) / 0.12);
+    return 1 - amount * (1 - level);
   },
 };
 
@@ -2286,8 +2295,14 @@ const Lighting = {
     fillLightShape(ctx, l.x, l.y - l.z, l.glowSize, l.length, l.angle, (t) => rgbText(l.rgb.map((c) => (c / brightest) * l.glow * lightFade(t))), 6);
   },
 
-  // the glowing tiles (their "light"), as one soft pass: a light pixel per tile, blurred by their reach
+  // the glowing tiles (their "light"): a light pixel per tile, blurred by their reach. ones reaching
+  // more than half a tile blend smoothly into each other (lava); the rest light just their own tile,
+  // its edges softened (lit floor panels)
   drawTileGlow(lc, map, f) {
+    for (const crisp of [false, true]) this.drawTileGlowPass(lc, map, f, crisp);
+  },
+
+  drawTileGlowPass(lc, map, f, crisp) {
     const { view } = f;
     const margin = 4;
     const firstCol = Math.max(map.left, Math.floor(view.left / TILE) - margin);
@@ -2300,7 +2315,7 @@ const Lighting = {
       for (let col = firstCol; col <= lastCol; col++) {
         const type = map.get(col, row);
         const spot = type?.light && lightSpots(type.light)[0];
-        if (!spot) continue;
+        if (!spot || (LIGHT_TYPES[spot.light].radius <= TILE / 2) !== crisp) continue;
         if (!tiny) {
           tiny = this.canvases.mask;
           fitCanvas(tiny, lastCol - firstCol + 1, lastRow - firstRow + 1);
@@ -2319,7 +2334,7 @@ const Lighting = {
     if (!tiny) return;
     lc.save();
     lc.setTransform(1, 0, 0, 1, 0, 0);
-    lc.imageSmoothingEnabled = true;
+    lc.imageSmoothingEnabled = !crisp;
     // blur is in light pixels on the light map, so a tile's glow reaches about its radius
     lc.filter = `blur(${Math.max(1, reach / f.cell / 2.5)}px)`;
     const s = TILE / f.cell;
@@ -2680,7 +2695,7 @@ const LIGHT_SETTINGS = [
   { tab: 'Place', key: 'x', label: 'Across', min: -160, max: 160, unit: 'px', placed: true, tip: 'Moves it right, or left below 0, from where it would be. A tile is 32 px' },
   { tab: 'Place', key: 'y', label: 'Down', min: -160, max: 160, unit: 'px', placed: true, tip: 'Moves it down the screen, or up below 0, along the ground. How high it hangs is Height' },
   { tab: 'Place', key: 'height', label: 'Height', min: 0, max: 200, unit: 'px', tip: 'How high it hangs. Shadows are shorter under a high light, and long and stretched from a low one' },
-  { tab: 'Flicker', key: 'flicker', label: 'Flicker', options: { none: 'steady', fire: 'fire', candle: 'candle', neon: 'neon stutter', failing: 'failing lamp' }, tip: 'Fire is restless, candles slow, neon stutters now and then, a failing lamp goes out for a while' },
+  { tab: 'Flicker', key: 'flicker', label: 'Flicker', options: { none: 'steady', fire: 'fire', candle: 'candle', neon: 'neon stutter', failing: 'failing lamp', panels: 'dance floor' }, tip: 'Fire is restless, candles slow, neon stutters now and then, a failing lamp goes out for a while, dance floor panels switch on the beat' },
   { tab: 'Flicker', key: 'flickerAmount', label: 'Dims by', min: 0, max: 1, step: 0.05, tip: 'How much darker it gets when it flickers. 1 goes right out' },
   { tab: 'Flicker', key: 'flickerSpeed', label: 'Speed', min: 0.1, max: 5, step: 0.1, tip: 'How fast it flickers. 1 is normal' },
   { tab: 'Flicker', key: 'glow', label: 'Halo', min: 0, max: 2, step: 0.05, tip: 'How bright the glow round it is, where it hangs' },

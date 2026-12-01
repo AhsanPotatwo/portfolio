@@ -1,0 +1,7 @@
+{
+  "colour": "#3a0f18",
+  "texture": "stage-front.png",
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

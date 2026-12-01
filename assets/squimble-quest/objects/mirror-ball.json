@@ -1,13 +1,17 @@
 {
   "width": 2,
-  "colour": "#c8ccd8",
+  "colour": "#b6bed2",
   "standing": true,
   "shadow": "none",
   "image": {
-    "image": "assets/squimble-quest/objects/indoor-test/mirror-ball.png"
+    "image": "assets/squimble-quest/objects/indoor-test/mirror-ball.png",
+    "frames": 48,
+    "fps": 3
   },
   "glowImage": {
-    "image": "assets/squimble-quest/objects/indoor-test/mirror-ball-glow.png"
+    "image": "assets/squimble-quest/objects/indoor-test/mirror-ball-glow.png",
+    "frames": 48,
+    "fps": 3
   },
   "light": [
     {

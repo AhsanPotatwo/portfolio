@@ -40,5 +40,13 @@
   "seats",
   "stage-drape",
   "mirror-ball",
-  "ghost-light"
+  "ghost-light",
+  "stage-backdrop",
+  "lighting-tower-left",
+  "lighting-tower-right",
+  "follow-spot-stand",
+  "speaker-stack",
+  "mic-stand",
+  "aisle-light",
+  "cabaret-table"
 ]

@@ -1,6 +1,6 @@
 {
-  "width": 12,
-  "colour": "#2a2420",
+  "width": 18,
+  "colour": "#2c2e38",
   "standing": true,
   "shadow": "none",
   "image": {
@@ -12,7 +12,8 @@
   "light": [
     {
       "light": "footlights",
-      "y": -6
+      "y": -6,
+      "length": 560
     }
   ]
 }

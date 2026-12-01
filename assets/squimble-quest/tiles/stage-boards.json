@@ -1,6 +1,9 @@
 {
-  "colour": "#5a3a22",
+  "colour": "#8a5934",
   "texture": "stage-boards.png",
+  "variants": [
+    "stage-boards-2.png"
+  ],
   "flammable": true,
   "fuel": 6
 }

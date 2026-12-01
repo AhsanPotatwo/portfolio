@@ -1,0 +1,16 @@
+{
+  "colour": "#ece5d6",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/cabaret-table.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/cabaret-table-glow.png"
+  },
+  "light": [
+    {
+      "light": "table-lamp"
+    }
+  ]
+}

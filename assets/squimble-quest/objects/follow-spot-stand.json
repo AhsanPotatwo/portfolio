@@ -1,0 +1,31 @@
+{
+  "colour": "#2c2e38",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/follow-spot-stand.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/follow-spot-stand-glow.png"
+  },
+  "light": [
+    {
+      "light": "follow-spot",
+      "x": -21,
+      "height": 72
+    },
+    {
+      "light": "follow-spot",
+      "x": -8,
+      "height": 60,
+      "pool": 0,
+      "throw": 0,
+      "follow": false,
+      "radius": 70,
+      "strength": 0.4,
+      "shaft": 0,
+      "dust": 0,
+      "shadows": false
+    }
+  ]
+}

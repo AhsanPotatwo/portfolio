@@ -738,17 +738,22 @@ const Fires = {
   },
 
   // a little picture of a fire effect, size px square round x, y (the particle palette and pickers):
-  // a little sheet of its own burning, stepped on with the clock
+  // a little sheet of its own burning, stepped on with the clock. it starts two seconds in so it's
+  // already burning, and after a while off screen (another tab) it picks up where it was instead of
+  // racing through every step it missed, which played it fast forward and lagged the game
   drawArt(e, x, y, size) {
     this.art ??= new Map();
     let a = this.art.get(e);
     const now = millis() / 1000;
+    const w = Math.max(3, Math.min(14, e.size / ART_SCALE));
+    let steps = Math.floor((now - (a?.at ?? now - 2)) * FIRE.steps);
     if (!a) {
       a = { field: new FireField(), at: now - 2 };
       this.art.set(e, a);
+    } else if (steps > 3) {
+      a.at = now - 1 / FIRE.steps;
+      steps = 1;
     }
-    const w = Math.max(3, Math.min(14, e.size / ART_SCALE));
-    const steps = Math.min(40, Math.floor((now - a.at) * FIRE.steps));
     if (steps > 0) {
       a.at += steps / FIRE.steps;
       for (let i = 0; i < steps; i++) {

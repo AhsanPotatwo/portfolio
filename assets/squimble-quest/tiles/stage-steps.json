@@ -1,0 +1,7 @@
+{
+  "colour": "#5a3520",
+  "texture": "stage-steps.png",
+  "blendsWith": [],
+  "flammable": true,
+  "fuel": 6
+}

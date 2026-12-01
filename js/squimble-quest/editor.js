@@ -1282,18 +1282,25 @@ const Editor = {
       drawSpawnRing(feet.x, feet.y + feetBelowCentre(PLAYER), px);
     }
 
-    // object: a see-through preview over its tiles
+    // object: a see-through preview of its picture where it'll be drawn (TileMap.drawObject() in
+    // tilemap.js), and the tiles it takes up outlined
     if (tool === 'paint' && this.selected.kind === 'object') {
       const type = OBJECT_TYPES[this.selected.name];
-      this.drawGhost(type, col * TILE, row * TILE, type.width * TILE, type.height * TILE, px);
+      const x = col * TILE;
+      const y = row * TILE;
+      const w = type.width * TILE;
+      const h = type.height * TILE;
+      const art = getArt(type.image, 'object', type.name);
+      this.drawGhost(type, x, y, w, h, px, () => drawArt(art, x + w / 2, y + h, { time: millis() / 1000 }));
       return;
     }
 
-    // enemy or npc: a see-through preview standing on the tile
+    // enemy or npc: a see-through preview standing on the tile, with its body outlined
     if (tool === 'paint' && isCharacterKind(this.selected.kind)) {
       const type = EDITOR_CATALOGUES[this.selected.kind][this.selected.name];
       const body = this.characterBodyOnTile(type, col, row);
-      this.drawGhost(type, body.x, body.y, body.w, body.h, px);
+      const art = characterArt(type, 'idle'); // character.js
+      this.drawGhost(type, body.x, body.y, body.w, body.h, px, () => drawArt(art, body.x + body.w / 2, body.y + body.h, { time: millis() / 1000 }));
       return;
     }
 
@@ -1318,13 +1325,14 @@ const Editor = {
     this.outline(col * TILE, row * TILE, TILE, TILE, '#ffffff', px);
   },
 
-  // a see-through preview with an outline, for an object or character type
-  drawGhost(type, x, y, w, h, px) {
-    if (type.img) {
-      // tint(255, a) fades pictures until noTint()
-      tint(255, 110);
-      image(type.img, x, y, w, h);
-      noTint();
+  // a see-through preview of an object or character type: its picture at its own size (drawPicture(),
+  // false without one), or its colour over the box, and the box it takes up (x, y, w, h) outlined
+  drawGhost(type, x, y, w, h, px, drawPicture) {
+    // tint(255, a) fades pictures until noTint()
+    tint(255, 110);
+    const pictured = drawPicture();
+    noTint();
+    if (pictured) {
       noFill();
     } else {
       // makes a new colour, because color(type.fill) gives back the same object, so fading it would
@@ -2402,11 +2410,15 @@ function drawPaletteArt(kind, name, x, y, size) {
     // like in an inventory slot, with its rarity glow (itemglow.js)
     drawGlowingItem({ type: ITEM_TYPES[name] }, middleX, middleY, size * 0.6, size / 2);
   } else {
-    // objects and characters are scaled to fit but keep their shape (a 2 x 1 table looks twice as wide)
+    // objects and characters are scaled to fit but keep their picture's shape (a tree taller than its
+    // tiles stays tall), or their tiles' shape without one (a 2 x 1 table looks twice as wide)
     const type = EDITOR_CATALOGUES[kind][name];
-    const scale = Math.min(size / type.width, size / type.height) * 0.8;
-    const w = type.width * scale;
-    const h = type.height * scale;
+    const img = type.img?.width > 1 ? type.img : null;
+    const iw = img ? img.width : type.width;
+    const ih = img ? img.height : type.height;
+    const scale = Math.min(size / iw, size / ih) * 0.8;
+    const w = iw * scale;
+    const h = ih * scale;
     drawTypeArt(type, x + (size - w) / 2, y + (size - h) / 2, w, h, 3);
   }
 }

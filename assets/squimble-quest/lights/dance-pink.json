@@ -1,0 +1,11 @@
+{
+  "colour": "#ff4aa8",
+  "radius": 16,
+  "strength": 1.5,
+  "height": 2,
+  "shadows": false,
+  "flicker": "panels",
+  "flickerAmount": 0.85,
+  "glow": 0,
+  "glowSize": 0
+}

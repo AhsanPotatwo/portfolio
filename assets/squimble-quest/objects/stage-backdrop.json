@@ -1,0 +1,33 @@
+{
+  "width": 24,
+  "height": 4,
+  "colour": "#12152e",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/stage-backdrop.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/stage-backdrop-glow.png",
+    "frames": 12,
+    "fps": 4
+  },
+  "light": [
+    {
+      "light": "gel-blue",
+      "height": 74,
+      "aim": 90,
+      "throw": 66,
+      "pool": 140
+    },
+    {
+      "light": "footlights",
+      "y": -4,
+      "length": 720,
+      "radius": 110,
+      "strength": 0.4,
+      "aim": 270,
+      "glow": 0
+    }
+  ]
+}
