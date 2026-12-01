@@ -1,7 +1,9 @@
 {
-  "colour": "#5e6272",
+  "colour": "#5c5a5e",
   "texture": "flagstones.png",
   "variants": [
-    "flagstones-2.png"
+    "flagstones-2.png",
+    "flagstones-3.png",
+    "flagstones-4.png"
   ]
 }

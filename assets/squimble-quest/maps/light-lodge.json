@@ -34,6 +34,15 @@
   ],
   "objects": [
     {
+      "type": "doorway",
+      "col": 0,
+      "row": 6,
+      "light": {
+        "colour": "#a8bcec"
+      },
+      "id": "door0"
+    },
+    {
       "type": "lodge-rug",
       "col": -2,
       "row": -2,

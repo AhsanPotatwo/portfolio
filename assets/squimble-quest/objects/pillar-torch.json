@@ -1,0 +1,20 @@
+{
+  "colour": "#6e7384",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/pillar-torch.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/pillar-torch-glow.png"
+  },
+  "light": [
+    {
+      "light": "castle-torch",
+      "y": 4,
+      "height": 92,
+      "radius": 180,
+      "shadows": false
+    }
+  ]
+}

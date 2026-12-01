@@ -1,0 +1,7 @@
+{
+  "colour": "#464958",
+  "texture": "castle-wall-base.png",
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

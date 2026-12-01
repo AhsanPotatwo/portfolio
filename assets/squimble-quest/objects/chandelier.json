@@ -1,0 +1,16 @@
+{
+  "colour": "#2c2e38",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/chandelier.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/chandelier-glow.png"
+  },
+  "light": [
+    {
+      "light": "chandelier"
+    }
+  ]
+}

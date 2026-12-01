@@ -54,6 +54,26 @@
   ],
   "objects": [
     {
+      "type": "doorway",
+      "col": 0,
+      "row": 13,
+      "light": {
+        "colour": "#ffcf8a",
+        "strength": 0.75
+      },
+      "id": "door1"
+    },
+    {
+      "type": "doorway",
+      "col": -1,
+      "row": 13,
+      "light": {
+        "colour": "#ffcf8a",
+        "strength": 0.75
+      },
+      "id": "door0"
+    },
+    {
       "type": "stage-backdrop",
       "col": -12,
       "row": -12,

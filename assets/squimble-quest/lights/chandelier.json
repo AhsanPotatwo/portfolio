@@ -1,0 +1,11 @@
+{
+  "colour": "#ffbe6e",
+  "radius": 230,
+  "strength": 0.85,
+  "height": 150,
+  "flicker": "candle",
+  "flickerAmount": 0.18,
+  "wander": 1,
+  "glow": 0.3,
+  "glowSize": 14
+}

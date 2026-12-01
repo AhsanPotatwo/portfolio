@@ -11,7 +11,8 @@
 // the test maps are light-city (night, neon, a red, green and blue corner), light-village (the day goes
 // round in 3 minutes) and light-cave (no sky at all), joined by warps. their stand-in art is in
 // objects/lighting-test/. indoors there's light-lodge (a day going round in 4 minutes through its
-// windows, a fire), light-castle (moonlight through barred and stained glass, lightning, torches) and
+// windows, a fire), light-castle (moonlight through barred, stained and side windows, lightning,
+// torches, a chandelier over the hall, a throne on a dais) and
 // light-playhouse (a raised stage lit by gels on lighting towers and a lamp under the valance, a
 // follow spot on its stand, a turning mirror ball over a lit dance floor, table lamps), joined in a
 // ring by their doors. their art is in objects/indoor-test/ and lights/glass/.

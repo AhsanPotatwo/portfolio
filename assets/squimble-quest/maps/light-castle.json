@@ -13,18 +13,23 @@
     "..": null,
     "wa": "wall",
     "cw": "castle-wall",
-    "fs": "flagstones"
+    "ct": "castle-wall-top",
+    "cb": "castle-wall-base",
+    "fs": "flagstones",
+    "ds": "dais",
+    "df": "dais-front",
+    "dt": "dais-steps"
   },
   "rows": [
     "wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa wa",
+    "wa ct ct ct ct ct ct ct ct ct ct ct ct ct ct ct ct ct ct ct ct ct ct ct wa",
     "wa cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw wa",
     "wa cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw wa",
-    "wa cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw wa",
-    "wa cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw cw wa",
-    "wa fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs wa",
-    "wa fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs wa",
-    "wa fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs wa",
-    "wa fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs wa",
+    "wa cb cb cb cb cb cb cb cb cb cb cb cb cb cb cb cb cb cb cb cb cb cb cb wa",
+    "wa fs fs fs fs fs fs fs ds ds ds ds ds ds ds ds ds fs fs fs fs fs fs fs wa",
+    "wa fs fs fs fs fs fs fs ds ds ds ds ds ds ds ds ds fs fs fs fs fs fs fs wa",
+    "wa fs fs fs fs fs fs fs ds ds ds ds ds ds ds ds ds fs fs fs fs fs fs fs wa",
+    "wa fs fs fs fs fs fs fs df df df dt dt dt df df df fs fs fs fs fs fs fs wa",
     "wa fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs wa",
     "wa fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs wa",
     "wa fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs fs wa",
@@ -41,148 +46,181 @@
   ],
   "objects": [
     {
+      "type": "doorway",
+      "col": 0,
+      "row": 10,
+      "light": {
+        "colour": "#ff86cc"
+      },
+      "id": "door0"
+    },
+    {
       "type": "castle-runner",
       "col": -1,
-      "row": -6,
-      "id": "lo0g00"
+      "row": -2,
+      "id": "ca000"
     },
     {
       "type": "castle-window",
       "col": -9,
       "row": -7,
-      "id": "lo1h00"
+      "id": "ca001"
     },
     {
       "type": "castle-window",
       "col": -5,
       "row": -7,
-      "id": "lo2i00"
+      "id": "ca002"
     },
     {
       "type": "castle-window",
       "col": 4,
       "row": -7,
-      "id": "lo3j00"
+      "id": "ca003"
     },
     {
       "type": "castle-window",
       "col": 8,
       "row": -7,
-      "id": "lo4k00"
+      "id": "ca004"
     },
     {
       "type": "stained-window",
       "col": -1,
       "row": -7,
-      "id": "lo5l00"
+      "id": "ca005"
     },
     {
       "type": "sconce",
       "col": -7,
       "row": -7,
-      "id": "lo6m00"
+      "id": "ca006"
     },
     {
       "type": "sconce",
       "col": -3,
       "row": -7,
-      "id": "lo7n00"
+      "id": "ca007"
     },
     {
       "type": "sconce",
       "col": 2,
       "row": -7,
-      "id": "lo8o00"
+      "id": "ca008"
     },
     {
       "type": "sconce",
       "col": 6,
       "row": -7,
-      "id": "lo9p00"
-    },
-    {
-      "type": "castle-side-window",
-      "col": 12,
-      "row": -2,
-      "id": "lo10q0"
+      "id": "ca009"
     },
     {
       "type": "throne",
       "col": -1,
+      "row": -5,
+      "id": "ca00a"
+    },
+    {
+      "type": "candelabra",
+      "col": -3,
+      "row": -5,
+      "id": "ca00b"
+    },
+    {
+      "type": "candelabra",
+      "col": 3,
+      "row": -5,
+      "id": "ca00c"
+    },
+    {
+      "type": "suit-of-armour",
+      "col": -6,
       "row": -4,
-      "id": "lo11r0"
-    },
-    {
-      "type": "pillar",
-      "col": -7,
-      "row": -3,
-      "id": "lo12s0"
-    },
-    {
-      "type": "pillar",
-      "col": 7,
-      "row": -3,
-      "id": "lo13t0"
-    },
-    {
-      "type": "pillar",
-      "col": -7,
-      "row": 1,
-      "id": "lo14u0"
-    },
-    {
-      "type": "pillar",
-      "col": 7,
-      "row": 1,
-      "id": "lo15v0"
-    },
-    {
-      "type": "pillar",
-      "col": -7,
-      "row": 5,
-      "id": "lo16w0"
-    },
-    {
-      "type": "pillar",
-      "col": 7,
-      "row": 5,
-      "id": "lo17x0"
+      "id": "ca00d"
     },
     {
       "type": "suit-of-armour",
-      "col": -11,
+      "col": 6,
+      "row": -4,
+      "id": "ca00e"
+    },
+    {
+      "type": "pillar",
+      "col": -7,
       "row": -2,
-      "id": "lo18y0"
+      "id": "ca00f"
     },
     {
-      "type": "suit-of-armour",
-      "col": -11,
+      "type": "pillar",
+      "col": 7,
+      "row": -2,
+      "id": "ca00g"
+    },
+    {
+      "type": "pillar-torch",
+      "col": -7,
+      "row": 2,
+      "id": "ca00h"
+    },
+    {
+      "type": "pillar-torch",
+      "col": 7,
+      "row": 2,
+      "id": "ca00i"
+    },
+    {
+      "type": "pillar",
+      "col": -7,
+      "row": 6,
+      "id": "ca00j"
+    },
+    {
+      "type": "pillar",
+      "col": 7,
+      "row": 6,
+      "id": "ca00k"
+    },
+    {
+      "type": "chandelier",
+      "col": 0,
       "row": 4,
-      "id": "lo19z0"
+      "id": "ca00l"
+    },
+    {
+      "type": "feast-table",
+      "col": -11,
+      "row": 2,
+      "id": "ca00m"
+    },
+    {
+      "type": "feast-table",
+      "col": 8,
+      "row": 2,
+      "id": "ca00n"
+    },
+    {
+      "type": "castle-side-window-left",
+      "col": -12,
+      "row": 0,
+      "id": "ca00o"
+    },
+    {
+      "type": "castle-side-window",
+      "col": 12,
+      "row": 0,
+      "id": "ca00p"
     },
     {
       "type": "suit-of-armour",
-      "col": 11,
-      "row": 1,
-      "id": "lo2010"
+      "col": -3,
+      "row": 8,
+      "id": "ca00q"
     },
     {
       "type": "suit-of-armour",
-      "col": 11,
-      "row": 5,
-      "id": "lo2111"
-    },
-    {
-      "type": "candelabra",
-      "col": -4,
-      "row": 2,
-      "id": "lo2212"
-    },
-    {
-      "type": "candelabra",
-      "col": 4,
-      "row": 2,
-      "id": "lo2313"
+      "col": 3,
+      "row": 8,
+      "id": "ca00r"
     }
   ],
   "enemies": [

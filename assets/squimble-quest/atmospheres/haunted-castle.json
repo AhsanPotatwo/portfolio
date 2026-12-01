@@ -1,10 +1,10 @@
 {
   "drain": 25,
   "lightSun": 0,
-  "lightAmbient": "#06060c",
+  "lightAmbient": "#0b0b16",
   "lightShadows": 90,
   "lightPlayer": 50,
-  "lightBounce": 40,
+  "lightBounce": 55,
   "lightBounceReach": 96,
   "lightCorners": 70,
   "lightCornerReach": 30

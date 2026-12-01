@@ -1,0 +1,13 @@
+{
+  "colour": "#6a6862",
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/doorway.png"
+  },
+  "light": [
+    {
+      "light": "doorway",
+      "y": -10
+    }
+  ]
+}

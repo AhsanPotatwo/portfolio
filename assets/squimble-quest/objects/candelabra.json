@@ -13,7 +13,7 @@
       "light": "candle",
       "x": -12,
       "height": 78,
-      "shadows": true
+      "shadows": false
     },
     {
       "light": "candle",
@@ -24,7 +24,7 @@
       "light": "candle",
       "x": 12,
       "height": 78,
-      "shadows": true
+      "shadows": false
     }
   ]
 }
