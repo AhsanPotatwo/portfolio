@@ -2,5 +2,7 @@
   "width": 2,
   "height": 1,
   "colour": "#8a5a33",
-  "solid": true
+  "standing": true,
+  "solid": true,
+  "image": {"image": "assets/squimble-quest/objects/indoor-test/table.png"}
 }

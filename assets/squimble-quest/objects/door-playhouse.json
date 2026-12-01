@@ -1,0 +1,10 @@
+{
+  "colour": "#962032",
+  "standing": true,
+  "solid": true,
+  "image": {"image": "assets/squimble-quest/objects/lighting-test/door-playhouse.png"},
+  "glowImage": {"image": "assets/squimble-quest/objects/lighting-test/door-playhouse-glow.png"},
+  "light": [
+    {"light": "candle", "height": 92, "colour": "#fff0c0", "night": true}
+  ]
+}

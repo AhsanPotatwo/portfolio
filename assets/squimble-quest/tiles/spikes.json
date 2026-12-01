@@ -1,4 +1,5 @@
 {
   "colour": "#9d8bb0",
-  "damagePerStep": 15
+  "damagePerStep": 15,
+  "texture": "spikes.png"
 }

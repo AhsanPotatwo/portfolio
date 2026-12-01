@@ -1,8 +1,8 @@
 {
   "colour": "#9b6a2f",
+  "standing": true,
   "solid": true,
-  "storage": {
-    "label": "Chest",
-    "slots": 10
-  }
+  "image": {"image": "assets/squimble-quest/objects/indoor-test/chest.png"},
+  "openImage": {"image": "assets/squimble-quest/objects/indoor-test/chest-open.png", "frames": 3, "fps": 16, "loop": false},
+  "storage": {"label": "Chest", "slots": 10}
 }

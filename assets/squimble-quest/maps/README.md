@@ -5,8 +5,9 @@ One `.json` file per map, listed in `index.json`. The file name is the map's nam
 | File | What it is |
 |---|---|
 | `default.json` | Blank 80 x 50 map |
-| `example.json` | Test map with a bit of everything, the hut, and a graveyard area. The game starts here (`START_MAP` in `maps.js`) |
+| `example.json` | The hub to test things in. The game starts here (`START_MAP` in `maps.js`). Doors to `light-lodge`, `light-castle` and `light-playhouse` (E), the road west to `light-village`, the hut, a chest by the spawn with one of every item, training dummies, a pond, lava, spikes and a foggy graveyard |
 | `hut.json` | Inside the hut on `example` |
+| `light-*.json` | Lighting tests: `light-village` (day and night, roads to `light-city` and `light-cave`), and the lodge, castle and playhouse rooms, whose doors lead back to `example` |
 | `node-test.json` | Lots of linked warps for testing the warp graph |
 | `ai-test.json` | 12 rooms for watching the enemy AIs (smart, careful, reckless, direct). Stand on the planks in each room |
 | `doppler-test.json` | Moving sounds and the doppler effect. Talk to the Sound Guide for a tour |

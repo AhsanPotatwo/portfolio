@@ -192,6 +192,8 @@
     }
   ],
   "warps": [
+    { "name": "to-hub", "col": 21, "row": 0, "to": "example", "toWarp": "village", "activate": "step", "enemies": true },
+    { "name": "to-hub-2", "col": 21, "row": 1, "to": "example", "toWarp": "village", "activate": "step", "enemies": true },
     {
       "name": "from-city",
       "col": 0,

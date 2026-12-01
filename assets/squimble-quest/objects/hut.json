@@ -1,0 +1,18 @@
+{
+  "width": 4,
+  "height": 2,
+  "colour": "#8a5934",
+  "standing": true,
+  "solid": true,
+  "image": {"image": "assets/squimble-quest/objects/lighting-test/hut.png"},
+  "glowImage": {"image": "assets/squimble-quest/objects/lighting-test/hut-glow.png"},
+  "shadow": "box",
+  "particles": ["campfire-smoke"],
+  "particleRate": 0.4,
+  "particleX": 33,
+  "particleY": -138,
+  "light": [
+    {"light": "window-dim", "x": -40, "height": 51, "length": 24},
+    {"light": "candle", "x": 51, "height": 58}
+  ]
+}

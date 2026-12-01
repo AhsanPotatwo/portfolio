@@ -50,7 +50,7 @@
       "col": 0,
       "row": 10,
       "light": {
-        "colour": "#ff86cc"
+        "colour": "#e8eef4"
       },
       "id": "door0"
     },
@@ -237,8 +237,8 @@
       "name": "door",
       "col": 0,
       "row": 10,
-      "to": "light-playhouse",
-      "toWarp": "door",
+      "to": "example",
+      "toWarp": "castle",
       "activate": "step"
     }
   ]

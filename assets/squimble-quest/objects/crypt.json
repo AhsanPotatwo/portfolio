@@ -2,5 +2,8 @@
   "width": 3,
   "height": 2,
   "colour": "#5b5f68",
-  "solid": true
+  "standing": true,
+  "solid": true,
+  "shadow": "box",
+  "image": {"image": "assets/squimble-quest/objects/lighting-test/crypt.png"}
 }

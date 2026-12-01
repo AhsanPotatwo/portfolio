@@ -53,5 +53,10 @@
   "pillar-torch",
   "chandelier",
   "feast-table",
-  "doorway"
+  "doorway",
+  "hut",
+  "gravestone-cross",
+  "door-lodge",
+  "door-castle",
+  "door-playhouse"
 ]

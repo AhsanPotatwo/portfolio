@@ -1,4 +1,6 @@
 {
   "colour": "#4a3b30",
-  "solid": true
+  "standing": true,
+  "solid": true,
+  "image": {"image": "assets/squimble-quest/objects/lighting-test/dead-tree.png"}
 }

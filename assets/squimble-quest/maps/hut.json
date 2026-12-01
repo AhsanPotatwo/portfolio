@@ -2,37 +2,57 @@
   "format": "squimble-quest-map",
   "version": 2,
   "left": -6,
-  "top": -4,
+  "top": -5,
   "spawn": {
     "x": 16,
-    "y": 59
+    "y": 144
   },
+  "world": "meadow",
   "place": "inside",
   "legend": {
     "..": null,
     "wa": "wall",
-    "pl": "planks"
+    "lw": "log-wall",
+    "lf": "lodge-floor"
   },
   "rows": [
     "wa wa wa wa wa wa wa wa wa wa wa wa",
-    "wa pl pl pl pl pl pl pl pl pl pl wa",
-    "wa pl pl pl pl pl pl pl pl pl pl wa",
-    "wa pl pl pl pl pl pl pl pl pl pl wa",
-    "wa pl pl pl pl pl pl pl pl pl pl wa",
-    "wa pl pl pl pl pl pl pl pl pl pl wa",
-    "wa pl pl pl pl pl pl pl pl pl pl wa",
-    "wa wa wa wa wa wa pl wa wa wa wa wa"
+    "wa lw lw lw lw lw lw lw lw lw lw wa",
+    "wa lw lw lw lw lw lw lw lw lw lw wa",
+    "wa lw lw lw lw lw lw lw lw lw lw wa",
+    "wa lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf wa",
+    "wa lf lf lf lf lf lf lf lf lf lf wa",
+    "wa wa wa wa wa wa lf wa wa wa wa wa"
   ],
   "objects": [
-    { "type": "rug", "col": -4, "row": -2, "id": "qbh3dk" },
-    { "type": "table", "col": -2, "row": -2, "id": "npuu8m" },
-    { "type": "chest", "col": -5, "row": -3, "id": "hmcb4e" }
+    {
+      "type": "doorway",
+      "col": 0,
+      "row": 5,
+      "light": {
+        "colour": "#e8eef4"
+      },
+      "id": "hu001b"
+    },
+    { "type": "lodge-window", "col": -4, "row": -2, "id": "hu001c" },
+    { "type": "fireplace", "col": -1, "row": -2, "id": "hu001d" },
+    { "type": "lodge-window", "col": 2, "row": -2, "id": "hu001e" },
+    { "type": "rug", "col": -4, "row": 1, "id": "hu001f" },
+    { "type": "table", "col": -4, "row": 1, "id": "hu001g" },
+    { "type": "chest", "col": -2, "row": -1, "id": "hu001h" },
+    { "type": "firewood", "col": 2, "row": -1, "id": "hu001i" },
+    { "type": "armchair", "col": 2, "row": 1, "id": "hu001j" },
+    { "type": "side-table", "col": 3, "row": 1, "id": "hu001k" }
   ],
   "enemies": [],
   "npcs": [
-    { "type": "villager", "col": 3, "row": -1, "id": "et88ze" }
+    { "type": "squimble", "col": 2, "row": 3, "id": "et88ze" }
   ],
   "warps": [
-    { "name": "exit", "col": 0, "row": 3, "to": "example", "toWarp": "hut", "activate": "step", "enemies": true }
+    { "name": "exit", "col": 0, "row": 5, "to": "example", "toWarp": "hut", "activate": "step", "enemies": true }
   ]
 }

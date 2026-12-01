@@ -1,4 +1,6 @@
 {
   "colour": "#8d929b",
-  "solid": true
+  "standing": true,
+  "solid": true,
+  "image": {"image": "assets/squimble-quest/objects/lighting-test/gravestone.png"}
 }

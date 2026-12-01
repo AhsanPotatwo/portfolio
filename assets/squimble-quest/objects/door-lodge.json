@@ -1,0 +1,10 @@
+{
+  "colour": "#7a4a26",
+  "standing": true,
+  "solid": true,
+  "image": {"image": "assets/squimble-quest/objects/lighting-test/door-lodge.png"},
+  "glowImage": {"image": "assets/squimble-quest/objects/lighting-test/door-lodge-glow.png"},
+  "light": [
+    {"light": "candle", "x": -27, "height": 57}
+  ]
+}

@@ -38,7 +38,7 @@
       "col": 0,
       "row": 6,
       "light": {
-        "colour": "#a8bcec"
+        "colour": "#e8eef4"
       },
       "id": "door0"
     },
@@ -147,8 +147,8 @@
       "name": "door",
       "col": 0,
       "row": 6,
-      "to": "light-castle",
-      "toWarp": "door",
+      "to": "example",
+      "toWarp": "lodge",
       "activate": "step"
     }
   ]

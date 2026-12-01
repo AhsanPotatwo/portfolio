@@ -1,5 +1,6 @@
 {
   "width": 2,
   "height": 2,
-  "colour": "#b0413e"
+  "colour": "#b0413e",
+  "image": {"image": "assets/squimble-quest/objects/indoor-test/rug.png"}
 }
