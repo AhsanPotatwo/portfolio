@@ -201,6 +201,8 @@ const LIGHTING = {
   viewsEvery: 10,
   // the box a character's silhouette is drawn into, at least, px. bigger art makes it bigger
   characterBox: { w: 96, h: 128 },
+  // the tallest the atlas things are drawn into grows to, light px (drawSilhouettes())
+  atlasMost: 2048,
   // how dark anywhere gets at the darkest, [r, g, b] 0 to 1, so nothing's ever pure black
   floor: [0.04, 0.04, 0.06],
   // the sun and moon's highest, degrees above the horizon, and the lowest they light from (shadows
@@ -1710,7 +1712,8 @@ const Lighting = {
     }
     world(gc);
     gc.globalCompositeOperation = 'lighter';
-    const thingOwners = new Set(things.map((t) => t.owner));
+    // (a thing with no room in the atlas isn't drawn there, so its halos go on here)
+    const thingOwners = new Set(things.filter((t) => t.slot).map((t) => t.owner));
     for (const l of lights) {
       if (thingOwners.has(l.owner)) continue;
       this.drawHalo(gc, l);
@@ -1821,28 +1824,41 @@ const Lighting = {
   drawSilhouettes(things, cell) {
     // 2 px apart and in from the edge, so what's worked out round each one a px out (its glow's
     // bloom, drawThings()) never runs into the next
-    let x = 1;
-    let y = 1;
-    let rowH = 0;
+    // tallest first, so each row is things about as tall. packed in the order they're drawn, a tall
+    // building near the end found the atlas full and went unlit, its glow off, things behind it
+    // showing through (the arcade in light-city)
     const W = this.atlas.width;
-    const H = this.atlas.height;
-    for (const t of things) {
-      if (x + t.cols + 1 > W) {
-        x = 1;
-        y += rowH + 2;
-        rowH = 0;
+    const byHeight = [...things].sort((p, q) => q.rows - p.rows);
+    const pack = (H) => {
+      let x = 1;
+      let y = 1;
+      let rowH = 0;
+      for (const t of byHeight) {
+        if (x + t.cols + 1 > W) {
+          x = 1;
+          y += rowH + 2;
+          rowH = 0;
+        }
+        // out of room (hundreds of things on screen): no silhouette, though it counts towards the
+        // height wanted
+        t.slot = y + t.rows + 1 > H || t.cols + 2 > W ? null : { x, y };
+        x += t.cols + 2;
+        rowH = Math.max(rowH, t.rows);
       }
-      // out of room (hundreds of things on screen): the rest get no silhouette
-      if (y + t.rows + 1 > H || t.cols + 2 > W) {
-        t.slot = null;
-        continue;
-      }
-      t.slot = { x, y };
-      x += t.cols + 2;
-      rowH = Math.max(rowH, t.rows);
+      return y + rowH + 2;
+    };
+    let used = pack(this.atlas.height);
+    // still too many: a taller atlas, up to LIGHTING.atlasMost
+    if (used > this.atlas.height && this.atlas.height < LIGHTING.atlasMost) {
+      const h = Math.min(LIGHTING.atlasMost, Math.ceil(used / 256) * 256);
+      for (const g of [this.atlas, this.glowAtlas]) g.remove();
+      this.atlas = lightGraphics(W, h);
+      this.glowAtlas = lightGraphics(W, h);
+      used = pack(h);
     }
+    const H = this.atlas.height;
     // how far down the atlas is used
-    this.atlasRows = Math.min(H, y + rowH + 2);
+    this.atlasRows = Math.min(H, used);
     for (const g of [this.atlas, this.glowAtlas]) {
       const ctx = g.drawingContext;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
