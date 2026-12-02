@@ -620,7 +620,8 @@ class TileMap {
     // a lid opening plays from when it opened (StorageObjects.openedAt), anything else from page load
     const time = (millis() - (open ? StorageObjects.openedAt : 0)) / 1000;
     // a turning one (a follow spot) shows the frame pointing where its light does (lighting.js)
-    if (!drawArt(art, x + w / 2, y + h, { time, frame: objectTurn(obj)?.frame })) {
+    // on the art grid (onArtGrid() in art.js): one on its tiles already is, a carried one may not be
+    if (!drawArt(art, onArtGrid(x + w / 2), onArtGrid(y + h), { time, frame: objectTurn(obj)?.frame })) {
       // placeholder: a rounded box a bit smaller than its tiles, so it looks like it's sitting on the
       // floor instead of being part of it
       fill(type.fill);

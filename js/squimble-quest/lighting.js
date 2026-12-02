@@ -1590,7 +1590,7 @@ const Lighting = {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = onlyLight ? 'source-over' : 'multiply';
-    ctx.drawImage(this.canvases.final.canvas, 0, 0, f.cols, f.rows, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
+    ctx.drawImage(this.canvases.final.canvas, 0, 0, f.cols * f.sharp, f.rows * f.sharp, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
     ctx.restore();
   },
 
@@ -1600,11 +1600,18 @@ const Lighting = {
     const ctx = drawingContext;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.canvases.emit.canvas, 0, 0, f.cols, f.rows, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
+    const k = f.sharp;
+    ctx.drawImage(f.emitCanvas, 0, 0, f.cols * k, f.rows * k, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = Math.min(1, f.settings.lightGlow / 100);
-    ctx.drawImage(this.canvases.glow.canvas, 0, 0, f.cols, f.rows, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
+    ctx.drawImage(f.glowCanvas, 0, 0, f.cols * k, f.rows * k, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
     ctx.restore();
+  },
+
+  // how many sharp light map pixels across one of the light map's (step 6): enough that one is a world
+  // px at the normal 2 px light pixels. bigger light pixels (zoomed right out) stay at 2, for speed
+  sharpness(cell) {
+    return cell >= 2 ? 2 : 1;
   },
 
   // an [r, g, b] of light as it's stored in the light map (headroom above)
@@ -1617,7 +1624,7 @@ const Lighting = {
   // map's objects' lights plus scene.lights, and scene.characters instead of the game's
   build(camera, map, a, scene = null) {
     if (!this.canvases) {
-      this.canvases = Object.fromEntries(['light', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'shaft', 'bounce', 'spread', 'corners', 'solids'].map((name) => [name, lightCanvas()]));
+      this.canvases = Object.fromEntries(['light', 'sharp', 'sharpGlow', 'sharpEmit', 'halos', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'shaft', 'bounce', 'spread', 'corners', 'solids'].map((name) => [name, lightCanvas()]));
       this.atlas = lightGraphics(1024, 512);
       this.glowAtlas = lightGraphics(1024, 512);
       this.headroom = 'filter' in CanvasRenderingContext2D.prototype ? LIGHTING.headroom : 1;
@@ -1627,11 +1634,24 @@ const Lighting = {
     // a number, though the picker gives back its words' key
     let cell = Number(a.lightPixel) || LIGHTING.cell;
     while (((view.right - view.left) / cell) * ((view.bottom - view.top) / cell) > LIGHTING.maxCells) cell *= 2;
-    const ox = Math.floor(view.left / cell) * cell - cell;
+    // what's around: the lights that reach the view, shadow boxes, and the things standing up
+    const reach = { left: view.left - 400, right: view.right + 400, top: view.top - 400, bottom: view.bottom + 400 };
+    const things = this.things(map, reach, cell, scene?.characters ?? [player, ...enemies, ...npcs]);
+    // a thing's light is what's at its feet (sample()), so the light map reaches the feet of everything
+    // on screen. a market stall at the bottom with its feet just off screen read past the light map's
+    // edge and went dark
+    const span = { ...view };
+    for (const t of things) {
+      if (t.box.x > view.right || t.box.x + t.box.w < view.left || t.box.y > view.bottom || t.box.y + t.box.h < view.top) continue;
+      span.left = Math.min(span.left, t.box.x);
+      span.right = Math.max(span.right, t.box.x + t.box.w);
+      span.bottom = Math.max(span.bottom, t.box.y + t.box.h);
+    }
+    const ox = Math.floor(span.left / cell) * cell - cell;
     const oy = Math.floor(view.top / cell) * cell - cell;
-    const cols = Math.ceil((view.right - ox) / cell) + 2;
-    const rows = Math.ceil((view.bottom - oy) / cell) + 2;
-    const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map };
+    const cols = Math.ceil((span.right - ox) / cell) + 2;
+    const rows = Math.ceil((span.bottom - oy) / cell) + 2;
+    const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map, sharp: this.sharpness(cell) };
     // the map's world's clock and sun (worlds.js). a preview's scene keeps its own hour, whatever dev
     // mode's clock says
     const inWorld = worldOf(map);
@@ -1654,17 +1674,16 @@ const Lighting = {
       elevation: out.sun ? out.elevation : 55,
     };
     const { light, final, glow, emit } = this.canvases;
-    for (const c of [light, final, glow, emit]) fitCanvas(c, cols, rows);
+    for (const c of [light, glow, emit]) fitCanvas(c, cols, rows);
+    fitCanvas(final, cols * f.sharp, rows * f.sharp);
     const world = (ctx) => ctx.setTransform(1 / cell, 0, 0, 1 / cell, -ox / cell, -oy / cell);
 
-    // what's around: the lights that reach the view, shadow boxes, and the things standing up
-    const reach = { left: view.left - 400, right: view.right + 400, top: view.top - 400, bottom: view.bottom + 400 };
     this.rooms.clear();
     this.roomsOn = { map, area: reach };
     const sources = scene ? [LIGHT_SOURCES.objects] : Object.values(LIGHT_SOURCES);
     const lights = [...sources.flatMap((source) => source(map, view)), ...(scene?.lights ?? [])].filter((l) => {
       const reach = l.radius + l.length / 2;
-      return l.x + reach > view.left && l.x - reach < view.right && l.y + reach > view.top && l.y - reach < view.bottom + l.z;
+      return l.x + reach > span.left && l.x - reach < span.right && l.y + reach > view.top && l.y - reach < span.bottom + l.z;
     });
     // the light round you, only in the dark. a preview's scene.you has it instead
     const you = scene ? scene.you : !player.dead && !Editor.active && player;
@@ -1680,7 +1699,6 @@ const Lighting = {
     ];
     const plain = lights.filter((l) => !own.includes(l));
     const boxes = shadowBoxes(map, reach);
-    const things = this.things(map, reach, cell, scene?.characters ?? [player, ...enemies, ...npcs]);
     this.stats = { lights: lights.length, shadowed: own.length, things: things.length, ms: this.stats.ms };
     this.drawSilhouettes(things, cell);
 
@@ -1755,20 +1773,48 @@ const Lighting = {
     lc.fillStyle = top;
     for (const box of boxes) if (box.tile) lc.fillRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
 
-    // 6. the things, back to front
-    this.drawThings(f, things, lights, world, ambient, sky);
-
-    // the darkest it gets, then rolled off towards white
+    // 6. the things, back to front, onto a copy of the light map with its pixels split (f.sharp across,
+    // a world px each normally), so a character's light lines up with its picture wherever it stands
+    // (shift, things()). on the light map's own pixels, one standing on an odd px had a light pixel
+    // across each of its edge pixels, lighting them in halves
+    // the glow and glowing paint too, so things hide what glows behind them right up to their edges.
+    // the darkest it gets goes on first, on the light map's own pixels ('lighten' copies the canvas, so
+    // on the sharp copy it costs four times as much), and drawThings() keeps the things' light above it
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalAlpha = 1;
     lc.globalCompositeOperation = 'lighten';
     lc.fillStyle = this.stored(LIGHTING.floor);
     lc.fillRect(0, 0, cols, rows);
+    lc.globalCompositeOperation = 'source-over';
+    const k = f.sharp;
+    const sharp = k > 1 ? this.canvases.sharp : light;
+    f.glowCanvas = (k > 1 ? this.canvases.sharpGlow : glow).canvas;
+    f.emitCanvas = (k > 1 ? this.canvases.sharpEmit : emit).canvas;
+    if (k > 1) {
+      for (const [from, to] of [[light, sharp], [glow, this.canvases.sharpGlow], [emit, this.canvases.sharpEmit]]) {
+        fitCanvas(to, cols * k, rows * k);
+        const hc = to.ctx;
+        hc.setTransform(1, 0, 0, 1, 0, 0);
+        hc.globalAlpha = 1;
+        hc.filter = 'none';
+        hc.imageSmoothingEnabled = false;
+        hc.globalCompositeOperation = 'copy';
+        hc.drawImage(from.canvas, 0, 0, cols, rows, 0, 0, cols * k, rows * k);
+        hc.globalCompositeOperation = 'source-over';
+      }
+    }
+    this.drawThings(f, things, lights, world, ambient, sky, {
+      lc: sharp.ctx,
+      gc: (k > 1 ? this.canvases.sharpGlow : glow).ctx,
+      ec: (k > 1 ? this.canvases.sharpEmit : emit).ctx,
+    });
+
+    // rolled off towards white
     const fc = final.ctx;
     fc.setTransform(1, 0, 0, 1, 0, 0);
     fc.globalCompositeOperation = 'copy';
     fc.filter = this.headroom > 1 ? toneFilter(this.headroom) : 'none';
-    fc.drawImage(light.canvas, 0, 0, cols, rows, 0, 0, cols, rows);
+    fc.drawImage(sharp.canvas, 0, 0, cols * k, rows * k, 0, 0, cols * k, rows * k);
     fc.filter = 'none';
     fc.globalCompositeOperation = 'source-over';
     return f;
@@ -1785,13 +1831,20 @@ const Lighting = {
       const top = snap(footY - h);
       const box = { x: left, y: top, w: snap(footX + w / 2) + cell - left, h: snap(footY + below) + cell - top };
       if (box.x > area.right || box.x + box.w < area.left || box.y > area.bottom || box.y + box.h < area.top) return;
-      list.push({ owner, foot: { x: footX, y: footY }, box, cols: box.w / cell, rows: box.h / cell, ...extra });
+      list.push({ owner, foot: { x: footX, y: footY }, box, cols: box.w / cell, rows: box.h / cell, shift: { x: 0, y: 0 }, ...extra });
     };
+    // characters move a px at a time, so their pictures can sit off the light grid. shift (world px, in
+    // steps of the sharp light map's pixels, step 6) is how far, so drawSilhouettes() draws them on the
+    // grid and drawThings() puts their light back where they are
+    const step = cell / this.sharpness(cell);
+    const off = (v) => Math.floor((((v % cell) + cell) % cell) / step) * step;
     for (const c of characters) {
       const size = characterDrawnSize(c.settings); // character.js
       const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24);
       const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24);
-      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1 });
+      const corner = c.pictureCorner();
+      const shift = corner ? { x: off(corner.x), y: off(corner.y) } : { x: 0, y: 0 };
+      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });
     }
     const huge = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
     for (const obj of map.standingObjects()) {
@@ -1809,7 +1862,7 @@ const Lighting = {
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
         drawBody: () => map.drawObject(obj, huge),
         // its fire is the map's (Fires.loose() in drawThings())
-        drawGlow: glowArt ? () => drawArt(glowArt, x, y, { time: millis() / 1000, frame: objectTurn(obj)?.frame }) : null,
+        drawGlow: glowArt ? () => drawArt(glowArt, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectTurn(obj)?.frame }) : null,
         flicker: lightSpots(type.light).length ? LIGHT_SOURCES.objects({ objects: [obj] })[0].flicker : 1,
       });
     }
@@ -1871,7 +1924,7 @@ const Lighting = {
       ctx.beginPath();
       ctx.rect(t.slot.x, t.slot.y, t.cols, t.rows);
       ctx.clip();
-      ctx.setTransform(1 / cell, 0, 0, 1 / cell, t.slot.x - t.box.x / cell, t.slot.y - t.box.y / cell);
+      ctx.setTransform(1 / cell, 0, 0, 1 / cell, t.slot.x - (t.box.x + t.shift.x) / cell, t.slot.y - (t.box.y + t.shift.y) / cell);
       draw();
       ctx.restore();
     };
@@ -2304,7 +2357,7 @@ const Lighting = {
   // over the frame) where its glass is up the wall: its world's sky at this hour and the ground it sees
   // (paintView() in worlds.js), lightning flashing in it, cut to the glass's shape (its gobo, so frames
   // and arches show). a window in a side wall, seen from above, keeps its glow picture
-  drawWindowView(ctx, l, f) {
+  drawWindowView(ctx, l, f, k = 1) {
     if (!l.window || l.kind.view !== 'outside' || Math.abs(Math.sin(l.angle)) > 0.5) return;
     const { cell } = f;
     const w = Math.max(1, Math.round(l.length / cell));
@@ -2348,8 +2401,9 @@ const Lighting = {
     // the glass's left end (or right, for one lying the other way) and top, on the light grid
     const x = Math.round((l.x - Math.abs(Math.cos(l.angle)) * l.length / 2) / cell) * cell;
     const y = Math.round((l.y - l.z) / cell) * cell;
+    // (k: ctx has k of its pixels across a light pixel, the sharp copies in drawThings())
     ctx.save();
-    ctx.setTransform(1 / cell, 0, 0, 1 / cell, -f.ox / cell, -f.oy / cell);
+    ctx.setTransform(k / cell, 0, 0, k / cell, (-f.ox * k) / cell, (-f.oy * k) / cell);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = false;
@@ -2592,13 +2646,68 @@ const Lighting = {
     lc.drawImage(one.canvas, 0, 0, size, size, (x0 - f.ox) / cell, (y0 - f.oy) / cell, size, size);
   },
 
+  // the halos of the lights on things that are drawn (drawThings()), each worked out on the light map's
+  // own pixels in a slot of the halos canvas, packed in rows 2 px apart. a Map of light to { sx, sy (its
+  // slot), x, y (where it goes, light px), w, h }
+  haloSlots(f, things, lights) {
+    const { cell } = f;
+    const owners = new Set(things.filter((t) => t.slot).map((t) => t.owner));
+    const slots = new Map();
+    const W = 1024;
+    let sx = 1;
+    let sy = 1;
+    let rowH = 0;
+    for (const l of lights) {
+      if (!owners.has(l.owner) || l.glow <= 0 || l.glowSize <= 0) continue;
+      const r = l.glowSize + l.length / 2;
+      const x = Math.max(0, Math.floor((l.x - r - f.ox) / cell) - 1);
+      const y = Math.max(0, Math.floor((l.y - l.z - r - f.oy) / cell) - 1);
+      const w = Math.min(f.cols, Math.ceil((l.x + r - f.ox) / cell) + 1) - x;
+      const h = Math.min(f.rows, Math.ceil((l.y - l.z + r - f.oy) / cell) + 1) - y;
+      if (w <= 0 || h <= 0 || w + 2 > W) continue;
+      if (sx + w + 1 > W) {
+        sx = 1;
+        sy += rowH + 2;
+        rowH = 0;
+      }
+      slots.set(l, { sx, sy, x, y, w, h });
+      sx += w + 2;
+      rowH = Math.max(rowH, h);
+    }
+    const c = this.canvases.halos;
+    fitCanvas(c, W, sy + rowH + 2);
+    const hc = c.ctx;
+    hc.setTransform(1, 0, 0, 1, 0, 0);
+    hc.globalAlpha = 1;
+    hc.globalCompositeOperation = 'source-over';
+    hc.clearRect(0, 0, W, sy + rowH + 2);
+    for (const [l, s] of slots) {
+      hc.save();
+      hc.beginPath();
+      hc.rect(s.sx, s.sy, s.w, s.h);
+      hc.clip();
+      // the world moved so the light px at s.x, s.y lands on the slot's corner
+      hc.setTransform(1 / cell, 0, 0, 1 / cell, s.sx - s.x - f.ox / cell, s.sy - s.y - f.oy / cell);
+      hc.globalCompositeOperation = 'lighter';
+      this.drawHalo(hc, l);
+      hc.restore();
+    }
+    return slots;
+  },
+
   // step 6: each thing's light over its silhouette, then its rim light, glowing paint and halos
-  drawThings(f, things, lights, world, ambient, sky) {
+  // lc, gc and ec are the light map's, glow's and glowing paint's sharp copies (f.sharp of their pixels
+  // across one of the light map's, build())
+  drawThings(f, things, lights, world, ambient, sky, { lc, gc, ec }) {
     const { cell } = f;
     const a = f.settings;
-    const lc = this.canvases.light.ctx;
-    const gc = this.canvases.glow.ctx;
-    const ec = this.canvases.emit.ctx;
+    const k = f.sharp;
+    // where thing t goes on the sharp copies, moved by its shift back to where it's drawn
+    const place = (t) => ({ x: ((t.box.x + t.shift.x - f.ox) * k) / cell, y: ((t.box.y + t.shift.y - f.oy) * k) / cell });
+    // things' own lights' halos, on the light map's own pixels as they always have been, each in a slot
+    // of the halos canvas, all of them first, so putting them on the sharp copy below only reads it
+    // (working each one out between putting things down had the browser flushing canvases every light)
+    const halos = k > 1 ? this.haloSlots(f, things, lights) : null;
     const { thing, average, rim, bloom } = this.canvases;
     const strips = this.canvases.strips.canvas;
     const core = this.canvases.core.canvas;
@@ -2630,11 +2739,16 @@ const Lighting = {
     ac.imageSmoothingEnabled = true;
     ac.imageSmoothingQuality = 'high';
     for (const t of lit) for (let k = 0; k < 3; k++) ac.drawImage(strips, 0, row.get(t), t.cols, 1, 0, row.get(t) * 3 + k, across(t), 1);
+    // no darker than the darkest it gets (build() puts that on the light map before the things)
+    ac.globalCompositeOperation = 'lighten';
+    ac.fillStyle = this.stored(LIGHTING.floor);
+    ac.fillRect(0, 0, 64, things.length * 3);
+    ac.globalCompositeOperation = 'source-over';
     tc.imageSmoothingEnabled = true;
     for (const t of lit) tc.drawImage(average.canvas, 0, row.get(t) * 3 + 1, across(t), 1, t.slot.x, t.slot.y, t.cols, t.rows);
     tc.imageSmoothingEnabled = false;
     // a building's front is its bottom shadowHeight px, and above that is roof, which gets the sky
-    tc.fillStyle = this.stored(ambient.map((c, i) => c + (sky.sun?.[i] ?? 0) * 0.85));
+    tc.fillStyle = this.stored(ambient.map((c, i) => Math.max(LIGHTING.floor[i], c + (sky.sun?.[i] ?? 0) * 0.85)));
     for (const t of lit) if (t.roofAt !== null && t.roofAt !== undefined) tc.fillRect(t.slot.x, t.slot.y, t.cols, Math.max(0, Math.round((t.roofAt - t.box.y) / cell)));
     // only on them (destination-in clears all the rest of the canvas, so it's done once for them all)
     tc.globalCompositeOperation = 'destination-in';
@@ -2670,7 +2784,7 @@ const Lighting = {
     let painted = 0;
     const paintLoose = (until) => {
       for (; painted < loose.length && loose[painted].y < until; painted++) {
-        ec.setTransform(1 / cell, 0, 0, 1 / cell, -f.ox / cell, -f.oy / cell);
+        ec.setTransform(k / cell, 0, 0, k / cell, (-f.ox * k) / cell, (-f.oy * k) / cell);
         ec.globalCompositeOperation = 'source-over';
         ec.globalAlpha = 1;
         loose[painted].draw(ec);
@@ -2679,22 +2793,24 @@ const Lighting = {
     for (const t of things) {
       paintLoose(t.foot.y);
       if (!t.slot) continue;
-      const at = { x: (t.box.x - f.ox) / cell, y: (t.box.y - f.oy) / cell };
+      const at = place(t);
+      const w = t.cols * k;
+      const h = t.rows * k;
       const { x, y } = t.slot;
       if (t.shadow !== 'none') {
         lc.setTransform(1, 0, 0, 1, 0, 0);
         lc.globalCompositeOperation = 'source-over';
-        lc.drawImage(thing.canvas, x, y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
+        lc.drawImage(thing.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
         if (t.rim) {
           lc.globalCompositeOperation = 'lighter';
-          lc.drawImage(rim.canvas, x, y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
+          lc.drawImage(rim.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
           t.rim = null;
         }
         // whatever glowed behind it is hidden by it
         for (const c of [gc, ec]) {
           c.setTransform(1, 0, 0, 1, 0, 0);
           c.globalCompositeOperation = 'destination-out';
-          c.drawImage(this.atlas.canvas, x, y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
+          c.drawImage(this.atlas.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
         }
       }
       // glowing paint goes over it in its lit colours, as bright as its light is now (off by day for
@@ -2703,23 +2819,33 @@ const Lighting = {
         ec.setTransform(1, 0, 0, 1, 0, 0);
         ec.globalCompositeOperation = 'source-over';
         ec.globalAlpha = t.flicker;
-        ec.drawImage(glowAtlas, x, y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
+        ec.drawImage(glowAtlas, x, y, t.cols, t.rows, at.x, at.y, w, h);
         ec.globalAlpha = 1;
         gc.setTransform(1, 0, 0, 1, 0, 0);
         gc.globalCompositeOperation = 'lighter';
         gc.globalAlpha = t.flicker;
-        gc.drawImage(bloom.canvas, x - 1, y - 1, t.cols + 2, t.rows + 2, at.x - 1, at.y - 1, t.cols + 2, t.rows + 2);
+        gc.drawImage(bloom.canvas, x - 1, y - 1, t.cols + 2, t.rows + 2, at.x - k, at.y - k, w + 2 * k, h + 2 * k);
         // only round it, not over it, which would wash its colours out to white
         gc.globalAlpha = 1;
         gc.globalCompositeOperation = 'destination-out';
-        gc.drawImage(glowAtlas, x, y, t.cols, t.rows, at.x, at.y, t.cols, t.rows);
+        gc.drawImage(glowAtlas, x, y, t.cols, t.rows, at.x, at.y, w, h);
       }
       // its windows' views (on the glowing paint, so things in front hide them), and its own lights'
       // halos in front of it
-      for (const l of lights) if (l.owner === t.owner) this.drawWindowView(ec, l, f);
-      world(gc);
-      gc.globalCompositeOperation = 'lighter';
-      for (const l of lights) if (l.owner === t.owner) this.drawHalo(gc, l);
+      for (const l of lights) {
+        if (l.owner !== t.owner) continue;
+        this.drawWindowView(ec, l, f, k);
+        const halo = halos?.get(l);
+        if (halo) {
+          gc.setTransform(1, 0, 0, 1, 0, 0);
+          gc.globalCompositeOperation = 'lighter';
+          gc.drawImage(this.canvases.halos.canvas, halo.sx, halo.sy, halo.w, halo.h, halo.x * k, halo.y * k, halo.w * k, halo.h * k);
+        } else if (!halos) {
+          world(gc);
+          gc.globalCompositeOperation = 'lighter';
+          this.drawHalo(gc, l);
+        }
+      }
     }
     paintLoose(Infinity);
   },

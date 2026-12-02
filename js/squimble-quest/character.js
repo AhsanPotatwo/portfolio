@@ -734,6 +734,19 @@ class Character {
     else draw();
     pop();
   }
+
+  // where drawBody() puts its picture's top left, world px (drawArt() in art.js rounds the same way),
+  // or null with no picture. the light map lines its light up with it (Lighting.things())
+  pictureCorner() {
+    const art = characterArt(this.settings, this.shown?.state ?? 'idle');
+    if (!artLoaded(art)) return null;
+    const body = this.bodyBox();
+    const squash = COMBAT.squash * (this.squash / COMBAT.squashTime);
+    const frame = frameSize(art);
+    const w = frame.w * art.scale * ((body.w * (1 + squash)) / this.settings.width);
+    const h = frame.h * art.scale * ((body.h * (1 - squash)) / this.settings.height);
+    return { x: Math.round(this.x) + Math.round(-w / 2), y: Math.round(body.y + body.h) + Math.round(-h) };
+  }
 }
 
 // dev mode's red box round each one's hitbox (bodyBox()), a screen px wide at any zoom

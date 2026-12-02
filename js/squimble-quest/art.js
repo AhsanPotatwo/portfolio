@@ -139,6 +139,14 @@ function artLength(art) {
   return art && art.frames > 1 ? art.frames / art.fps : 0;
 }
 
+// a world position rounded onto the art grid (ART_SCALE px, config.js), which the tiles and the light
+// map's pixels (lighting.js) are on. carried objects (cars) are drawn here, or on an odd px their art
+// pixels straddle two light pixels and their glowing paint shows half pixels. characters aren't, so
+// they move a px at a time: the light map lines their light up with them instead (Lighting.things())
+function onArtGrid(v) {
+  return Math.round(v / ART_SCALE) * ART_SCALE;
+}
+
 // draws a picture at x, y. gives back false if there's no picture or it failed, so the caller can draw
 // its shape instead (one that's still loading counts as drawn, so shapes don't flash up first).
 //   anchor  where x, y is on the picture: 'bottom' (bottom middle), 'centre', 'start' (left middle) or
