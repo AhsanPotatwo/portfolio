@@ -11,7 +11,7 @@
     "image": "assets/squimble-quest/objects/city/noodle-bar-glow.png"
   },
   "shadow": "box",
-  "shadowHeight": 136,
+  "shadowHeight": 152,
   "light": [
     {
       "light": "shop-window",
@@ -21,13 +21,13 @@
     },
     {
       "light": "paper-lantern",
-      "x": -68,
-      "height": 60
+      "x": -73,
+      "height": 70
     },
     {
       "light": "paper-lantern",
-      "x": 68,
-      "height": 60
+      "x": 72,
+      "height": 70
     },
     {
       "light": "shop-window",
@@ -41,6 +41,6 @@
     "steam"
   ],
   "particleX": 40,
-  "particleY": -168,
+  "particleY": -184,
   "particleRate": 8
 }
