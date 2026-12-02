@@ -305,7 +305,19 @@
       "type": "follow-spot-stand",
       "col": 11,
       "row": 12,
+      "light": {
+        "aim": 240
+      },
       "id": "ph012"
+    },
+    {
+      "type": "follow-spot-stand",
+      "col": -10,
+      "row": 12,
+      "light": {
+        "aim": 300
+      },
+      "id": "ph013"
     }
   ],
   "enemies": [],

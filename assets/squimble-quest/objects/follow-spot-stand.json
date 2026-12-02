@@ -1,23 +1,28 @@
 {
   "colour": "#2c2e38",
   "standing": true,
+  "turns": true,
   "solid": true,
   "image": {
-    "image": "assets/squimble-quest/objects/indoor-test/follow-spot-stand.png"
+    "image": "assets/squimble-quest/objects/indoor-test/follow-spot-stand.png",
+    "frames": 32,
+    "fps": 0
   },
   "glowImage": {
-    "image": "assets/squimble-quest/objects/indoor-test/follow-spot-stand-glow.png"
+    "image": "assets/squimble-quest/objects/indoor-test/follow-spot-stand-glow.png",
+    "frames": 32,
+    "fps": 0
   },
   "light": [
     {
       "light": "follow-spot",
-      "x": -21,
-      "height": 72
+      "x": 24,
+      "height": 70
     },
     {
       "light": "follow-spot",
-      "x": -8,
-      "height": 60,
+      "x": 16,
+      "height": 70,
       "pool": 0,
       "throw": 0,
       "follow": false,

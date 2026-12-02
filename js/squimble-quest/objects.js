@@ -24,6 +24,12 @@
 //                   characters behind them are hidden by them and ones in front aren't, sorted by its
 //                   bottom edge. false lies on the floor under everyone (rugs, puddles, the
 //                   placeholder boxes). a standing object's particles sort by where they are too
+//   turns           its picture is a sheet of it turned round, frame 0 pointing right then clockwise
+//                   (90° down the screen, like a light's Points), with "fps": 0 so it doesn't play.
+//                   it shows the frame pointing where its first light points: the way it's set, or
+//                   after you if it follows, or round if it spins. its light spots' x and y are where
+//                   they are when it points right, and turn with it, so the light stays on its lens.
+//                   follow-spot-stand is one, and right clicking one on the map sets which way it rests
 //   solid           blocks the player
 //   particles       the particle effects it keeps making, like a campfire's
 //                   ["campfire-flames", "campfire-smoke"] (particles/), or null for none. they come
@@ -52,6 +58,7 @@ const OBJECT_DEFAULTS = {
   image: null,
   openImage: null,
   standing: false,
+  turns: false,
   solid: false,
   particles: null,
   particleRate: 1,

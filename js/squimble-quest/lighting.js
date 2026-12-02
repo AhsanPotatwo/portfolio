@@ -139,7 +139,7 @@
 // right clicking a light or object, the inspector), the Light tab lines in
 // ATMOSPHERE_SETTINGS and `outside` in drawAtmosphereScreen() (atmosphere.js), `light:` in DATA_KINDS
 // (datafiles.js), and lights/. the light and shadow settings in TILE_DEFAULTS, OBJECT_DEFAULTS,
-// ITEM_DEFAULTS, glowImage in PICTURE_SETTINGS, the lightMarker lines in TileMap.drawObject() and the
+// ITEM_DEFAULTS, glowImage in PICTURE_SETTINGS, the lightMarker and objectTurn() lines in TileMap.drawObject() and the
 // objects' `light` in mapfile.js, tilemap.js, edittools.js and edithistory.js, objects' names and
 // toData (objects.js) and FormBox's sideWidth can stay (they do nothing) or go with the "light", "shadow", "shadowHeight" and "glowImage" lines in the data files.
 // maps with light-<name> objects in them would warn about them, so take those out in the editor first.
@@ -485,6 +485,35 @@ function lightSpots(setting) {
   return list.map((spot) => (typeof spot === 'string' ? { light: spot } : spot)).filter((spot) => LIGHT_TYPES[spot.light]);
 }
 
+// a turning object's (objects.js "turns") frame of its sheet now and the way that frame points
+// (radians): the frame nearest where its first light pointed when last lit, or where it's set to point
+// before then. null for one that doesn't turn, or whose sheet hasn't loaded
+function objectTurn(obj) {
+  const type = OBJECT_TYPES[obj.type];
+  const art = type?.turns ? getArt(type.image, 'object', type.name) : null;
+  if (!artLoaded(art)) return null;
+  let aim = Lighting.turned.get(obj);
+  if (aim === undefined) {
+    const spot = lightSpots(type.light)[0];
+    aim = spot ? radians(placedLight(placedLight(LIGHT_TYPES[spot.light], spot), obj.light).aim) : 0;
+  }
+  const step = (Math.PI * 2) / art.frames;
+  const frame = ((Math.round(aim / step) % art.frames) + art.frames) % art.frames;
+  return { frame, angle: frame * step };
+}
+
+// where an object's light spot is from the middle of its base. a turning object's spots are where they
+// are when it points right, and turn with it, so the light stays on its lens
+function spotAt(obj, spot) {
+  const x = spot.x ?? 0;
+  const y = spot.y ?? 0;
+  const turn = objectTurn(obj);
+  if (!turn) return { x, y };
+  const cos = Math.cos(turn.angle);
+  const sin = Math.sin(turn.angle);
+  return { x: x * cos - y * sin, y: x * sin + y * cos };
+}
+
 // a light to draw this frame, from kind `type` (or settings like it) at ground spot x, y. options:
 // height, aim (radians), owner (the thing it's on, which doesn't block it or shadow it), shadows,
 // seed, time (seconds, for flickers and spin). brightness has its flicker in
@@ -567,7 +596,10 @@ const LIGHT_SOURCES = {
     const fire = type.fire ? Fires.lightOf(obj) : null;
     return spots.map((spot, i) => {
       const light = placedLight(placedLight(LIGHT_TYPES[spot.light], spot), own);
-      const l = lightFrom(light, x + (spot.x ?? 0), y + (spot.y ?? 0), { owner: obj, seed: lightHash(obj.col * 7 + obj.row * 13 + i * 5 + (spot.x ?? 0), 4) });
+      const at = spotAt(obj, spot);
+      const l = lightFrom(light, x + at.x, y + at.y, { owner: obj, seed: lightHash(obj.col * 7 + obj.row * 13 + i * 5 + (spot.x ?? 0), 4) });
+      // a turning one turns to where its first light points now, swinging after you or spinning
+      if (type.turns && i === 0) Lighting.turned.set(obj, l.aim);
       if (fire && light.flicker === 'fire') {
         l.rgb = l.rgb.map((c) => c * fire.glow);
         l.glow *= fire.glow;
@@ -1441,6 +1473,8 @@ const Lighting = {
   outside: { sky: [0.48, 0.52, 0.6], sun: null, toward: { x: 0, y: -1 }, elevation: 60 },
   // where each spotlight that follows is pointed now, by its random, { x, y, t }
   aims: new Map(),
+  // which way each turning object's first light pointed when it was last lit (objectTurn())
+  turned: new WeakMap(),
   // this frame's windows' rooms (windowRoom()) by the tile just inside them, and the map and world box
   // they're worked out on
   rooms: new Map(),
@@ -1770,7 +1804,7 @@ const Lighting = {
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
         drawBody: () => map.drawObject(obj, huge),
         // its fire is the map's (Fires.loose() in drawThings())
-        drawGlow: glowArt ? () => drawArt(glowArt, x, y, { time: millis() / 1000 }) : null,
+        drawGlow: glowArt ? () => drawArt(glowArt, x, y, { time: millis() / 1000, frame: objectTurn(obj)?.frame }) : null,
         flicker: lightSpots(type.light).length ? LIGHT_SOURCES.objects({ objects: [obj] })[0].flicker : 1,
       });
     }
@@ -3293,11 +3327,14 @@ function drawLightMark(obj, x, y, w, h) {
 // from the middle of its tile
 function objectLightMarks(name, own) {
   const type = OBJECT_TYPES[name];
-  return lightSpots(type?.light).map((spot) => ({
-    ...placedLight(placedLight(LIGHT_TYPES[spot.light], spot), own),
-    x: (spot.x ?? 0) + placedNumber(own, 'x', 0),
-    y: (spot.y ?? 0) + placedNumber(own, 'y', 0) - (type.lightMarker ? TILE / 2 : 0),
-  }));
+  return lightSpots(type?.light).map((spot) => {
+    const at = spotAt({ type: name, light: own }, spot);
+    return {
+      ...placedLight(placedLight(LIGHT_TYPES[spot.light], spot), own),
+      x: at.x + placedNumber(own, 'x', 0),
+      y: at.y + placedNumber(own, 'y', 0) - (type.lightMarker ? TILE / 2 : 0),
+    };
+  });
 }
 
 // the editor's inspector for something on the Lights tab (editor.js)

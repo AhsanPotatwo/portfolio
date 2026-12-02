@@ -148,7 +148,8 @@ function artLength(art) {
 //   angle   radians to turn it by, round x, y
 //   sx, sy  stretch, 1 is its own size (a hit squashes a character, Character.drawBody())
 //   flipY   drawn upside down, for backhand swings
-function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle = 0, sx = 1, sy = 1, flipY = false } = {}) {
+//   frame   this frame instead of time's (a turning object's, objectTurn() in lighting.js)
+function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle = 0, sx = 1, sy = 1, flipY = false, frame = null } = {}) {
   if (!art?.img) return false;
   if (!artLoaded(art)) return true;
   const { w: fw, h: fh } = frameSize(art);
@@ -161,7 +162,7 @@ function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle 
   translate(Math.round(x), Math.round(y));
   if (angle) rotate(angle);
   if (flipX || flipY) scale(flipX ? -1 : 1, flipY ? -1 : 1);
-  image(art.img, Math.round(left), Math.round(top), Math.round(w), Math.round(h), artFrame(art, time) * fw, artRow(art, facing) * fh, fw, fh);
+  image(art.img, Math.round(left), Math.round(top), Math.round(w), Math.round(h), (frame ?? artFrame(art, time)) * fw, artRow(art, facing) * fh, fw, fh);
   pop();
   return true;
 }
