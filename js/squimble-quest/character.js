@@ -390,19 +390,22 @@ class Character {
   stopAtOthers(world, feet, axis, amount) {
     if (amount === 0) return 0;
     const size = axis === 'x' ? 'w' : 'h';
-    for (const other of world.characters) {
-      if (other === this || other.dead) continue;
-      const theirs = other.feetBox();
-      // already overlapping (like if one got teleported onto the other): let them walk apart instead of
-      // both getting stuck
-      if (boxesOverlap(feet, theirs)) continue;
+    const stopAt = (theirs) => {
+      // already overlapping (like if one got teleported onto the other, or a car drove into it): let
+      // them walk apart instead of both getting stuck
+      if (boxesOverlap(feet, theirs)) return;
       const moved = { ...feet, [axis]: feet[axis] + amount };
-      if (!boxesOverlap(moved, theirs)) continue;
+      if (!boxesOverlap(moved, theirs)) return;
       // put our front edge on their near edge
       amount = amount > 0
         ? theirs[axis] - (feet[axis] + feet[size])
         : (theirs[axis] + theirs[size]) - feet[axis];
+    };
+    for (const other of world.characters) {
+      if (other !== this && !other.dead) stopAt(other.feetBox());
     }
+    // and solid things moving round the map, like cars (TileMap.movingSolids())
+    for (const box of world.map.movingSolids?.() ?? []) stopAt(box);
     return amount;
   }
 

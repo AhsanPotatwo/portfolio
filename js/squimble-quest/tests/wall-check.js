@@ -8,7 +8,7 @@ const assert = require('assert');
 const { loadFighting, asset } = require('./load');
 
 const game = loadFighting({
-  ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {},
+  ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {}, SoundBlocks: { carried: () => [] },
   TILE_TYPES: { floor: { speed: 1 }, wall: { speed: 1, solid: true } },
   constrain: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), radians: (d) => d * Math.PI / 180,
 }, ['tilemap.js', 'dialogue.js']);

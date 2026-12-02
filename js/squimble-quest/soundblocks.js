@@ -12,7 +12,13 @@
 // a moving block can carry an object along with its sound (carries), so you see the car going by:
 // drawn, lit and shadowed like a standing object (its lights go with it, a car's headlights), but
 // never solid and never saved as one. its base sits on the bottom of the block's row, its middle on
-// the sound (carried()). an object that faces one way wants a block going that way
+// the sound (carried()). an object that faces one way wants a block going that way.
+// one going past (the past moves) drives instead of following the clock (drive()): it brakes for the
+// car ahead in its lane and for red lights (an object with stopsCars, a traffic light, whose picture
+// is on one of those frames) next to a crossing it's coming up to (a tile with "crossing" in its
+// name), if it can still stop in time, the way an amber light works. it doesn't stop for people: it
+// honks at anyone in its lane ahead, and one that's solid blocks the way and runs over the player and
+// enemies it drives into (runOver()). its sound idles low and quiet when it's stopped.
 // everyone's clock is the same (millis()), so a moving block is in the same place in the editor and
 // the game.
 //
@@ -102,6 +108,36 @@ const SOUND_BLOCK_MOVES = {
 // what a block that's just been set moving starts with, in tiles and tiles a second
 const SOUND_BLOCK_MOVE_DEFAULTS = { distance: 10, speed: 8 };
 
+// the moves a carried object drives along (drive()): which way, axis and +-1
+const SOUND_BLOCK_WAYS = {
+  past: { axis: 'x', dir: 1 },
+  pastBack: { axis: 'x', dir: -1 },
+  pastDown: { axis: 'y', dir: 1 },
+  pastUp: { axis: 'y', dir: -1 },
+};
+
+// how cars drive (drive()), in px, px/s and seconds. accel is speeding up, brake slowing down (it can
+// brake twice that hard, which is what "can still stop in time" means). gap is how close it pulls up
+// behind the car ahead, lineGap before a red light's crossing, and lightReach how many tiles to the
+// side of its lane a light can be. it honks at someone up to honkReach tiles ahead, every honkEvery.
+// stopped, its sound plays at idleVolume and idleRate (2 is an octave up), going up to its own as it
+// gets to its speed. it runs people over going over hitFrom of its speed, with hit (a weapon's
+// settings, weapons.js), whose damage goes down the slower it's going, and its knockback to half
+const TRAFFIC = {
+  accel: 130,
+  brake: 220,
+  gap: 10,
+  lineGap: 3,
+  lightReach: 3,
+  horn: 'horn',
+  honkReach: 6,
+  honkEvery: 2.5,
+  idleVolume: 0.2,
+  idleRate: 0.5,
+  hitFrom: 0.2,
+  hit: { damage: 25, knockback: 700, stagger: 0.4, hitStop: 0.08, shake: 7, shakeTime: 0.35, hitSound: 'thwack', killSound: 'kill' },
+};
+
 // where a block's sound is at a time (seconds), in world px. it's centred on the block's tile: side
 // to side and up and down swing like a pendulum (slowing at the ends, so the pitch glides round
 // instead of flipping), past goes one way at a steady speed and starts again, and a circle goes
@@ -120,11 +156,26 @@ function soundBlockPosition(block, time) {
   }
   // how far along its path it is, from -distance / 2 to distance / 2. a swing there and back takes
   // as long as going 2 x distance at speed
+  // a car (SoundBlocks.drive()) is as far along as it's driven instead
   const swings = move === 'side' || move === 'upDown';
+  const driven = swings ? undefined : SoundBlocks.driving.get(block)?.along;
   const along = (swings
     ? -Math.cos((Math.PI * speed * time) / distance) * (distance / 2)
-    : ((speed * time) % distance) - distance / 2) * (move === 'pastBack' || move === 'pastUp' ? -1 : 1);
+    : ((driven ?? speed * time) % distance) - distance / 2) * (move === 'pastBack' || move === 'pastUp' ? -1 : 1);
   return move === 'side' || move === 'past' || move === 'pastBack' ? { x: x + along, y } : { x, y: y + along };
+}
+
+// where a block's carried object is now (SoundBlocks.carried()), its top left tile as fractions: its
+// base on the bottom of the block's row, its middle on the sound
+function carriedPlace(block, type) {
+  const at = soundBlockPosition(block, millis() / 1000);
+  return { col: at.x / TILE - type.width / 2, row: block.row + 1 - type.height + (at.y - (block.row + 0.5) * TILE) / TILE };
+}
+
+// the tiles it covers there, as a box in world px
+function carriedBox(block, type) {
+  const { col, row } = carriedPlace(block, type);
+  return { x: col * TILE, y: row * TILE, w: type.width * TILE, h: type.height * TILE };
 }
 
 // only used in the editor (and for blocks set to be seen)
@@ -166,14 +217,122 @@ const SoundBlocks = {
       let obj = this.carrying.get(block);
       if (obj?.type !== block.carries) this.carrying.set(block, (obj = { type: block.carries, col: 0, row: 0, carried: true, frame: -1 }));
       if (obj.frame !== frameCount) {
-        const at = soundBlockPosition(block, millis() / 1000);
-        obj.col = at.x / TILE - type.width / 2;
-        obj.row = block.row + 1 - type.height + (at.y - (block.row + 0.5) * TILE) / TILE;
+        Object.assign(obj, carriedPlace(block, type));
         obj.frame = frameCount;
       }
       list.push(obj);
     }
     return list;
+  },
+
+  // cars: blocks driving what they carry (drive()), block => { along, speed, honk }: px along its path,
+  // px/s, and seconds till it can honk again
+  driving: new WeakMap(),
+
+  // every frame unless paused, in the editor too (sketch.js): each block going past with an object
+  // drives it on (see the top of this file). they all look at where the others are before any move.
+  // characters are who it honks at (none in the editor)
+  drive(map, dt, characters = []) {
+    const now = millis() / 1000;
+    const cars = [];
+    for (const block of map.sounds) {
+      const way = SOUND_BLOCK_WAYS[block.move];
+      const type = OBJECT_TYPES[block.carries];
+      if (!way || !type || !(block.distance > 0) || !(block.speed > 0)) {
+        this.driving.delete(block);
+        continue;
+      }
+      let car = this.driving.get(block);
+      // it starts where the clock would have it, full speed
+      if (!car) this.driving.set(block, (car = { along: (block.speed * TILE * now) % (block.distance * TILE), speed: block.speed * TILE, honk: 0 }));
+      cars.push({ block, car, way, box: carriedBox(block, type) });
+    }
+    // the red lights on the map
+    const lights = map.objects.filter((obj) => {
+      const type = OBJECT_TYPES[obj.type];
+      if (!type?.stopsCars) return false;
+      const frame = artFrame(getArt(type.image, 'object', type.name), now) + 1; // art.js
+      return frame >= type.stopsCars[0] && frame <= type.stopsCars[1];
+    });
+    for (const { block, car, way, box } of cars) {
+      const { axis, dir } = way;
+      const [size, cross, crossSize] = axis === 'x' ? ['w', 'y', 'h'] : ['h', 'x', 'w'];
+      const front = dir > 0 ? box[axis] + box[size] : box[axis];
+      // px from its front to an edge, going its way, and the near edge of something in front
+      const ahead = (edge) => (edge - front) * dir;
+      const back = (other) => (dir > 0 ? other[axis] : other[axis] + other[size]);
+      const inLane = (other, slack = 0) => other[cross] < box[cross] + box[crossSize] + slack && other[cross] + other[crossSize] > box[cross] - slack;
+      // how far it can go before it has to have stopped
+      let room = Infinity;
+      for (const other of cars) {
+        if (other.block === block || other.way !== way || !inLane(other.box)) continue;
+        const away = ahead(back(other.box));
+        if (away >= 0) room = Math.min(room, away - TRAFFIC.gap);
+      }
+      for (const obj of lights) {
+        const type = OBJECT_TYPES[obj.type];
+        const light = { x: obj.col * TILE, y: obj.row * TILE, w: type.width * TILE, h: type.height * TILE };
+        if (!inLane(light, TRAFFIC.lightReach * TILE)) continue;
+        // its far side, if the tile there in this lane is a crossing
+        const line = dir > 0 ? light[axis] + light[size] : light[axis];
+        const past = Math.floor((line + (dir * TILE) / 2) / TILE);
+        const crossing = axis === 'x' ? map.get(past, block.row) : map.get(block.col, past);
+        if (!crossing?.name.includes('crossing')) continue;
+        // lineGap's slack too, or creeping the last px up to it (frame by frame) it'd give up and go
+        const away = ahead(line) - TRAFFIC.lineGap;
+        if (away >= car.speed ** 2 / (4 * TRAFFIC.brake) - TRAFFIC.lineGap) room = Math.min(room, away);
+      }
+      // speeds up to its own, slowing down in time to stop with room to spare, and never past it
+      const top = block.speed * TILE;
+      const braking = Math.max(Math.sqrt(2 * TRAFFIC.brake * Math.max(0, room)), car.speed - 2 * TRAFFIC.brake * dt);
+      car.speed = Math.max(0, Math.min(car.speed + TRAFFIC.accel * dt, top, braking));
+      const move = Math.min(car.speed * dt, Math.max(0, room));
+      if (dt > 0 && move < car.speed * dt) car.speed = move / dt;
+      car.along = (car.along + move) % (block.distance * TILE);
+
+      // its engine's quieter and lower the slower it goes (Sound.update() reads both every frame)
+      const voice = Sound.voices.find((v) => v.key === block);
+      if (voice) {
+        const going = car.speed / top;
+        voice.volume = TRAFFIC.idleVolume + (1 - TRAFFIC.idleVolume) * going;
+        voice.rate = TRAFFIC.idleRate + (1 - TRAFFIC.idleRate) * going;
+      }
+      car.honk = Math.max(0, car.honk - dt);
+      const inTheWay = characters.some((who) => {
+        if (who.dead) return false;
+        const feet = who.feetBox();
+        const away = ahead(back(feet));
+        // not someone past what it's stopping for anyway, like people on the crossing at a red light
+        return inLane(feet) && away >= 0 && away < Math.min(room, TRAFFIC.honkReach * TILE);
+      });
+      if (inTheWay && car.honk === 0) {
+        playSound(TRAFFIC.horn, this.where(block, map));
+        car.honk = TRAFFIC.honkEvery;
+      }
+    }
+  },
+
+  // while playing, after drive(): a solid car going fast enough (TRAFFIC.hitFrom) hits whoever's feet
+  // it's on (hitWith() in weapons.js), throwing them forwards and off to whichever side they're on
+  runOver(characters, map) {
+    for (const block of map.sounds) {
+      const car = this.driving.get(block);
+      const type = OBJECT_TYPES[block.carries];
+      const going = car && car.speed / (block.speed * TILE);
+      if (!type?.solid || !(going > TRAFFIC.hitFrom)) continue;
+      const box = carriedBox(block, type);
+      const { axis, dir } = SOUND_BLOCK_WAYS[block.move];
+      for (const who of characters) {
+        const feet = who.feetBox();
+        if (!who.hittable() || !boxesOverlap(box, feet)) continue;
+        const side = axis === 'x'
+          ? Math.sign(feet.y + feet.h / 2 - (box.y + box.h / 2)) || 1
+          : Math.sign(feet.x + feet.w / 2 - (box.x + box.w / 2)) || 1;
+        this.carHit ??= makeWeapon(TRAFFIC.hit, 'car'); // weapons.js
+        const hit = { ...this.carHit, damage: Math.round(this.carHit.damage * going), knockback: this.carHit.knockback * Math.max(0.5, going) };
+        hitWith({}, who, hit, axis === 'x' ? Math.atan2(side, dir) : Math.atan2(dir, side));
+      }
+    }
   },
 
   // sounds playing from characters, character => its voice (Sound.play()'s), for updateCharacters()
@@ -339,7 +498,7 @@ const SoundBlocks = {
             { label: 'Distance', field: distanceField, after: 'tiles' },
             { label: 'Speed', field: speedField, after: 'tiles a second' },
             { label: 'Seen', field: showBox },
-            { label: 'Carries', field: carriesPicker, tip: 'An object that goes along with the sound, like a car going by. It moves with it and its lights go too, but nothing bumps into it' },
+            { label: 'Carries', field: carriesPicker, tip: 'An object that goes along with the sound, like a car going by. It moves with it and its lights go too. Going past, it drives: it stops for the one ahead and red traffic lights, and if it\'s solid it blocks the way and runs people over' },
           ],
         },
       ],

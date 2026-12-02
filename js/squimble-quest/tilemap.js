@@ -595,6 +595,15 @@ class TileMap {
     return this.objects.filter((obj) => OBJECT_TYPES[obj.type].standing).concat(SoundBlocks.carried(this));
   }
 
+  // the tiles solid carried objects (cars) cover now, as world px boxes. characters' feet stop at them
+  // like at each other's (Character.stopAtOthers())
+  movingSolids() {
+    return SoundBlocks.carried(this).filter((obj) => OBJECT_TYPES[obj.type].solid).map((obj) => {
+      const type = OBJECT_TYPES[obj.type];
+      return { x: obj.col * TILE, y: obj.row * TILE, w: type.width * TILE, h: type.height * TILE };
+    });
+  }
+
   // one object, unless it's off screen (view, camera.view()). its picture (art.js; its openImage while
   // it's the open chest, InventoryScreen.storage) goes at its own size with its bottom middle on the
   // middle of its base, so a tree can be taller than its tiles. without one it's a placeholder box

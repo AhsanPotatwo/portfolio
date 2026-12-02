@@ -31,7 +31,10 @@
 //                   they are when it points right, and turn with it, so the light stays on its lens.
 //                   follow-spot-stand is one, and right clicking one on the map sets which way it rests
 //   solid           blocks the player
-//   particles       the particle effects it keeps making, like a campfire's
+//   stopsCars       a traffic light: [first, last], the frames of its picture (counting from 1) when
+//                   cars stop for it, or null for never. a car stops before the crossing tile just
+//                   past it (SoundBlocks.drive() in soundblocks.js). traffic-light is [6, 12]
+//   particles      the particle effects it keeps making, like a campfire's
 //                   ["campfire-flames", "campfire-smoke"] (particles/), or null for none. they come
 //                   from the middle of the tiles it covers (ParticleEmitters in particles.js)
 //   particleRate    how often compared to each effect's own rate (its Keep going tab), 2 is twice
@@ -60,6 +63,7 @@ const OBJECT_DEFAULTS = {
   standing: false,
   turns: false,
   solid: false,
+  stopsCars: null,
   particles: null,
   particleRate: 1,
   particleX: 0,

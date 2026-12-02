@@ -378,6 +378,8 @@ function updatePlaying(dt, aim) {
   // the map keeps this list when you leave, so defeated ones stay gone (loadMap())
   enemies = enemies.filter((enemy) => !enemy.dead);
   for (const npc of npcs) npc.update(dt, world);
+  // cars hit the player and enemies in their way (soundblocks.js)
+  SoundBlocks.runOver([...world.players, ...enemies], worldMap);
   // after the characters, so arrows shot this frame fly from the start (weapons.js). world.arrows
   // is the same list, which shooting pushed onto
   arrows = arrows.filter((arrow) => arrow.update(dt, world));
@@ -436,6 +438,9 @@ function draw() {
   // inventory does. the editor opening would need the same, or to only work alone. any other box open
   // while playing (dev mode's Player look, player.js) pauses it the same way, so typing doesn't walk
   const paused = !Editor.active && (PauseMenu.active || FormBox.active);
+  // cars drive on, stopping at red lights and for each other, before anything reads where they are
+  // this frame (soundblocks.js). in the editor too, honking at nobody
+  if (!paused) SoundBlocks.drive(worldMap, dt, Editor.active ? [] : [player, ...enemies, ...npcs]);
   if (Editor.active) {
     Editor.update(worldMap, gameCamera, aim, dt);
   } else if (paused) {

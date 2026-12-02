@@ -3570,6 +3570,8 @@ const ObjectEditor = {
     const heightField = new Slider({ w: 180, labelWidth: 0, label: '', min: 1, max: 12, value: draft.height, unit: ' tiles' });
     const standingField = new Checkbox({ w: 180, value: draft.standing, label: 'stands up' });
     const solidField = new Checkbox({ w: 180, value: draft.solid, label: 'blocks the way' });
+    const stopsFromField = new NumberField({ w: 60, value: draft.stopsCars?.[0] ?? 0, min: 0, max: 99 }); // textfield.js
+    const stopsToField = new NumberField({ w: 60, value: draft.stopsCars?.[1] ?? 0, min: 0, max: 99 });
     let exporting = false;
     const objectRows = [
       { label: 'Save as', field: nameField, tip: 'Its name. Saving under a new name makes a new object and leaves this one' },
@@ -3580,6 +3582,8 @@ const ObjectEditor = {
       { label: 'Depth', field: heightField, tip: 'How many tiles its base covers going back. A house\'s roof is part of its picture above that' },
       { label: 'Standing', field: standingField, tip: 'Stands up off the floor, so characters behind it are hidden by it. Untick for rugs and puddles' },
       { label: 'Solid', field: solidField, tip: 'Blocks the player' },
+      { label: 'Cars stop', field: stopsFromField, after: 'from frame', tip: 'For a traffic light: while its picture is on these frames (counting from 1), cars going past stop before the crossing tile next to it. 0 for never' },
+      { label: '', field: stopsToField, after: 'to frame' },
       { label: '', field: new Button({ w: 180, label: 'Save and export', style: 'editor', onClick: () => { exporting = true; FormBox.confirm(); } }), tip: 'Saves, then downloads its file and any pictures you chose, for objects/' },
     ];
 
@@ -3668,6 +3672,7 @@ const ObjectEditor = {
       draft.height = heightField.value;
       draft.standing = standingField.value;
       draft.solid = solidField.value;
+      draft.stopsCars = stopsFromField.value > 0 ? [stopsFromField.value, Math.max(stopsFromField.value, stopsToField.value)] : null;
       const scale = scaleField.value;
       for (const setting of ['image', 'glowImage']) {
         if (draft[setting] && (pictureObject(draft[setting]).scale ?? ART_SCALE) !== scale) draft[setting] = { ...pictureObject(draft[setting]), scale };

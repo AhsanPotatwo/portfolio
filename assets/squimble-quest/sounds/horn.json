@@ -1,0 +1,9 @@
+{
+  "pitch": 392,
+  "sustain": 380,
+  "decay": 60,
+  "lowPass": 40,
+  "resonance": 10,
+  "volume": 55,
+  "range": 18
+}

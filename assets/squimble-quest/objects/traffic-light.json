@@ -2,6 +2,10 @@
   "colour": "#14151e",
   "standing": true,
   "solid": true,
+  "stopsCars": [
+    6,
+    12
+  ],
   "image": {
     "image": "assets/squimble-quest/objects/city/traffic-light.png",
     "frames": 12,
