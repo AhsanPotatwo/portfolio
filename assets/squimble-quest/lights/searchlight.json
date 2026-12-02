@@ -1,0 +1,12 @@
+{
+  "colour": "#dceaff",
+  "radius": 380,
+  "strength": 0.75,
+  "height": 32,
+  "pool": 130,
+  "throw": 220,
+  "spin": 20,
+  "shaft": 0.12,
+  "glow": 0.4,
+  "glowSize": 8
+}

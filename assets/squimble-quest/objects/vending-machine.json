@@ -1,0 +1,21 @@
+{
+  "colour": "#2a6474",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/vending-machine.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/vending-machine-glow.png"
+  },
+  "storage": {
+    "label": "Vending machine",
+    "slots": 4,
+    "columns": 4
+  },
+  "light": [
+    {
+      "light": "vending-glow"
+    }
+  ]
+}

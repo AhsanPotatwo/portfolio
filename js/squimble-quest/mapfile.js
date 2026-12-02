@@ -63,6 +63,8 @@
 //     "sounds": [                           sound blocks (soundblocks.js), a sound's name.
 //       { "sound": "coin", "col": 2, "row": 4, "activate": "step" },    move, distance, speed and show
 //       { "sound": "car", "col": 0, "row": 9, "activate": "loop", "move": "past", "distance": 40, "speed": 14 }
+//       { "sound": "car", "col": 0, "row": 9, "activate": "loop", "move": "past", "distance": 40, "speed": 14, "carries": "car-red-right" }
+//                                           carries: an object it takes along (soundblocks.js), only if moving
 //     ]                                                                  only if it moves or is seen
 //   }
 //
@@ -133,7 +135,7 @@ function mapToData(map) {
   // atmosphere first, so mapDataToText() squashes each one onto one line. only maps with some
   if (map.areas.length > 0) data.areas = map.areas.map(({ atmosphere, col, row, cols, rows, shape, fade, strength }) => ({ atmosphere, col, row, cols, rows, shape, fade, strength }));
   // sound first, so mapDataToText() squashes each one onto one line. moving and seen ones only
-  data.sounds = map.sounds.map(({ sound, col, row, activate, move, distance, speed, show }) => ({ sound, col, row, activate, move, distance, speed, show }));
+  data.sounds = map.sounds.map(({ sound, col, row, activate, move, distance, speed, show, carries }) => ({ sound, col, row, activate, move, distance, speed, show, carries }));
   return data;
 }
 
@@ -280,6 +282,11 @@ function mapFromData(data) {
       block.move = entry.move;
       block.distance = number(entry.distance, SOUND_BLOCK_MOVE_DEFAULTS.distance);
       block.speed = number(entry.speed, SOUND_BLOCK_MOVE_DEFAULTS.speed);
+      // an object it carries along (kept even if it isn't loaded, like its sound, and just not drawn)
+      if (typeof entry.carries === 'string' && entry.carries) {
+        if (!OBJECT_TYPES[entry.carries]) console.warn(`A sound block carries "${entry.carries}", which isn't an object`);
+        block.carries = entry.carries;
+      }
     }
     if (entry.show === true) block.show = true;
     map.sounds.push(block);

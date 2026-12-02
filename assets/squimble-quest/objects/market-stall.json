@@ -1,0 +1,17 @@
+{
+  "width": 2,
+  "colour": "#2a8a8a",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/market-stall.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/market-stall-glow.png"
+  },
+  "light": [
+    {
+      "light": "stall-bulb"
+    }
+  ]
+}

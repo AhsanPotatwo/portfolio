@@ -1,0 +1,17 @@
+{
+  "colour": "#4a4e66",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/street-light.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/street-light-glow.png"
+  },
+  "light": [
+    {
+      "light": "city-light",
+      "x": 18
+    }
+  ]
+}

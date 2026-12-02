@@ -1,0 +1,31 @@
+{
+  "width": 5,
+  "height": 3,
+  "colour": "#2a2e46",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/capsule-hotel.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/capsule-hotel-glow.png"
+  },
+  "shadow": "box",
+  "shadowHeight": 260,
+  "light": [
+    {
+      "light": "store-window",
+      "length": 48,
+      "strength": 0.7
+    },
+    {
+      "light": "neon-cyan",
+      "x": -70,
+      "height": 130,
+      "length": 0,
+      "cone": 360,
+      "radius": 110,
+      "shadows": false
+    }
+  ]
+}

@@ -33,9 +33,9 @@
     "gr gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr di di di di di di di di di di gr",
     "gr gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr di di di di di di di gr gr gr gr gr gr gr gr gr di di di di di di di di di di gr",
     "gr gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr di di di di di di di di di gr gr gr gr gr gr gr gr di di di di di di di di di di gr",
-    "di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di gr",
-    "di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di gr",
-    "di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di gr",
+    "di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di",
+    "di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di",
+    "di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di",
     "gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di di di di di di gr gr gr gr gr gr gr gr di di di di di di di di di di gr",
     "gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di di di di gr gr gr gr gr gr gr gr gr di di di di di di di di di di gr",
     "gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di di di di di gr gr",
@@ -114,7 +114,10 @@
     { "name": "playhouse", "col": 5, "row": -9, "to": "light-playhouse", "toWarp": "door", "activate": "interact", "enemies": false },
     { "name": "village-1", "col": -24, "row": -1, "to": "light-village", "toWarp": "to-hub", "activate": "step", "enemies": true },
     { "name": "village", "col": -24, "row": 0, "to": "light-village", "toWarp": "to-hub", "activate": "step", "enemies": true },
-    { "name": "village-3", "col": -24, "row": 1, "to": "light-village", "toWarp": "to-hub", "activate": "step", "enemies": true }
+    { "name": "village-3", "col": -24, "row": 1, "to": "light-village", "toWarp": "to-hub", "activate": "step", "enemies": true },
+    { "name": "city-1", "col": 23, "row": -1, "to": "light-city", "toWarp": "to-hub", "activate": "step", "enemies": true },
+    { "name": "city", "col": 23, "row": 0, "to": "light-city", "toWarp": "to-hub", "activate": "step", "enemies": true },
+    { "name": "city-3", "col": 23, "row": 1, "to": "light-city", "toWarp": "to-hub", "activate": "step", "enemies": true }
   ],
   "areas": [
     { "atmosphere": "graveyard", "col": -24, "row": 4, "cols": 18, "rows": 12, "shape": "box", "fade": 3, "strength": 100 }

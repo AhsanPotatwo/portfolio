@@ -1,0 +1,17 @@
+{
+  "width": 2,
+  "colour": "#28506a",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/holo-tree.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/holo-tree-glow.png"
+  },
+  "light": [
+    {
+      "light": "bio-glow"
+    }
+  ]
+}

@@ -66,6 +66,8 @@ class Character {
     this.speed = settings.speed;
     // px/s. only really matters on slippery tiles, where it keeps you sliding (walk())
     this.velocity = { x: 0, y: 0 };
+    // whether it's walking now, for its animation (walk())
+    this.walking = false;
     // px/s it's being shoved on top of walking, by knockback, lunges and recoil (pushTowards()). it
     // slows to a stop (COMBAT.pushFade) or stops at whatever it hits
     this.pushVelocity = { x: 0, y: 0 };
@@ -266,6 +268,9 @@ class Character {
       this.velocity.x = moved.x / dt;
       this.velocity.y = moved.y / dt;
     }
+    // walking for its animation (artState()): trying to go somewhere and getting there, or sliding on
+    // ice. a moving walkway or a current carrying it while it stands still isn't walking
+    this.walking = dx || dy ? Math.hypot(moved.x, moved.y) > 5 * dt : !push && Math.hypot(this.velocity.x, this.velocity.y) > 5;
     // steps go by how far walking really moved it, so walking into a wall is silent, and so are
     // sliding and being pushed while standing still
     if (dx || dy) this.footstep(map, Math.hypot(moved.x, moved.y));
@@ -675,8 +680,7 @@ class Character {
   // animation: dead, rolling, hurt, attacking (swinging, or drawing a bow), walking or standing.
   // another swing starts the attack over. only for drawing, so it goes by the page's clock
   artState() {
-    const moving = Math.hypot(this.velocity.x, this.velocity.y) > 5;
-    const state = this.dead ? 'death' : this.roll ? 'roll' : this.hurtTimer > 0 ? 'hurt' : this.swing || this.charge !== null ? 'attack' : moving ? 'walk' : 'idle';
+    const state = this.dead ? 'death' : this.roll ? 'roll' : this.hurtTimer > 0 ? 'hurt' : this.swing || this.charge !== null ? 'attack' : this.walking ? 'walk' : 'idle';
     const now = millis() / 1000;
     if (state !== this.shown?.state || (state === 'attack' && this.swing !== this.shown.swing)) this.shown = { state, swing: this.swing, since: now };
     return { state, time: now - this.shown.since };

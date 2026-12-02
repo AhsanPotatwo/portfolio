@@ -1,0 +1,21 @@
+{
+  "label": "Arcade Kid",
+  "dialogue": [
+    "I've had the high score since the lights came on.",
+    "The bulbs round the sign chase each other all night. I counted. They never catch up."
+  ],
+  "voice": "villager-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body"
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "fps": 5,
+    "directions": 4
+  }
+}

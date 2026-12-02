@@ -1,0 +1,10 @@
+{
+  "colour": "#ffd08a",
+  "radius": 96,
+  "strength": 0.85,
+  "height": 64,
+  "shadows": false,
+  "night": true,
+  "glow": 0.6,
+  "glowSize": 8
+}

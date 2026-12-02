@@ -1,0 +1,8 @@
+{
+  "colour": "#3a3e56",
+  "texture": "plaza.png",
+  "variants": [
+    "plaza-2.png"
+  ],
+  "blendsWith": []
+}

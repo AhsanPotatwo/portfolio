@@ -1,0 +1,12 @@
+{
+  "colour": "#b07aff",
+  "radius": 110,
+  "strength": 1,
+  "height": 70,
+  "flicker": "neon",
+  "flickerAmount": 0.5,
+  "shadows": false,
+  "night": true,
+  "glow": 0,
+  "glowSize": 0
+}

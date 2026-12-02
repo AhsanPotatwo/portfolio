@@ -45,5 +45,21 @@
   "aisle-light",
   "table-lamp",
   "chandelier",
-  "doorway"
+  "doorway",
+  "city-light",
+  "searchlight",
+  "holo-screen",
+  "neon-violet",
+  "neon-amber",
+  "shop-window",
+  "store-window",
+  "paper-lantern",
+  "stall-bulb",
+  "vending-glow",
+  "bollard-glow",
+  "bio-glow",
+  "metro-sign",
+  "walkway",
+  "plaza-light",
+  "headlight"
 ]

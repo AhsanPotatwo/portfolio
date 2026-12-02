@@ -1,0 +1,22 @@
+{
+  "width": 4,
+  "colour": "#10284c",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/holo-billboard.png",
+    "frames": 12,
+    "fps": 5
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/holo-billboard-glow.png",
+    "frames": 12,
+    "fps": 5
+  },
+  "light": [
+    {
+      "light": "holo-screen",
+      "height": 60
+    }
+  ]
+}

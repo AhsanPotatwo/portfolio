@@ -1,0 +1,13 @@
+{
+  "colour": "#eaf4ff",
+  "radius": 150,
+  "strength": 1.1,
+  "height": 20,
+  "length": 140,
+  "cone": 170,
+  "aim": 90,
+  "shadows": false,
+  "night": true,
+  "glow": 0,
+  "glowSize": 0
+}

@@ -1,0 +1,9 @@
+{
+  "width": 2,
+  "colour": "#8a6844",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/bench.png"
+  }
+}

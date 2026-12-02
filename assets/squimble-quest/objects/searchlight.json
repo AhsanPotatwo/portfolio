@@ -1,0 +1,23 @@
+{
+  "colour": "#5a5e72",
+  "standing": true,
+  "turns": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/searchlight.png",
+    "frames": 32,
+    "fps": 0
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/searchlight-glow.png",
+    "frames": 32,
+    "fps": 0
+  },
+  "light": [
+    {
+      "light": "searchlight",
+      "x": 16,
+      "height": 32
+    }
+  ]
+}

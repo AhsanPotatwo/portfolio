@@ -9,6 +9,10 @@
 // then starting again) or round in a circle, centred on its tile. moving sounds get the doppler
 // effect (sound.js), so a loop block going past is a car, a train or a bee flying by. it's only the
 // sound that moves: stepping on it and pressing E still go by its tile, so moving is mostly for loops.
+// a moving block can carry an object along with its sound (carries), so you see the car going by:
+// drawn, lit and shadowed like a standing object (its lights go with it, a car's headlights), but
+// never solid and never saved as one. its base sits on the bottom of the block's row, its middle on
+// the sound (carried()). an object that faces one way wants a block going that way
 // everyone's clock is the same (millis()), so a moving block is in the same place in the editor and
 // the game.
 //
@@ -29,6 +33,7 @@
 //   distance  how far it goes in tiles: the length of its path, or a circle's radius
 //   speed     how fast it goes in tiles a second (on average, side to side slows down at the ends)
 //   show      true to see its marker while playing
+//   carries   an object's name (objects.js) it takes along, left out for none
 //
 // step blocks share the warps' "only when your tile changes onto it" check (player.stepTile,
 // warps.js), so arriving on one or standing still on it doesn't keep setting it off. E blocks use the
@@ -82,14 +87,15 @@ const SOUND_BLOCK_ACTIVATE = {
   loop: 'constantly nearby',
 };
 
-// how a block can move its sound, and the words for it in the settings box. side and past go
-// left to right, up and down go top to bottom
+// how a block can move its sound, and the words for it in the settings box
 const SOUND_BLOCK_MOVES = {
   still: 'stays still',
   side: 'side to side',
   upDown: 'up and down',
   past: 'past, left to right',
+  pastBack: 'past, right to left',
   pastDown: 'past, top to bottom',
+  pastUp: 'past, bottom to top',
   circle: 'round in a circle',
 };
 
@@ -114,10 +120,11 @@ function soundBlockPosition(block, time) {
   }
   // how far along its path it is, from -distance / 2 to distance / 2. a swing there and back takes
   // as long as going 2 x distance at speed
-  const along = move === 'side' || move === 'upDown'
+  const swings = move === 'side' || move === 'upDown';
+  const along = (swings
     ? -Math.cos((Math.PI * speed * time) / distance) * (distance / 2)
-    : ((speed * time) % distance) - distance / 2;
-  return move === 'side' || move === 'past' ? { x: x + along, y } : { x, y: y + along };
+    : ((speed * time) % distance) - distance / 2) * (move === 'pastBack' || move === 'pastUp' ? -1 : 1);
+  return move === 'side' || move === 'past' || move === 'pastBack' ? { x: x + along, y } : { x, y: y + along };
 }
 
 // only used in the editor (and for blocks set to be seen)
@@ -144,6 +151,29 @@ const SoundBlocks = {
       get y() { return soundBlockPosition(block, millis() / 1000).y; },
       map,
     };
+  },
+
+  // the objects moving blocks carry (carries), block => { type, col, row, carried, frame }. kept per
+  // block so each is the same thing every frame (lighting.js keeps things by who they are)
+  carrying: new WeakMap(),
+
+  // the objects map's moving blocks carry now, where they are this frame (TileMap.standingObjects())
+  carried(map) {
+    const list = [];
+    for (const block of map.sounds) {
+      const type = OBJECT_TYPES[block.carries];
+      if (!type || (block.move ?? 'still') === 'still') continue;
+      let obj = this.carrying.get(block);
+      if (obj?.type !== block.carries) this.carrying.set(block, (obj = { type: block.carries, col: 0, row: 0, carried: true, frame: -1 }));
+      if (obj.frame !== frameCount) {
+        const at = soundBlockPosition(block, millis() / 1000);
+        obj.col = at.x / TILE - type.width / 2;
+        obj.row = block.row + 1 - type.height + (at.y - (block.row + 0.5) * TILE) / TILE;
+        obj.frame = frameCount;
+      }
+      list.push(obj);
+    }
+    return list;
   },
 
   // sounds playing from characters, character => its voice (Sound.play()'s), for updateCharacters()
@@ -276,6 +306,8 @@ const SoundBlocks = {
     const distanceField = new NumberField({ w: 60, value: block.distance ?? SOUND_BLOCK_MOVE_DEFAULTS.distance, min: 1, max: 99 });
     const speedField = new NumberField({ w: 60, value: block.speed ?? SOUND_BLOCK_MOVE_DEFAULTS.speed, min: 1, max: 99 });
     const showBox = new Checkbox({ w: 180, value: Boolean(block.show), label: 'see it while playing' });
+    const objects = Object.keys(OBJECT_TYPES).filter((name) => !OBJECT_TYPES[name].lightMarker);
+    const carriesPicker = new Picker({ w: 180, choices: ['', ...objects], value: block.carries ?? '', label: (name) => name || 'nothing' });
     FormBox.open({
       title: 'Sound block',
       hint: 'Click a choice for the full list, or its arrows to step',
@@ -307,6 +339,7 @@ const SoundBlocks = {
             { label: 'Distance', field: distanceField, after: 'tiles' },
             { label: 'Speed', field: speedField, after: 'tiles a second' },
             { label: 'Seen', field: showBox },
+            { label: 'Carries', field: carriesPicker, tip: 'An object that goes along with the sound, like a car going by. It moves with it and its lights go too, but nothing bumps into it' },
           ],
         },
       ],
@@ -323,6 +356,8 @@ const SoundBlocks = {
         }
         if (showBox.value) block.show = true;
         else delete block.show;
+        if (carriesPicker.value && movePicker.value !== 'still') block.carries = carriesPicker.value;
+        else delete block.carries;
       },
     });
   },

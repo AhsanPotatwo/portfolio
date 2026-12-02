@@ -1,0 +1,16 @@
+{
+  "colour": "#33364a",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/bollard-light.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/bollard-light-glow.png"
+  },
+  "light": [
+    {
+      "light": "bollard-glow"
+    }
+  ]
+}

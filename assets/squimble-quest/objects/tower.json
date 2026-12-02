@@ -1,0 +1,30 @@
+{
+  "width": 10,
+  "height": 4,
+  "colour": "#2a2e46",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/tower.png",
+    "frames": 2,
+    "fps": 1
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/tower-glow.png",
+    "frames": 2,
+    "fps": 1
+  },
+  "shadow": "box",
+  "shadowHeight": 412,
+  "light": [
+    {
+      "light": "store-window",
+      "length": 96,
+      "colour": "#cfe6ff"
+    },
+    {
+      "light": "office",
+      "length": 280
+    }
+  ]
+}

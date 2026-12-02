@@ -1,0 +1,21 @@
+{
+  "colour": "#141420",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/blade-sign-pink.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/blade-sign-pink-glow.png"
+  },
+  "light": [
+    {
+      "light": "neon-pink",
+      "height": 100,
+      "length": 0,
+      "cone": 360,
+      "radius": 110,
+      "shadows": false
+    }
+  ]
+}

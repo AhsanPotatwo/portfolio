@@ -1,6 +1,12 @@
 {
   "time": 22.5,
-  "ground": "pavement",
+  "ground": "sidewalk",
+  "weather": [
+    "rain"
+  ],
+  "weatherAmount": 18,
+  "weatherSound": "rain",
+  "weatherVolume": 35,
   "outside": "neon-night",
   "inside": "cottage",
   "underground": "sewer",

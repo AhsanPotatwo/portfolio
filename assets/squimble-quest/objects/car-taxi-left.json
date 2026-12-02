@@ -1,0 +1,21 @@
+{
+  "width": 4,
+  "height": 2,
+  "colour": "#9aa0b4",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/car-taxi-left.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/car-taxi-left-glow.png"
+  },
+  "light": [
+    {
+      "light": "headlight",
+      "x": -54,
+      "y": -22,
+      "aim": 180
+    }
+  ]
+}

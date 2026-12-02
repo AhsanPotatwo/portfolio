@@ -1,0 +1,14 @@
+{
+  "colour": "#2c3044",
+  "texture": "walkway-right.png",
+  "frames": [
+    "walkway-right-2.png",
+    "walkway-right-3.png",
+    "walkway-right-4.png"
+  ],
+  "frameTime": 0.08,
+  "blendsWith": [],
+  "pushDirection": "right",
+  "pushSpeed": 3,
+  "light": "walkway"
+}

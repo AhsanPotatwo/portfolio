@@ -30,5 +30,17 @@
   "castle-wall-base",
   "dais",
   "dais-front",
-  "dais-steps"
+  "dais-steps",
+  "city-road",
+  "road-line-across",
+  "road-line-down",
+  "crossing-across",
+  "crossing-down",
+  "sidewalk",
+  "plaza",
+  "plaza-light",
+  "walkway-right",
+  "walkway-left",
+  "canal",
+  "canal-edge"
 ]

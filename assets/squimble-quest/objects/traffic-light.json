@@ -1,0 +1,15 @@
+{
+  "colour": "#14151e",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/traffic-light.png",
+    "frames": 12,
+    "fps": 0.5
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/traffic-light-glow.png",
+    "frames": 12,
+    "fps": 0.5
+  }
+}

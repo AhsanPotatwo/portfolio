@@ -1,0 +1,27 @@
+{
+  "width": 4,
+  "height": 2,
+  "colour": "#3a5a70",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/metro-entrance.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/metro-entrance-glow.png"
+  },
+  "light": [
+    {
+      "light": "metro-sign",
+      "y": -16,
+      "height": 80
+    },
+    {
+      "light": "bollard-glow",
+      "colour": "#40c8a8",
+      "length": 110,
+      "height": 40,
+      "radius": 70
+    }
+  ]
+}

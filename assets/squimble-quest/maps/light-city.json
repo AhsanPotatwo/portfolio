@@ -1,307 +1,163 @@
 {
   "format": "squimble-quest-map",
   "version": 2,
-  "left": -24,
+  "left": -30,
   "top": -14,
   "spawn": {
-    "x": 16,
-    "y": 187
+    "x": -16,
+    "y": -150
   },
   "world": "night-city",
   "legend": {
     "..": null,
-    "pv": "pavement",
-    "as": "asphalt",
-    "gr": "grass",
-    "wa": "wall"
+    "sw": "sidewalk",
+    "rd": "city-road",
+    "la": "road-line-across",
+    "ld": "road-line-down",
+    "ca": "crossing-across",
+    "cd": "crossing-down",
+    "pz": "plaza",
+    "pl": "plaza-light",
+    "wr": "walkway-right",
+    "wl": "walkway-left",
+    "ce": "canal-edge",
+    "cn": "canal"
   },
   "rows": [
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as",
-    "as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as",
-    "as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as",
-    "as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as as",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv pv",
-    "gr gr gr gr gr gr gr gr gr gr gr pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv gr gr gr gr wa wa wa wa wa wa wa wa wa gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv gr gr gr gr wa gr gr gr gr gr gr gr wa gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv gr gr gr gr wa gr gr gr gr gr gr gr wa gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv gr gr gr gr wa gr gr gr gr gr gr gr wa gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv gr gr gr gr wa gr gr gr gr gr gr gr wa gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv gr gr gr gr wa gr gr gr gr gr gr gr wa gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr pv pv pv pv pv pv pv pv pv pv pv as as as as pv pv gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr"
+    "rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd pz pz pz pz pz pz pz pz pz pz pz pz pz pz rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd",
+    "rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd pz pz pz pz pz pz pz pz pz pz pz pz pz pz rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd",
+    "rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd pz pz pz pz pz pz pz pz pz pz pz pz pz pz rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd",
+    "rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd pz pz pz pz pz pz pz pz pz pz pz pz pz pz rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd",
+    "rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd pz pz pz pz pl pz pz pz pz pl pz pz pz pz rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd pz pz pz pz pz pz pz pz",
+    "rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd pz pz pz pz pz pz pz pz pz pz pz pz pz pz rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd pz pz pz pz pz pz pz pz",
+    "rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd pz pz pz pz pl pz pz pz pz pl pz pz pz pz rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd pz pz pz pz pz pz pz pz",
+    "rd rd rd rd rd rd sw sw sw sw sw sw rd rd rd sw sw sw sw sw sw sw sw pz pz pz pz pz pz pz pz pz pz pz pz pz pz sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw pz pz pz pz pz pz pz pz",
+    "rd rd rd rd rd rd sw sw sw sw sw sw rd rd rd sw sw sw sw sw sw sw sw pz pz pz pz pl pz pz pz pz pl pz pz pz pz sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw pz pz pz pz pz pz pz pz",
+    "rd rd rd rd rd rd sw sw sw sw sw sw rd rd rd sw sw sw sw sw sw sw sw pz pz pz pz pz pz pz pz pz pz pz pz pz pz sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw pz pz pz pz pz pz pz pz",
+    "sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw",
+    "sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw",
+    "rd rd rd rd rd rd rd rd rd rd rd ca ca rd rd rd rd rd rd rd rd rd rd rd rd ca ca rd rd rd rd rd rd ca ca rd rd rd rd rd rd rd rd rd rd ca ca rd rd rd rd rd rd rd rd rd rd rd rd rd",
+    "la la la la la la la la la la la ca ca la la la la la la la la la la la la ca ca la rd rd rd rd la ca ca la la la la la la la la la la ca ca la la la la la la la la la la la la la",
+    "rd rd rd rd rd rd rd rd rd rd rd ca ca rd rd rd rd rd rd rd rd rd rd rd rd ca ca rd rd rd rd rd rd ca ca rd rd rd rd rd rd rd rd rd rd ca ca rd rd rd rd rd rd rd rd rd rd rd rd rd",
+    "rd rd rd rd rd rd rd rd rd rd rd ca ca rd rd rd rd rd rd rd rd rd rd rd rd ca ca rd rd rd rd rd rd ca ca rd rd rd rd rd rd rd rd rd rd ca ca rd rd rd rd rd rd rd rd rd rd rd rd rd",
+    "sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw rd rd rd rd sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw",
+    "sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw cd cd cd cd sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw",
+    "rd rd rd rd rd rd rd rd sw sw sw sw sw sw sw sw sw sw rd rd rd rd rd rd rd rd rd rd cd cd cd cd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd",
+    "rd rd rd rd rd rd rd rd sw sw sw sw sw sw sw sw sw sw rd rd rd rd rd rd rd rd rd rd rd ld rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd",
+    "rd rd rd rd rd rd rd rd sw sw sw sw sw sw sw sw sw sw rd rd rd rd rd rd rd rd rd rd rd ld rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd rd",
+    "sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw rd ld rd rd sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw",
+    "sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw rd ld rd rd sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw",
+    "sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw rd ld rd rd sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw",
+    "sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw",
+    "sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw sw",
+    "wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr wr",
+    "wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl wl",
+    "ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce ce",
+    "cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn",
+    "cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn",
+    "cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn",
+    "cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn",
+    "cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn cn"
   ],
   "objects": [
-    {
-      "type": "house",
-      "col": -22,
-      "row": -7,
-      "id": "m66yih"
-    },
-    {
-      "type": "skyscraper",
-      "col": -16,
-      "row": -10,
-      "id": "3lngcr"
-    },
-    {
-      "type": "shack",
-      "col": -8,
-      "row": -5,
-      "id": "3girql"
-    },
-    {
-      "type": "neon-sign",
-      "col": -2,
-      "row": -3,
-      "id": "5320t2"
-    },
-    {
-      "type": "house",
-      "col": 1,
-      "row": -7,
-      "id": "3wf2vu"
-    },
-    {
-      "type": "skyscraper",
-      "col": 7,
-      "row": -10,
-      "id": "p8cenv"
-    },
-    {
-      "type": "shack",
-      "col": 15,
-      "row": -5,
-      "id": "u927et"
-    },
-    {
-      "type": "skyscraper",
-      "col": 15,
-      "row": -13,
-      "id": "zxnqi0"
-    },
-    {
-      "type": "street-lamp",
-      "col": -20,
-      "row": -1,
-      "id": "t7vh4v"
-    },
-    {
-      "type": "street-lamp",
-      "col": -12,
-      "row": -1,
-      "id": "kt6k11"
-    },
-    {
-      "type": "street-lamp",
-      "col": -4,
-      "row": -1,
-      "id": "vplx9q"
-    },
-    {
-      "type": "street-lamp",
-      "col": 5,
-      "row": -1,
-      "id": "r4pwu6"
-    },
-    {
-      "type": "street-lamp",
-      "col": 13,
-      "row": -1,
-      "id": "8b9b97"
-    },
-    {
-      "type": "street-lamp",
-      "col": 21,
-      "row": -1,
-      "id": "6xz7cw"
-    },
-    {
-      "type": "street-lamp",
-      "col": -16,
-      "row": 4,
-      "id": "9rr4mo"
-    },
-    {
-      "type": "street-lamp",
-      "col": -8,
-      "row": 4,
-      "id": "mcav1y"
-    },
-    {
-      "type": "broken-lamp",
-      "col": 8,
-      "row": 4,
-      "id": "pdrnd9"
-    },
-    {
-      "type": "street-lamp",
-      "col": 16,
-      "row": 4,
-      "id": "vktlol"
-    },
-    {
-      "type": "street-sign",
-      "col": 3,
-      "row": 5,
-      "id": "1slkam"
-    },
-    {
-      "type": "beacon",
-      "col": -4,
-      "row": 6,
-      "id": "arvzb9"
-    },
-    {
-      "type": "tree",
-      "col": -20,
-      "row": 11,
-      "id": "xsp00i"
-    },
-    {
-      "type": "tree",
-      "col": -14,
-      "row": 13,
-      "id": "03do35"
-    },
-    {
-      "type": "tree",
-      "col": -9,
-      "row": 11,
-      "id": "k1m53q"
-    },
-    {
-      "type": "tree",
-      "col": 20,
-      "row": 12,
-      "id": "0lgt34"
-    },
-    {
-      "type": "light-red",
-      "col": -11,
-      "row": 9,
-      "id": "ken39n"
-    },
-    {
-      "type": "light-blue",
-      "col": -5,
-      "row": 9,
-      "id": "9k75w5"
-    },
-    {
-      "type": "light-strip-light",
-      "col": 20,
-      "row": 9,
-      "id": "s7r1p0"
-    },
-    {
-      "type": "light-purple",
-      "col": 5,
-      "row": 12,
-      "light": {
-        "length": 128,
-        "angle": 90
-      },
-      "id": "p6rb4r"
-    },
-    {
-      "type": "light-green",
-      "col": -8,
-      "row": 14,
-      "id": "1rb6pt"
-    },
-    {
-      "type": "campfire",
-      "col": -16,
-      "row": 11,
-      "id": "gei7el"
-    },
-    {
-      "type": "crystal",
-      "col": 12,
-      "row": 12,
-      "id": "ehaj7n"
-    },
-    {
-      "type": "wall-torch",
-      "col": 9,
-      "row": 10,
-      "id": "s94a4e"
-    }
-  ],
-  "items": [
-    {
-      "type": "flashlight",
-      "col": -1,
-      "row": 7,
-      "id": "8wtoo6"
-    },
-    {
-      "type": "torch",
-      "col": 0,
-      "row": 7,
-      "id": "9lpsvu"
-    },
-    {
-      "type": "lantern",
-      "col": 1,
-      "row": 7,
-      "id": "4p2s7r"
-    }
-  ],
-  "enemies": [
-    {
-      "type": "dummy",
-      "col": -10,
-      "row": 13,
-      "id": "uia0qd"
-    },
-    {
-      "type": "dummy",
-      "col": 12,
-      "row": 11,
-      "id": "ppedy0"
-    },
-    {
-      "type": "sqwomp",
-      "col": 6,
-      "row": 12,
-      "id": "7sf9ru"
-    }
+    { "type": "tower", "col": -5, "row": -14, "id": "nc0000" },
+    { "type": "holo-billboard", "col": -29, "row": -9, "id": "nc0001" },
+    { "type": "parked-car-teal", "col": -29, "row": -6, "id": "nc0002" },
+    { "type": "bench", "col": -26, "row": -9, "id": "nc0003" },
+    { "type": "capsule-hotel", "col": -23, "row": -7, "id": "nc0004" },
+    { "type": "blade-sign-pink", "col": -18, "row": -6, "id": "nc0005" },
+    { "type": "dumpster", "col": -18, "row": -10, "id": "nc0006" },
+    { "type": "steam-vent", "col": -17, "row": -12, "id": "nc0007" },
+    { "type": "vending-machine", "col": -16, "row": -13, "items": ["quick-charm", "speedy-shoes",null,null], "id": "nc0008" },
+    { "type": "apartments", "col": -15, "row": -7, "id": "nc0009" },
+    { "type": "apartments", "col": 9, "row": -7, "id": "nc000a" },
+    { "type": "metro-entrance", "col": 17, "row": -6, "id": "nc000b" },
+    { "type": "vending-machine", "col": 21, "row": -5, "items": ["lantern", "flashlight",null,null], "id": "nc000c" },
+    { "type": "corner-store", "col": 24, "row": -13, "id": "nc000d" },
+    { "type": "blade-sign-cyan", "col": 15, "row": -5, "id": "nc000e" },
+    { "type": "searchlight", "col": -6, "row": -9, "id": "nc000f" },
+    { "type": "searchlight", "col": 5, "row": -9, "light": {"spin": -20, "aim": 180}, "id": "nc000g" },
+    { "type": "holo-tree", "col": -7, "row": -12, "id": "nc000h" },
+    { "type": "holo-tree", "col": 5, "row": -12, "id": "nc000i" },
+    { "type": "bollard-light", "col": -7, "row": -5, "id": "nc000j" },
+    { "type": "bollard-light", "col": -4, "row": -5, "id": "nc000k" },
+    { "type": "bollard-light", "col": 3, "row": -5, "id": "nc000l" },
+    { "type": "bollard-light", "col": 6, "row": -5, "id": "nc000m" },
+    { "type": "holo-tree", "col": 23, "row": -9, "id": "nc000n" },
+    { "type": "holo-tree", "col": 27, "row": -9, "id": "nc000o" },
+    { "type": "bench", "col": 23, "row": -6, "id": "nc000p" },
+    { "type": "bench", "col": 27, "row": -6, "id": "nc000q" },
+    { "type": "bollard-light", "col": 22, "row": -5, "id": "nc000r" },
+    { "type": "bollard-light", "col": 29, "row": -5, "id": "nc000s" },
+    { "type": "street-light", "col": -27, "row": -4, "id": "nc000t" },
+    { "type": "street-light", "col": -21, "row": -4, "id": "nc000u" },
+    { "type": "street-light", "col": -13, "row": -4, "id": "nc000v" },
+    { "type": "street-light", "col": 9, "row": -4, "id": "nc000w" },
+    { "type": "street-light", "col": 15, "row": -4, "id": "nc000x" },
+    { "type": "street-light", "col": 23, "row": -4, "id": "nc000y" },
+    { "type": "street-light", "col": -26, "row": 2, "id": "nc000z" },
+    { "type": "street-light", "col": -18, "row": 2, "id": "nc0010" },
+    { "type": "street-light", "col": -11, "row": 2, "id": "nc0011" },
+    { "type": "street-light", "col": 8, "row": 2, "id": "nc0012" },
+    { "type": "street-light", "col": 16, "row": 2, "id": "nc0013" },
+    { "type": "street-light", "col": 24, "row": 2, "id": "nc0014" },
+    { "type": "traffic-light", "col": -6, "row": -3, "id": "nc0015" },
+    { "type": "traffic-light", "col": 5, "row": -3, "id": "nc0016" },
+    { "type": "traffic-light", "col": -6, "row": 2, "id": "nc0017" },
+    { "type": "traffic-light", "col": 5, "row": 2, "id": "nc0018" },
+    { "type": "steam-vent", "col": -12, "row": -1, "id": "nc0019" },
+    { "type": "steam-vent", "col": 12, "row": 0, "id": "nc001a" },
+    { "type": "steam-vent", "col": -1, "row": 7, "id": "nc001b" },
+    { "type": "noodle-bar", "col": -29, "row": 7, "id": "nc001c" },
+    { "type": "market-stall", "col": -21, "row": 4, "id": "nc001d" },
+    { "type": "market-stall-red", "col": -18, "row": 4, "id": "nc001e" },
+    { "type": "market-stall", "col": -15, "row": 4, "id": "nc001f" },
+    { "type": "market-stall-red", "col": -21, "row": 8, "id": "nc001g" },
+    { "type": "market-stall", "col": -18, "row": 8, "id": "nc001h" },
+    { "type": "market-stall-red", "col": -15, "row": 8, "id": "nc001i" },
+    { "type": "parked-car-white", "col": -11, "row": 7, "id": "nc001j" },
+    { "type": "blade-sign-cyan", "col": -6, "row": 9, "id": "nc001k" },
+    { "type": "bollard-light", "col": -2, "row": 9, "id": "nc001l" },
+    { "type": "bollard-light", "col": -1, "row": 9, "id": "nc001m" },
+    { "type": "bollard-light", "col": 0, "row": 9, "id": "nc001n" },
+    { "type": "bollard-light", "col": 1, "row": 9, "id": "nc001o" },
+    { "type": "arcade", "col": 4, "row": 7, "id": "nc001p" },
+    { "type": "blade-sign-pink", "col": 11, "row": 9, "id": "nc001q" },
+    { "type": "holo-tree", "col": 13, "row": 8, "id": "nc001r" },
+    { "type": "holo-tree", "col": 17, "row": 8, "id": "nc001s" },
+    { "type": "bench", "col": 15, "row": 9, "id": "nc001t" },
+    { "type": "market-stall-red", "col": 21, "row": 8, "id": "nc001u" },
+    { "type": "market-stall", "col": 24, "row": 8, "id": "nc001v" },
+    { "type": "parked-car-teal", "col": 26, "row": 7, "id": "nc001w" },
+    { "type": "street-light", "col": -24, "row": 11, "id": "nc001x" },
+    { "type": "street-light", "col": -16, "row": 11, "id": "nc001y" },
+    { "type": "street-light", "col": -8, "row": 11, "id": "nc001z" },
+    { "type": "street-light", "col": 3, "row": 11, "id": "nc0020" },
+    { "type": "street-light", "col": 10, "row": 11, "id": "nc0021" },
+    { "type": "street-light", "col": 19, "row": 11, "id": "nc0022" },
+    { "type": "street-light", "col": 27, "row": 11, "id": "nc0023" },
+    { "type": "bench", "col": -4, "row": 10, "id": "nc0024" },
+    { "type": "vending-machine", "col": 20, "row": 10, "items": ["torch",null,null,null], "id": "nc0025" }
   ],
   "npcs": [
-    {
-      "type": "villager",
-      "col": -6,
-      "row": 6,
-      "id": "pecbk7"
-    }
+    { "type": "noodle-cook", "col": -27, "row": 10, "id": "nc0026" },
+    { "type": "commuter", "col": 13, "row": -4, "id": "nc0027" },
+    { "type": "arcade-kid", "col": 7, "row": 10, "id": "nc0028" },
+    { "type": "night-owl", "col": -6, "row": 11, "id": "nc0029" }
   ],
   "warps": [
-    {
-      "name": "to-village",
-      "col": 0,
-      "row": 15,
-      "to": "light-village",
-      "toWarp": "from-city",
-      "activate": "step",
-      "enemies": true
-    }
+    { "name": "to-hub", "col": -30, "row": -2, "to": "example", "toWarp": "city", "activate": "step", "enemies": true },
+    { "name": "to-hub-2", "col": -30, "row": -1, "to": "example", "toWarp": "city", "activate": "step", "enemies": true },
+    { "name": "to-hub-3", "col": -30, "row": 0, "to": "example", "toWarp": "city", "activate": "step", "enemies": true },
+    { "name": "to-hub-4", "col": -30, "row": 1, "to": "example", "toWarp": "city", "activate": "step", "enemies": true },
+    { "name": "to-village", "col": 18, "row": -4, "to": "light-village", "toWarp": "from-city", "activate": "interact", "enemies": false },
+    { "name": "to-village-2", "col": 19, "row": -4, "to": "light-village", "toWarp": "from-city", "activate": "interact", "enemies": false }
+  ],
+  "sounds": [
+    { "sound": "car", "col": -17, "row": 1, "activate": "loop", "move": "past", "distance": 99, "speed": 8, "carries": "car-red-right" },
+    { "sound": "car", "col": 17, "row": 1, "activate": "loop", "move": "past", "distance": 99, "speed": 8, "carries": "car-taxi-right" },
+    { "sound": "car", "col": -16, "row": -1, "activate": "loop", "move": "pastBack", "distance": 99, "speed": 9, "carries": "car-white-left" },
+    { "sound": "car", "col": 16, "row": -1, "activate": "loop", "move": "pastBack", "distance": 99, "speed": 9, "carries": "car-teal-left" },
+    { "sound": "hum", "col": 7, "row": 8, "activate": "loop" }
   ]
 }

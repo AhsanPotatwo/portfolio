@@ -5,8 +5,9 @@ One `.json` file per map, listed in `index.json`. The file name is the map's nam
 | File | What it is |
 |---|---|
 | `default.json` | Blank 80 x 50 map |
-| `example.json` | The hub to test things in. The game starts here (`START_MAP` in `maps.js`). Doors to `light-lodge`, `light-castle` and `light-playhouse` (E), the road west to `light-village`, the hut, a chest by the spawn with one of every item, training dummies, a pond, lava, spikes and a foggy graveyard |
+| `example.json` | The hub to test things in. The game starts here (`START_MAP` in `maps.js`). Doors to `light-lodge`, `light-castle` and `light-playhouse` (E), the road west to `light-village` and east to `light-city`, the hut, a chest by the spawn with one of every item, training dummies, a pond, lava, spikes and a foggy graveyard |
 | `hut.json` | Inside the hut on `example` |
+| `light-city.json` | A neon city at night in the rain, made only from things in the editor: avenues with crossings, traffic lights and cars driving by (sound blocks that carry them), a tower over a plaza with turning searchlights, shops, a market, a back alley, moving walkways along a canal that mirrors the signs, vending machines (E), and a metro down to `light-village`. The road west goes back to `example` |
 | `light-*.json` | Lighting tests: `light-village` (day and night, roads to `light-city` and `light-cave`), and the lodge, castle and playhouse rooms, whose doors lead back to `example` |
 | `node-test.json` | Lots of linked warps for testing the warp graph |
 | `ai-test.json` | 12 rooms for watching the enemy AIs (smart, careful, reckless, direct). Stand on the planks in each room |
@@ -41,7 +42,7 @@ Warps link by **name**, so moving one is fine but renaming breaks links to it (t
 
 ## Sound blocks and areas
 
-- **Sound blocks** (Sounds tab): a tile that plays a sound on step, on E, or looping while you're near. The Moving tab makes the sound travel (side to side, past, in a circle) for doppler.
+- **Sound blocks** (Sounds tab): a tile that plays a sound on step, on E, or looping while you're near. The Moving tab makes the sound travel (side to side, past either way, in a circle) for doppler, and Carries takes an object along with it, like a car driving by with its headlights on.
 - **Areas** (Triggers tab, **area**, drag): a box or oval with its own atmosphere on top of the map's, e.g. fog over the graveyard.
 - **Worlds**: every map is in a world and is **outside**, **inside** or **underground** (New map asks). The world has the time of day, the sky, the weather, and a look for each of those places, so a new house in a world is just an inside map and looks right straight away. **Map > New world** asks what kind of world, its days, what it has and its weather, and makes it.
 - **Map > Atmosphere** is the one box for all of it: the map's world and place, the world's **Time** and **Weather** (every map in it), and its look's **Light**, **Air**, **Fog**, **Overlay** and **Colour**. The top of each tab says what it changes. Untick "every inside map" on the Map tab for a look just this map has, like a sewer under a city. The preview is a little scene with all of it on: click to walk about, drag the day bar to see another hour, and Lightning strikes. The looks in `atmospheres/` cover every kind of place.

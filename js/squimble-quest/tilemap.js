@@ -589,8 +589,10 @@ class TileMap {
     }
   }
 
+  // standing objects, and the objects moving sound blocks carry (SoundBlocks.carried()), which are
+  // drawn and lit like them but aren't in this.objects, so nothing bumps into them or saves them
   standingObjects() {
-    return this.objects.filter((obj) => OBJECT_TYPES[obj.type].standing);
+    return this.objects.filter((obj) => OBJECT_TYPES[obj.type].standing).concat(SoundBlocks.carried(this));
   }
 
   // one object, unless it's off screen (view, camera.view()). its picture (art.js; its openImage while

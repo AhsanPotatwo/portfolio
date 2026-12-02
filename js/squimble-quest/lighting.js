@@ -8,7 +8,8 @@
 // dev mode turns it off to see a map plain (Shift + J shows just the light, to see what it's doing).
 // it only ever changes how things look: nothing in the game reads it, and if it ever throws an error
 // it turns itself off and says so in the console rather than stop the game.
-// the test maps are light-city (night, neon, a red, green and blue corner), light-village (the day goes
+// the test maps are light-city (a neon city at night: street lights, signs, turning searchlights, a
+// canal mirroring it all, art in objects/city/), light-village (the day goes
 // round in 3 minutes) and light-cave (no sky at all), joined by warps. their stand-in art is in
 // objects/lighting-test/. indoors there's light-lodge (a day going round in 4 minutes through its
 // windows, a fire), light-castle (moonlight through barred, stained and side windows, lightning,
@@ -582,7 +583,8 @@ function poolFrom(l, type, random) {
 // where lights come from, each giving back a list of lightFrom()s on the map in the view (its world
 // box, with margin). sketch.js's globals are fine here since it's only for show
 const LIGHT_SOURCES = {
-  objects: (map) => map.objects.flatMap((obj) => {
+  // the map's objects and what its moving sound blocks carry (soundblocks.js)
+  objects: (map) => map.objects.concat(map.sounds ? SoundBlocks.carried(map) : []).flatMap((obj) => {
     const type = OBJECT_TYPES[obj.type];
     const spots = lightSpots(type?.light);
     if (spots.length === 0) return [];

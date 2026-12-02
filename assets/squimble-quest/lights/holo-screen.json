@@ -1,0 +1,15 @@
+{
+  "colour": "#5ad8ff",
+  "radius": 150,
+  "strength": 0.6,
+  "height": 50,
+  "length": 110,
+  "cone": 180,
+  "aim": 90,
+  "flicker": "neon",
+  "flickerAmount": 0.25,
+  "shadows": false,
+  "night": true,
+  "glow": 0,
+  "glowSize": 0
+}

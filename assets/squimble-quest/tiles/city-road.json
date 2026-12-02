@@ -1,0 +1,8 @@
+{
+  "colour": "#2a2c3a",
+  "texture": "city-road.png",
+  "variants": [
+    "city-road-2.png",
+    "city-road-3.png"
+  ]
+}

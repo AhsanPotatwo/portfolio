@@ -1,0 +1,46 @@
+{
+  "width": 5,
+  "height": 3,
+  "colour": "#2a2e46",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/noodle-bar.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/noodle-bar-glow.png"
+  },
+  "shadow": "box",
+  "shadowHeight": 136,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -24,
+      "length": 100,
+      "height": 30
+    },
+    {
+      "light": "paper-lantern",
+      "x": -68,
+      "height": 60
+    },
+    {
+      "light": "paper-lantern",
+      "x": 68,
+      "height": 60
+    },
+    {
+      "light": "shop-window",
+      "x": 54,
+      "length": 16,
+      "height": 40,
+      "strength": 0.4
+    }
+  ],
+  "particles": [
+    "steam"
+  ],
+  "particleX": 40,
+  "particleY": -168,
+  "particleRate": 8
+}
