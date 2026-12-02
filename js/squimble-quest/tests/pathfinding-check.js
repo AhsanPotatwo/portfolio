@@ -13,9 +13,12 @@ const TILE_TYPES = {
   S: tile('spikes', { damagePerStep: 15 }),
 };
 const game = load(['pathfinding.js'], { TILE: 32, TILE_TYPES });
+// a grunt's feet (one tile spots) and the sqwomp's (2 x 1 spots, where E and P mark the left tile)
+const NORMAL_FEET = { feetWidth: 24, feetHeight: 14 };
+const WIDE_FEET = { feetWidth: 32, feetHeight: 16 };
 
 // just enough of a TileMap (tilemap.js) for planPath() to work
-function plan(rows, caution, health = 60, crowd) {
+function plan(rows, caution, health = 60, crowd, feet = NORMAL_FEET) {
   const cols = rows[0].length;
   const tiles = rows.join('').replace(/[EP]/g, '.');
   const at = (ch) => ({ col: rows.join('').indexOf(ch) % cols, row: Math.floor(rows.join('').indexOf(ch) / cols) });
@@ -25,7 +28,7 @@ function plan(rows, caution, health = 60, crowd) {
     get: (c, r) => (c >= 0 && r >= 0 && c < cols && r < rows.length ? TILE_TYPES[tiles[r * cols + c]] : null),
     isSolid(c, r) { const t = this.get(c, r); return !t || t.solid; },
   };
-  const enemy = { speed: 95, health, maxHealth: 60 };
+  const enemy = { speed: 95, health, maxHealth: 60, settings: feet };
   const e = at('E');
   const p = at('P');
   const result = game.planPath(map, enemy, e.col, e.row, p.col, p.row, caution, crowd);
@@ -113,11 +116,39 @@ const door = plan([
 ], 0.15, 60, new Map([[2 * 9 + 3, 4]]));
 assert(door.reached && !door.path.some(({ col, row }) => col === 3 && row === 2), 'goes round someone parked in a door');
 
+// size: feet as wide as a tile don't fit a 1 tile gap (they'd catch on its sides), so the sqwomp goes
+// the long way through the 2 wide one, down the line between its tiles. a grunt takes the short way
+assert.strictEqual(JSON.stringify(game.footprint(NORMAL_FEET)), "{\"cols\":1,\"rows\":1}");
+assert.strictEqual(JSON.stringify(game.footprint(WIDE_FEET)), "{\"cols\":2,\"rows\":1}");
+const gaps = [
+  '###########',
+  '#E........#',
+  '#.........#',
+  '###.####..#',
+  '#.........#',
+  '#P........#',
+  '###########',
+];
+const gruntGap = plan(gaps, 0.15);
+assert(gruntGap.reached && gruntGap.path.some(({ col, row }) => col === 3 && row === 3), 'a grunt fits the 1 tile gap');
+const wideGap = plan(gaps, 0.15, 60, undefined, WIDE_FEET);
+assert(wideGap.reached, 'the sqwomp gets there');
+assert(wideGap.path.filter(({ row }) => row === 3).every(({ col }) => col === 8), 'the sqwomp goes through the 2 wide gap');
+// only a 1 tile way through at all: it can't get there, so it doesn't walk into it
+assert(!plan(gaps.map((r) => r.replace('#..#', '##.#')), 0.15, 60, undefined, WIDE_FEET).reached, 'no squeezing through 1 tile');
+
+// cars (movingSolids()) cost the tiles they cover, so one stuck behind a stopped car goes round it
+{
+  const map = { inside: () => true, index: (c, r) => r * 10 + c, colAt: (x) => Math.floor(x / 32), rowAt: (y) => Math.floor(y / 32), lastCovered: (e) => Math.ceil(e / 32) - 1, movingSolids: () => [{ x: 64, y: 32, w: 64, h: 32 }] };
+  const costs = game.crowdCosts({}, { map, enemies: [], npcs: [] });
+  assert.strictEqual([...costs.keys()].sort().join(), "12,13", 'a car costs the 2 tiles it covers');
+}
+
 // an enemy somewhere that isn't a number (a word in its file for its height made it NaN) gets no route.
 // this used to loop forever and freeze the page
 {
   const map = { left: 0, top: 0, cols: 3, index: (c, r) => r * 3 + c, get: () => TILE_TYPES['.'], isSolid: () => false };
-  assert.strictEqual(game.planPath(map, { speed: 95, health: 60, maxHealth: 60 }, NaN, NaN, 1, 1, 0.15).path.length, 0, 'a NaN start gives back no route');
+  assert.strictEqual(game.planPath(map, { speed: 95, health: 60, maxHealth: 60, settings: NORMAL_FEET }, NaN, NaN, 1, 1, 0.15).path.length, 0, 'a NaN start gives back no route');
 }
 
 // right of way (goesFirst()): exactly one of two stuck enemies goes first, so they always agree

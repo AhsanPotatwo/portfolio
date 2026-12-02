@@ -73,12 +73,17 @@ assert(player.feetBox().x >= front(first) - 0.01, 'a stopped car blocks the play
 assert.strictEqual(honks.length, 0, 'no honking at someone on the crossing while it\'s red');
 assert.strictEqual(player.health, PLAYER.maxHealth, 'a stopped car doesn\'t hurt');
 
-// green at 24 s: it drives off, into the player standing in the road, and throws them off it
+// green at 24 s: it drives off, into the player standing in the road, and throws them off it. an
+// enemy beside them (no hitInvincible, like every enemy) gets hit once too, not every frame it's
+// under the car (that killed a grunt outright)
 player.walkTo = null;
+const enemy = Object.assign(new Character(player.x, 0, { ...PLAYER, hitInvincible: 0, maxHealth: 1000 }), { hitParticles: null });
+enemy.y = 3.5 * TILE - enemy.h / 2 + PLAYER.feetHeight / 2;
 now = 23.9;
-run(1.5, [player]);
+run(1.5, [player, enemy]);
 assert(honks.length > 0, 'on green it honks at the player in its lane');
 assert(player.health < PLAYER.maxHealth, 'run over');
+assert(enemy.health < 1000 && 1000 - enemy.health <= TRAFFIC.hit.damage, `an enemy is run over once (lost ${1000 - enemy.health})`);
 run(1, [player]);
 assert(player.feetBox().y > 4 * TILE || player.feetBox().y + PLAYER.feetHeight < 2 * TILE, 'thrown out of the lane');
 assert(front(first) > 34 * TILE, 'it went on past the light with no crossing after it');

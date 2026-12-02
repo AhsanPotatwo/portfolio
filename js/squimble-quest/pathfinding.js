@@ -82,6 +82,8 @@
 // free tile it found that isn't lava and waits there, labelled "(no way)". diagonal steps never cut
 // past a wall corner (the feet would catch on it), or past a tile that's worse to stand on than
 // either end (it'd brush the lava next to its route).
+// it plans in spots its feet fit (footprint(), "sizes" further down) rather than tiles: one tile for
+// normal feet, 2 x 1 for the sqwomp's, so it never gets sent through a gap it'd catch on.
 //
 // ---------- other characters (crowdCosts()) ----------
 //
@@ -92,6 +94,8 @@
 //     stand
 //   - anyone else (no ai, not chasing, npcs): staying where they are, which costs the most
 //     (PATH_CROWD.parked)
+//   - cars (TileMap.movingSolids()): where they are now, as parked, so it goes round one waiting at
+//     a red light. the goal spot never touches one either (attackSpot())
 // so a group spreads out. the second one takes the other side of a fork, some go through a wider gap
 // instead of queueing at a door, and near the player they surround them (attackSpot()). this is the
 // only way they "talk" to each other: each one reads the others' plans. enemies plan one after another
@@ -139,9 +143,9 @@
 //   - when the player's completely surrounded, the extra ones find every way through the crowd too
 //     expensive, so the search runs out and they wait where they are with "(no way)" until a spot
 //     frees up. that's fine as it is
-//   - routes go tile by tile, and the feet (24 px) fit in a 32 px tile. an enemy with feet wider than
-//     about TILE - 8 would catch on corners, and one wider than a tile would get sent down corridors
-//     it can't fit through. planPath() would need to know its size
+//   - spots are whole tiles, so feet a hair over TILE - 2 * PATH_SLACK (the sqwomp's 32) take 2 tiles
+//     and skip 1 tile gaps they could just squeeze through lined up perfectly. they'd jam there anyway
+//   - they don't see a moving car coming, only where it is, so one crossing a road can get run over
 //   - sight ignores objects (furniture is low) and is just one line from feet to feet
 //   - plan, chasing and yieldTo point straight at objects. that's fine with one map running, but a
 //     multiplayer server would want ids
@@ -186,6 +190,9 @@ const PATH_CROWD = { here: 1, next: 0.6, ahead: 6, parked: 4 };
 // up to `wait` seconds. and for `avoid` seconds, characters within 1.5 tiles cost `cost` more
 // seconds, so it takes another way if there is one
 const PATH_STUCK = { progress: 0.25, patience: [0.3, 0.8], backOff: 0.35, wait: 2, avoid: 1.5, cost: 8 };
+// px either side of its feet a route keeps clear. towards() (enemies.js) stops within 4px of a spot,
+// so the feet can be that far off the middle of their route
+const PATH_SLACK = 4;
 
 const PATH_COLOURS = {
   searched: [80, 170, 255, 45],   // tiles the search looked at
@@ -208,13 +215,19 @@ function pathfinder(caution) {
 // this file)
 function huntAlongPath(enemy, world, dt, caution) {
   const map = world.map;
-  // feetTile() is in warps.js
-  const [col, row] = feetTile(enemy, map);
-  // only on its own map. one that followed you through a warp doesn't have a home here
-  enemy.home ??= { map, col, row };
+  // its spot (see "sizes" further down), and where its feet are
+  const size = footprint(enemy.settings);
+  const feetY = enemy.y + feetBelowCentre(enemy.settings);
+  const [col, row] = spotUnder(enemy.x, feetY, size);
+  // only on its own map. one that followed you through a warp doesn't have a home here. the free spot
+  // nearest the tile it started on (feetTile() is in warps.js)
+  if (!enemy.home) {
+    const [homeCol, homeRow] = nearestSpot(map, size, [feetTile(enemy, map)], enemy.x, feetY) ?? [col, row];
+    enemy.home = { map, col: homeCol, row: homeRow };
+  }
   // 1, 2. who it's after (enemies.js) and where to go
   const player = sensePlayer(enemy, world, dt);
-  const goal = player ? attackSpot(enemy, world, player) : enemy.home.map === map ? [enemy.home.col, enemy.home.row] : null;
+  const goal = player ? attackSpot(enemy, world, player, size) : enemy.home.map === map ? [enemy.home.col, enemy.home.row] : null;
   if (!goal || (!player && goal[0] === col && goal[1] === row)) {
     enemy.plan = null;
     return walked(enemy, STAND_STILL);
@@ -253,15 +266,17 @@ function huntAlongPath(enemy, world, dt, caution) {
   }
   const path = enemy.plan.path;
 
-  // 5. drop the tiles it's already passed (could be several if it got pushed or slid ahead). the one
+  // 5. drop the spots it's already passed (could be several if it got pushed or slid ahead). the one
   // it's on gets dropped once it's at the middle (towards() stops within 4px), so it turns in the
-  // middle of tiles
-  const feetY = enemy.y + feetBelowCentre(enemy.settings);
-  const here = path.findIndex((tile) => tile.col === col && tile.row === row);
+  // middle of them
+  const here = path.findIndex((spot) => spot.col === col && spot.row === row);
   if (here > 0) path.splice(0, here);
-  if (here >= 0 && Math.abs((col + 0.5) * TILE - enemy.x) <= 4 && Math.abs((row + 0.5) * TILE - feetY) <= 4) path.shift();
+  const [hereX, hereY] = spotCentre(col, row, size);
+  if (here >= 0 && Math.abs(hereX - enemy.x) <= 4 && Math.abs(hereY - feetY) <= 4) path.shift();
 
   const next = path[0];
+  // the tile under the middle of its feet (Character.checkTile(), character.js)
+  const under = enemy.tile ?? map.get(map.colAt(enemy.x), map.rowAt(feetY));
   if (!next) {
     // 6. it's there, so go straight at the player to swing like chasePlayer does, but not onto
     // anything worse to stand on, so it waits at the edge of lava they're standing in. if there's no
@@ -270,20 +285,25 @@ function huntAlongPath(enemy, world, dt, caution) {
     if (player && enemy.plan.reached) {
       move = towards(player.x - enemy.x, player.y - enemy.y);
       const ahead = map.get(map.colAt(enemy.x + (move.x * TILE) / 2), map.rowAt(feetY + (move.y * TILE) / 2));
-      if (tileHarm(ahead) > tileHarm(map.get(col, row))) move = STAND_STILL.move;
+      if (tileHarm(ahead) > tileHarm(under)) move = STAND_STILL.move;
     }
     // never gets left standing in lava
-    const out = move === STAND_STILL.move && map.get(col, row).damagePerSecond ? nearestSafeTile(map, col, row) : null;
-    if (out) move = towards((out.col + 0.5) * TILE - enemy.x, (out.row + 0.5) * TILE - feetY);
+    const out = move === STAND_STILL.move && under?.damagePerSecond ? nearestSafeSpot(map, size, col, row) : null;
+    if (out) {
+      const [x, y] = spotCentre(out.col, out.row, size);
+      move = towards(x - enemy.x, y - feetY);
+    }
     return walked(enemy, { move, aim, attack });
   }
   // then it waits its turn while the way it wants to go is next to the one going first (a queue at a
   // doorway). it isn't trying to walk, so it doesn't count as stuck while it waits
   if (s.yieldTo) {
     const [leaderCol, leaderRow] = feetTile(s.yieldTo, map);
-    if (Math.abs(next.col - leaderCol) <= 1 && Math.abs(next.row - leaderRow) <= 1) return walked(enemy, { move: STAND_STILL.move, aim, attack });
+    const nextTo = leaderCol >= next.col - 1 && leaderCol <= next.col + size.cols && leaderRow >= next.row - 1 && leaderRow <= next.row + size.rows;
+    if (nextTo) return walked(enemy, { move: STAND_STILL.move, aim, attack });
   }
-  return walked(enemy, { move: towards((next.col + 0.5) * TILE - enemy.x, (next.row + 0.5) * TILE - feetY), aim, attack });
+  const [x, y] = spotCentre(next.col, next.row, size);
+  return walked(enemy, { move: towards(x - enemy.x, y - feetY), aim, attack });
 }
 
 // how much a tile hurts (its tiles.js settings), for comparing tiles. 0 for off the map
@@ -291,16 +311,17 @@ function tileHarm(tile) {
   return tile ? tile.damagePerStep + tile.damagePerSecond : 0;
 }
 
-// the closest tile within a few steps that doesn't hurt, as { col, row }, or null
-function nearestSafeTile(map, col, row) {
+// the closest spot it fits within a few steps that doesn't hurt, as { col, row }, or null
+function nearestSafeSpot(map, size, col, row) {
   const seen = new Set([`${col},${row}`]);
   const queue = [{ col, row }];
   while (queue.length > 0 && seen.size < 100) {
-    const tile = queue.shift();
-    if (tileHarm(map.get(tile.col, tile.row)) === 0) return tile;
+    const spot = queue.shift();
+    const tile = spotTile(map, spot.col, spot.row, size);
+    if (tile && tileHarm(tile) === 0) return spot;
     for (const [dx, dy] of NEIGHBOURS) {
-      const next = { col: tile.col + dx, row: tile.row + dy };
-      if (seen.has(`${next.col},${next.row}`) || map.isSolid(next.col, next.row)) continue;
+      const next = { col: spot.col + dx, row: spot.row + dy };
+      if (seen.has(`${next.col},${next.row}`) || !spotTile(map, next.col, next.row, size)) continue;
       seen.add(`${next.col},${next.row}`);
       queue.push(next);
     }
@@ -308,28 +329,32 @@ function nearestSafeTile(map, col, row) {
   return null;
 }
 
-// the tile to head for: the player's, but once it's within PATH_SURROUND of them, the closest free
-// one out of theirs and the 8 round it that doesn't hurt. that way a group surrounds them instead of
-// queueing behind whoever's already there, and won't follow them into lava to fight
-function attackSpot(enemy, world, player) {
+// the spot to head for: one covering the player's tile, but once it's within PATH_SURROUND of them,
+// the closest free one covering theirs or the 8 round it that doesn't hurt. that way a group surrounds
+// them instead of queueing behind whoever's already there, and won't follow them into lava to fight.
+// the player's own tile if it doesn't fit anywhere there (planPath() then gets as close as it can).
+// none touching a car (carTiles()), or it'd stand pushing into one
+function attackSpot(enemy, world, player, size) {
   const map = world.map;
   const [col, row] = feetTile(player, map);
-  if (Math.hypot(player.x - enemy.x, player.y - enemy.y) > PATH_SURROUND) return [col, row];
-  const taken = new Set(world.enemies.filter((other) => other !== enemy && !other.dead).map((other) => feetTile(other, map).join()));
   const feetY = enemy.y + feetBelowCentre(enemy.settings);
-  let best = [col, row];
-  let bestDistance = Infinity;
-  for (const [dx, dy] of [[0, 0], ...NEIGHBOURS]) {
-    const c = col + dx;
-    const r = row + dy;
-    if (map.isSolid(c, r) || taken.has(`${c},${r}`) || tileHarm(map.get(c, r)) > 0) continue;
-    const distance = Math.hypot((c + 0.5) * TILE - enemy.x, (r + 0.5) * TILE - feetY);
-    if (distance < bestDistance) {
-      best = [c, r];
-      bestDistance = distance;
+  if (Math.hypot(player.x - enemy.x, player.y - enemy.y) > PATH_SURROUND) return nearestSpot(map, size, [[col, row]], enemy.x, feetY) ?? [col, row];
+  const taken = new Set(world.enemies.filter((other) => other !== enemy && !other.dead).map((other) => feetTile(other, map).join()));
+  const cars = new Set(carTiles(map).map((tile) => tile.join()));
+  const free = [[0, 0], ...NEIGHBOURS].map(([dx, dy]) => [col + dx, row + dy]).filter((tile) => !taken.has(tile.join()));
+  const ok = (tile, c, r) => tileHarm(tile) === 0 && !spotTiles(c, r, size).some((t) => cars.has(t.join()));
+  return nearestSpot(map, size, free, enemy.x, feetY, ok) ?? [col, row];
+}
+
+// every tile a car (TileMap.movingSolids()) is on, as [col, row]
+function carTiles(map) {
+  const tiles = [];
+  for (const box of map.movingSolids?.() ?? []) {
+    for (let r = map.rowAt(box.y); r <= map.lastCovered(box.y + box.h); r++) {
+      for (let c = map.colAt(box.x); c <= map.lastCovered(box.x + box.w); c++) tiles.push([c, r]);
     }
   }
-  return best;
+  return tiles;
 }
 
 // remembers whether it's trying to walk, for checkStuck() next frame
@@ -392,30 +417,39 @@ function crowdCosts(enemy, world) {
   };
   for (const other of [...world.enemies, ...world.npcs]) {
     if (other === enemy || other.dead || other.following) continue;
-    const [col, row] = feetTile(other, map);
     const ahead = expectedRoute(other, map);
-    // stuck on this one: where it is and its next two tiles, since they might be sharing a tile (two
+    // every tile of a spot of its size
+    const size = ahead?.size ?? footprint(other.settings);
+    const addSpot = (spot, seconds) => {
+      for (const [c, r] of spotTiles(spot.col, spot.row, size)) add(c, r, seconds);
+    };
+    const [col, row] = spotUnder(other.x, other.y + feetBelowCentre(other.settings), size);
+    // stuck on this one: where it is and its next two spots, since they might be sharing a tile (two
     // shoulder to shoulder at a gap, each blocking the other from getting in)
     if (enemy.stuck?.avoid > 0 && Math.hypot(other.x - enemy.x, other.y - enemy.y) < TILE * 1.5) {
-      for (const tile of [{ col, row }, ...(ahead?.tiles.slice(0, 2) ?? [])]) add(tile.col, tile.row, PATH_STUCK.cost);
+      for (const spot of [{ col, row }, ...(ahead?.tiles.slice(0, 2) ?? [])]) addSpot(spot, PATH_STUCK.cost);
     }
     if (!ahead) {
-      add(col, row, PATH_CROWD.parked);
+      addSpot({ col, row }, PATH_CROWD.parked);
       continue;
     }
-    add(col, row, PATH_CROWD.here);
-    ahead.tiles.forEach((tile, i) => add(tile.col, tile.row, PATH_CROWD.next * (1 - i / PATH_CROWD.ahead)));
+    addSpot({ col, row }, PATH_CROWD.here);
+    ahead.tiles.forEach((spot, i) => addSpot(spot, PATH_CROWD.next * (1 - i / PATH_CROWD.ahead)));
     // a direct chaser stops at the wall in its way and stays there
     const last = ahead.tiles[ahead.tiles.length - 1];
-    if (ahead.blocked && last) add(last.col, last.row, PATH_CROWD.parked);
+    if (ahead.blocked && last) addSpot(last, PATH_CROWD.parked);
   }
+  // cars stop feet like a wall, but move on, so they cost the same as someone parked. without this,
+  // one behind a car at a red light planned the same way into it forever
+  for (const [c, r] of carTiles(map)) add(c, r, PATH_CROWD.parked);
   return costs;
 }
 
-// { tiles, blocked }: the tiles another character will walk on next (up to PATH_CROWD.ahead), or null
-// if it'll stay where it is. blocked means a wall stops it at the last one
+// { tiles, blocked, size }: the spots another character will walk on next (up to PATH_CROWD.ahead), or
+// null if it'll stay where it is. blocked means a wall stops it at the last one. size is the spots'
+// (footprint()), one tile for a direct chaser's line
 function expectedRoute(other, map) {
-  if (other.plan?.map === map && other.plan.path.length > 0) return { tiles: other.plan.path.slice(0, PATH_CROWD.ahead), blocked: false };
+  if (other.plan?.map === map && other.plan.path.length > 0) return { tiles: other.plan.path.slice(0, PATH_CROWD.ahead), blocked: false, size: other.plan.size };
   if (other.ai !== chasePlayer || !other.chasing) return null; // enemies.js
   // a straight line from its feet towards who it's after, half a tile at a time, until it hits a wall
   const from = { x: other.x, y: other.y + feetBelowCentre(other.settings) };
@@ -427,18 +461,26 @@ function expectedRoute(other, map) {
     const col = map.colAt(from.x + (to.x - from.x) * (i / steps));
     const row = map.rowAt(from.y + (to.y - from.y) * (i / steps));
     if (col === lastCol && row === lastRow) continue;
-    if (map.isSolid(col, row)) return { tiles, blocked: true };
+    if (map.isSolid(col, row)) return { tiles, blocked: true, size: ONE_TILE };
     tiles.push({ col, row });
     [lastCol, lastRow] = [col, row];
   }
-  return { tiles, blocked: false };
+  return { tiles, blocked: false, size: ONE_TILE };
 }
 
-// the cheapest route from the enemy's tile to the goal tile (see the top of this file). crowd is an
-// optional Map from map.index() to extra seconds (crowdCosts()).
-// gives back { map, path: [{ col, row }] (without the start), reached, time (s), damage (hp), fear,
-// searched (map.index() of every tile it looked at, for dev mode), crowd, age (s since it was made) }
+// the cheapest route from the enemy's spot to the goal spot (see the top of this file, and "sizes"
+// above). crowd is an optional Map from map.index() to extra seconds (crowdCosts()), and a spot costs
+// the most of its tiles'.
+// gives back { map, path: [{ col, row }] (spots, without the start), reached, time (s), damage (hp),
+// fear, searched (map.index() of every spot it looked at, for dev mode), crowd, size, age (s since it
+// was made) }
 function planPath(map, enemy, startCol, startRow, goalCol, goalRow, caution, crowd = new Map()) {
+  const size = footprint(enemy.settings);
+  const crowdAt = (col, row) => {
+    let most = 0;
+    for (const [c, r] of spotTiles(col, row, size)) most = Math.max(most, crowd.get(map.index(c, r)) ?? 0);
+    return most;
+  };
   const fear = Math.min(PATH_MAX_FEAR, enemy.maxHealth / Math.max(enemy.health, 1));
   const weight = caution * fear;
   // the heuristic (a guess at how much cost is left) must never guess too high, or the routes come out
@@ -475,10 +517,11 @@ function planPath(map, enemy, startCol, startRow, goalCol, goalRow, caution, cro
     }
     const col = map.left + (current % map.cols);
     const row = map.top + Math.floor(current / map.cols);
-    const tile = map.get(col, row);
+    // the start can be a spot it doesn't quite fit (pushed up against a wall)
+    const tile = spotTile(map, col, row, size) ?? map.get(col, row);
     // somewhere to wait, so not in lava and not where someone else is
-    const left = guess(col, row) + (crowd.get(current) ?? 0);
-    if (left < bestGuess && !tile.damagePerSecond) {
+    const left = guess(col, row) + crowdAt(col, row);
+    if (left < bestGuess && !tile?.damagePerSecond) {
       best = current;
       bestGuess = left;
     }
@@ -486,13 +529,16 @@ function planPath(map, enemy, startCol, startRow, goalCol, goalRow, caution, cro
     for (const [dx, dy] of NEIGHBOURS) {
       const c = col + dx;
       const r = row + dy;
-      if (map.isSolid(c, r)) continue;
-      const next = map.get(c, r);
+      const next = spotTile(map, c, r, size);
+      if (!next) continue;
       // no cutting a corner past a wall (the feet would catch on it) or past anything worse to stand on
       // than either end (it'd brush against it)
       if (dx !== 0 && dy !== 0) {
         const worst = Math.max(tileHarm(tile), tileHarm(next));
-        const corner = (cc, cr) => map.isSolid(cc, cr) || tileHarm(map.get(cc, cr)) > worst;
+        const corner = (cc, cr) => {
+          const side = spotTile(map, cc, cr, size);
+          return !side || tileHarm(side) > worst;
+        };
         if (corner(col + dx, row) || corner(col, row + dy)) continue;
       }
       const step = stepCost(next, enemy, dx !== 0 && dy !== 0);
@@ -503,7 +549,7 @@ function planPath(map, enemy, startCol, startRow, goalCol, goalRow, caution, cro
       // steps too made every tile a wall, so it stood still saying "(no way)"
       if (step.damage > 0 && hp >= enemy.health - PATH_SAFETY * enemy.maxHealth) continue;
       const i = map.index(c, r);
-      const total = cost.get(current) + step.time + step.damage * weight + (crowd.get(i) ?? 0);
+      const total = cost.get(current) + step.time + step.damage * weight + crowdAt(c, r);
       if (cost.has(i) && cost.get(i) <= total) continue;
       cost.set(i, total);
       time.set(i, time.get(current) + step.time);
@@ -519,11 +565,83 @@ function planPath(map, enemy, startCol, startRow, goalCol, goalRow, caution, cro
   for (let i = best; cameFrom.has(i); i = cameFrom.get(i)) {
     path.unshift({ col: map.left + (i % map.cols), row: map.top + Math.floor(i / map.cols) });
   }
-  return { map, path, reached: best === goal, time: time.get(best), damage: damage.get(best), fear, searched, crowd, age: 0 };
+  return { map, path, reached: best === goal, time: time.get(best), damage: damage.get(best), fear, searched, crowd, size, age: 0 };
 }
 
 // the 8 directions, straight ones first
 const NEIGHBOURS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+
+// ---------- sizes: what a route spot is ----------
+// a route is a list of spots { col, row }, each the top left tile of a block of size.cols x size.rows
+// tiles, which its feet (plus PATH_SLACK each side) fit in. the feet go to the block's middle. normal
+// feet (24 px) fit in one tile, so their spots are just tiles. the sqwomp's (32 px) take 2 x 1, so it
+// walks down the line between two tiles and never gets sent through a gap one tile wide
+
+const ONE_TILE = { cols: 1, rows: 1 };
+
+// how many tiles across and down a character's spots are (settings: its kind's, like enemy.settings)
+function footprint(settings) {
+  return {
+    cols: Math.max(1, Math.ceil((settings.feetWidth + 2 * PATH_SLACK) / TILE)),
+    rows: Math.max(1, Math.ceil((settings.feetHeight + 2 * PATH_SLACK) / TILE)),
+  };
+}
+
+// the spot whose middle is nearest feet at x, y, as [col, row]
+function spotUnder(x, y, size) {
+  return [Math.round(x / TILE - size.cols / 2), Math.round(y / TILE - size.rows / 2)];
+}
+
+// where the feet go for a spot, as [x, y]
+function spotCentre(col, row, size) {
+  return [(col + size.cols / 2) * TILE, (row + size.rows / 2) * TILE];
+}
+
+// what standing on a spot is like: null if any of its tiles is solid, otherwise its worst tile (the
+// slowest speed and most hurt of them all, since the feet can be on any of them)
+function spotTile(map, col, row, size) {
+  if (size.cols === 1 && size.rows === 1) return map.isSolid(col, row) ? null : map.get(col, row); // the same, quicker
+  const worst = { speed: Infinity, damagePerStep: 0, damagePerSecond: 0 };
+  for (let r = row; r < row + size.rows; r++) {
+    for (let c = col; c < col + size.cols; c++) {
+      if (map.isSolid(c, r)) return null;
+      const tile = map.get(c, r);
+      worst.speed = Math.min(worst.speed, tile.speed);
+      worst.damagePerStep = Math.max(worst.damagePerStep, tile.damagePerStep);
+      worst.damagePerSecond = Math.max(worst.damagePerSecond, tile.damagePerSecond);
+    }
+  }
+  return worst;
+}
+
+// every tile of a spot, as [col, row]
+function spotTiles(col, row, size) {
+  const tiles = [];
+  for (let r = row; r < row + size.rows; r++) for (let c = col; c < col + size.cols; c++) tiles.push([c, r]);
+  return tiles;
+}
+
+// out of the free spots covering any of `tiles` ([col, row] each), the one whose middle is nearest
+// x, y, or null. ok(its spotTile(), col, row) can rule some out
+function nearestSpot(map, size, tiles, x, y, ok = () => true) {
+  let best = null;
+  let bestDistance = Infinity;
+  for (const [col, row] of tiles) {
+    for (let r = row - size.rows + 1; r <= row; r++) {
+      for (let c = col - size.cols + 1; c <= col; c++) {
+        const tile = spotTile(map, c, r, size);
+        if (!tile || !ok(tile, c, r)) continue;
+        const [sx, sy] = spotCentre(c, r, size);
+        const distance = Math.hypot(sx - x, sy - y);
+        if (distance < bestDistance) {
+          best = [c, r];
+          bestDistance = distance;
+        }
+      }
+    }
+  }
+  return best;
+}
 
 // { time (s), damage (hp) } to walk onto a tile (its tiles.js settings), or null if it can't (speed 0).
 // damage is its step damage plus its damage per second for however long it takes to cross (longer
@@ -622,16 +740,16 @@ function drawPlan(enemy, plan, px) {
   fill(...PATH_COLOURS.crowd);
   for (const [i, seconds] of plan.crowd) circle(tileX(i) + TILE / 2, tileY(i) + TILE / 2, Math.min(TILE * 0.7, 4 + seconds * 4));
 
-  // the route from the enemy's feet, coloured by what each tile would do to it
+  // the route from the enemy's feet, coloured by what each spot would do to it
   const safe = color(...PATH_COLOURS.safe);
   const hurt = color(...PATH_COLOURS.hurt);
   let x = enemy.x;
   let y = enemy.y + feetBelowCentre(enemy.settings);
   strokeWeight(3 * px);
   for (const { col, row } of plan.path) {
-    const nx = (col + 0.5) * TILE;
-    const ny = (row + 0.5) * TILE;
-    const step = stepCost(map.get(col, row), enemy, false);
+    const [nx, ny] = spotCentre(col, row, plan.size);
+    const tile = spotTile(map, col, row, plan.size);
+    const step = tile && stepCost(tile, enemy, false);
     const harm = step ? step.damage : 0;
     stroke(lerpColor(safe, hurt, Math.min(1, harm / PATH_COLOUR_FULL_HURT)));
     line(x, y, nx, ny);
@@ -651,5 +769,5 @@ function drawPlan(enemy, plan, px) {
   noFill();
   stroke(...(plan.reached ? PATH_COLOURS.goal : PATH_COLOURS.hurt));
   strokeWeight(2 * px);
-  circle((last.col + 0.5) * TILE, (last.row + 0.5) * TILE, TILE * 0.6);
+  circle(...spotCentre(last.col, last.row, plan.size), TILE * 0.6);
 }

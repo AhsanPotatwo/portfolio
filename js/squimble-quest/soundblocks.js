@@ -313,7 +313,9 @@ const SoundBlocks = {
   },
 
   // while playing, after drive(): a solid car going fast enough (TRAFFIC.hitFrom) hits whoever's feet
-  // it's on (hitWith() in weapons.js), throwing them forwards and off to whichever side they're on
+  // it's on (hitWith() in weapons.js), throwing them forwards and off to whichever side they're on.
+  // not again while they're still flying from it (pushedHard(), character.js): enemies have no
+  // hitInvincible, so it used to hit them every frame they were under it
   runOver(characters, map) {
     for (const block of map.sounds) {
       const car = this.driving.get(block);
@@ -324,7 +326,7 @@ const SoundBlocks = {
       const { axis, dir } = SOUND_BLOCK_WAYS[block.move];
       for (const who of characters) {
         const feet = who.feetBox();
-        if (!who.hittable() || !boxesOverlap(box, feet)) continue;
+        if (!who.hittable() || who.pushedHard() || !boxesOverlap(box, feet)) continue;
         const side = axis === 'x'
           ? Math.sign(feet.y + feet.h / 2 - (box.y + box.h / 2)) || 1
           : Math.sign(feet.x + feet.w / 2 - (box.x + box.w / 2)) || 1;
