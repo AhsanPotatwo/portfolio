@@ -658,18 +658,18 @@ class Character {
 
   // ---------- drawing ----------
 
-  // world positions (inside camera.begin/end). npcs have their own (npc.js). the game draws the
-  // overlays later instead (sketch.js), over the light, fog and glowing paint
-  draw(overlays = true) {
+  // world positions (inside camera.begin/end). npcs have their own (npc.js). the game draws health
+  // bars later instead (healthBar false, sketch.js), over the light, fog and glowing paint
+  draw(healthBar = true) {
     this.drawBody();
-    if (overlays) this.drawOverlays();
+    // health bar once it's been hurt
+    if (healthBar && this.trailHealth < this.maxHealth) this.drawHealthBar();
+    this.drawHeld();
   }
 
-  // health bar once it's been hurt, and the swing and the shot it's drawing
-  drawOverlays() {
-    if (this.trailHealth < this.maxHealth) this.drawHealthBar();
-    // the swing and the shot it's drawing (how far it would fly, weapons.js) go down with the body in a
-    // liquid, so they stay in its hands. only how they look: what they hit doesn't change
+  // the swing and the shot it's drawing (how far it would fly, weapons.js). they go down with the body
+  // in a liquid, so they stay in its hands. only how they look: what they hit doesn't change
+  drawHeld() {
     push();
     translate(0, this.sunkBy(this.h));
     if (this.swing) this.swing.draw();

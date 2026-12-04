@@ -1800,6 +1800,7 @@ const Lighting = {
         hc.globalCompositeOperation = 'source-over';
       }
     }
+    f.loose = scene ? [] : this.loose(f);
     this.drawThings(f, things, lights, world, ambient, sky, {
       lc: sharp.ctx,
       gc: (k > 1 ? this.canvases.sharpGlow : glow).ctx,
@@ -1815,6 +1816,74 @@ const Lighting = {
     fc.filter = 'none';
     fc.globalCompositeOperation = 'source-over';
     return f;
+  },
+
+  // what sketch.js draws in among the things that isn't one: arrows, swings and shots being drawn,
+  // drops and remains. no silhouettes, so drawThings() cuts them out of the glow and glowing paint
+  // itself (cutOut()), or a lit door painted over an arrow stuck in it. each { y (sorted by, like
+  // sketch.js), box (world px round all it draws), draw() }, on frame f's light map
+  loose(f) {
+    const list = [];
+    const add = (y, x, top, w, h, draw) => {
+      if (x > f.ox + f.cols * f.cell || x + w < f.ox || top > f.oy + f.rows * f.cell || top + h < f.oy) return;
+      list.push({ y, box: { x, y: top, w, h }, draw });
+    };
+    const len = ARROW.length + 2;
+    for (const a of arrows) add(a.y, a.x - len, a.y - a.height - len, len * 2, a.height + len * 2, () => a.draw());
+    for (const c of [player, ...enemies]) {
+      if (c.dead || (!c.swing && c.charge === null)) continue;
+      // the shot's line goes out to its reach, a bit past at full power, and sinking lowers it a body
+      const r = Math.max(c.swing?.weapon.reach ?? 0, c.charge !== null ? c.chargeWeapon.reach * 2 : 0) + 8;
+      add(c.y + c.h / 2, c.x - r, c.y - r, r * 2, r * 2 + c.h, () => c.drawHeld());
+    }
+    for (const d of f.map.drops ?? []) {
+      const at = Drops.where(d);
+      const r = DROP_SIZE + GLOW_PIXEL_SIZE * 2;
+      add(at.y, at.x - r, at.y - at.height - DROP_SIZE - r, r * 2, at.height + DROP_SIZE + r * 2, () => Drops.draw(d));
+    }
+    for (const rm of Remains.list) {
+      const size = artDrawnSize(rm.art);
+      if (size) add(rm.bottom, rm.x - size.w, rm.bottom - size.h - 2, size.w * 2, size.h + 4, () => Remains.draw(rm));
+    }
+    return list.sort((p, q) => p.y - q.y);
+  },
+
+  // loose things (loose()) out of the glow and glowing paint canvases (ctxs, drawThings()), drawn by
+  // their own code into a scratch canvas a world px a pixel (normally) and taken out where they are
+  cutOut(items, f, ctxs) {
+    const s = f.sharp / f.cell;
+    const left = Math.max(0, Math.floor((Math.min(...items.map((i) => i.box.x)) - f.ox) * s));
+    const top = Math.max(0, Math.floor((Math.min(...items.map((i) => i.box.y)) - f.oy) * s));
+    const right = Math.min(f.cols * f.sharp, Math.ceil((Math.max(...items.map((i) => i.box.x + i.box.w)) - f.ox) * s));
+    const bottom = Math.min(f.rows * f.sharp, Math.ceil((Math.max(...items.map((i) => i.box.y + i.box.h)) - f.oy) * s));
+    const w = right - left;
+    const h = bottom - top;
+    if (w <= 0 || h <= 0) return;
+    if (!this.cuts || this.cuts.width < w || this.cuts.height < h) {
+      const was = this.cuts;
+      this.cuts = lightGraphics(Math.max(w, was?.width ?? 0), Math.max(h, was?.height ?? 0));
+      was?.remove();
+    }
+    const ctx = this.cuts.drawingContext;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    drawingInto(this.cuts, () => {
+      ctx.save();
+      ctx.setTransform(s, 0, 0, s, -f.ox * s - left, -f.oy * s - top);
+      for (const i of items) {
+        push();
+        i.draw();
+        pop();
+      }
+      ctx.restore();
+    });
+    for (const c of ctxs) {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'destination-out';
+      c.drawImage(this.cuts.canvas, 0, 0, w, h, left, top, w, h);
+      c.globalCompositeOperation = 'source-over';
+    }
   },
 
   // the standing things the light map treats one by one (step 6), front to back like sketch.js sorts
@@ -2787,8 +2856,18 @@ const Lighting = {
         loose[painted].draw(ec);
       }
     };
+    // arrows, swings, drops and remains (loose()) hide what glowed behind them so far, and what glows
+    // in front of them still goes over them, like the things
+    const cuts = f.loose ?? [];
+    let cut = 0;
+    const cutLoose = (until) => {
+      const from = cut;
+      while (cut < cuts.length && cuts[cut].y < until) cut++;
+      if (cut > from) this.cutOut(cuts.slice(from, cut), f, [gc, ec]);
+    };
     for (const t of things) {
       paintLoose(t.foot.y);
+      cutLoose(t.foot.y);
       if (!t.slot) continue;
       const at = place(t);
       const w = t.cols * k;
@@ -2845,6 +2924,7 @@ const Lighting = {
       }
     }
     paintLoose(Infinity);
+    cutLoose(Infinity);
   },
 
   // a bright edge on the side of a character, tree or post facing the strongest light behind or beside

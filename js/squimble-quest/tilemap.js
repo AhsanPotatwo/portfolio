@@ -165,12 +165,16 @@ class TileMap {
   // can you see from one world point to the other? solid tiles block it unless they're seeThrough
   // (deep water), and so do empty and off-map ones. objects don't because furniture is low. it checks every
   // quarter of a tile, so it can sneak between two walls touching at a corner. used for enemies'
-  // sight (sensePlayer() in enemies.js)
-  clearLine(x1, y1, x2, y2) {
+  // sight (sensePlayer() in enemies.js). objects too blocks it at solid objects, which stop arrows
+  // (Arrow.blocked() in weapons.js), for whether an enemy has a clear shot
+  clearLine(x1, y1, x2, y2, objects = false) {
     const steps = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / (TILE / 4));
     for (let i = 1; i < steps; i++) {
-      const type = this.get(this.colAt(x1 + (x2 - x1) * (i / steps)), this.rowAt(y1 + (y2 - y1) * (i / steps)));
+      const col = this.colAt(x1 + (x2 - x1) * (i / steps));
+      const row = this.rowAt(y1 + (y2 - y1) * (i / steps));
+      const type = this.get(col, row);
       if (!type || (type.solid && !type.seeThrough)) return false;
+      if (objects && this.solidCells.has(this.index(col, row))) return false;
     }
     return true;
   }

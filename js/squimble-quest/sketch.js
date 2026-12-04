@@ -508,9 +508,9 @@ function draw() {
     Atmosphere.draw(gameCamera, worldMap);
     // halos round lights and glowing paint, through the fog
     Lighting.drawGlow();
-    // health bars, swings and shots being drawn, over the light, fog and glowing paint, so they stay
-    // readable in the dark and aren't hidden in front of a lit door (Character.drawOverlays())
-    for (const c of [player, ...enemies]) if (!c.dead) c.drawOverlays();
+    // health bars over the light, fog and glowing paint, so they stay readable in the dark and in
+    // front of a lit door without lighting the ground round them (npcs and the dead have none)
+    for (const c of [player, ...enemies]) if (!c.dead && c.trailHealth < c.maxHealth) c.drawHealthBar();
     // over everything, so they're never hidden behind someone (weapons.js)
     DamageNumbers.draw();
     // dev mode: each enemy's ai and its route (pathfinding.js)

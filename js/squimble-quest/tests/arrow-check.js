@@ -1,7 +1,7 @@
 // checks arrows and dropped items with liquids (liquid, tiles.js): an arrow coming down on the floor
 // sticks in it, in water it splashes and sinks, in mud (you sink into it, but it isn't a liquid) it
 // sticks. shot by someone wading it flies lower, dripping, with a ring at their feet, and low over
-// water it skims it. each pixel arrow (arrowPixels() in weapons.js) is one joined up piece with its
+// water it skims it. solid objects and walls stop it right at their edge. each pixel arrow (arrowPixels() in weapons.js) is one joined up piece with its
 // head at the tip. a drop landing in water splashes and bubbles as it sinks, one placed there is
 // already in, and one on mud isn't in a liquid. run it with
 // node js/squimble-quest/tests/arrow-check.js
@@ -71,6 +71,24 @@ assert.strictEqual(touched.rings.length, 1, 'a ring at their feet');
 fly(fromWater);
 assert(drips > 0, 'it drips');
 assert(touched.rings.length > 1, 'it skims the water');
+
+// a solid object (a building) in the way stops it, stuck right at its edge rather than a step short,
+// and so does a wall tile. a see-through shot past it (clearLine with objects) is blocked too
+game.OBJECT_TYPES = { shop: { width: 1, height: 2, solid: true } };
+const street = new TileMap(0, 0, 12, 4, 'floor');
+street.objects.push({ type: 'shop', col: 3, row: 1 });
+street.updateSolidCells();
+const hitShop = new Arrow(archer(0), bow, 0);
+while (hitShop.update(1 / 60, { ...world, map: street }) && hitShop.stuck === null && !hitShop.sinking);
+assert(hitShop.stuck !== null, 'it sticks in a solid object');
+assert(hitShop.x > 3 * TILE - 2 && hitShop.x < 3 * TILE, `right at its edge (x ${hitShop.x})`);
+assert(!street.clearLine(TILE / 2, 2 * TILE, 6 * TILE, 2 * TILE, true) && street.clearLine(TILE / 2, 2 * TILE, 6 * TILE, 2 * TILE), 'no clear shot through it, though you can see past');
+game.TILE_TYPES.wall = { solid: true };
+const walled = new TileMap(0, 0, 12, 4, 'floor');
+walled.tiles[walled.index(3, 2)] = 'wall';
+const hitWall = new Arrow(archer(0), bow, 0);
+while (hitWall.update(1 / 60, { ...world, map: walled }) && hitWall.stuck === null && !hitWall.sinking);
+assert(hitWall.stuck !== null && hitWall.x > 3 * TILE - 2 && hitWall.x < 3 * TILE, `it sticks right at a wall (x ${hitWall.x})`);
 
 // every angle of a pixel arrow: one piece, the head at the tip, feathers at the back
 for (let turn = 0; turn < ARROW.turns; turn++) {

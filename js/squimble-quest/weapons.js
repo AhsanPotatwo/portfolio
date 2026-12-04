@@ -660,7 +660,7 @@ const ARROW = {
 
 // one arrow from a "shoot" weapon. it flies from the owner's middle towards where they were aiming,
 // hits the first target it touches, and stops at walls (tiles that block sight, so it flies over deep water
-// like enemies see over it). it drops as it nears its reach and lands there. top down like particles
+// like enemies see over it) and solid objects (blocked()). it drops as it nears its reach and lands there. top down like particles
 // (particles.js): x, y is its spot on the floor and height is how far above that it is, so it's drawn
 // height px up the screen with its shadow on the floor. Character.attack() (character.js) makes it,
 // and sketch.js keeps every arrow in the air in its arrows list, updates them and draws them
@@ -714,14 +714,21 @@ class Arrow {
     const map = world.map;
     this.dripping(dt);
     let left = Math.min(this.weapon.arrowSpeed * dt, this.weapon.reach - this.travelled);
+    const cos = Math.cos(this.angle);
+    const sin = Math.sin(this.angle);
     while (left > 0) {
       const step = Math.min(left, ARROW.checkEvery);
       left -= step;
-      const x = this.x + Math.cos(this.angle) * step;
-      const y = this.y + Math.sin(this.angle) * step;
-      // empty and off-map tiles stop it too, same as clearLine() in tilemap.js
+      const x = this.x + cos * step;
+      const y = this.y + sin * step;
       const tile = map.get(map.colAt(x), map.rowAt(y));
-      if (!tile || (tile.solid && !tile.seeThrough)) {
+      if (this.blocked(map, x, y)) {
+        // on up to it a px at a time, so it sticks in it rather than up to a step short
+        let near = 0;
+        while (near + 1 < step && !this.blocked(map, this.x + cos * (near + 1), this.y + sin * (near + 1))) near++;
+        this.x += cos * near;
+        this.y += sin * near;
+        this.travelled += near;
         this.stuck = 0;
         return true;
       }
@@ -743,6 +750,15 @@ class Arrow {
     }
     if (this.travelled >= this.weapon.reach) this.land(map);
     return true;
+  }
+
+  // does a wall stop it at world x, y? empty and off-map tiles do, same as clearLine() in tilemap.js,
+  // and so do solid objects (buildings, lamp posts, stalls), which you can see past but not shoot through
+  blocked(map, x, y) {
+    const col = map.colAt(x);
+    const row = map.rowAt(y);
+    const tile = map.get(col, row);
+    return !tile || (tile.solid && !tile.seeThrough) || Boolean(map.solidCells?.has(map.index(col, row)));
   }
 
   // come down at the end of its flight: stuck in the ground, or into a liquid with a splash

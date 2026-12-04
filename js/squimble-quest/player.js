@@ -89,9 +89,9 @@ class Player extends Character {
 
   // dead, they disappear, or play their deathImage (PLAYER in config.js) where they died: drawBody()
   // shows it, a sheet that doesn't loop staying on its last frame (art.js). no health bar or swing
-  draw(overlays = true) {
+  draw(healthBar = true) {
     if (this.dead) this.drawBody();
-    else super.draw(overlays);
+    else super.draw(healthBar);
   }
 
   // jumps to a spot when starting on a map or arriving through a warp (loadMap() in sketch.js)
