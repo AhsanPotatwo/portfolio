@@ -26,7 +26,7 @@
 //   windows      a light with window ticked is the sky outside coming in (windowFrom()): its soft
 //                spill, and the sun, moon or lightning through the glass as a patch on the floor in the
 //                glass's shape, moving round with the time of day, things in the room shadowing it
-//                (drawWindow()). the glass is panes, or a picture (stained glass), and shows the
+//                (drawWindows()). the glass is panes, or a picture (stained glass), and shows the
 //                outside at that hour (drawWindowView(), paintView() in worlds.js) or its glow picture
 //   spotlights   a light with a pool throws its glass (a gobo) onto the floor where it's pointed
 //                (drawPool()), and can follow the player
@@ -65,9 +65,13 @@
 //   3. the sun or moon: sunlight everywhere, minus the shadows of walls and buildings (their footprint
 //      pushed away from the sun by their height, blocking all of it) and of everything standing (its
 //      silhouette slanted along the ground, blocking Shadows % of it)
-//   4. each light that casts shadows or is a beam, on its own small canvas: its glow, cut to its beam
-//      with soft sides, minus the same shadows from where it is (their edges softened a light pixel),
-//      then added on
+//   4. each light that casts shadows or is a beam, on its own square: its glow, cut to its beam with
+//      soft sides, minus the same shadows from where it is (their edges softened a light pixel), then
+//      added on. the squares are slots of one canvas, every light done a step at a time together
+//      (drawOwnLights()), and windows' patches the same (drawWindows()): one light after another on
+//      one small canvas had the browser flushing canvases between them
+//   (only things on the light map get their own light worked out in steps 3 to 6. the rest are about
+//   for their shadows)
 //   5. the tops of walls only get the sky, so the inside of rock never glows
 //   6. the things, front to back like sketch.js draws them: each one gets the light that reached its
 //      feet (sampled in steps 1 to 4 before its own shadow was laid down), averaged so a thin shadow
@@ -195,6 +199,9 @@ const LIGHTING = {
   // of the screen, each on its own canvas. the rest light up without shadows, and beams with hard sides
   maxShadowed: 16,
   maxBeams: 24,
+  // how big, light px, the canvas those lights are worked out on is (drawOwnLights()), at least. more
+  // than fit on it are done in turns
+  ownSlots: 2048,
   // the most glowing particles that light up round themselves, the closest to the middle
   maxParticleLights: 40,
   // how many times a second a window's view outside is painted again (drawWindowView())
@@ -278,7 +285,7 @@ const LIGHT_DEFAULTS = {
   // the halo round it (drawGlow()): how bright, 0 to 1 or more, and how big, px
   glow: 0.35,
   glowSize: 12,
-  // a window to outside (drawWindow()): `length` px wide, lying at `angle`, shining into the room the
+  // a window to outside (drawWindows()): `length` px wide, lying at `angle`, shining into the room the
   // way it points (aim), its spot the foot of the wall. its light is the sky's now, tinted by colour
   // (white is clear glass): the sky's soft light spilling in as its beam, and the sun, moon or
   // lightning coming straight through as a patch the glass's shape on the floor, which moves round
@@ -553,7 +560,7 @@ function lightFrom(type, x, y, { height = type.height, aim = radians(type.aim), 
 
 // a window's light is the sky outside's (Lighting.outside): its beam the sky spilling in, l.sun what
 // comes straight through (or null), and its glass glows as bright as the sky is. its own shadows are
-// for the patch (drawWindow()), the spill's too soft to need them
+// for the patch (drawWindows()), the spill's too soft to need them
 function windowFrom(l, type, on) {
   const o = Lighting.outside;
   const level = type.strength * on;
@@ -1106,14 +1113,10 @@ function goboAt(l, g, p, s) {
 // tile with a shadow height, tileShadowHeight()) or off the map onto nothing, wall faces included, in
 // the world box `area`. as rects { x, y, w, h } in world px, a run of tiles each, or null if just
 // inside it is a wall (then it isn't clipped). its light stays in here, so it never shines through
-// the walls or out over the black beyond the map
-function windowRoom(map, l, area) {
-  const c0 = Math.max(map.left, Math.floor(area.left / TILE));
-  const c1 = Math.min(map.left + map.cols - 1, Math.floor(area.right / TILE));
-  const r0 = Math.max(map.top, Math.floor(area.top / TILE));
-  const r1 = Math.min(map.top + map.rows - 1, Math.floor(area.bottom / TILE));
-  const w = c1 - c0 + 1;
-  const open = (col, row) => col >= c0 && col <= c1 && row >= r0 && row <= r1 && Boolean(map.get(col, row)) && tileShadowHeight(map.get(col, row)) === 0;
+// the walls or out over the black beyond the map. tiles is openTiles() of the map and world box
+function windowRoom(tiles, l) {
+  const { c0, c1, r0, r1, w } = tiles;
+  const open = (col, row) => col >= c0 && col <= c1 && row >= r0 && row <= r1 && tiles.open[(row - r0) * w + col - c0] === 1;
   const col = Math.floor((l.x + (Math.cos(l.aim) * TILE) / 2) / TILE);
   const row = Math.floor((l.y + (Math.sin(l.aim) * TILE) / 2) / TILE);
   if (!open(col, row)) return null;
@@ -1139,6 +1142,24 @@ function windowRoom(map, l, area) {
     }
   }
   return rects;
+}
+
+// which tiles of map in the world box `area` light can be in, for windowRoom(): on the map with no
+// shadow height (floors and wall faces), 1 each in open, a row of w at a time from c0, r0
+function openTiles(map, area) {
+  const c0 = Math.max(map.left, Math.floor(area.left / TILE));
+  const c1 = Math.min(map.left + map.cols - 1, Math.floor(area.right / TILE));
+  const r0 = Math.max(map.top, Math.floor(area.top / TILE));
+  const r1 = Math.min(map.top + map.rows - 1, Math.floor(area.bottom / TILE));
+  const w = Math.max(0, c1 - c0 + 1);
+  const open = new Uint8Array(w * Math.max(0, r1 - r0 + 1));
+  for (let row = r0; row <= r1; row++) {
+    for (let col = c0; col <= c1; col++) {
+      const type = map.get(col, row);
+      if (type && tileShadowHeight(type) === 0) open[(row - r0) * w + col - c0] = 1;
+    }
+  }
+  return { c0, c1, r0, r1, w, open };
 }
 
 // how bright a beam in the air is s of the way from where it leaves (0) to the floor (1): brightest by
@@ -1449,6 +1470,39 @@ function windowPatch(l) {
   return { W: { x: Math.cos(l.angle), y: Math.sin(l.angle) }, D, k, sill: l.window.sill, elevation: o.elevation };
 }
 
+// gives each of rects ({ w, h }) a slot ({ sx, sy }) on a canvas LIGHTING.ownSlots px square (bigger
+// for a bigger one), gap px apart, packed in rows biggest first, and runs run(batch) for each canvasful.
+// each starts on a multiple of 8 px, so a gradient's dithering (in 8 px tiles of the canvas) lands on
+// its light the same wherever its slot is
+function packSlots(rects, gap, run) {
+  const biggest = Math.max(0, ...rects.map((r) => Math.max(r.w, r.h))) + gap * 2;
+  const W = Math.max(LIGHTING.ownSlots, biggest);
+  const H = Math.max(LIGHTING.ownSlots, biggest);
+  const on8 = (v) => Math.ceil(v / 8) * 8;
+  let batch = [];
+  let x = 0;
+  let y = 0;
+  let rowH = 0;
+  for (const r of [...rects].sort((p, q) => q.h - p.h)) {
+    if (x + r.w + gap > W) {
+      x = 0;
+      y = on8(y + rowH + gap);
+      rowH = 0;
+    }
+    if (y + r.h + gap > H) {
+      run(batch);
+      batch = [];
+      x = y = 0;
+      rowH = 0;
+    }
+    Object.assign(r, { sx: x, sy: y });
+    batch.push(r);
+    x = on8(x + r.w + gap);
+    rowH = Math.max(rowH, r.h);
+  }
+  if (batch.length) run(batch);
+}
+
 // ---------- the light map ----------
 
 const Lighting = {
@@ -1480,7 +1534,7 @@ const Lighting = {
   // which way each turning object's first light pointed when it was last lit (objectTurn())
   turned: new WeakMap(),
   // this frame's windows' rooms (windowRoom()) by the tile just inside them, and the map and world box
-  // they're worked out on
+  // they're worked out on, with its openTiles() once one's wanted
   rooms: new Map(),
   roomsOn: null,
   // the beams in the air worked out in js (drawShafts()): { image, box, mask }, the light px, the part
@@ -1491,7 +1545,11 @@ const Lighting = {
   roomOf(l) {
     if (!l.window || !this.roomsOn) return null;
     const key = `${Math.floor((l.x + (Math.cos(l.aim) * TILE) / 2) / TILE)},${Math.floor((l.y + (Math.sin(l.aim) * TILE) / 2) / TILE)}`;
-    if (!this.rooms.has(key)) this.rooms.set(key, windowRoom(this.roomsOn.map, l, this.roomsOn.area));
+    if (!this.rooms.has(key)) {
+      const on = this.roomsOn;
+      on.tiles ??= openTiles(on.map, on.area);
+      this.rooms.set(key, windowRoom(on.tiles, l));
+    }
     return this.rooms.get(key);
   },
 
@@ -1633,22 +1691,6 @@ const Lighting = {
     while (((view.right - view.left) / cell) * ((view.bottom - view.top) / cell) > LIGHTING.maxCells) cell *= 2;
     // what's around: the lights that reach the view, shadow boxes, and the things standing up
     const reach = { left: view.left - 400, right: view.right + 400, top: view.top - 400, bottom: view.bottom + 400 };
-    const things = this.things(map, reach, cell, scene?.characters ?? [player, ...enemies, ...npcs]);
-    // a thing's light is what's at its feet (sample()), so the light map reaches the feet of everything
-    // on screen. a market stall at the bottom with its feet just off screen read past the light map's
-    // edge and went dark
-    const span = { ...view };
-    for (const t of things) {
-      if (t.box.x > view.right || t.box.x + t.box.w < view.left || t.box.y > view.bottom || t.box.y + t.box.h < view.top) continue;
-      span.left = Math.min(span.left, t.box.x);
-      span.right = Math.max(span.right, t.box.x + t.box.w);
-      span.bottom = Math.max(span.bottom, t.box.y + t.box.h);
-    }
-    const ox = Math.floor(span.left / cell) * cell - cell;
-    const oy = Math.floor(view.top / cell) * cell - cell;
-    const cols = Math.ceil((span.right - ox) / cell) + 2;
-    const rows = Math.ceil((span.bottom - oy) / cell) + 2;
-    const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map, sharp: this.sharpness(cell) };
     // the map's world's clock and sun (worlds.js). a preview's scene keeps its own hour, whatever dev
     // mode's clock says
     const inWorld = worldOf(map);
@@ -1670,15 +1712,38 @@ const Lighting = {
       toward: out.sun ? { x: Math.cos(out.angle), y: Math.sin(out.angle) } : { x: Math.cos(radians(inWorld.sunFrom)), y: Math.sin(radians(inWorld.sunFrom)) },
       elevation: out.sun ? out.elevation : 55,
     };
+    this.rooms.clear();
+    this.roomsOn = { map, area: reach };
+    const sources = scene ? [LIGHT_SOURCES.objects] : Object.values(LIGHT_SOURCES);
+    const sourced = [...sources.flatMap((source) => source(map, view)), ...(scene?.lights ?? [])];
+    const things = this.things(map, reach, cell, scene?.characters ?? [player, ...enemies, ...npcs], sourced);
+    // a thing's light is what's at its feet (sample()), so the light map reaches the feet of everything
+    // on screen. a market stall at the bottom with its feet just off screen read past the light map's
+    // edge and went dark
+    const span = { ...view };
+    for (const t of things) {
+      if (t.box.x > view.right || t.box.x + t.box.w < view.left || t.box.y > view.bottom || t.box.y + t.box.h < view.top) continue;
+      span.left = Math.min(span.left, t.box.x);
+      span.right = Math.max(span.right, t.box.x + t.box.w);
+      span.bottom = Math.max(span.bottom, t.box.y + t.box.h);
+    }
+    const ox = Math.floor(span.left / cell) * cell - cell;
+    const oy = Math.floor(view.top / cell) * cell - cell;
+    const cols = Math.ceil((span.right - ox) / cell) + 2;
+    const rows = Math.ceil((span.bottom - oy) / cell) + 2;
+    const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map, sharp: this.sharpness(cell) };
+    // things off the light map (most of them, often: the rest are only about for their shadows) get no
+    // light of their own worked out, since none of it would show (sample(), drawThings())
+    const right = ox + cols * cell;
+    const bottom = oy + rows * cell;
+    const margin = cell * 2;
+    for (const t of things) t.seen = t.box.x - margin < right && t.box.x + t.box.w + margin > ox && t.box.y - margin < bottom && t.box.y + t.box.h + margin > oy;
     const { light, final, glow, emit } = this.canvases;
     for (const c of [light, glow, emit]) fitCanvas(c, cols, rows);
     fitCanvas(final, cols * f.sharp, rows * f.sharp);
     const world = (ctx) => ctx.setTransform(1 / cell, 0, 0, 1 / cell, -ox / cell, -oy / cell);
 
-    this.rooms.clear();
-    this.roomsOn = { map, area: reach };
-    const sources = scene ? [LIGHT_SOURCES.objects] : Object.values(LIGHT_SOURCES);
-    const lights = [...sources.flatMap((source) => source(map, view)), ...(scene?.lights ?? [])].filter((l) => {
+    const lights = sourced.filter((l) => {
       const reach = l.radius + l.length / 2;
       return l.x + reach > span.left && l.x - reach < span.right && l.y + reach > view.top && l.y - reach < span.bottom + l.z;
     });
@@ -1756,8 +1821,8 @@ const Lighting = {
     }
 
     // 4. lights with shadows and beams, each on its own canvas, then the sun through windows
-    for (const l of own) this.drawOwnLight(f, l, boxes, things, shade);
-    for (const l of lights) if (l.window) this.drawWindow(f, l, boxes, things, shade, world);
+    this.drawOwnLights(f, own, boxes, things, shade);
+    this.drawWindows(f, lights, boxes, things, shade);
     // light bouncing back off everything lit so far, in its colour
     this.drawBounce(f, things, corners);
     // beams in the air, before the things, which hide what's behind them
@@ -1888,9 +1953,12 @@ const Lighting = {
 
   // the standing things the light map treats one by one (step 6), front to back like sketch.js sorts
   // them. each { owner, foot: { x, y }, height, box (world px, on the light grid), cols, rows, shadow
-  // ('sprite', 'box' or 'none'), roofAt, drawBody(), drawGlow(), flicker }. characters are who's about
-  things(map, area, cell, characters) {
+  // ('sprite', 'box' or 'none'), roofAt, drawBody(), drawGlow(), flicker }. characters are who's about,
+  // and an object's flicker is its first light's, from the frame's lights
+  things(map, area, cell, characters, lights) {
     const list = [];
+    const firstLight = new Map();
+    for (const l of lights) if (l.owner && !firstLight.has(l.owner)) firstLight.set(l.owner, l);
     const snap = (v) => Math.floor(v / cell) * cell;
     const add = (owner, footX, footY, w, h, below, extra) => {
       const left = snap(footX - w / 2);
@@ -1929,7 +1997,7 @@ const Lighting = {
         drawBody: () => map.drawObject(obj, huge),
         // its fire is the map's (Fires.loose() in drawThings())
         drawGlow: glowArt ? () => drawArt(glowArt, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectTurn(obj)?.frame }) : null,
-        flicker: lightSpots(type.light).length ? LIGHT_SOURCES.objects({ objects: [obj] })[0].flicker : 1,
+        flicker: firstLight.get(obj)?.flicker ?? 1,
       });
     }
     // the same order sketch.js draws them in
@@ -1998,7 +2066,7 @@ const Lighting = {
       for (const t of things) if (t.slot) into(this.atlas, t, () => { push(); t.drawBody(); pop(); });
     });
     drawingInto(this.glowAtlas, () => {
-      for (const t of things) if (t.slot && t.drawGlow) into(this.glowAtlas, t, () => { push(); t.drawGlow(); pop(); });
+      for (const t of things) if (t.slot && t.seen && t.drawGlow) into(this.glowAtlas, t, () => { push(); t.drawGlow(); pop(); });
     });
     const core = this.canvases.core;
     fitCanvas(core, W, H);
@@ -2013,21 +2081,31 @@ const Lighting = {
   },
 
   // adds what canvas src (light pixels, its top left at world ox, oy) has along thing t's feet onto
-  // its strip, row i. nudge (light px) moves where it looks, and amount is how much of it counts
-  sample(sc, src, ox, oy, cell, t, i, nudgeX, nudgeY, amount) {
-    if (amount <= 0) return;
+  // its strip, row i. nudge (light px) moves where it looks, and amount is how much of it counts. area
+  // ({ x, y, w, h } of src's px) keeps it to one light's slot (drawOwnLights()), or null for all of src.
+  // a thing off the light map (seen, build()) has none of it shown, so it's left out
+  sample(sc, src, ox, oy, cell, t, i, nudgeX, nudgeY, amount, area = null) {
+    if (amount <= 0 || !t.seen) return;
     const sx = (t.box.x - ox) / cell + nudgeX;
     const row = t.shadow === 'box' ? t.foot.y : t.foot.y - cell;
     const sy = Math.floor((row - oy) / cell) + nudgeY;
+    let from = 0;
+    let w = t.cols;
+    if (area) {
+      if (sy < area.y || sy >= area.y + area.h) return;
+      from = Math.max(0, area.x - sx);
+      w = Math.min(t.cols, area.x + area.w - sx) - from;
+      if (w <= 0) return;
+    }
     sc.globalCompositeOperation = 'lighter';
     sc.globalAlpha = Math.min(1, amount);
-    sc.drawImage(src, sx, sy, t.cols, 1, 0, i, t.cols, 1);
+    sc.drawImage(src, sx + from, sy, w, 1, from, i, w, 1);
     sc.globalAlpha = 1;
   },
 
   // a light's glow onto ctx (in world positions), coloured, fading smoothly to nothing at its reach
-  // (a bar's from its whole length). a beam's sides fade softly when it's on its own canvas (own), and
-  // are cut hard when it isn't (other lights are on that canvas)
+  // (a bar's from its whole length). a beam's sides are cut hard when it isn't on its own canvas (other
+  // lights are on that canvas). on its own (own) they're left for cutBeam() to fade softly
   drawLight(ctx, l, own) {
     if (l.pool) return this.drawPool(ctx, l);
     ctx.save();
@@ -2039,14 +2117,13 @@ const Lighting = {
     }
     fillLightShape(ctx, l.x, l.y, l.radius, l.length, l.angle, (t) => this.stored(l.rgb.map((c) => c * lightFade(t))), 12);
     ctx.restore();
-    if (l.cone !== null && own) this.cutBeam(ctx, l);
   },
 
   // keeps only a beam (beamEnds()) of what's on ctx, its sides soft. needs a conic gradient (Chrome,
-  // Edge, Firefox, Safari 16.4 on), or the sides are cut hard
-  cutBeam(ctx, l) {
+  // Edge, Firefox, Safari 16.4 on), or the sides are cut hard. a bar's soft sides are its mask (barMask()),
+  // already drawn on bars.canvas at bars.x, bars.y, bars.w, bars.h, the same px of ctx's canvas
+  cutBeam(ctx, l, bars) {
     const reach = l.radius + l.length;
-    const ends = beamEnds(l);
     ctx.save();
     ctx.globalCompositeOperation = 'destination-in';
     if (!ctx.createConicGradient) {
@@ -2054,142 +2131,186 @@ const Lighting = {
       beamPath(ctx, l, reach);
       ctx.fillStyle = '#000';
       ctx.fill();
-    } else if (ends.length === 1) {
+    } else if (beamEnds(l).length === 1) {
       ctx.fillStyle = beamWedge(ctx, l, l.x, l.y);
       ctx.fillRect(l.x - reach, l.y - reach, reach * 2, reach * 2);
     } else {
-      // a bar's wedges and band added up on a canvas of their own, then kept
-      // its own, since the Lights boxes' preview uses it before there's ever been a light map
-      this.beamMask ??= lightCanvas();
-      const m = this.beamMask;
-      const { width, height } = ctx.canvas;
-      fitCanvas(m, width, height);
-      const mc = m.ctx;
-      mc.setTransform(1, 0, 0, 1, 0, 0);
-      mc.clearRect(0, 0, width, height);
-      mc.setTransform(ctx.getTransform());
-      mc.globalCompositeOperation = 'lighter';
-      for (const { x, y } of ends) {
-        mc.fillStyle = beamWedge(mc, l, x, y);
-        mc.fillRect(x - reach, y - reach, reach * 2, reach * 2);
-      }
-      // the band is full right up to the bar. fading it in left a dark arch in front of windows, the
-      // wedges lighting either end of it and nothing lighting the middle
-      const band = beamBand(l, reach);
-      mc.fillStyle = '#000';
-      mc.beginPath();
-      mc.moveTo(band[0].x, band[0].y);
-      for (const p of band.slice(1)) mc.lineTo(p.x, p.y);
-      mc.fill();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(m.canvas, 0, 0, width, height, 0, 0, width, height);
+      ctx.drawImage(bars.canvas, bars.x, bars.y, bars.w, bars.h, bars.x, bars.y, bars.w, bars.h);
     }
     ctx.restore();
   },
 
-  // gobo g in each of colours (css), side by side on the tints canvas, which it gives back
-  tinted(g, colours) {
+  // a bar's beam with soft sides (cutBeam()) on ctx (in world positions): its wedges and band added up
+  barMask(ctx, l) {
+    const reach = l.radius + l.length;
+    ctx.globalCompositeOperation = 'lighter';
+    for (const { x, y } of beamEnds(l)) {
+      ctx.fillStyle = beamWedge(ctx, l, x, y);
+      ctx.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+    }
+    // the band is full right up to the bar. fading it in left a dark arch in front of windows, the
+    // wedges lighting either end of it and nothing lighting the middle
+    const band = beamBand(l, reach);
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.moveTo(band[0].x, band[0].y);
+    for (const p of band.slice(1)) ctx.lineTo(p.x, p.y);
+    ctx.fill();
+  },
+
+  // gobo g in each of colours (css), side by side on the tints canvas from `at` px along, which it
+  // gives back
+  tinted(g, colours, at = 0) {
     const t = this.canvases.tints;
-    fitCanvas(t, g.w * colours.length, g.h);
+    fitCanvas(t, at + g.w * colours.length, g.h);
     const c = t.ctx;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 1;
     colours.forEach((colour, i) => {
+      const x = at + i * g.w;
       c.save();
       c.beginPath();
-      c.rect(i * g.w, 0, g.w, g.h);
+      c.rect(x, 0, g.w, g.h);
       c.clip();
       c.globalCompositeOperation = 'copy';
-      c.drawImage(g.canvas, 0, 0, g.w, g.h, i * g.w, 0, g.w, g.h);
+      c.drawImage(g.canvas, 0, 0, g.w, g.h, x, 0, g.w, g.h);
       c.globalCompositeOperation = 'multiply';
       c.fillStyle = colour;
-      c.fillRect(i * g.w, 0, g.w, g.h);
+      c.fillRect(x, 0, g.w, g.h);
       c.globalCompositeOperation = 'destination-in';
-      c.drawImage(g.canvas, 0, 0, g.w, g.h, i * g.w, 0, g.w, g.h);
+      c.drawImage(g.canvas, 0, 0, g.w, g.h, x, 0, g.w, g.h);
       c.restore();
     });
     return t.canvas;
   },
 
-  // a spotlight's pool on ctx (in world positions): its gobo laid on the floor where it's pointed
-  drawPool(ctx, l) {
+  // a spotlight's pool on ctx (in world positions): its gobo laid on the floor where it's pointed. at is
+  // where it's already tinted on the tints canvas (drawOwnBatch()), or null to tint it now
+  drawPool(ctx, l, at = null) {
     const g = lightGobo(l);
-    const tints = this.tinted(g, [this.stored(l.rgb)]);
+    const tints = at === null ? this.tinted(g, [this.stored(l.rgb)]) : this.canvases.tints.canvas;
     ctx.save();
     ctx.transform(...goboAt(l, g, null, 1));
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(tints, 0, 0, g.w, g.h, 0, 0, g.w, g.h);
+    ctx.drawImage(tints, at ?? 0, 0, g.w, g.h, 0, 0, g.w, g.h);
     ctx.restore();
   },
 
-  // step 4: the sun, moon or lightning through window l, like drawSun() but only the patch its glass
-  // throws on the floor: its gobo laid down along the light, minus the shadows of what's in the room
-  // (walls and buildings all of it, things standing Shadows % of it), sampled by the things in it
-  drawWindow(f, l, boxes, things, shade, world) {
-    const p = windowPatch(l);
-    if (!p) return;
+  // step 4: the sun, moon or lightning through the windows, like drawSun() but only the patch each one's
+  // glass throws on the floor: its gobo laid down along the light, minus the shadows of what's in the
+  // room (walls and buildings all of it, things standing Shadows % of it), sampled by the things in it.
+  // like drawOwnLights(), each patch has a slot of one canvas (patch, its shadows the same slot of
+  // mask) and each step's done for all of them at once, so the browser isn't flushing canvases between
+  // windows
+  drawWindows(f, lights, boxes, things, shade) {
+    const { cell, cols, rows } = f;
+    // a softened shadow's blur reaches this far round a patch (cutShadows())
+    const margin = Math.ceil(LIGHTING.softness * 4);
+    const patches = [];
+    for (const l of lights) {
+      const p = l.window && windowPatch(l);
+      if (!p) continue;
+      const g = lightGobo(l);
+      // where the patch is, light px: its gobo's corners on the floor
+      const m = goboAt(l, g, p, 1);
+      const xs = [0, g.w].flatMap((i) => [0, g.h].map((j) => (m[0] * i + m[2] * j + m[4] - f.ox) / cell));
+      const ys = [0, g.w].flatMap((i) => [0, g.h].map((j) => (m[1] * i + m[3] * j + m[5] - f.oy) / cell));
+      // its slot is round it and its blur, on the light map (none off it: it'd light nothing)
+      const x = Math.max(0, Math.floor(Math.min(...xs)) - 1 - margin);
+      const y = Math.max(0, Math.floor(Math.min(...ys)) - 1 - margin);
+      const w = Math.min(cols, Math.ceil(Math.max(...xs)) + 2 + margin) - x;
+      const h = Math.min(rows, Math.ceil(Math.max(...ys)) + 2 + margin) - y;
+      if (w > 0 && h > 0) patches.push({ l, p, g, m, x, y, w, h });
+    }
+    packSlots(patches, margin + 2, (batch) => this.drawWindowBatch(f, batch, boxes, things, shade));
+  },
+
+  // drawWindows()'s patches, each { l, p (windowPatch()), g (its gobo), m (goboAt() on the floor), x, y,
+  // w, h (light px of the light map it covers), sx, sy (its slot) }
+  drawWindowBatch(f, patches, boxes, things, shade) {
     const { cell } = f;
-    const g = lightGobo(l);
     const patch = this.canvases.patch;
     const mask = this.canvases.mask;
+    const w = Math.max(...patches.map((s) => s.sx + s.w)) + 1;
+    const h = Math.max(...patches.map((s) => s.sy + s.h)) + 1;
     for (const c of [patch, mask]) {
-      fitCanvas(c, f.cols, f.rows);
+      fitCanvas(c, w, h);
       c.ctx.setTransform(1, 0, 0, 1, 0, 0);
       c.ctx.globalCompositeOperation = 'source-over';
       c.ctx.globalAlpha = 1;
-      c.ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
-      world(c.ctx);
+      c.ctx.clearRect(0, 0, w, h);
     }
+    // every glass in its colour first, side by side on the tints canvas
+    let along = 0;
+    for (const s of patches) {
+      s.at = along;
+      along += s.g.w;
+    }
+    fitCanvas(this.canvases.tints, along, Math.max(...patches.map((s) => s.g.h)));
+    const tints = this.canvases.tints.canvas;
+    for (const s of patches) this.tinted(s.g, [this.stored(s.l.sun)], s.at);
     const pc = patch.ctx;
-    const tints = this.tinted(g, [this.stored(l.sun)]);
-    pc.save();
-    this.clipToRoom(pc, l);
-    pc.transform(...goboAt(l, g, p, 1));
-    pc.imageSmoothingEnabled = false;
-    pc.drawImage(tints, 0, 0, g.w, g.h, 0, 0, g.w, g.h);
-    pc.restore();
-    const size = { w: f.cols, h: f.rows };
-    // where the patch is, light px: its gobo's corners on the floor
-    const m = goboAt(l, g, p, 1);
-    const xs = [0, g.w].flatMap((i) => [0, g.h].map((j) => (m[0] * i + m[2] * j + m[4] - f.ox) / cell));
-    const ys = [0, g.w].flatMap((i) => [0, g.h].map((j) => (m[1] * i + m[3] * j + m[5] - f.oy) / cell));
-    const area = { x: Math.floor(Math.min(...xs)) - 1, y: Math.floor(Math.min(...ys)) - 1 };
-    area.w = Math.ceil(Math.max(...xs)) + 2 - area.x;
-    area.h = Math.ceil(Math.max(...ys)) + 2 - area.y;
-    const away = { x: p.D.x * p.k, y: p.D.y * p.k };
-    if (l.window.shadows) {
+    const mc = mask.ctx;
+    // ctx kept to patch s's slot, in world positions there. restore() after
+    const into = (ctx, s) => {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.beginPath();
+      ctx.rect(s.sx, s.sy, s.w, s.h);
+      ctx.clip();
+      ctx.setTransform(1 / cell, 0, 0, 1 / cell, s.sx - s.x - f.ox / cell, s.sy - s.y - f.oy / cell);
+    };
+    for (const s of patches) {
+      into(pc, s);
+      this.clipToRoom(pc, s.l);
+      pc.transform(...s.m);
+      pc.imageSmoothingEnabled = false;
+      pc.drawImage(tints, s.at, 0, s.g.w, s.g.h, 0, 0, s.g.w, s.g.h);
+      pc.restore();
+    }
+    const all = { w, h };
+    const shadowed = patches.filter((s) => s.l.window.shadows);
+    let walls = false;
+    for (const s of shadowed) {
+      const l = s.l;
       // only what's in the room, in front of the glass: the wall it's in would cover all of it
       const n = { x: Math.cos(l.aim), y: Math.sin(l.aim) };
       const inside = boxes.filter((b) => [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]].some(([x, y]) => (x - l.x) * n.x + (y - l.y) * n.y > 1));
-      if (this.fillBoxShadows(mask.ctx, inside, l, away)) this.cutShadows(pc, mask, size, 1, f.ox, f.oy, cell, area);
-      if (shade > 0) {
-        let any = false;
-        for (const t of things) {
-          if (t.owner === l.owner) continue;
-          const most = Math.min(1, LIGHTING.longestShadow / Math.max(1, p.k * t.height));
-          any = this.layShadow(mask.ctx, t, { x: away.x * most, y: away.y * most }, cell) || any;
-        }
-        if (any) this.cutShadows(pc, mask, size, shade, f.ox, f.oy, cell, area);
-      }
+      into(mc, s);
+      walls = this.fillBoxShadows(mc, inside, l, { x: s.p.D.x * s.p.k, y: s.p.D.y * s.p.k }) || walls;
+      mc.restore();
     }
-    const toward = { x: -p.D.x, y: -p.D.y };
-    const up = Math.sin(radians(p.elevation));
+    if (walls) this.cutShadows(pc, mask, all, 1, 0, 0, cell);
+    if (shade > 0) {
+      let any = false;
+      for (const s of shadowed) {
+        const away = { x: s.p.D.x * s.p.k, y: s.p.D.y * s.p.k };
+        into(mc, s);
+        for (const t of things) {
+          if (t.owner === s.l.owner) continue;
+          const most = Math.min(1, LIGHTING.longestShadow / Math.max(1, s.p.k * t.height));
+          any = this.layShadow(mc, t, { x: away.x * most, y: away.y * most }, cell) || any;
+        }
+        mc.restore();
+      }
+      if (any) this.cutShadows(pc, mask, all, shade, 0, 0, cell);
+    }
     const sc = this.canvases.strips.ctx;
-    things.forEach((t, i) => {
-      if (t.owner === l.owner) return;
-      const n = t.shadow === 'box' ? 0 : LIGHTING.nudge;
-      this.sample(sc, patch.canvas, f.ox, f.oy, cell, t, i, Math.round(toward.x * n), Math.round(toward.y * n), this.facing(t, toward.x, toward.y, up));
-    });
-    // only its area has any light
-    const x0 = Math.max(0, area.x);
-    const y0 = Math.max(0, area.y);
-    const w = Math.min(f.cols, area.x + area.w) - x0;
-    const h = Math.min(f.rows, area.y + area.h) - y0;
-    if (w <= 0 || h <= 0) return;
+    for (const s of patches) {
+      const toward = { x: -s.p.D.x, y: -s.p.D.y };
+      const up = Math.sin(radians(s.p.elevation));
+      const area = { x: s.sx, y: s.sy, w: s.w, h: s.h };
+      things.forEach((t, i) => {
+        if (t.owner === s.l.owner) return;
+        const n = t.shadow === 'box' ? 0 : LIGHTING.nudge;
+        this.sample(sc, patch.canvas, f.ox + (s.x - s.sx) * cell, f.oy + (s.y - s.sy) * cell, cell, t, i, Math.round(toward.x * n), Math.round(toward.y * n), this.facing(t, toward.x, toward.y, up), area);
+      });
+    }
     const lc = this.canvases.light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';
-    lc.drawImage(patch.canvas, x0, y0, w, h, x0, y0, w, h);
+    for (const s of patches) lc.drawImage(patch.canvas, s.sx, s.sy, s.w, s.h, s.x, s.y, s.w, s.h);
   },
 
   // Light > Indoors > Corners: how much less of the sky and of the light bouncing about gets into the
@@ -2658,58 +2779,136 @@ const Lighting = {
     return LIGHTING.behind + (1 - LIGHTING.behind) * front;
   },
 
-  // step 4: one light on its own canvas the size of its reach: its glow cut to its beam, minus walls
-  // and buildings (all the light), then the things near it sample it, then their own shadows go down
-  // (Shadows % of the light)
-  drawOwnLight(f, l, boxes, things, shade) {
+  // step 4: the lights with shadows or soft sided beams, each on its own square the size of its reach:
+  // its glow cut to its beam, minus walls and buildings (all the light), then the things near it sample
+  // it, then their own shadows go down (Shadows % of the light), then it's added to the light map.
+  // the squares are slots of one canvas (one, and its shadows the same slots of mask), packed in rows,
+  // and each step's done for every light before the next: worked out a light at a time on one small
+  // canvas, the browser flushed and copied canvases between every light, most of what they cost
+  drawOwnLights(f, own, boxes, things, shade) {
+    const { cell } = f;
+    // apart by more than a softened shadow's blur reaches (cutShadows()), so none runs into the next
+    const gap = Math.ceil(LIGHTING.softness * 4) + 2;
+    const squares = own.map((l) => {
+      const reach = l.radius + l.length / 2;
+      return { l, reach, x0: Math.floor((l.x - reach) / cell) * cell, y0: Math.floor((l.y - reach) / cell) * cell, size: Math.ceil((reach * 2) / cell) + 2 };
+    });
+    for (const s of squares) s.w = s.h = s.size;
+    packSlots(squares, gap, (batch) => this.drawOwnBatch(f, batch, boxes, things, shade));
+  },
+
+  // drawOwnLights()'s squares, each { l, reach, x0, y0 (world px of its top left), size, sx, sy (its
+  // slot) }
+  drawOwnBatch(f, squares, boxes, things, shade) {
     const { cell } = f;
     const one = this.canvases.one;
     const mask = this.canvases.mask;
-    const reach = l.radius + l.length / 2;
-    const x0 = Math.floor((l.x - reach) / cell) * cell;
-    const y0 = Math.floor((l.y - reach) / cell) * cell;
-    const size = Math.ceil((reach * 2) / cell) + 2;
+    const w = Math.max(...squares.map((s) => s.sx + s.size)) + 1;
+    const h = Math.max(...squares.map((s) => s.sy + s.size)) + 1;
     for (const c of [one, mask]) {
-      fitCanvas(c, size, size);
+      fitCanvas(c, w, h);
       c.ctx.setTransform(1, 0, 0, 1, 0, 0);
       c.ctx.globalCompositeOperation = 'source-over';
       c.ctx.globalAlpha = 1;
-      // all of it: the canvas only grows, and things just past this light's square sample it, so a
-      // bigger light's leftovers there would light them
-      c.ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
-      c.ctx.setTransform(1 / cell, 0, 0, 1 / cell, -x0 / cell, -y0 / cell);
+      c.ctx.clearRect(0, 0, w, h);
     }
-    const c = one.ctx;
-    c.globalCompositeOperation = 'lighter';
-    this.drawLight(c, l, true);
-    const near = things.filter((t) => Math.hypot(t.foot.x - l.x, t.foot.y - l.y) < reach + t.box.w / 2);
-    const square = { w: size, h: size };
-    if (l.shadows && this.fillBoxShadows(mask.ctx, boxes, l, null)) this.cutShadows(c, mask, square, 1, x0, y0, cell);
-    const sc = this.canvases.strips.ctx;
-    for (const t of near) {
-      // a building's own lights (windows, signs) shine out of it, not onto its wall
-      if (t.shadow === 'box' && t.owner === l.owner) continue;
-      const dx = l.x - t.foot.x;
-      const dy = l.y - t.foot.y;
-      const up = l.owner === t.owner ? 1 : Math.sin(Math.atan2(l.z, Math.hypot(dx, dy)));
-      this.sample(sc, one.canvas, x0, y0, cell, t, things.indexOf(t), 0, 0, this.facing(t, dx, dy, up));
+    const oc = one.ctx;
+    const mc = mask.ctx;
+    // ctx kept to square s's slot, in world positions there. restore() after
+    const into = (ctx, s) => {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.beginPath();
+      ctx.rect(s.sx, s.sy, s.size, s.size);
+      ctx.clip();
+      ctx.setTransform(1 / cell, 0, 0, 1 / cell, s.sx - s.x0 / cell, s.sy - s.y0 / cell);
+    };
+    // spotlights' gobos in their colours first, side by side, so the tints canvas is done before it's read
+    const pools = squares.filter((s) => s.l.pool);
+    let along = 0;
+    for (const s of pools) {
+      s.at = along;
+      along += lightGobo(s.l).w;
     }
-    if (l.shadows && shade > 0) {
-      let any = false;
-      for (const t of near) {
-        if (t.owner === l.owner || t.shadow !== 'sprite') continue;
-        const ground = Math.hypot(t.foot.x - l.x, t.foot.y - l.y);
-        if (ground < 3) continue;
-        // a px of height goes this far: further the further away it is, and the lower the light
-        const length = l.z > t.height + 1 ? Math.min(ground / (l.z - t.height), LIGHTING.longestShadow / t.height) : LIGHTING.longestShadow / t.height;
-        any = this.layShadow(mask.ctx, t, { x: ((t.foot.x - l.x) / ground) * length, y: ((t.foot.y - l.y) / ground) * length }, cell) || any;
+    if (pools.length) {
+      fitCanvas(this.canvases.tints, along, Math.max(...pools.map((s) => lightGobo(s.l).h)));
+      for (const s of pools) this.tinted(lightGobo(s.l), [this.stored(s.l.rgb)], s.at);
+    }
+    const all = { w, h };
+    let walls = false;
+    for (const s of squares) {
+      into(oc, s);
+      oc.globalCompositeOperation = 'lighter';
+      if (s.l.pool) this.drawPool(oc, s.l, s.at);
+      else this.drawLight(oc, s.l, true);
+      oc.restore();
+      if (!s.l.shadows) continue;
+      into(mc, s);
+      walls = this.fillBoxShadows(mc, boxes, s.l, null) || walls;
+      mc.restore();
+    }
+    // beams cut to their soft sides. bars' masks are all drawn first, in the same slots of a canvas of
+    // their own, so it's only read once it's done
+    const beams = squares.filter((s) => s.l.cone !== null && !s.l.pool);
+    const bars = oc.createConicGradient ? beams.filter((s) => beamEnds(s.l).length > 1) : [];
+    if (bars.length) {
+      this.beamMask ??= lightCanvas();
+      fitCanvas(this.beamMask, w, h);
+      const bc = this.beamMask.ctx;
+      bc.setTransform(1, 0, 0, 1, 0, 0);
+      bc.globalCompositeOperation = 'source-over';
+      bc.globalAlpha = 1;
+      bc.clearRect(0, 0, w, h);
+      for (const s of bars) {
+        into(bc, s);
+        this.barMask(bc, s.l);
+        bc.restore();
       }
-      if (any) this.cutShadows(c, mask, square, shade, x0, y0, cell);
+    }
+    for (const s of beams) {
+      into(oc, s);
+      this.cutBeam(oc, s.l, { canvas: this.beamMask?.canvas, x: s.sx, y: s.sy, w: s.size, h: s.size });
+      oc.restore();
+    }
+    if (walls) this.cutShadows(oc, mask, all, 1, 0, 0, cell);
+    const sc = this.canvases.strips.ctx;
+    for (const s of squares) {
+      const l = s.l;
+      const area = { x: s.sx, y: s.sy, w: s.size, h: s.size };
+      s.near = [];
+      things.forEach((t, i) => {
+        if (Math.hypot(t.foot.x - l.x, t.foot.y - l.y) >= s.reach + t.box.w / 2) return;
+        s.near.push(t);
+        // a building's own lights (windows, signs) shine out of it, not onto its wall
+        if (t.shadow === 'box' && t.owner === l.owner) return;
+        const dx = l.x - t.foot.x;
+        const dy = l.y - t.foot.y;
+        const up = l.owner === t.owner ? 1 : Math.sin(Math.atan2(l.z, Math.hypot(dx, dy)));
+        this.sample(sc, one.canvas, s.x0 - s.sx * cell, s.y0 - s.sy * cell, cell, t, i, 0, 0, this.facing(t, dx, dy, up), area);
+      });
+    }
+    if (shade > 0) {
+      let any = false;
+      for (const s of squares) {
+        const l = s.l;
+        if (!l.shadows) continue;
+        into(mc, s);
+        for (const t of s.near) {
+          if (t.owner === l.owner || t.shadow !== 'sprite') continue;
+          const ground = Math.hypot(t.foot.x - l.x, t.foot.y - l.y);
+          if (ground < 3) continue;
+          // a px of height goes this far: further the further away it is, and the lower the light
+          const length = l.z > t.height + 1 ? Math.min(ground / (l.z - t.height), LIGHTING.longestShadow / t.height) : LIGHTING.longestShadow / t.height;
+          any = this.layShadow(mc, t, { x: ((t.foot.x - l.x) / ground) * length, y: ((t.foot.y - l.y) / ground) * length }, cell) || any;
+        }
+        mc.restore();
+      }
+      if (any) this.cutShadows(oc, mask, all, shade, 0, 0, cell);
     }
     const lc = this.canvases.light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';
-    lc.drawImage(one.canvas, 0, 0, size, size, (x0 - f.ox) / cell, (y0 - f.oy) / cell, size, size);
+    for (const s of squares) lc.drawImage(one.canvas, s.sx, s.sy, s.size, s.size, (s.x0 - f.ox) / cell, (s.y0 - f.oy) / cell, s.size, s.size);
   },
 
   // the halos of the lights on things that are drawn (drawThings()), each worked out on the light map's
@@ -2798,8 +2997,9 @@ const Lighting = {
     // its feet's light, averaged into a few pixels so a thin shadow crossing its feet doesn't stripe
     // it: two for a character or tree (the sides nearer and further from a light), one every six light
     // pixels along a building's front. then stretched over it smoothly. each is put in three rows and
-    // stretched from the middle one, or stretching it would blend in the rows round it
-    const lit = things.filter((t) => t.slot && t.shadow !== 'none');
+    // stretched from the middle one, or stretching it would blend in the rows round it. only things on
+    // the light map: the rest are about for their shadows
+    const lit = things.filter((t) => t.slot && t.seen && t.shadow !== 'none');
     const row = new Map(things.map((t, i) => [t, i]));
     const across = (t) => (t.shadow === 'box' ? Math.max(2, Math.min(64, Math.round(t.cols / 6))) : 2);
     ac.imageSmoothingEnabled = true;
@@ -2833,7 +3033,7 @@ const Lighting = {
     rc.globalCompositeOperation = 'source-over';
     // glowing paint blooms a light pixel out round itself, the corners too, fainter, so a lone glowing
     // pixel blooms round instead of into a plus (which reads as a sparkle)
-    const glows = things.filter((t) => t.slot && t.drawGlow && t.flicker > 0.01);
+    const glows = things.filter((t) => t.slot && t.seen && t.drawGlow && t.flicker > 0.01);
     if (glows.length) {
       const bc = bloom.ctx;
       bc.globalCompositeOperation = 'lighter';
@@ -2873,7 +3073,7 @@ const Lighting = {
       const w = t.cols * k;
       const h = t.rows * k;
       const { x, y } = t.slot;
-      if (t.shadow !== 'none') {
+      if (t.seen && t.shadow !== 'none') {
         lc.setTransform(1, 0, 0, 1, 0, 0);
         lc.globalCompositeOperation = 'source-over';
         lc.drawImage(thing.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
@@ -2891,7 +3091,7 @@ const Lighting = {
       }
       // glowing paint goes over it in its lit colours, as bright as its light is now (off by day for
       // night lights), with its bloom round it in the glow
-      if (t.drawGlow && t.flicker > 0.01) {
+      if (t.seen && t.drawGlow && t.flicker > 0.01) {
         ec.setTransform(1, 0, 0, 1, 0, 0);
         ec.globalCompositeOperation = 'source-over';
         ec.globalAlpha = t.flicker;

@@ -217,7 +217,7 @@ assert(near(at(goboAt(spot, glass, null, 0), glass.w / 2, glass.h / 2), [0, -100
 
 // a window's room: from just inside it, through floor and wall faces, never through a wall or onto
 // nothing past the map. a room 3 wide behind its wall face, with a wall and the void beside it
-const { windowRoom } = game;
+const { windowRoom, openTiles } = game;
 const plan = [
   'w w w w w w',
   'w f f f w .',
@@ -230,13 +230,14 @@ const room = {
   get: (col, row) => kinds[plan[row]?.split(' ')[col]] ?? null,
 };
 const glassAt = { x: 2.5 * 32, y: 2 * 32, aim: Math.PI / 2 };
-const rects = windowRoom(room, glassAt, { left: -500, right: 500, top: -500, bottom: 500 });
+const roomTiles = openTiles(room, { left: -500, right: 500, top: -500, bottom: 500 });
+const rects = windowRoom(roomTiles, glassAt);
 const covers = (col, row) => rects.some((r) => col * 32 >= r.x && col * 32 < r.x + r.w && row * 32 >= r.y && row * 32 < r.y + r.h);
 assert(covers(1, 1) && covers(3, 1), 'the wall face is in its room');
 assert(covers(1, 3) && covers(3, 2), 'and the floor');
 assert(!covers(0, 2) && !covers(4, 2), 'but not the walls');
 assert(!covers(5, 2), 'or the floor past them');
-assert.strictEqual(windowRoom(room, { x: 4.5 * 32, y: 2 * 32, aim: Math.PI / 2 }, { left: -500, right: 500, top: -500, bottom: 500 }), null, 'a window in front of a wall isn\'t clipped');
+assert.strictEqual(windowRoom(roomTiles, { x: 4.5 * 32, y: 2 * 32, aim: Math.PI / 2 }), null, 'a window in front of a wall isn\'t clipped');
 
 // beams in the air worked out in js (shaftSlice()), like a canvas drawing each slice with 'lighten'
 const { shaftSlice, sliceInFrame } = game;
