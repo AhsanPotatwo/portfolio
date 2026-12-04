@@ -3,5 +3,6 @@
   "category": "tool",
   "colour": "#e0b050",
   "rarity": "uncommon",
-  "light": "lantern"
+  "light": "lantern",
+  "image": "assets/squimble-quest/items/lantern.png"
 }

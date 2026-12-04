@@ -20,5 +20,6 @@
   },
   "rarity": "uncommon",
   "colour": "#a0703c",
-  "floats": true
+  "floats": true,
+  "image": "assets/squimble-quest/items/bow.png"
 }

@@ -3,5 +3,6 @@
   "category": "tool",
   "colour": "#b06a2a",
   "light": "torch",
-  "floats": true
+  "floats": true,
+  "image": "assets/squimble-quest/items/torch.png"
 }

@@ -17,5 +17,6 @@
     "carrySpeed": 0.95
   },
   "rarity": "uncommon",
-  "colour": "#8b6b45"
+  "colour": "#8b6b45",
+  "image": "assets/squimble-quest/items/spear.png"
 }

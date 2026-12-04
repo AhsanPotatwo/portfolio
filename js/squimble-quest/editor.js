@@ -1038,7 +1038,6 @@ const Editor = {
         look: () => ({
           settings: type,
           worn: wearPickers.map(({ picker }) => ITEM_TYPES[picker.value]).filter(Boolean),
-          held: held(),
           // its weapon's damage after its Damage multiplier (wieldedHit() in weapons.js)
           caption: [
             `${statSliders.maxHealth.value} health, ${statSliders.speed.value} speed`,

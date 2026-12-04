@@ -225,7 +225,7 @@ class StorageEditorLayer extends UIElement {
     // on top of everything, even the slots added after this
     if (!dragging) return;
     UI.drawOnTop(() => {
-      const size = 28;
+      const size = 30;
       drawItemIcon(dragging.item, Input.mouse.x - size / 2, Input.mouse.y - size / 2, size); // inventory.js
     });
   }

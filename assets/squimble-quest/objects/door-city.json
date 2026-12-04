@@ -1,0 +1,10 @@
+{
+  "colour": "#3a5a70",
+  "standing": true,
+  "solid": true,
+  "image": {"image": "assets/squimble-quest/objects/city/door-city.png"},
+  "glowImage": {"image": "assets/squimble-quest/objects/city/door-city-glow.png"},
+  "light": [
+    {"light": "bollard-glow", "colour": "#40c8a8", "length": 40, "height": 40, "radius": 60}
+  ]
+}

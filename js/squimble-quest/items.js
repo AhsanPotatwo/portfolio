@@ -30,7 +30,7 @@
 //   rarity    a RARITIES key, which decides its glow (itemglow.js)
 //   colour    placeholder colour in the hotbar
 //   image     its icon (art.js), like "assets/squimble-quest/items/axe.png": in slots, on the ground,
-//             dragged and small in the hand, stretched to a square. a sheet of frames plays (a
+//             and dragged, stretched to a square. a sheet of frames plays (a
 //             glinting gem)
 //   wornImage what it looks like on whoever wears it, drawn over their picture with its bottom middle
 //             on their feet, in the same frame and direction as their body, so draw it as a sheet

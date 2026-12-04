@@ -3,5 +3,6 @@
   "category": "armour",
   "wear": "feet",
   "rarity": "uncommon",
-  "colour": "#e05a4f"
+  "colour": "#e05a4f",
+  "image": "assets/squimble-quest/items/speedy-shoes.png"
 }

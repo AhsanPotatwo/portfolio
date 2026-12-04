@@ -4,5 +4,6 @@
   "wear": "accessory",
   "roll": true,
   "rarity": "rare",
-  "colour": "#5fd3c6"
+  "colour": "#5fd3c6",
+  "image": "assets/squimble-quest/items/quick-charm.png"
 }

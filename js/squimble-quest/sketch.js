@@ -490,7 +490,7 @@ function draw() {
     // flying particles, so they keep their own sorted list and get drawn in runs between these
     // (particles.js)
     const things = [
-      ...[player, ...enemies, ...npcs].map((c) => ({ y: c.y + c.h / 2, draw: () => c.draw() })),
+      ...[player, ...enemies, ...npcs].map((c) => ({ y: c.y + c.h / 2, draw: () => c.draw(false) })),
       ...worldMap.standingObjects().map((o) => ({ y: (o.row + OBJECT_TYPES[o.type].height) * TILE, draw: () => worldMap.drawObject(o, view) })),
       ...Remains.list.map((r) => ({ y: r.bottom, draw: () => Remains.draw(r) })),
       ...worldMap.drops.map((d) => ({ y: Drops.where(d).y, draw: () => Drops.draw(d) })),
@@ -508,6 +508,9 @@ function draw() {
     Atmosphere.draw(gameCamera, worldMap);
     // halos round lights and glowing paint, through the fog
     Lighting.drawGlow();
+    // health bars, swings and shots being drawn, over the light, fog and glowing paint, so they stay
+    // readable in the dark and aren't hidden in front of a lit door (Character.drawOverlays())
+    for (const c of [player, ...enemies]) if (!c.dead) c.drawOverlays();
     // over everything, so they're never hidden behind someone (weapons.js)
     DamageNumbers.draw();
     // dev mode: each enemy's ai and its route (pathfinding.js)

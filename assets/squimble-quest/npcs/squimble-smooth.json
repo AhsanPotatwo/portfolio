@@ -6,5 +6,5 @@
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",
-  "image": { "image": "assets/squimble-quest/npcs/squimble-smooth.png", "frames": 4, "fps": 5 }
+  "image": { "image": "assets/squimble-quest/npcs/squimble-smooth.png", "frames": 4, "fps": 0 }
 }

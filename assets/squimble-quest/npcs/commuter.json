@@ -15,7 +15,7 @@
   "image": {
     "image": "assets/squimble-quest/npcs/squimble-final.png",
     "frames": 4,
-    "fps": 5,
+    "fps": 0,
     "directions": 4
   }
 }

@@ -78,7 +78,7 @@
 //   arrowImage  a shooting weapon's arrow picture, drawn pointing right with its right middle on the
 //               arrow's tip, turned the way it flies. a sheet loops while it flies (a spinning axe)
 //
-// the item's own image is its icon (items.js): what's in the hotbar and small in the hand
+// the item's own image is its icon (items.js): what's in the hotbar
 //
 // the editor's Sound tab changes these, and the preview plays them while it's open. the sounds
 // themselves change in the map editor's Sounds tab

@@ -124,7 +124,7 @@ class Inventory {
 
 // an item's picture (its image, art.js, playing if it's a sheet), or a placeholder square in its
 // colour with the first letter of its label. size is how many px square it is, with its top left at
-// x, y. used for dragging and in hands. slots and the ground add its glow around it (drawGlowingItem()
+// x, y. used for dragging. slots and the ground add its glow around it (drawGlowingItem()
 // in itemglow.js)
 function drawItemIcon(item, x, y, size) {
   if (drawArtBox(getArt(item.type.image, 'item', item.type.name), x, y, size, size, millis() / 1000)) return;
@@ -259,7 +259,8 @@ class ItemSlot extends Button {
 
     // kept inside the slot so its glow and sparkles don't spill out, and faded while it's being dragged
     if (item) {
-      const pad = 9;
+      // 44 - 14 = 30 px, three times the 10 px item icons so their pixels stay even
+      const pad = 7;
       if (InventoryScreen.dragging === this) drawingContext.globalAlpha *= 0.3;
       clipToNotched(this.x, this.y, this.w, this.h, SLOT_STEP); // ui.js
       drawGlowingItem(item, this.x + this.w / 2, this.y + this.h / 2, this.w - pad * 2, this.w / 2);
@@ -321,8 +322,8 @@ function drawWearIcon(wear, x, y, size) {
 // a big picture of a character turned towards the mouse, wearing what it's wearing (drawCharacter() in
 // character.js), standing on a dark floor. the inventory screen shows you in one and the editor's enemy
 // and npc boxes show who's being edited (editor.js). just for show, clicks go through.
-//   look  () => { settings, worn, held, caption }: settings is PLAYER or an enemy or npc type, worn its
-//         item types, held the item type in its hand (or null), and caption optional lines of text
+//   look  () => { settings, worn, caption }: settings is PLAYER or an enemy or npc type, worn its
+//         item types, and caption optional lines of text
 //         along the bottom. it's read every frame, so the picture changes as things get put on and
 //         taken off
 //   background  a UI_ART name (config.js) for its background, drawn as the game's well while it has no
@@ -335,7 +336,7 @@ class CharacterPreview extends UIElement {
   }
 
   draw() {
-    const { settings, worn = [], held = null, caption = [] } = this.look();
+    const { settings, worn = [], caption = [] } = this.look();
     const { x, y, w, h } = this;
     const lineHeight = 14;
     const textH = caption.length * lineHeight;
@@ -370,7 +371,7 @@ class CharacterPreview extends UIElement {
     translate(cx, cy);
     scale(zoom);
     // standing still, its idle animation playing
-    drawCharacter(settings, 0, 0, { facing, worn, held, time: millis() / 1000 });
+    drawCharacter(settings, 0, 0, { facing, worn, time: millis() / 1000 });
     pop();
 
     noStroke();
@@ -477,7 +478,7 @@ const InventoryScreen = {
     }));
     UI.add(new CharacterPreview({
       x: left + pad + size + previewGap, y: contentTop, w: previewWidth, h: contentH, group: 'inventory', visible: false, background: 'characterPreview',
-      look: () => ({ settings: player.settings, worn: player.worn(), held: player.heldItem(), caption: [`${Math.ceil(player.health)} / ${player.maxHealth} health`] }),
+      look: () => ({ settings: player.settings, worn: player.worn(), caption: [`${Math.ceil(player.health)} / ${player.maxHealth} health`] }),
     }));
 
     const slot = (i, x, y, onClick = null) => UI.add(new ItemSlot({ x, y, w: size, h: size, group: 'inventory', visible: false, inventory, slot: i, onClick }));
@@ -586,7 +587,7 @@ const InventoryScreen = {
   // the dragged item under the mouse. drawn after UI.draw() so it's on top
   drawDragged() {
     if (!this.dragging) return;
-    const size = 28;
+    const size = 30;
     drawItemIcon(this.dragging.item, Input.mouse.x - size / 2, Input.mouse.y - size / 2, size);
   },
 };

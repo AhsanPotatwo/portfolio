@@ -604,8 +604,8 @@ class Character {
     return [];
   }
 
-  // the item type in its hand (items.js), drawn small beside it, or null. a kind's own weapon (like the
-  // grunt's claws) isn't an item, so it doesn't show
+  // the item type in its hand (items.js), or null. it isn't drawn, but its light shines (lighting.js).
+  // a kind's own weapon (like the grunt's claws) isn't an item
   heldItem() {
     return null;
   }
@@ -658,10 +658,15 @@ class Character {
 
   // ---------- drawing ----------
 
-  // world positions (inside camera.begin/end). npcs have their own (npc.js)
-  draw() {
+  // world positions (inside camera.begin/end). npcs have their own (npc.js). the game draws the
+  // overlays later instead (sketch.js), over the light, fog and glowing paint
+  draw(overlays = true) {
     this.drawBody();
-    // health bar once it's been hurt
+    if (overlays) this.drawOverlays();
+  }
+
+  // health bar once it's been hurt, and the swing and the shot it's drawing
+  drawOverlays() {
     if (this.trailHealth < this.maxHealth) this.drawHealthBar();
     // the swing and the shot it's drawing (how far it would fly, weapons.js) go down with the body in a
     // liquid, so they stay in its hands. only how they look: what they hit doesn't change
@@ -728,7 +733,7 @@ class Character {
     if (state === 'death' && !characterArt(this.settings, 'death')) return;
     const blinking = Math.max(this.invincible, this.safe);
     const bottom = body.y + body.h;
-    const draw = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), held: this.heldItem(), state, time });
+    const draw = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), state, time });
     push();
     if (blinking > 0 && Math.floor(blinking * 12) % 2 === 0) drawingContext.globalAlpha *= 0.35;
     // worldMap is the game's (sketch.js), fine for drawing since that's only ever this computer's
@@ -806,7 +811,6 @@ const WORN_BANDS = {
 //   facing  { x, y } each -1 to 1 (Character.facing), normally down
 //   hurt    flash its hurtColour
 //   worn    item types it's wearing (Character.worn())
-//   held    the item type in its hand (Character.heldItem()), or null
 //   w, h    its size, normally its width and height (a roll squashes it, Character.drawBody())
 //   state   what it's doing, a CHARACTER_STATES name, and time the seconds it's been doing it, which
 //           pick its picture and frame (characterArt()). dead with no deathImage draws nothing
@@ -814,7 +818,7 @@ const WORN_BANDS = {
 // pictures go on at their own size with their bottom middle on the body's, squashed like the body
 // when w and h are, so art can be any size. worn things with a wornImage go on top the same way, in
 // the same frame and direction, so a sheet drawn to match the body's lines up (a paper doll)
-function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, worn = [], held = null, w = settings.width, h = settings.height, state = 'idle', time = 0 } = {}) {
+function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, worn = [], w = settings.width, h = settings.height, state = 'idle', time = 0 } = {}) {
   // top left, rounded to whole pixels so the edges are sharp
   const left = Math.round(x - w / 2);
   const top = Math.round(y - h / 2);
@@ -853,9 +857,6 @@ function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, 
       accessories++;
     }
   }
-  // its held item's icon, small in its right hand (drawItemIcon() in inventory.js)
-  if (held) drawItemIcon({ type: held }, left + w - 5, top + Math.round(h * 0.5), 12);
-
   // the facing dot is only for the placeholder, a picture would show which way it's facing itself
   if (pictured) return;
   noStroke();

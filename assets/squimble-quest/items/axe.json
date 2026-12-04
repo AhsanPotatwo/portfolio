@@ -35,5 +35,6 @@
     "soundPitch": 0.85
   },
   "rarity": "rare",
-  "colour": "#b0773a"
+  "colour": "#b0773a",
+  "image": "assets/squimble-quest/items/axe.png"
 }

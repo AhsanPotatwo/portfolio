@@ -1572,9 +1572,6 @@ const Lighting = {
     try {
       this.frame = this.build(camera, map, a);
       this.compose(this.frame, this.onlyLight);
-      // health bars again over the light, so they stay readable in the dark without lighting the
-      // ground round them (Character.draw(); npcs and the dead have none)
-      if (!this.onlyLight) for (const c of [player, ...enemies]) if (!c.dead && c.trailHealth < c.maxHealth) c.drawHealthBar();
     } catch (err) {
       // never let an experiment stop the game
       console.warn(`Lighting stopped working, so it's off until the page reloads: ${err.stack ?? err}`);
