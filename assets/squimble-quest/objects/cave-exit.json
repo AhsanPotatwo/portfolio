@@ -1,0 +1,24 @@
+{
+  "width": 2,
+  "colour": "#6e4e30",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/cave/cave-exit.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/cave/cave-exit-glow.png"
+  },
+  "light": [
+    {
+      "light": "doorway",
+      "aim": 90,
+      "colour": "#dfe8f4",
+      "y": -6,
+      "radius": 280,
+      "strength": 1.3,
+      "length": 40,
+      "cone": 100
+    }
+  ]
+}

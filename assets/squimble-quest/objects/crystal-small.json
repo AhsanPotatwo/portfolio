@@ -1,0 +1,20 @@
+{
+  "colour": "#4fcad0",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/cave/crystal-small.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/cave/crystal-small-glow.png"
+  },
+  "light": [
+    {
+      "light": "crystal",
+      "colour": "#6ee6ee",
+      "height": 14,
+      "radius": 90,
+      "strength": 0.7
+    }
+  ]
+}

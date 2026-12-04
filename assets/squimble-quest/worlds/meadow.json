@@ -3,6 +3,6 @@
   "dayLength": 4,
   "outside": "meadow",
   "inside": "cozy-lodge",
-  "underground": "dark-cave",
+  "underground": "cave",
   "kind": "meadow"
 }

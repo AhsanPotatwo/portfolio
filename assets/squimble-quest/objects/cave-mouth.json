@@ -1,0 +1,21 @@
+{
+  "width": 2,
+  "colour": "#88868e",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/cave/cave-mouth.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/cave/cave-mouth-glow.png"
+  },
+  "light": [
+    {
+      "light": "lantern",
+      "x": 28,
+      "height": 58,
+      "colour": "#ffb868",
+      "strength": 1.3
+    }
+  ]
+}

@@ -1,153 +1,451 @@
 {
   "format": "squimble-quest-map",
   "version": 2,
-  "left": -20,
-  "top": -12,
+  "left": -32,
+  "top": -18,
   "spawn": {
-    "x": -336,
-    "y": -261
+    "x": 0,
+    "y": -304
   },
   "world": "meadow",
   "place": "underground",
   "legend": {
     "..": null,
-    "ro": "rock",
-    "di": "dirt",
-    "wa": "wall",
+    "cr": "cave-rock",
+    "cf": "cave-floor",
+    "ct": "cave-wall-top",
+    "cw": "cave-wall",
+    "cb": "cave-wall-base",
+    "co": "cave-wall-ore",
+    "ra": "rail-across",
+    "cp": "cave-pool",
     "la": "lava"
   },
   "rows": [
-    "ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro",
-    "ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro",
-    "ro ro di di di di di di di di di di di di di di ro ro ro ro ro ro di di di di di di di di di di di di di di di di ro ro",
-    "ro ro di di di di di di di di di di di di di di ro ro ro ro ro ro di di di di di di di di di di di di di di di di ro ro",
-    "ro ro di di di di di di di di di di di di di di ro ro ro ro ro ro di di di di di di di di di di di di di di di di ro ro",
-    "ro ro di di di di ro di di di di di di di di di ro ro ro ro ro ro di di di di wa di di di di di di di di di di di ro ro",
-    "ro ro di di di di di di di di di di di di di di di di di di di di di di di di wa di di di di di di di di di di di ro ro",
-    "ro ro di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di ro ro",
-    "ro ro di di di di di di di di di wa wa di di di ro ro ro ro ro ro di di di di di di di di di di di di di di di di ro ro",
-    "ro ro di di di di di di di di di di di di di di ro ro ro ro ro ro di di di di di di di di di di di di di di di di ro ro",
-    "ro ro di di di di di di di di di di di di di di ro ro ro ro ro ro ro ro ro ro ro ro di di di ro ro ro ro ro ro ro ro ro",
-    "ro ro ro ro ro ro ro ro di di di ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro di di di ro ro ro ro ro ro ro ro ro",
-    "ro ro ro ro ro ro ro ro di di di ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro di di di ro ro ro ro ro ro ro ro ro",
-    "ro ro ro ro ro ro ro ro di di di ro ro ro ro ro ro ro ro ro di di di di di di di di di di di di di di di di di di ro ro",
-    "ro ro ro ro di di di di di di di di di di di di ro ro ro ro di di di di di di di di di di di di di di di di di di ro ro",
-    "ro ro ro ro di di di di di di di di di di di di ro ro ro ro di di di di di di di di di di di di di di di di di di ro ro",
-    "ro ro ro ro di di di di di di di di di di di di di di di di di di di di la la la la la la di di di di di di di di ro ro",
-    "ro ro ro ro di di di di di wa di di di di di di di di di di di di di di la la la la la la di di di di di di di di ro ro",
-    "ro ro ro ro di di di di di di di di di di di di ro ro ro ro di di di di la la la la la la di di di di di di di di ro ro",
-    "ro ro ro ro di di di di di di di di di di di di ro ro ro ro di di di di di la la la di di di di di di di di di di ro ro",
-    "ro ro ro ro di di di di di di di di di di di di ro ro ro ro di di di di di di di di di di di di di di di di di di ro ro",
-    "ro ro ro ro di di di di di di di di di di di di ro ro ro ro di di di di di di di di di di di di di di di di di di ro ro",
-    "ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro",
-    "ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro ro"
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr ct ct ct ct ct ct ct ct ct ct ct cr cr cr cr cr cr cr cr cr cr ct ct ct ct ct ct ct ct ct ct ct ct ct cr cr cr cr cr cr cr cr cr cr ct ct ct ct ct ct ct ct ct cr cr cr cr cr cr cr",
+    "cr cr cr ct cw co co cw cw cw cw cw cw co cw ct cr cr cr cr cr cr cr ct ct cw cw cw cw cw cw cw cw cw cw cw cw cw ct ct cr cr cr cr cr cr ct ct cw cw cw cw cw cw cw cw cw ct ct cr cr cr cr cr",
+    "cr cr cr cw cb cb cb cb cb cb cb cb cb cb cb cw ct cr cr cr cr cr ct cw cw cb cb cb cb cb cb cb cb cb cb cb cb cb cw cw ct cr cr cr cr ct cw cw cb cb cb cb cb cb cb cb cb cw cw ct cr cr cr cr",
+    "cr cr cr cb cf cf cf cf cf cf cf cf cf cf cf cb cw cr cr cr cr cr cw cb cb cf cf cf cf cf cf cf cf cf cf cf cf cf cb cb cw cr cr cr cr cw cb cb cf cf cf cf cf cf cf cf cf cb cb cw ct cr cr cr",
+    "cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cb ct cr cr cr cr cb cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cb ct cr cr cr cb cf cf cf cf cf cf cf cf cf cf cf cf cf cb cw cr cr cr",
+    "cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cw ct ct ct ct cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cw ct ct ct cf cf cf cf cf cf cf cf cf cp cf cf cf cf cf cb cr cr cr",
+    "cr cr ct cf cf cf cf cf cf cf cf cf cf cf cf cf cf cb cw co cw cw cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cb cw cw cw cf cf cf cf cp cp cp cp cp cp cp cf cf cf cf cf cr cr cr",
+    "cr cr cw cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cb cb cb cb cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cb cb cb cf cf cf cf cp cp cp cp cp cp cp cp cp cp cf cf cr cr cr",
+    "cr cr cb cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cp cp cp cp cp cp cp cp cp cp cp cf cf cr cr cr",
+    "cr cr cf ra ra ra ra ra ra ra ra ra ra ra ra ra ra ra ra ra ra ra ra ra ra cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cp cp cp cp cp cp cf cf cf cp cp cp cf cf cr cr cr",
+    "cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cp cp cp cp cp cp cf cf cf cp cp cp cf cf cr cr cr",
+    "cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cf cf cf cp cp cp cp cp cp cf cf cp cp cf cf cf cr cr cr",
+    "cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cp cp cp cp cp cp cp cp cp cf cf cf cr cr cr",
+    "cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr ct cr cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cp cp cf cp cp cp cf cf cf cf cf cr cr cr",
+    "cr cr cr cr cr cr cf cf cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr ct cw cb cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cp cf cf cf cf cf cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cw cb cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cb cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr ct cf cf cf cf cf ct ct cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr ct ct ct ct ct ct ct ct ct ct ct ct ct cw cf cf cf cf cf cb cw ct ct ct ct cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr ct ct ct cw cw cw cw cw cw cw cw cw cw cw cw cw cb cf cf cf cf cf cf cb cw cw cw cw ct ct ct cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr ct cw cw cw cb cb cb cb cb cb cb cb cb cb cb cb cb cf cf cf cf cf cf cf cf cb cb cb cb cw cw cw ct ct cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr ct cw cb cb cb cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cb cb cb cw cw ct cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cw cb cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cb cb cw ct cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cb cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cb cw cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cb cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cf cf cf la la la cf cf cf cf cf cf cf cf la la la cf cf cf la cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cf la la la la la la la la la la la la la la la la cf cf cf la la la cf cf cf cf cf la la la la la la la cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr la la la la la la la la la la la la la la la la la cf cf cf la la la la la la la la la la la la la la la la la cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr la la la cf cf cf la la la la la la la la la la la cf cf cf cf la la la la la la la la la la la la la la la la cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr la cf cf cf cf cf cf cf la la la la la la cf cf cf cf cf cf cf cf cf la la la la la la la la la la la la la la cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf la cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cf cf cf cf cf cf cf cf cf cf cf cf cf cf cf cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr",
+    "cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr cr"
   ],
   "objects": [
     {
-      "type": "wall-torch",
-      "col": -16,
-      "row": -10,
-      "id": "al6btf"
-    },
-    {
-      "type": "wall-torch",
-      "col": -7,
-      "row": -10,
-      "id": "t7srwz"
-    },
-    {
-      "type": "wall-torch",
-      "col": 12,
-      "row": -10,
-      "id": "1rx0qh"
-    },
-    {
-      "type": "wall-torch",
-      "col": -14,
-      "row": 2,
-      "id": "nxy3m4"
-    },
-    {
-      "type": "crystal",
-      "col": 15,
-      "row": -4,
-      "id": "r2gp9j"
-    },
-    {
-      "type": "crystal",
-      "col": 16,
-      "row": -5,
-      "id": "a5arny"
-    },
-    {
-      "type": "crystal",
-      "col": -15,
-      "row": 8,
-      "id": "hgavsq"
-    },
-    {
-      "type": "crystal",
-      "col": 14,
-      "row": 8,
-      "id": "9awtub"
-    },
-    {
-      "type": "crystal",
-      "col": -6,
-      "row": -2,
-      "id": "wuoyce"
+      "type": "cave-exit",
+      "col": -1,
+      "row": -12,
+      "id": "cv0000"
     },
     {
       "type": "campfire",
-      "col": -10,
+      "col": 3,
+      "row": -7,
+      "id": "cv0001"
+    },
+    {
+      "type": "mine-crates",
+      "col": 5,
+      "row": -10,
+      "id": "cv0002"
+    },
+    {
+      "type": "lantern-post",
+      "col": -6,
+      "row": -9,
+      "id": "cv0003"
+    },
+    {
+      "type": "stalagmites",
+      "col": -9,
+      "row": -4,
+      "id": "cv0004"
+    },
+    {
+      "type": "stalagmite",
+      "col": 7,
+      "row": -7,
+      "id": "cv0005"
+    },
+    {
+      "type": "stalagmite-small",
+      "col": 8,
+      "row": -4,
+      "id": "cv0006"
+    },
+    {
+      "type": "boulder",
+      "col": 5,
+      "row": -4,
+      "id": "cv0007"
+    },
+    {
+      "type": "puddle",
+      "col": -4,
+      "row": -6,
+      "id": "cv0008"
+    },
+    {
+      "type": "cave-exit",
+      "col": -24,
+      "row": -12,
+      "id": "cv0009"
+    },
+    {
+      "type": "mine-beam",
+      "col": -28,
+      "row": -12,
+      "id": "cv000a"
+    },
+    {
+      "type": "mine-beam-lantern",
+      "col": -20,
+      "row": -12,
+      "id": "cv000b"
+    },
+    {
+      "type": "mine-beam-lantern",
+      "col": -14,
+      "row": -7,
+      "id": "cv000c"
+    },
+    {
+      "type": "mine-cart",
+      "col": -21,
+      "row": -5,
+      "id": "cv000d"
+    },
+    {
+      "type": "mine-crates",
+      "col": -28,
+      "row": -2,
+      "id": "cv000e"
+    },
+    {
+      "type": "lantern-post",
+      "col": -18,
+      "row": -2,
+      "id": "cv000f"
+    },
+    {
+      "type": "stalagmite-small",
+      "col": -25,
+      "row": -1,
+      "id": "cv000g"
+    },
+    {
+      "type": "boulder",
+      "col": -27,
+      "row": -8,
+      "id": "cv000h"
+    },
+    {
+      "type": "crystal-cluster",
+      "col": 21,
+      "row": -4,
+      "id": "cv000i"
+    },
+    {
+      "type": "crystal-cluster-violet",
+      "col": 25,
+      "row": -10,
+      "id": "cv000j"
+    },
+    {
+      "type": "crystal-small",
+      "col": 14,
+      "row": -8,
+      "id": "cv000k"
+    },
+    {
+      "type": "crystal-small",
+      "col": 27,
+      "row": -2,
+      "id": "cv000l"
+    },
+    {
+      "type": "crystal-small",
+      "col": 18,
+      "row": 2,
+      "id": "cv000m"
+    },
+    {
+      "type": "crystal-small",
+      "col": 23,
+      "row": 1,
+      "id": "cv000n"
+    },
+    {
+      "type": "giant-mushroom",
+      "col": 13,
+      "row": -2,
+      "id": "cv000o"
+    },
+    {
+      "type": "glow-mushrooms",
+      "col": 19,
+      "row": 1,
+      "id": "cv000p"
+    },
+    {
+      "type": "glow-mushrooms",
+      "col": 16,
+      "row": 1,
+      "id": "cv000q"
+    },
+    {
+      "type": "glow-mushrooms",
+      "col": 27,
+      "row": -6,
+      "id": "cv000r"
+    },
+    {
+      "type": "glow-mushrooms",
+      "col": 20,
+      "row": -10,
+      "id": "cv000s"
+    },
+    {
+      "type": "glow-mushrooms",
+      "col": 24,
+      "row": 3,
+      "id": "cv000t"
+    },
+    {
+      "type": "stalagmite-small",
+      "col": 11,
+      "row": -6,
+      "id": "cv000u"
+    },
+    {
+      "type": "lantern-post",
+      "col": -4,
+      "row": 2,
+      "id": "cv000v"
+    },
+    {
+      "type": "stalagmite-small",
+      "col": -3,
       "row": 6,
-      "id": "ke0p6l"
+      "id": "cv000w"
+    },
+    {
+      "type": "lantern-post",
+      "col": -10,
+      "row": 11,
+      "id": "cv000x"
+    },
+    {
+      "type": "stalagmites",
+      "col": -23,
+      "row": 10,
+      "id": "cv000y"
+    },
+    {
+      "type": "stalagmite",
+      "col": 8,
+      "row": 10,
+      "id": "cv000z"
+    },
+    {
+      "type": "boulder",
+      "col": -15,
+      "row": 9,
+      "id": "cv0010"
+    },
+    {
+      "type": "stalagmites",
+      "col": -19,
+      "row": 18,
+      "id": "cv0011"
+    },
+    {
+      "type": "stalagmite",
+      "col": 6,
+      "row": 19,
+      "id": "cv0012"
+    },
+    {
+      "type": "boulder",
+      "col": 2,
+      "row": 20,
+      "id": "cv0013"
+    },
+    {
+      "type": "bones",
+      "col": -4,
+      "row": 18,
+      "id": "cv0014"
+    },
+    {
+      "type": "bones",
+      "col": 4,
+      "row": 10,
+      "id": "cv0015"
+    },
+    {
+      "type": "crystal-cluster-violet",
+      "col": -12,
+      "row": 20,
+      "id": "cv0016"
+    },
+    {
+      "type": "lantern-post",
+      "col": 2,
+      "row": 21,
+      "id": "cv0017"
+    },
+    {
+      "type": "chest",
+      "col": -1,
+      "row": 21,
+      "items": [
+        "lantern",
+        "quick-charm"
+      ],
+      "id": "cv0018"
     }
   ],
   "items": [
     {
       "type": "torch",
-      "col": -12,
-      "row": -7,
-      "id": "s1w0qd"
+      "col": 1,
+      "row": -9,
+      "id": "cvt001"
     },
     {
       "type": "flashlight",
-      "col": -10,
-      "row": -7,
-      "id": "i6kysf"
+      "col": 2,
+      "row": -9,
+      "id": "cvt002"
     }
   ],
   "enemies": [
     {
       "type": "sqwomp",
-      "col": 12,
-      "row": -6,
-      "id": "yk29me"
+      "col": -13,
+      "row": 18,
+      "id": "cve001"
     },
     {
       "type": "sqwomp",
-      "col": 13,
-      "row": 5,
-      "id": "94ud4c"
-    },
-    {
-      "type": "dummy",
-      "col": -6,
-      "row": 7,
-      "id": "xj4f5n"
+      "col": 4,
+      "row": 17,
+      "id": "cve002"
     }
   ],
   "npcs": [],
   "warps": [
     {
+      "name": "door",
+      "col": -1,
+      "row": -11,
+      "to": "example",
+      "toWarp": "cave",
+      "activate": "step",
+      "enemies": false
+    },
+    {
+      "name": "door-2",
+      "col": 0,
+      "row": -11,
+      "to": "example",
+      "toWarp": "cave",
+      "activate": "step",
+      "enemies": false
+    },
+    {
       "name": "from-village",
-      "col": -11,
-      "row": -9,
+      "col": -24,
+      "row": -11,
       "to": "light-village",
       "toWarp": "to-cave",
       "activate": "step",
       "enemies": true
+    },
+    {
+      "name": "from-village-2",
+      "col": -23,
+      "row": -11,
+      "to": "light-village",
+      "toWarp": "to-cave",
+      "activate": "step",
+      "enemies": true
+    }
+  ],
+  "areas": [
+    {
+      "atmosphere": "crystal-grotto",
+      "col": 12,
+      "row": -12,
+      "cols": 18,
+      "rows": 17,
+      "shape": "oval",
+      "fade": 4,
+      "strength": 100
+    },
+    {
+      "atmosphere": "lava-heat",
+      "col": -26,
+      "row": 9,
+      "cols": 38,
+      "rows": 16,
+      "shape": "oval",
+      "fade": 4,
+      "strength": 85
+    }
+  ],
+  "sounds": [
+    {
+      "sound": "cave-drip",
+      "col": -4,
+      "row": -6,
+      "activate": "loop"
+    },
+    {
+      "sound": "cave-drip",
+      "col": 19,
+      "row": -3,
+      "activate": "loop"
     }
   ]
 }

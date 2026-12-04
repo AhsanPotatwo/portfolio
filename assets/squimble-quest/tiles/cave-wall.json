@@ -1,0 +1,14 @@
+{
+  "colour": "#413b4a",
+  "texture": "cave-wall.png",
+  "variants": [
+    "cave-wall-2.png",
+    "cave-wall-3.png"
+  ],
+  "solid": true,
+  "blendsWith": [
+    "cave-rock",
+    "cave-floor"
+  ],
+  "shadowHeight": 0
+}

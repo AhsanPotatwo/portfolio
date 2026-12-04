@@ -1,0 +1,9 @@
+{
+  "width": 2,
+  "colour": "#545a66",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/cave/mine-cart.png"
+  }
+}

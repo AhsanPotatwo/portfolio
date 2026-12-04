@@ -1,0 +1,21 @@
+{
+  "colour": "#6e4e30",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/cave/lantern-post.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/cave/lantern-post-glow.png"
+  },
+  "light": [
+    {
+      "light": "lantern",
+      "x": 8,
+      "height": 66,
+      "radius": 200,
+      "colour": "#ffb868",
+      "strength": 1.3
+    }
+  ]
+}

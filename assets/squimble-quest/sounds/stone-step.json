@@ -1,0 +1,16 @@
+{
+  "wave": "pink",
+  "pitch": 900,
+  "drop": 7,
+  "dropTime": 25,
+  "attack": 0,
+  "sustain": 3,
+  "decay": 60,
+  "crackle": 140,
+  "crackleLength": 3,
+  "crackleDepth": 45,
+  "lowPass": 52,
+  "highPass": 12,
+  "volume": 100,
+  "range": 6
+}

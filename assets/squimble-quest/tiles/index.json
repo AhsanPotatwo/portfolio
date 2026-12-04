@@ -42,5 +42,13 @@
   "walkway-right",
   "walkway-left",
   "canal",
-  "canal-edge"
+  "canal-edge",
+  "cave-floor",
+  "cave-rock",
+  "cave-wall-top",
+  "cave-wall",
+  "cave-wall-base",
+  "cave-wall-ore",
+  "rail-across",
+  "cave-pool"
 ]

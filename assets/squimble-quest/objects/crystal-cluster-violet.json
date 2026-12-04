@@ -1,0 +1,20 @@
+{
+  "width": 2,
+  "colour": "#9a72e8",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/cave/crystal-cluster-violet.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/cave/crystal-cluster-violet-glow.png"
+  },
+  "light": [
+    {
+      "light": "crystal",
+      "colour": "#b18cff",
+      "height": 30,
+      "radius": 150
+    }
+  ]
+}

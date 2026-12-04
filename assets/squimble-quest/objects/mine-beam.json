@@ -1,0 +1,9 @@
+{
+  "width": 3,
+  "colour": "#6e4e30",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/cave/mine-beam.png"
+  }
+}

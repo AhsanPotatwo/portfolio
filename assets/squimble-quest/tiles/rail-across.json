@@ -1,0 +1,12 @@
+{
+  "colour": "#5a5352",
+  "texture": "rail-across.png",
+  "variants": [
+    "rail-across-2.png"
+  ],
+  "blendsWith": [],
+  "stepSounds": [
+    "stone-step",
+    "stone-step-2"
+  ]
+}

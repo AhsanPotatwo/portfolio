@@ -1,0 +1,28 @@
+{
+  "liquid": true,
+  "colour": "#2a6878",
+  "speed": 0.6,
+  "stepSounds": [
+    "wade"
+  ],
+  "stepVolume": 0.8,
+  "sink": 0.4,
+  "clarity": 0.3,
+  "surfaceColour": "#bff4f0",
+  "splashParticles": [
+    "water-splash"
+  ],
+  "rippleParticles": [
+    "water-ripple"
+  ],
+  "splashSounds": [
+    "splash"
+  ],
+  "dropParticles": [
+    "drop-splash"
+  ],
+  "dripParticles": [
+    "drips"
+  ],
+  "reflects": 0.85
+}

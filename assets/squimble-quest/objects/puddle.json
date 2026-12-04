@@ -1,0 +1,9 @@
+{
+  "colour": "#45606c",
+  "image": {
+    "image": "assets/squimble-quest/objects/cave/puddle.png"
+  },
+  "particles": [
+    "cave-drip"
+  ]
+}

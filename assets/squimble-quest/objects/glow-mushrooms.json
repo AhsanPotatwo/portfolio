@@ -1,0 +1,17 @@
+{
+  "colour": "#3fc2c0",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/cave/glow-mushrooms.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/cave/glow-mushrooms-glow.png"
+  },
+  "light": [
+    {
+      "light": "bio-glow",
+      "height": 10,
+      "radius": 60
+    }
+  ]
+}

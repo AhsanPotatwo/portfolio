@@ -8,7 +8,7 @@ One `.json` file per map, listed in `index.json`. The file name is the map's nam
 | `example.json` | The hub to test things in. The game starts here (`START_MAP` in `maps.js`). Doors to `light-lodge`, `light-castle` and `light-playhouse` (E), the road west to `light-village` and east to `light-city`, the hut, a chest by the spawn with one of every item, training dummies, a pond, lava, spikes and a foggy graveyard |
 | `hut.json` | Inside the hut on `example` |
 | `light-city.json` | A neon city at night in the rain, made only from things in the editor: avenues with crossings, traffic lights and cars driving by (sound blocks that carry them), a tower over a plaza with turning searchlights, shops, a market, a back alley, moving walkways along a canal that mirrors the signs, vending machines (E), and a metro down to `light-village`. The road west goes back to `example` |
-| `light-*.json` | Lighting tests: `light-village` (day and night, roads to `light-city` and `light-cave`), and the lodge, castle and playhouse rooms, whose doors lead back to `example` |
+| `light-*.json` | Lighting tests: `light-village` (day and night, roads to `light-city` and `light-cave`), `light-cave` (the cave showcase: a mine, a crystal pool and a lava chasm, also through the cave mouth on `example`), and the lodge, castle and playhouse rooms, whose doors lead back to `example` |
 | `node-test.json` | Lots of linked warps for testing the warp graph |
 | `ai-test.json` | 12 rooms for watching the enemy AIs (smart, careful, reckless, direct). Stand on the planks in each room |
 | `doppler-test.json` | Moving sounds and the doppler effect. Talk to the Sound Guide for a tour |

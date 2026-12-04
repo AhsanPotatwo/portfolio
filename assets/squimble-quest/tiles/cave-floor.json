@@ -1,0 +1,9 @@
+{
+  "colour": "#5a5352",
+  "dualGrid": true,
+  "texture": "cave-floor_tileset.png",
+  "stepSounds": [
+    "stone-step",
+    "stone-step-2"
+  ]
+}

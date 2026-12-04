@@ -1,0 +1,9 @@
+{
+  "width": 2,
+  "colour": "#413b4a",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/cave/stalagmites.png"
+  }
+}

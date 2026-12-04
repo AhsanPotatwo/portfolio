@@ -1,0 +1,21 @@
+{
+  "width": 3,
+  "colour": "#6e4e30",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/cave/mine-beam-lantern.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/cave/mine-beam-lantern-glow.png"
+  },
+  "light": [
+    {
+      "light": "lantern",
+      "y": -36,
+      "radius": 200,
+      "colour": "#ffb868",
+      "strength": 1.3
+    }
+  ]
+}

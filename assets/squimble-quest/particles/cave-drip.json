@@ -1,0 +1,22 @@
+{
+  "count": 1,
+  "countRandom": 0,
+  "area": 0,
+  "speed": 0,
+  "jumpHeight": 0,
+  "startHeight": 150,
+  "gravity": 900,
+  "airDrag": 0,
+  "hitsWalls": false,
+  "shape": "streak",
+  "size": 3,
+  "stretch": 120,
+  "colour": "#d6eef4",
+  "colour2": "#a8d0dc",
+  "lifetime": 2,
+  "opacity": 70,
+  "shadow": false,
+  "then": "rain-splash",
+  "goesAt": "lands",
+  "rate": 0.5
+}

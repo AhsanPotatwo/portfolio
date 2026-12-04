@@ -1,0 +1,9 @@
+{
+  "tintColour": "#5fd6e0",
+  "tintAmount": 16,
+  "tintMode": "soft-light",
+  "particles": [
+    "cave-spores"
+  ],
+  "particleAmount": 40
+}
