@@ -12,7 +12,8 @@
   "light": [
     {
       "light": "lantern",
-      "y": -36,
+      "y": 6,
+      "height": 84,
       "radius": 200,
       "colour": "#ffb868",
       "strength": 1.3

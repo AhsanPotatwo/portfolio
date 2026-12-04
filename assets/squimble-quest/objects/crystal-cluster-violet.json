@@ -3,6 +3,7 @@
   "colour": "#9a72e8",
   "standing": true,
   "solid": true,
+  "shadowDepth": 20,
   "image": {
     "image": "assets/squimble-quest/objects/cave/crystal-cluster-violet.png"
   },
@@ -14,7 +15,8 @@
       "light": "crystal",
       "colour": "#b18cff",
       "height": 30,
-      "radius": 150
+      "radius": 150,
+      "shadows": false
     }
   ]
 }

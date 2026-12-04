@@ -125,6 +125,12 @@
 //             comes. a list of boxes, each { "x", "y", "w", "h", "height" } in tiles from its top left
 //             tile, for buildings that aren't one block (an L shaped house, a tower on a shop). "none"
 //             for nothing (rugs, puddles). lying down objects are "none" normally
+//             shadowDepth: px. a picture slanted is a flat thing standing up (a tree, a post, a sign),
+//             but a boulder, a cart or a crate is drawn with its top showing, so the bottom
+//             shadowDepth px of its picture are its base seen from above, not height. its shadow is
+//             then cast from all of that base, front to back (layShadow()), so it's as thick lit
+//             from the side as from the front, only what's above the base counts as height, and its
+//             top stays lit with the light behind it (facing()). 0 (normal) for flat upright things
 //   characters  always "sprite", from their silhouette
 // a building's picture is front wall at the bottom (shadowHeight px of it) and roof above, which is how
 // it knows to light the front by what reaches its base and the roof by the sky.
@@ -1987,11 +1993,13 @@ const Lighting = {
       const w = Math.max(type.width * TILE, size?.w ?? 0) + 4;
       const h = Math.max(type.height * TILE, size?.h ?? 0) + 4;
       const shadow = objectShadow(type);
+      const depth = shadow === 'sprite' ? Math.max(0, Math.min(type.shadowDepth ?? 0, (size?.h ?? TILE) - 2)) : 0;
       const glowArt = type.glowImage ? getArt(type.glowImage, 'object', type.name) : null;
       const x = (obj.col + type.width / 2) * TILE;
       const y = (obj.row + type.height) * TILE;
       add(obj, x, y, w, h, 2, {
         height: size?.h ?? type.height * TILE,
+        depth,
         shadow: shadow === 'none' ? 'none' : shadow === 'sprite' ? 'sprite' : 'box',
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
         drawBody: () => map.drawObject(obj, huge),
@@ -2679,25 +2687,32 @@ const Lighting = {
   // lays thing t's silhouette down on ctx (in world positions) as its shadow: its feet stay put and
   // each px of height goes `along` ({ x, y } per px) away from the light, and lit from the side it
   // lies down (shadowLay()). it's only turned near side on: turned any other time it'd leave a wedge of
-  // no shadow by its feet
+  // no shadow by its feet. a thing with a base (depth, shadowDepth at the top of the file) is laid down
+  // from slices of it, from the front of its base to the back, each standing that far back and only
+  // what's above it counting as height, so its shadow is the whole solid's
   layShadow(ctx, t, along, cell) {
     if (!t.slot || t.shadow !== 'sprite') return false;
     if (Math.hypot(along.x, along.y) < 0.01) return false;
-    const { y: fy } = t.foot;
     const bx = t.box.x;
-    const up = fy - t.box.y;
-    // only what's above its feet
-    const above = Math.min(t.rows, Math.ceil(up / cell));
     // a silhouette px (i, j) is s = bx + i cell - feet across from its feet and v = up - j cell up, and
     // goes to the ground at feet + s row + v along
     const s0 = bx - t.foot.x;
     const lift = LIGHTING.contact * cell;
-    for (const { row, along: a, alpha } of shadowLay(along)) {
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      ctx.transform(row.x * cell, row.y * cell, -a.x * cell, -a.y * cell, t.foot.x + s0 * row.x + up * a.x, fy - lift + s0 * row.y + up * a.y);
-      ctx.drawImage(this.atlas.canvas, t.slot.x, t.slot.y, t.cols, above, 0, 0, t.cols, above);
-      ctx.restore();
+    const slices = t.depth > 0 ? Math.max(2, Math.round(t.depth / (3 * cell))) : 0;
+    const lay = shadowLay(along);
+    for (let n = 0; n <= slices; n++) {
+      const fy = t.foot.y - (slices ? (t.depth * n) / slices : 0);
+      const up = fy - t.box.y;
+      // only what's above its feet
+      const above = Math.min(t.rows, Math.ceil(up / cell));
+      if (above <= 0) continue;
+      for (const { row, along: a, alpha } of lay) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.transform(row.x * cell, row.y * cell, -a.x * cell, -a.y * cell, t.foot.x + s0 * row.x + up * a.x, fy - lift + s0 * row.y + up * a.y);
+        ctx.drawImage(this.atlas.canvas, t.slot.x, t.slot.y, t.cols, above, 0, 0, t.cols, above);
+        ctx.restore();
+      }
     }
     return true;
   },
@@ -2776,7 +2791,9 @@ const Lighting = {
     if (t.shadow === 'box') return 1;
     const length = Math.hypot(dx, dy) || 1;
     const front = Math.max(up, (dy / length + 1) / 2);
-    return LIGHTING.behind + (1 - LIGHTING.behind) * front;
+    // a thing with a base (shadowDepth) shows its top too, which faces up whichever side the light is
+    const behind = t.depth ? Math.max(LIGHTING.behind, t.depth / t.height) : LIGHTING.behind;
+    return behind + (1 - behind) * front;
   },
 
   // step 4: the lights with shadows or soft sided beams, each on its own square the size of its reach:
@@ -3870,9 +3887,11 @@ const ObjectEditor = {
     const shadowNow = Array.isArray(draft.shadow) ? 'boxes' : draft.shadow ?? 'normal';
     const shadowField = new Picker({ w: 180, choices: Object.keys(shadows), value: shadowNow, label: (k) => shadows[k] });
     const shadowHeightField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 480, step: 2, unit: 'px', value: draft.shadowHeight ?? 0, normal: 0 });
+    const shadowDepthField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 128, step: 2, unit: 'px', value: draft.shadowDepth ?? 0, normal: 0 });
     const shadowRows = [
       { label: 'Shadow', field: shadowField, tip: 'Its picture slanted along the ground for trees, posts and signs. A block for buildings, so light can\'t get through it and its front and roof are lit right' },
       { label: 'Block height', field: shadowHeightField, tip: 'How tall its block is, px: its front wall, with roof above. 0 works it out from its picture' },
+      { label: 'Base depth', field: shadowDepthField, tip: 'For a picture slanted: how many px at the bottom of its picture are its base seen from above, like the top of a boulder, a cart or a crate. Its shadow comes from all of it, and its top stays lit with the light behind. 0 for flat upright things: trees, posts, signs' },
     ];
 
     // the Particles tab: effects it keeps making (a fire's embers, a chimney's smoke), from where
@@ -3956,6 +3975,7 @@ const ObjectEditor = {
       }
       if (shadowField.value !== 'boxes') draft.shadow = shadowField.value === 'normal' ? null : shadowField.value;
       draft.shadowHeight = shadowHeightField.value > 0 ? shadowHeightField.value : null;
+      draft.shadowDepth = shadowDepthField.value;
       draft.particles = particlesField.value;
       draft.particleRate = rateField.value / 100;
       draft.particleX = particleXField.value;
@@ -4108,7 +4128,7 @@ function openLightGuide() {
     { heading: 'Your own building' },
     { text: 'Objects tab > New (or right click an object) opens the object box. Picture: a png from your computer, drawn with its bottom middle on the middle of its base, so a building\'s roof goes up above its tiles. Width and Depth are the tiles its base covers. Art px is 2 for art drawn at 16 px a tile.' },
     { text: 'Glow is a second png the same size, with only the parts that light up (windows, neon tubes) and everything else see-through. Those stay bright at night and dark by day, and flicker with its first light.' },
-    { text: 'Shadow: a block for buildings, so light can\'t get through them, their front is lit by what reaches their base and their roof by the sky. Block height is how tall the front wall is in px, with roof above it. Trees, posts and signs use their picture, slanted along the ground away from each light.' },
+    { text: 'Shadow: a block for buildings, so light can\'t get through them, their front is lit by what reaches their base and their roof by the sky. Block height is how tall the front wall is in px, with roof above it. Trees, posts and signs use their picture, slanted along the ground away from each light. Something drawn with its top showing (a boulder, a cart, a crate) wants a Base depth: the px at the bottom of its picture that are its base seen from above, so its shadow comes from the whole of it.' },
     { heading: 'Lights on a building' },
     { text: 'On the Lights tab, Add a light for each window or lamp. Across and Down put it on the picture, from the middle of its base (the preview marks the one you\'re on), and Height is how far up it is. A wide window wants a longer Length than a small one, and any setting here is just this light\'s, over its kind\'s, so each window can be its own size, colour and brightness.' },
     { heading: 'Indoors' },

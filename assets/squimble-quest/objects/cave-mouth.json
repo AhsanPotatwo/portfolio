@@ -3,6 +3,7 @@
   "colour": "#88868e",
   "standing": true,
   "solid": true,
+  "shadowDepth": 30,
   "image": {
     "image": "assets/squimble-quest/objects/cave/cave-mouth.png"
   },

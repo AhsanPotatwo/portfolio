@@ -1,6 +1,7 @@
 {
   "colour": "#3fc2c0",
   "standing": true,
+  "shadowDepth": 6,
   "image": {
     "image": "assets/squimble-quest/objects/cave/glow-mushrooms.png"
   },

@@ -2,6 +2,7 @@
   "colour": "#413b4a",
   "standing": true,
   "solid": true,
+  "shadowDepth": 22,
   "image": {
     "image": "assets/squimble-quest/objects/cave/stalagmite.png"
   }

@@ -78,6 +78,9 @@ const OBJECT_DEFAULTS = {
   light: null,
   shadow: null,
   shadowHeight: null,
+  // how deep its base is, px: the bottom px of its picture that are its base seen from above (a
+  // boulder's top), for its shadow (shadowDepth in lighting.js). 0 for flat upright things
+  shadowDepth: 0,
   glowImage: null,
 };
 

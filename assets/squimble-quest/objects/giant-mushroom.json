@@ -3,6 +3,7 @@
   "colour": "#3fc2c0",
   "standing": true,
   "solid": true,
+  "shadowDepth": 10,
   "image": {
     "image": "assets/squimble-quest/objects/cave/giant-mushroom.png"
   },

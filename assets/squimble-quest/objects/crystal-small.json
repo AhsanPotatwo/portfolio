@@ -2,6 +2,7 @@
   "colour": "#4fcad0",
   "standing": true,
   "solid": true,
+  "shadowDepth": 14,
   "image": {
     "image": "assets/squimble-quest/objects/cave/crystal-small.png"
   },
@@ -14,7 +15,8 @@
       "colour": "#6ee6ee",
       "height": 14,
       "radius": 90,
-      "strength": 0.7
+      "strength": 0.7,
+      "shadows": false
     }
   ]
 }

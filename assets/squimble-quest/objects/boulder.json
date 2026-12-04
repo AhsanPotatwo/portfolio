@@ -3,6 +3,7 @@
   "colour": "#413b4a",
   "standing": true,
   "solid": true,
+  "shadowDepth": 26,
   "image": {
     "image": "assets/squimble-quest/objects/cave/boulder.png"
   }
