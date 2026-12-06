@@ -109,13 +109,15 @@ assert(lightTone(LIGHTING.headroom) < 1 && lightTone(LIGHTING.headroom) > 0.95, 
 assert(lightTone(1) < 1, 'one full light leaves room for another');
 
 // a standing thing's shadow is its picture slanted exactly, lit from in front or behind, and side on its
-// rows tilt back by all of its thickness, so it's a band that thick rather than a line. all the way
+// rows tilt back by all of its thickness, so it's a band that thick rather than a line, and only near side
+// on, so at a slant it starts on its base. all the way
 // round it never goes flatter than canvas can draw, and never jumps
 const fullTilt = (along, tilt) => JSON.parse(JSON.stringify(shadowTilts(along, tilt)));
 assert.deepStrictEqual(fullTilt({ x: 0, y: 2 }, 0.5), [{ tilt: 0, alpha: 1 }], 'from behind, the picture slanted');
 assert.deepStrictEqual(fullTilt({ x: 0, y: -2 }, 0.5), [{ tilt: 0, alpha: 1 }], 'from in front, the picture slanted');
 const side = fullTilt({ x: 3, y: 0 }, 0.5);
 assert(side.length === 2 && side.every((l) => Math.abs(l.tilt) === 0.5 && l.alpha === 0.5), 'side on, all of its thickness, faded both ways');
+assert.deepStrictEqual(fullTilt({ x: 3 * Math.cos(0.5), y: 3 * Math.sin(0.5) }, 0.5), [{ tilt: 0, alpha: 1 }], 'at a slant, the picture slanted, starting on its base');
 for (const tilt of [0.5, 0.125, 0.05]) {
   let last = null;
   for (let deg = -180; deg <= 180; deg += 0.25) {
@@ -129,7 +131,8 @@ for (const tilt of [0.5, 0.125, 0.05]) {
       assert(area > 0.3 * most, `never flatter than canvas can draw (${tilt} at ${deg}°: ${area.toFixed(4)})`);
     }
     const mean = tilts.reduce((s, l) => s + l.tilt * l.alpha, 0);
-    assert(last === null || Math.abs(mean - last) < tilt * 0.2, `never jumps (${tilt} at ${deg}°)`);
+    // a quarter degree moves its sides at most a quarter of its thickness
+    assert(last === null || Math.abs(mean - last) < tilt * 0.5, `never jumps (${tilt} at ${deg}°)`);
     last = mean;
   }
 }

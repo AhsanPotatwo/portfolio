@@ -183,10 +183,10 @@ const LIGHTING = {
   wallHeight: 32,
   // light pixels lamp and sun shadows' edges are softened over
   softness: 1,
-  // light pixels a standing thing's shadow starts up under its feet when it falls down the screen
-  // (layShadow()), hidden by it, so the softened edge is too and the shadow's full where it comes out.
-  // 0 leaves a pale line under the feet that makes characters look like they're floating. falling any
-  // other way its start's behind the thing already, and moving it would show it off its base
+  // light pixels a standing thing's shadow is slid back along itself, towards the light, when it falls
+  // down the screen (layShadow()), so its softened start is hidden under its feet and the shadow's full
+  // where it comes out. 0 leaves a pale line under the feet that makes characters look like they're
+  // floating
   contact: 1.5,
   // how soft a beam's sides are, as a part of its width
   beamSoftness: 0.35,
@@ -799,17 +799,19 @@ function convexHull(points) {
 // height goes `along` ({ x, y } per px) away from the light. lit from the side that's a line (along
 // is across), so the thing's thickness front to back comes from tilting its rows: each px across
 // also goes `tilt` px back, so its width spans its thickness and side on its shadow's a band that
-// thick (the same as a solid that thick, its tip rounded off). the tilt grows from nothing lit from
-// in front or behind (the picture slanted, exactly) to all of it side on. which way the rows tilt
+// thick (the same as a solid that thick, its tip rounded off). the tilt's only what tops the picture
+// slanted up to that thickness, so it's nothing (the picture slanted, exactly, starting on its base)
+// until the light's within a few degrees of side on, all of it side on. tilting any more moved
+// the sides of a dummy's shadow back off its base, as if it started behind it. which way the rows tilt
 // is the way that keeps them apart from along; it flips as the light crosses the line of its feet,
 // faded across LIGHTING.flipBand (narrower for a thin tilt, which lines up with along sooner) so it
 // never jumps. a list of { tilt (px back per px across), alpha }
 function shadowTilts(along, tilt) {
   const length = Math.hypot(along.x, along.y);
   if (length < 1e-9) return [];
-  const k = tilt * (Math.abs(along.x) / length);
+  const k = Math.max(0, (tilt * Math.abs(along.x) - Math.abs(along.y)) / length);
   if (k < 1e-6) return [{ tilt: 0, alpha: 1 }];
-  const band = Math.min(LIGHTING.flipBand, (0.5 * k) / Math.hypot(1, k));
+  const band = Math.min(LIGHTING.flipBand, 0.25 * k);
   const front = Math.max(0, Math.min(1, (1 + along.y / length / band) / 2));
   const side = Math.sign(along.x);
   return [
@@ -2708,10 +2710,19 @@ const Lighting = {
     const a0 = at(t.foot.x, t.foot.y - t.thick / 2);
     if (!a0 || Math.hypot(a0.x, a0.y) < 0.01) return false;
     // a silhouette px (i, j) is s = bx + i cell - feet across from its feet and v = up - j cell up, and
-    // goes to the ground at its slice's feet + s (1, tilt) + v along
-    const s0 = t.box.x - t.foot.x;
-    // tucked under its feet only as far as it falls down the screen (LIGHTING.contact)
-    const lift = LIGHTING.contact * cell * Math.max(0, a0.y / Math.hypot(a0.x, a0.y));
+    // goes to the ground at its slice's feet + s (1, tilt) + v along. the silhouette was drawn shift
+    // along (a character on an odd px, drawSilhouettes()), so its px are that much further on too:
+    // left out, its shadow started a px past its feet, a pale line between
+    const bx = t.box.x + t.shift.x;
+    const by = t.box.y + t.shift.y;
+    const s0 = bx - t.foot.x;
+    // falling down the screen, it's slid back towards the light (LIGHTING.contact) so its softened
+    // start is under its feet. along its own way, so its sides stay on the lines from its base's
+    // corners (slid straight up, a dummy's sides came off its base). falling up the screen its start's
+    // behind the thing already, and slid back it'd show in front of its feet
+    const toLight = Math.hypot(a0.x, a0.y);
+    const slide = (LIGHTING.contact * cell * Math.min(1, Math.max(0, (4 * a0.y) / toLight))) / toLight;
+    const lift = { x: -a0.x * slide, y: -a0.y * slide };
     const slices = t.depth > 0 ? Math.max(2, Math.round(t.depth / (3 * cell))) : 0;
     const tilts = shadowTilts(a0, slices ? (2 * t.depth) / ((slices + 1) * t.width) : t.thick / t.width);
     const inset = (Math.abs(tilts[0].tilt) * t.width) / 2;
@@ -2723,18 +2734,30 @@ const Lighting = {
       // a slice of a base: only what's above it, to the part of a px (a whole one dips below it, and
       // that part goes towards the light, a px of it as long as a px of shadow). a thing with no base:
       // all of it above its feet, moved back to fy
-      const up = (slices ? fy : t.foot.y) - t.box.y;
+      const up = (slices ? fy : t.foot.y) - by;
       const above = Math.min(t.rows, up / cell);
       if (above <= 0) continue;
       for (const { tilt, alpha } of tilts) {
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = alpha;
-        ctx.transform(cell, tilt * cell, -a.x * cell, -a.y * cell, t.foot.x + s0 + up * a.x, fy - lift + s0 * tilt + up * a.y);
+        ctx.transform(cell, tilt * cell, -a.x * cell, -a.y * cell, t.foot.x + lift.x + s0 + up * a.x, fy + lift.y + s0 * tilt + up * a.y);
         ctx.drawImage(this.atlas.canvas, t.slot.x, t.slot.y, t.cols, above, 0, 0, t.cols, above);
         ctx.restore();
         any = true;
       }
+    }
+    // and its feet where they stand, as far as it slid: hidden under them, but softened they reach the
+    // row just under its feet, which the shadow's own softened start left pale (floating)
+    const feet = (t.foot.y - by) / cell;
+    const rows = Math.min(feet, LIGHTING.contact + 1);
+    if (any && slide > 0 && rows > 0) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(1, (slide * toLight) / (LIGHTING.contact * cell));
+      ctx.transform(cell, 0, 0, cell, bx, by);
+      ctx.drawImage(this.atlas.canvas, t.slot.x, t.slot.y + feet - rows, t.cols, rows, 0, feet - rows, t.cols, rows);
+      ctx.restore();
     }
     return any;
   },
