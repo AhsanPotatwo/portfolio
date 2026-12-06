@@ -54,8 +54,8 @@
 // shadow work on the ground, in world px, and height is separate: a lamp hangs `height` px above its
 // spot, a character's shadow is its picture slanted along the ground away from the light, feet on its
 // feet, and a building's shadow is its footprint pushed out by its height. a character, tree or door
-// has a thickness front to back too, so lit from the side its shadow's a straight band that thick,
-// starting at its side, behind its feet line (layShadow())
+// is a little thick front to back too, so lit from the side its shadow's a straight line along its
+// feet, starting at its side (layShadow())
 //
 // each frame (Lighting.draw(), called by sketch.js after the things on the map, before the atmosphere):
 //   1. the light map starts as the sky's light (ambient), plus glowing tiles (lava), and the lights
@@ -183,16 +183,18 @@ const LIGHTING = {
   wallHeight: 32,
   // light pixels lamp and sun shadows' edges are softened over
   softness: 1,
-  // light pixels a standing thing's shadow starts up under its feet (layShadow()), hidden by it, so the
-  // softened edge is too and the shadow's full where it comes out. 0 leaves a pale line under the
-  // feet that makes characters look like they're floating
+  // light pixels a standing thing's shadow starts up under its feet when it falls down the screen
+  // (layShadow()), hidden by it, so the softened edge is too and the shadow's full where it comes out.
+  // 0 leaves a pale line under the feet that makes characters look like they're floating. falling any
+  // other way its start's behind the thing already, and moving it would show it off its base
   contact: 1.5,
   // how soft a beam's sides are, as a part of its width
   beamSoftness: 0.35,
-  // how thick, front to back, a standing object with no Base depth is, px (a door, a post, a tree's
-  // trunk): lit from the side its shadow's a straight band this thick, behind its feet line.
-  // characters are as thick as their feet (feetHeight)
-  thickness: 8,
+  // how thick, front to back, a standing thing with no Base depth is, px (a character, a door, a post,
+  // a dummy): lit from the side its shadow's a straight line this thick, its front on its feet line.
+  // they're drawn flat, face on, so any thicker and the back of it shows past their sides, as if the
+  // shadow started behind them
+  thickness: 4,
   // how far off side on (as a part of the shadow's length, sideways) the shadow fades from one way
   // round to the other, rather than flipping over at once (shadowTilts())
   flipBand: 0.1,
@@ -625,15 +627,15 @@ const LIGHT_SOURCES = {
       return l;
     });
   }),
-  // what characters hold and wear, from the middle of their feet (as far back as their shadow's
-  // middle, so two people side by side throw each other's straight along the ground). a beam points
+  // what characters hold and wear, from their feet line (as far back as the middle of their shadow's
+  // thickness, so two people side by side throw each other's straight along the ground). a beam points
   // where they aim, starting a little in front
   held: () => [player, ...enemies, ...npcs].flatMap((c) => {
     if (c.dead) return [];
     const items = [c.heldItem(), ...c.worn()].filter(Boolean);
     return items.flatMap((item) => lightSpots(item.light).map((spot) => {
       const light = placedLight(LIGHT_TYPES[spot.light], spot);
-      const feet = c.y + c.h / 2 - c.settings.feetHeight / 2;
+      const feet = c.y + c.h / 2 - LIGHTING.thickness / 2;
       const ahead = light.cone < 360 ? 10 : 0;
       return lightFrom(light, c.x + Math.cos(c.aimAngle) * ahead, feet + Math.sin(c.aimAngle) * ahead, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });
     }));
@@ -645,7 +647,7 @@ const LIGHT_SOURCES = {
       const level = strength * LIGHT_FLICKERS.fire(Lighting.time, seed, 0.3);
       return { x, y, z, rgb: hexToRgb(e.colour3).map((c) => (c / 255) * level), flicker: 1, radius, length: 0, angle: 0, cone: null, aim: 0, shadows, owner, glow: 0, glowSize: 0 }; // particles.js
     };
-    const people = [player, ...enemies, ...npcs].filter((c) => c.burning).map((c, i) => light(c.x, c.y + c.h / 2 - c.settings.feetHeight / 2, LIGHTING.burning.height, c.burning.effect, { ...LIGHTING.burning, strength: LIGHTING.burning.strength * Math.min(1, c.burning.left) }, c, i * 7.3, true));
+    const people = [player, ...enemies, ...npcs].filter((c) => c.burning).map((c, i) => light(c.x, c.y + c.h / 2 - LIGHTING.thickness / 2, LIGHTING.burning.height, c.burning.effect, { ...LIGHTING.burning, strength: LIGHTING.burning.strength * Math.min(1, c.burning.left) }, c, i * 7.3, true));
     const shots = arrows.filter((a) => a.burning && (a.stuck === null || a.stuck < ARROW.stickTime)).map((a, i) => light(a.x, a.y, a.height + 4, a.burning.effect, LIGHTING.burningArrow, null, i * 3.1 + 50));
     return [...people, ...shots];
   },
@@ -1986,7 +1988,7 @@ const Lighting = {
       const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24);
       const corner = c.pictureCorner();
       const shift = corner ? { x: off(corner.x), y: off(corner.y) } : { x: 0, y: 0 };
-      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, thick: c.settings.feetHeight ?? LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });
+      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });
     }
     const huge = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
     for (const obj of map.standingObjects()) {
@@ -2708,7 +2710,8 @@ const Lighting = {
     // a silhouette px (i, j) is s = bx + i cell - feet across from its feet and v = up - j cell up, and
     // goes to the ground at its slice's feet + s (1, tilt) + v along
     const s0 = t.box.x - t.foot.x;
-    const lift = LIGHTING.contact * cell;
+    // tucked under its feet only as far as it falls down the screen (LIGHTING.contact)
+    const lift = LIGHTING.contact * cell * Math.max(0, a0.y / Math.hypot(a0.x, a0.y));
     const slices = t.depth > 0 ? Math.max(2, Math.round(t.depth / (3 * cell))) : 0;
     const tilts = shadowTilts(a0, slices ? (2 * t.depth) / ((slices + 1) * t.width) : t.thick / t.width);
     const inset = (Math.abs(tilts[0].tilt) * t.width) / 2;
