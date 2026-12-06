@@ -198,6 +198,9 @@ const LIGHTING = {
   // how far off side on (as a part of the shadow's length, sideways) the shadow fades from one way
   // round to the other, rather than flipping over at once (shadowTilts())
   flipBand: 0.1,
+  // the thinnest a px of a shadow is drawn, light px: a pole at a low slant lays each px down thinner
+  // than a light px, and canvas, sampling at px centres, broke it into dots (layShadow())
+  thinnest: 1,
   // how much of a light behind something still lights its front, 0 to 1 (step 6 above)
   behind: 0.35,
   // light pixels towards the sun its light is sampled from, so a character's own shadow (which starts
@@ -2737,13 +2740,22 @@ const Lighting = {
       const up = (slices ? fy : t.foot.y) - by;
       const above = Math.min(t.rows, up / cell);
       if (above <= 0) continue;
+      const len = Math.hypot(a.x, a.y);
       for (const { tilt, alpha } of tilts) {
-        ctx.save();
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = alpha;
-        ctx.transform(cell, tilt * cell, -a.x * cell, -a.y * cell, t.foot.x + lift.x + s0 + up * a.x, fy + lift.y + s0 * tilt + up * a.y);
-        ctx.drawImage(this.atlas.canvas, t.slot.x, t.slot.y, t.cols, above, 0, 0, t.cols, above);
-        ctx.restore();
+        // a px across lies down this thick (light px) across the shadow. thinner than LIGHTING.thinnest
+        // it's drawn again, nudged across, until the copies fill that much, centred on where it lies
+        const thick = Math.abs(a.y - tilt * a.x) / len;
+        const spread = Math.max(0, LIGHTING.thinnest - thick);
+        const copies = spread > 0 ? Math.min(8, Math.ceil(spread / thick)) : 0;
+        for (let c = 0; c <= copies; c++) {
+          const o = copies ? (c / copies - 0.5) * spread * cell : 0;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = alpha;
+          ctx.transform(cell, tilt * cell, -a.x * cell, -a.y * cell, t.foot.x + lift.x + s0 + up * a.x - (a.y / len) * o, fy + lift.y + s0 * tilt + up * a.y + (a.x / len) * o);
+          ctx.drawImage(this.atlas.canvas, t.slot.x, t.slot.y, t.cols, above, 0, 0, t.cols, above);
+          ctx.restore();
+        }
         any = true;
       }
     }
