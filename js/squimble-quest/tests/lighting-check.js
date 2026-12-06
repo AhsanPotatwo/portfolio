@@ -101,34 +101,37 @@ for (const [name, flicker] of Object.entries(LIGHT_FLICKERS)) {
 
 // overlapping light rolls off towards white: as it is up to the knee, always getting brighter, never
 // past white, and close to it at the most there's room for
-const { lightTone, shadowLay } = game;
+const { lightTone, shadowTilts } = game;
 assert.strictEqual(lightTone(0), 0);
 assert.strictEqual(lightTone(LIGHTING.knee), LIGHTING.knee);
 for (let l = 0; l < LIGHTING.headroom; l += 0.05) assert(lightTone(l + 0.05) > lightTone(l), 'brighter light is brighter');
 assert(lightTone(LIGHTING.headroom) < 1 && lightTone(LIGHTING.headroom) > 0.95, 'the most there can be is nearly white');
 assert(lightTone(1) < 1, 'one full light leaves room for another');
 
-// a shadow goes exactly the way the light sends it: lit from behind it's the picture slanted, and side
-// on it lies flat, straight out along the ground. all the way round it never goes flatter than canvas
-// can draw, and never jumps (it used to keep some depth side on, so it was never straight)
-const lay = (along) => [...shadowLay(along)].map((l) => ({ row: { ...l.row }, along: { ...l.along }, alpha: l.alpha }));
-assert.strictEqual(JSON.stringify(lay({ x: 0, y: 2 })), JSON.stringify([{ row: { x: 1, y: 0 }, along: { x: 0, y: 2 }, alpha: 1 }]), 'from behind, straight down the screen');
-const side = lay({ x: 3, y: 0 });
-assert(side.length === 2 && side.every((l) => l.row.x === 0 && l.along.y === 0 && l.alpha === 0.5), 'side on, lying flat, straight out sideways');
-assert(Math.abs(side[0].row.y) === LIGHTING.sideDepth, 'as deep as its side');
-let last = null;
-for (let deg = -180; deg <= 180; deg += 0.5) {
-  const along = { x: 3 * Math.cos((deg * Math.PI) / 180), y: 3 * Math.sin((deg * Math.PI) / 180) };
-  const lays = lay(along);
-  for (const l of lays) {
-    assert(l.along.x === along.x && l.along.y === along.y, 'it goes the way the light says');
-    const area = Math.abs(l.row.x * l.along.y - l.row.y * l.along.x) / 3;
-    assert(area > 0.3, `never flatter than canvas can draw (${deg}°: ${area.toFixed(3)})`);
+// a standing thing's shadow is its picture slanted exactly, lit from in front or behind, and side on its
+// rows tilt back by all of its thickness, so it's a band that thick rather than a line. all the way
+// round it never goes flatter than canvas can draw, and never jumps
+const fullTilt = (along, tilt) => JSON.parse(JSON.stringify(shadowTilts(along, tilt)));
+assert.deepStrictEqual(fullTilt({ x: 0, y: 2 }, 0.5), [{ tilt: 0, alpha: 1 }], 'from behind, the picture slanted');
+assert.deepStrictEqual(fullTilt({ x: 0, y: -2 }, 0.5), [{ tilt: 0, alpha: 1 }], 'from in front, the picture slanted');
+const side = fullTilt({ x: 3, y: 0 }, 0.5);
+assert(side.length === 2 && side.every((l) => Math.abs(l.tilt) === 0.5 && l.alpha === 0.5), 'side on, all of its thickness, faded both ways');
+for (const tilt of [0.5, 0.125, 0.05]) {
+  let last = null;
+  for (let deg = -180; deg <= 180; deg += 0.25) {
+    const along = { x: 3 * Math.cos((deg * Math.PI) / 180), y: 3 * Math.sin((deg * Math.PI) / 180) };
+    const tilts = fullTilt(along, tilt);
+    assert(Math.abs(tilts.reduce((s, l) => s + l.alpha, 0) - 1) < 1e-9, 'all of it, faded or not');
+    for (const l of tilts) {
+      // its area per px of picture, as a part of the most it could be
+      const area = Math.abs(along.y - l.tilt * along.x) / 3;
+      const most = Math.abs(along.y) / 3 + (tilt * along.x * along.x) / 9;
+      assert(area > 0.3 * most, `never flatter than canvas can draw (${tilt} at ${deg}°: ${area.toFixed(4)})`);
+    }
+    const mean = tilts.reduce((s, l) => s + l.tilt * l.alpha, 0);
+    assert(last === null || Math.abs(mean - last) < tilt * 0.2, `never jumps (${tilt} at ${deg}°)`);
+    last = mean;
   }
-  // across, on average, so turning over at the feet line fades rather than flips
-  const mean = { x: lays.reduce((s, l) => s + l.row.x * l.alpha, 0), y: lays.reduce((s, l) => s + l.row.y * l.alpha, 0) };
-  assert(last === null || Math.hypot(mean.x - last.x, mean.y - last.y) < 0.06, `never jumps (${deg}°)`);
-  last = mean;
 }
 
 // a light changed on the map keeps its kind's settings except its own, and a map file can't break it

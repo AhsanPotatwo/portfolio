@@ -53,8 +53,9 @@
 // the game's seen from an angle, so up the screen is both further away and higher up. light and
 // shadow work on the ground, in world px, and height is separate: a lamp hangs `height` px above its
 // spot, a character's shadow is its picture slanted along the ground away from the light, feet on its
-// feet, and a building's shadow is its footprint pushed out by its height. lit from the side, a
-// character's shadow lies down instead, so side on it goes straight out along the ground (shadowLay())
+// feet, and a building's shadow is its footprint pushed out by its height. a character, tree or door
+// has a thickness front to back too, so lit from the side its shadow's a straight band that thick,
+// starting at its side, behind its feet line (layShadow())
 //
 // each frame (Lighting.draw(), called by sketch.js after the things on the map, before the atmosphere):
 //   1. the light map starts as the sky's light (ambient), plus glowing tiles (lava), and the lights
@@ -188,13 +189,12 @@ const LIGHTING = {
   contact: 1.5,
   // how soft a beam's sides are, as a part of its width
   beamSoftness: 0.35,
-  // a character's or tree's shadow starts lying down when the light's this many degrees from side on,
-  // and side on it's lying flat, straight out along the ground, this deep as a part of its width (a
-  // body's thinner side on than face on). a picture slanted that far would be a line (shadowLay())
-  lieFrom: 35,
-  sideDepth: 0.5,
-  // how far off side on (as a part of the shadow's length, sideways) the shadow fades from falling in
-  // front of its feet to behind, rather than flipping over at once
+  // how thick, front to back, a standing object with no Base depth is, px (a door, a post, a tree's
+  // trunk): lit from the side its shadow's a straight band this thick, behind its feet line.
+  // characters are as thick as their feet (feetHeight)
+  thickness: 8,
+  // how far off side on (as a part of the shadow's length, sideways) the shadow fades from one way
+  // round to the other, rather than flipping over at once (shadowTilts())
   flipBand: 0.1,
   // how much of a light behind something still lights its front, 0 to 1 (step 6 above)
   behind: 0.35,
@@ -625,13 +625,15 @@ const LIGHT_SOURCES = {
       return l;
     });
   }),
-  // what characters hold and wear. a beam points where they aim, starting a little in front
+  // what characters hold and wear, from the middle of their feet (as far back as their shadow's
+  // middle, so two people side by side throw each other's straight along the ground). a beam points
+  // where they aim, starting a little in front
   held: () => [player, ...enemies, ...npcs].flatMap((c) => {
     if (c.dead) return [];
     const items = [c.heldItem(), ...c.worn()].filter(Boolean);
     return items.flatMap((item) => lightSpots(item.light).map((spot) => {
       const light = placedLight(LIGHT_TYPES[spot.light], spot);
-      const feet = c.y + c.h / 2;
+      const feet = c.y + c.h / 2 - c.settings.feetHeight / 2;
       const ahead = light.cone < 360 ? 10 : 0;
       return lightFrom(light, c.x + Math.cos(c.aimAngle) * ahead, feet + Math.sin(c.aimAngle) * ahead, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });
     }));
@@ -643,7 +645,7 @@ const LIGHT_SOURCES = {
       const level = strength * LIGHT_FLICKERS.fire(Lighting.time, seed, 0.3);
       return { x, y, z, rgb: hexToRgb(e.colour3).map((c) => (c / 255) * level), flicker: 1, radius, length: 0, angle: 0, cone: null, aim: 0, shadows, owner, glow: 0, glowSize: 0 }; // particles.js
     };
-    const people = [player, ...enemies, ...npcs].filter((c) => c.burning).map((c, i) => light(c.x, c.y + c.h / 2, LIGHTING.burning.height, c.burning.effect, { ...LIGHTING.burning, strength: LIGHTING.burning.strength * Math.min(1, c.burning.left) }, c, i * 7.3, true));
+    const people = [player, ...enemies, ...npcs].filter((c) => c.burning).map((c, i) => light(c.x, c.y + c.h / 2 - c.settings.feetHeight / 2, LIGHTING.burning.height, c.burning.effect, { ...LIGHTING.burning, strength: LIGHTING.burning.strength * Math.min(1, c.burning.left) }, c, i * 7.3, true));
     const shots = arrows.filter((a) => a.burning && (a.stuck === null || a.stuck < ARROW.stickTime)).map((a, i) => light(a.x, a.y, a.height + 4, a.burning.effect, LIGHTING.burningArrow, null, i * 3.1 + 50));
     return [...people, ...shots];
   },
@@ -791,27 +793,26 @@ function convexHull(points) {
   return lower.slice(0, -1).concat(upper.slice(0, -1));
 }
 
-// how a standing thing's silhouette is laid down as its shadow, as a list of { row, along, alpha }:
-// each px of its height goes `along` ({ x, y } per px) away from the light, and each px across it goes
-// `row`. lit from in front or behind, it's the picture slanted (rows straight across, so it starts
-// along its feet). lit from the side it lies down: within LIGHTING.lieFrom degrees of side on its rows
-// turn, until side on it's the thing lying flat, straight out along the ground. as the light crosses
-// the line of its feet it turns over, from falling in front of it to behind, faded across
-// LIGHTING.flipBand so it never jumps
-function shadowLay(along) {
+// a standing thing's shadow is its picture slanted: each px across it stays a px across, each px of
+// height goes `along` ({ x, y } per px) away from the light. lit from the side that's a line (along
+// is across), so the thing's thickness front to back comes from tilting its rows: each px across
+// also goes `tilt` px back, so its width spans its thickness and side on its shadow's a band that
+// thick (the same as a solid that thick, its tip rounded off). the tilt grows from nothing lit from
+// in front or behind (the picture slanted, exactly) to all of it side on. which way the rows tilt
+// is the way that keeps them apart from along; it flips as the light crosses the line of its feet,
+// faded across LIGHTING.flipBand (narrower for a thin tilt, which lines up with along sooner) so it
+// never jumps. a list of { tilt (px back per px across), alpha }
+function shadowTilts(along, tilt) {
   const length = Math.hypot(along.x, along.y);
   if (length < 1e-9) return [];
-  const from = Math.cos(radians(LIGHTING.lieFrom));
-  const k = Math.max(0, Math.min(1, (Math.abs(along.x) / length - from) / (1 - from)));
-  // eased, so it starts and finishes lying down gently
-  const lie = k * k * (3 - 2 * k);
-  const across = lie * LIGHTING.sideDepth * Math.sign(along.x);
-  // in front (falling down the screen) it's the picture flipped, like a reflection, and behind it's
-  // the right way up, so its rows turn the other way to keep it that way round
-  const front = Math.max(0, Math.min(1, (1 + along.y / length / LIGHTING.flipBand) / 2));
+  const k = tilt * (Math.abs(along.x) / length);
+  if (k < 1e-6) return [{ tilt: 0, alpha: 1 }];
+  const band = Math.min(LIGHTING.flipBand, (0.5 * k) / Math.hypot(1, k));
+  const front = Math.max(0, Math.min(1, (1 + along.y / length / band) / 2));
+  const side = Math.sign(along.x);
   return [
-    { row: { x: 1 - lie, y: -across }, along, alpha: front },
-    { row: { x: 1 - lie, y: across }, along, alpha: 1 - front },
+    { tilt: -k * side, alpha: front },
+    { tilt: k * side, alpha: 1 - front },
   ].filter((l) => l.alpha > 0);
 }
 
@@ -1958,8 +1959,9 @@ const Lighting = {
   },
 
   // the standing things the light map treats one by one (step 6), front to back like sketch.js sorts
-  // them. each { owner, foot: { x, y }, height, box (world px, on the light grid), cols, rows, shadow
-  // ('sprite', 'box' or 'none'), roofAt, drawBody(), drawGlow(), flicker }. characters are who's about,
+  // them. each { owner, foot: { x, y }, height, width (its picture's, px), depth (its base seen from
+  // above, px), thick (front to back, px: layShadow()), box (world px, on the light grid), cols, rows,
+  // shadow ('sprite', 'box' or 'none'), roofAt, drawBody(), drawGlow(), flicker }. characters are who's about,
   // and an object's flicker is its first light's, from the frame's lights
   things(map, area, cell, characters, lights) {
     const list = [];
@@ -1984,7 +1986,7 @@ const Lighting = {
       const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24);
       const corner = c.pictureCorner();
       const shift = corner ? { x: off(corner.x), y: off(corner.y) } : { x: 0, y: 0 };
-      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });
+      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, thick: c.settings.feetHeight ?? LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });
     }
     const huge = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
     for (const obj of map.standingObjects()) {
@@ -1999,7 +2001,9 @@ const Lighting = {
       const y = (obj.row + type.height) * TILE;
       add(obj, x, y, w, h, 2, {
         height: size?.h ?? type.height * TILE,
+        width: size?.w ?? type.width * TILE,
         depth,
+        thick: depth || LIGHTING.thickness,
         shadow: shadow === 'none' ? 'none' : shadow === 'sprite' ? 'sprite' : 'box',
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
         drawBody: () => map.drawObject(obj, huge),
@@ -2684,49 +2688,52 @@ const Lighting = {
     return any;
   },
 
-  // lays thing t's silhouette down on ctx (in world positions) as its shadow: its feet stay put and
-  // each px of height goes `along` ({ x, y } per px) away from the light, and lit from the side it
-  // lies down (shadowLay()). it's only turned near side on: turned any other time it'd leave a wedge of
-  // no shadow by its feet. a thing with a base (depth, shadowDepth at the top of the file) is laid down
-  // from slices of it, from the front of its base to the back, each standing that far back and only
-  // what's above it counting as height, so its shadow is the whole solid's
+  // lays thing t's silhouette down on ctx (in world positions) as its shadow, the shadow of a solid
+  // its picture's shape across and up and t.thick px front to back, behind its feet line: each px of
+  // height goes along ({ x, y } per px, or a function of where on the ground, giving null for none)
+  // away from the light, and its thickness comes from tilting its rows (shadowTilts()). a thing with
+  // a base (depth, shadowDepth at the top of the file) is laid down from slices of it, from the front
+  // of its base to the back, each standing that far back and only what's above it counting as height,
+  // so its shadow is the whole solid's, and its tilt only has to join each slice to the next (two
+  // strips of the base, overlapping, as the picture's narrower than its box, or they showed as bands).
+  // the tilt's pulled in by half its spread (inset), so side on nothing runs past the feet line in
+  // front or the back of the base. a point light's along is worked out for each slice, so its
+  // shadow fans out from the light. overlapping copies add up ('lighter'), so fading from one tilt to
+  // the other (flipping) stays solid
   layShadow(ctx, t, along, cell) {
     if (!t.slot || t.shadow !== 'sprite') return false;
-    if (Math.hypot(along.x, along.y) < 0.01) return false;
-    const bx = t.box.x;
+    const at = typeof along === 'function' ? along : () => along;
+    const a0 = at(t.foot.x, t.foot.y - t.thick / 2);
+    if (!a0 || Math.hypot(a0.x, a0.y) < 0.01) return false;
     // a silhouette px (i, j) is s = bx + i cell - feet across from its feet and v = up - j cell up, and
-    // goes to the ground at feet + s row + v along
-    const s0 = bx - t.foot.x;
+    // goes to the ground at its slice's feet + s (1, tilt) + v along
+    const s0 = t.box.x - t.foot.x;
     const lift = LIGHTING.contact * cell;
     const slices = t.depth > 0 ? Math.max(2, Math.round(t.depth / (3 * cell))) : 0;
-    let lay = shadowLay(along);
-    // a thing with a base doesn't lie down: its slices are its thickness, so its rows stay full width
-    // (lying, its shadow started at its middle and only the front slice's showed past its side) and
-    // only turn enough for each slice to cover two strips of the base (overlapping, as the picture's
-    // narrower than its box, or they showed as bands), the slices pulled in by half that (spread
-    // wider, lit from the side the front slice's shadow ran out past its feet)
-    let inset = 0;
-    if (t.depth > 0) {
-      const most = (2 * t.depth) / ((slices + 1) * t.cols * cell);
-      lay = lay.map((l) => ({ ...l, row: { x: 1, y: Math.max(-most, Math.min(most, l.row.y)) } }));
-      inset = lay.length ? (Math.abs(lay[0].row.y) * t.cols * cell) / 2 : 0;
-    }
+    const tilts = shadowTilts(a0, slices ? (2 * t.depth) / ((slices + 1) * t.width) : t.thick / t.width);
+    const inset = (Math.abs(tilts[0].tilt) * t.width) / 2;
+    let any = false;
     for (let n = 0; n <= slices; n++) {
       const fy = t.foot.y - inset - (slices ? ((t.depth - 2 * inset) * n) / slices : 0);
-      const up = fy - t.box.y;
-      // only what's above its feet, to the part of a px: a whole one dips below them, and that part
-      // goes towards the light, a px of it as long as a px of shadow (long from a low light)
+      const a = slices ? at(t.foot.x, fy) : a0;
+      if (!a) continue;
+      // a slice of a base: only what's above it, to the part of a px (a whole one dips below it, and
+      // that part goes towards the light, a px of it as long as a px of shadow). a thing with no base:
+      // all of it above its feet, moved back to fy
+      const up = (slices ? fy : t.foot.y) - t.box.y;
       const above = Math.min(t.rows, up / cell);
       if (above <= 0) continue;
-      for (const { row, along: a, alpha } of lay) {
+      for (const { tilt, alpha } of tilts) {
         ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
         ctx.globalAlpha = alpha;
-        ctx.transform(row.x * cell, row.y * cell, -a.x * cell, -a.y * cell, t.foot.x + s0 * row.x + up * a.x, fy - lift + s0 * row.y + up * a.y);
+        ctx.transform(cell, tilt * cell, -a.x * cell, -a.y * cell, t.foot.x + s0 + up * a.x, fy - lift + s0 * tilt + up * a.y);
         ctx.drawImage(this.atlas.canvas, t.slot.x, t.slot.y, t.cols, above, 0, 0, t.cols, above);
         ctx.restore();
+        any = true;
       }
     }
-    return true;
+    return any;
   },
 
   // takes the shadows drawn on mask (size light px square, from the top left) out of canvas c, by
@@ -2924,11 +2931,15 @@ const Lighting = {
         into(mc, s);
         for (const t of s.near) {
           if (t.owner === l.owner || t.shadow !== 'sprite') continue;
-          const ground = Math.hypot(t.foot.x - l.x, t.foot.y - l.y);
-          if (ground < 3) continue;
-          // a px of height goes this far: further the further away it is, and the lower the light
-          const length = l.z > t.height + 1 ? Math.min(ground / (l.z - t.height), LIGHTING.longestShadow / t.height) : LIGHTING.longestShadow / t.height;
-          any = this.layShadow(mc, t, { x: ((t.foot.x - l.x) / ground) * length, y: ((t.foot.y - l.y) / ground) * length }, cell) || any;
+          // straight away from the light from each spot of it, a px of height going this far: further
+          // the further away it is, and the lower the light
+          const from = (x, y) => {
+            const ground = Math.hypot(x - l.x, y - l.y);
+            if (ground < 3) return null;
+            const length = l.z > t.height + 1 ? Math.min(ground / (l.z - t.height), LIGHTING.longestShadow / t.height) : LIGHTING.longestShadow / t.height;
+            return { x: ((x - l.x) / ground) * length, y: ((y - l.y) / ground) * length };
+          };
+          any = this.layShadow(mc, t, from, cell) || any;
         }
         mc.restore();
       }

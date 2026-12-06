@@ -7,12 +7,13 @@
   "image": {"image": "assets/squimble-quest/objects/lighting-test/hut.png"},
   "glowImage": {"image": "assets/squimble-quest/objects/lighting-test/hut-glow.png"},
   "shadow": "box",
+  "shadowHeight": 124,
   "particles": ["campfire-smoke"],
   "particleRate": 0.4,
-  "particleX": 33,
-  "particleY": -138,
+  "particleX": 36,
+  "particleY": -162,
   "light": [
-    {"light": "window-dim", "x": -40, "height": 51, "length": 24},
-    {"light": "candle", "x": 51, "height": 58}
+    {"light": "window-dim", "x": -32, "height": 55, "length": 24},
+    {"light": "candle", "x": 48, "height": 60}
   ]
 }
