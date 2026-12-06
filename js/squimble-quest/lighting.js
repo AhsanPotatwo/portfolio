@@ -2699,12 +2699,24 @@ const Lighting = {
     const s0 = bx - t.foot.x;
     const lift = LIGHTING.contact * cell;
     const slices = t.depth > 0 ? Math.max(2, Math.round(t.depth / (3 * cell))) : 0;
-    const lay = shadowLay(along);
+    let lay = shadowLay(along);
+    // a thing with a base doesn't lie down: its slices are its thickness, so its rows stay full width
+    // (lying, its shadow started at its middle and only the front slice's showed past its side) and
+    // only turn enough for each slice to cover two strips of the base (overlapping, as the picture's
+    // narrower than its box, or they showed as bands), the slices pulled in by half that (spread
+    // wider, lit from the side the front slice's shadow ran out past its feet)
+    let inset = 0;
+    if (t.depth > 0) {
+      const most = (2 * t.depth) / ((slices + 1) * t.cols * cell);
+      lay = lay.map((l) => ({ ...l, row: { x: 1, y: Math.max(-most, Math.min(most, l.row.y)) } }));
+      inset = lay.length ? (Math.abs(lay[0].row.y) * t.cols * cell) / 2 : 0;
+    }
     for (let n = 0; n <= slices; n++) {
-      const fy = t.foot.y - (slices ? (t.depth * n) / slices : 0);
+      const fy = t.foot.y - inset - (slices ? ((t.depth - 2 * inset) * n) / slices : 0);
       const up = fy - t.box.y;
-      // only what's above its feet
-      const above = Math.min(t.rows, Math.ceil(up / cell));
+      // only what's above its feet, to the part of a px: a whole one dips below them, and that part
+      // goes towards the light, a px of it as long as a px of shadow (long from a low light)
+      const above = Math.min(t.rows, up / cell);
       if (above <= 0) continue;
       for (const { row, along: a, alpha } of lay) {
         ctx.save();
