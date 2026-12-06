@@ -831,8 +831,13 @@ class Arrow {
       pop();
       return;
     }
-    const colours = { head: this.weapon.colour, fletch: ARROW.fletch, shaft: ARROW.shaft };
-    fillArrow(this.angle, tipX, tipY, (part, i) => (arrowHash(i, this.seed) < gone ? null : colours[part]));
+    if (gone > 0) {
+      const colours = { head: this.weapon.colour, fletch: ARROW.fletch, shaft: ARROW.shaft };
+      fillArrow(this.angle, tipX, tipY, (part, i) => (arrowHash(i, this.seed) < gone ? null : colours[part]));
+    } else {
+      // whole, it's the same px every time it points this way
+      drawArrowSprite(this.angle, this.weapon.colour, tipX, tipY);
+    }
     pop();
   }
 
@@ -846,6 +851,11 @@ class Arrow {
   // liquid shows
   drawReflection() {
     if (typeof Surface === 'undefined' || this.weapon.arrowImage) return;
+    // nowhere near any liquid on screen (Surface.under() would say no to every px)
+    const reach = ARROW.length / ART_SCALE + 2;
+    const tx = Math.round(this.x / ART_SCALE);
+    const ty = Math.round((this.y + this.height) / ART_SCALE);
+    if (!Surface.showing || tx + reach < Surface.ox || tx - reach >= Surface.ox + Surface.w || ty + reach < Surface.oy || ty - reach >= Surface.oy + Surface.h) return;
     const rgb = this.rgb();
     fillArrow(this.angle, this.x, this.y + this.height, (part, i, ax, ay) => {
       const liquid = Surface.under(ax, ay); // surface.js
@@ -925,6 +935,38 @@ function fillArrow(angle, x, y, colour) {
   });
 }
 
+// a whole arrow pointing at angle with its tip at x, y, like fillArrow() in its own colours (head is
+// its weapon's), from a little picture of it made once for each way it points and colour
+const ARROW_SPRITES = new Map();
+
+function drawArrowSprite(angle, head, x, y) {
+  const turn = ((Math.round((angle / (Math.PI * 2)) * ARROW.turns) % ARROW.turns) + ARROW.turns) % ARROW.turns;
+  const key = turn + head;
+  let sprite = ARROW_SPRITES.get(key);
+  if (!sprite) {
+    const px = arrowPixels(angle);
+    const left = Math.min(...px.map((p) => p.dx));
+    const top = Math.min(...px.map((p) => p.dy));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(...px.map((p) => p.dx)) - left + 1;
+    canvas.height = Math.max(...px.map((p) => p.dy)) - top + 1;
+    const ctx = canvas.getContext('2d');
+    const colours = { head, fletch: ARROW.fletch, shaft: ARROW.shaft };
+    for (const { dx, dy, part } of px) {
+      ctx.fillStyle = colours[part];
+      ctx.fillRect(dx - left, dy - top, 1, 1);
+    }
+    sprite = { canvas, left, top };
+    ARROW_SPRITES.set(key, sprite);
+  }
+  const ctx = drawingContext;
+  const smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  const { canvas, left, top } = sprite;
+  ctx.drawImage(canvas, (Math.round(x / ART_SCALE) + left) * ART_SCALE, (Math.round(y / ART_SCALE) + top) * ART_SCALE, canvas.width * ART_SCALE, canvas.height * ART_SCALE);
+  ctx.imageSmoothingEnabled = smooth;
+}
+
 // the same number from 0 to 1 for the same px i of the same arrow (seed), for breaking up
 function arrowHash(i, seed) {
   let h = Math.imul(i + 1, 2654435761) ^ Math.imul(seed, 40503);
@@ -963,11 +1005,14 @@ function drawArrowShadow(arrow) {
   const steps = Math.max(Math.abs(ax2 - ax1), Math.abs(ay2 - ay1), 1);
   const ctx = drawingContext;
   ctx.fillStyle = 'rgba(0, 0, 0, ' + ARROW_SHADOW.alpha / 255 + ')';
+  // one fill: its px never overlap (each step is a px further along the longer way)
+  ctx.beginPath();
   for (let i = 0; i <= steps; i++) {
     const ax = Math.round(ax1 + ((ax2 - ax1) * i) / steps);
     const ay = Math.round(ay1 + ((ay2 - ay1) * i) / steps);
-    ctx.fillRect(ax * ART_SCALE, ay * ART_SCALE, ART_SCALE, ART_SCALE);
+    ctx.rect(ax * ART_SCALE, ay * ART_SCALE, ART_SCALE, ART_SCALE);
   }
+  ctx.fill();
 }
 
 // a weapon in a few words, like "15 damage, shoots 420 px", for the editor (editor.js)

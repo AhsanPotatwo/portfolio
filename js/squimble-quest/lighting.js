@@ -62,7 +62,8 @@
 //      that don't cast shadows (particles, items on the ground, the faint light round the player)
 //   2. every standing thing (characters, standing objects) is drawn again, small, into a sheet of
 //      silhouettes (the atlas), by its own drawing code, so its shadow and light follow its real shape
-//      whatever it looks like now
+//      whatever it looks like now. one off the light map only if its shadow could reach it
+//      (markBodies())
 //   3. the sun or moon: sunlight everywhere, minus the shadows of walls and buildings (their footprint
 //      pushed away from the sun by their height, blocking all of it) and of everything standing (its
 //      silhouette slanted along the ground, blocking Shadows % of it)
@@ -81,6 +82,12 @@
 //      toe. lights behind something light it less from the front and give it a bright edge instead
 //      (rim light). a building's front gets the light along its base, and its roof gets the sky
 //   7. the light map rolls off towards white (above) and multiplies the world
+// what costs most is the number of canvas calls, a couple of microseconds each (drawImage() most of
+// all), more than the drawing they do. so standing things' shadows, hundreds of copies of silhouettes,
+// go down on the GPU in one go (ShadowGL), and so does their light at their feet with a crowd about
+// (StripGL); shadows that couldn't land where they're used aren't drawn (layShadow()'s clip); and
+// cutting things out of the glow skips anywhere nothing glows yet (GlowMarks). LIGHTING.gpuShadows
+// off puts the shadows back on 2D canvases, exactly as they were
 // liquids react to it too (surface.js): the frame's lights and sky are kept (Lighting.frame), and the
 // surface drawn next frame glints and mirrors the lights by how lit it is there
 // (lightNear()). in step 1 the liquid adds the sky's light it gives back, and the lights' reflections,
@@ -206,6 +213,11 @@ const LIGHTING = {
   // light pixels towards the sun its light is sampled from, so a character's own shadow (which starts
   // at its feet) doesn't put it in shade
   nudge: 2,
+  // standing things' shadows go down on the GPU (ShadowGL), when there's WebGL
+  gpuShadows: true,
+  // and their light's sampled at their feet on the GPU (StripGL) from this many things on: with
+  // fewer, sending the canvases it reads over cost more than it saved (indoors, with beams in the air)
+  gpuStripsFrom: 100,
   // the most lights with shadows at once, and beams without (windows, neon), the closest to the middle
   // of the screen, each on its own canvas. the rest light up without shadows, and beams with hard sides
   maxShadowed: 16,
@@ -924,8 +936,23 @@ function drawingInto(g, draw) {
 }
 
 function rgbText([r, g, b], alpha = 1) {
+  return rgbTextOf(r, g, b, alpha);
+}
+
+// rgbText() of r, g, b. a light's gradient asks for hundreds of these a frame, so whole ones are kept
+const RGB_TEXTS = new Map();
+
+function rgbTextOf(r, g, b, alpha = 1) {
   const c = (v) => Math.max(0, Math.min(255, Math.round(v * 255)));
-  return `rgba(${c(r)}, ${c(g)}, ${c(b)}, ${alpha})`;
+  if (alpha !== 1) return `rgba(${c(r)}, ${c(g)}, ${c(b)}, ${alpha})`;
+  const key = (c(r) << 16) | (c(g) << 8) | c(b);
+  let text = RGB_TEXTS.get(key);
+  if (!text) {
+    if (RGB_TEXTS.size > 50000) RGB_TEXTS.clear();
+    text = `rgba(${c(r)}, ${c(g)}, ${c(b)}, 1)`;
+    RGB_TEXTS.set(key, text);
+  }
+  return text;
 }
 
 // the svg filter that rolls the light map off towards white (lightTone()), the same for red, green and
@@ -1145,15 +1172,24 @@ function windowRoom(tiles, l) {
       todo.push([nc, nr]);
     }
   }
+  // runs along each row, and a run the same as one just above it makes that one taller: the same
+  // area in far fewer rects, so clipping to it is quicker
   const rects = [];
+  let above = new Map();
   for (let r = r0; r <= r1; r++) {
+    const here = new Map();
     for (let c = c0; c <= c1; c++) {
       if (!seen[(r - r0) * w + c - c0]) continue;
       let end = c;
       while (end < c1 && seen[(r - r0) * w + end + 1 - c0]) end++;
-      rects.push({ x: c * TILE, y: r * TILE, w: (end - c + 1) * TILE, h: TILE });
+      const key = c * 100000 + end;
+      const rect = above.get(key);
+      if (rect) rect.h += TILE;
+      else rects.push({ x: c * TILE, y: r * TILE, w: (end - c + 1) * TILE, h: TILE });
+      here.set(key, rect ?? rects[rects.length - 1]);
       c = end;
     }
+    above = here;
   }
   return rects;
 }
@@ -1400,6 +1436,297 @@ const ShaftGL = {
   },
 };
 
+// lots of little drawImage()s done on the GPU in one go: standing things' shadows (layShadow(), a
+// copy of a silhouette each, hundreds a frame, thousands with a crowd of npcs) and their light
+// sampled at their feet (sample()). each call cost more than its drawing, and they were most of what
+// shadows cost. recorder() gives a stand in for a 2D context that those draw into as they always have:
+// it keeps each drawImage() as a quad (its source canvas, transform, alpha and clip), and render()
+// draws them all onto its own canvas, which a 2D canvas then reads (cutShadows(), drawThings()). each
+// px is worked out the way Chrome's 2D canvas draws a picture, found by trying it: turned or skewed,
+// the picture's sampled smoothly at the px's middle, kept inside the part asked for, times how much of
+// the px the quad covers (its edges faded over a px); straight, its box's edges are rounded to whole px
+// and it's sampled as it is. null without WebGL, and they go on the 2D canvas as before
+function quadGL() {
+  return {
+    // the context (false once it's failed), program, attribute and uniform places, buffer, the floats
+    // going into it, a texture per source canvas and what it was last sent for (stamp)
+    gl: null,
+    program: null,
+    at: null,
+    buffer: null,
+    floats: new Float32Array(16384),
+    textures: new Map(),
+    sent: new Map(),
+    stamp: 0,
+    // floats a corner: x, y (canvas px), the inverse transform (6), the source rect (4), alpha
+    // (negative for a straight one), clip (4)
+    floatsEach: 17,
+    quads: [],
+    size: { w: 0, h: 0 },
+
+    start() {
+      if (this.gl !== null) return this.gl;
+      this.gl = false;
+      const canvas = document.createElement('canvas');
+      const options = { alpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, premultipliedAlpha: true };
+      const gl = canvas.getContext('webgl2', options) ?? canvas.getContext('webgl', options);
+      if (!gl) return false;
+      const shader = (type, source) => {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, source);
+        gl.compileShader(sh);
+        return sh;
+      };
+      const program = gl.createProgram();
+      gl.attachShader(program, shader(gl.VERTEX_SHADER, `
+        attribute vec2 a_pos; attribute vec3 a_inv0; attribute vec3 a_inv1; attribute vec4 a_src; attribute float a_alpha; attribute vec4 a_clip;
+        uniform vec2 u_size;
+        varying vec3 v_inv0; varying vec3 v_inv1; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip;
+        void main() {
+          v_inv0 = a_inv0; v_inv1 = a_inv1; v_src = a_src; v_alpha = a_alpha; v_clip = a_clip;
+          gl_Position = vec4(a_pos.x / u_size.x * 2.0 - 1.0, 1.0 - a_pos.y / u_size.y * 2.0, 0.0, 1.0);
+        }`));
+      // p: the px's middle in canvas px (gl_FragCoord counts up from the bottom). (x, y) where it is in
+      // the source rect (0 to its w and h, before the transform). its distance to each edge in canvas
+      // px, over a px either side, is how much it covers
+      gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
+        precision highp float;
+        uniform sampler2D u_src; uniform vec2 u_tex; uniform float u_height;
+        varying vec3 v_inv0; varying vec3 v_inv1; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip;
+        void main() {
+          vec2 p = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
+          if (p.x < v_clip.x || p.y < v_clip.y || p.x >= v_clip.z || p.y >= v_clip.w) discard;
+          float x = dot(v_inv0, vec3(p, 1.0));
+          float y = dot(v_inv1, vec3(p, 1.0));
+          vec2 uv = vec2(v_src.x + x, v_src.y + y);
+          float cover = 1.0;
+          // straight ones are cut to their rounded box (the clip) and sampled as they are
+          if (v_alpha > 0.0) {
+            float lx = length(v_inv0.xy);
+            float ly = length(v_inv1.xy);
+            cover = clamp(x / lx + 0.5, 0.0, 1.0) * clamp((v_src.z - x) / lx + 0.5, 0.0, 1.0)
+              * clamp(y / ly + 0.5, 0.0, 1.0) * clamp((v_src.w - y) / ly + 0.5, 0.0, 1.0);
+            if (cover <= 0.0) discard;
+            uv = clamp(uv, v_src.xy + 0.5, v_src.xy + max(vec2(0.5), v_src.zw - 0.5));
+          }
+          gl_FragColor = texture2D(u_src, uv / u_tex) * abs(v_alpha) * cover;
+        }`));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
+      canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        this.gl = false;
+      });
+      const at = {};
+      for (const n of ['pos', 'inv0', 'inv1', 'src', 'alpha', 'clip']) at[n] = gl.getAttribLocation(program, 'a_' + n);
+      for (const u of ['size', 'src', 'tex', 'height']) at['u_' + u] = gl.getUniformLocation(program, 'u_' + u);
+      const buffer = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      const stride = this.floatsEach * 4;
+      let offset = 0;
+      for (const [n, size] of [['pos', 2], ['inv0', 3], ['inv1', 3], ['src', 4], ['alpha', 1], ['clip', 4]]) {
+        gl.enableVertexAttribArray(at[n]);
+        gl.vertexAttribPointer(at[n], size, gl.FLOAT, false, stride, offset);
+        offset += size * 4;
+      }
+      gl.useProgram(program);
+      gl.uniform1i(at.u_src, 0);
+      gl.enable(gl.BLEND);
+      // 'lighter': added, already premultiplied
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      Object.assign(this, { gl, program, at, buffer });
+      return gl;
+    },
+
+    // a stand in for a w x h canvas's 2D context, or null without WebGL. stamp: sources are sent to
+    // the GPU once for each stamp (a number that changes when they might have)
+    recorder(w, h, stamp) {
+      const gl = this.start();
+      if (!gl || gl.isContextLost()) return null;
+      this.stamp = stamp;
+      this.quads = [];
+      this.size = { w, h };
+      const self = this;
+      const stack = [];
+      // what a 2D context keeps that the draws use, as plain numbers: DOMMatrix objects made on every
+      // call cost more than the drawing did
+      let a = 1, b = 0, c = 0, d = 1, e = 0, f = 0;
+      let clip = null;
+      let path = null;
+      const ctx = {
+        globalAlpha: 1,
+        globalCompositeOperation: 'source-over',
+        imageSmoothingEnabled: true,
+        getTransform: () => ({ a, b, c, d, e, f }),
+        setTransform: (na, nb, nc, nd, ne, nf) => {
+          if (typeof na === 'object') ({ a, b, c, d, e, f } = na);
+          else [a, b, c, d, e, f] = [na, nb, nc, nd, ne, nf];
+        },
+        transform: (na, nb, nc, nd, ne, nf) => {
+          [a, b, c, d, e, f] = [a * na + c * nb, b * na + d * nb, a * nc + c * nd, b * nc + d * nd, a * ne + c * nf + e, b * ne + d * nf + f];
+        },
+        save: () => stack.push([a, b, c, d, e, f, clip, ctx.globalAlpha, ctx.globalCompositeOperation]),
+        restore: () => {
+          const st = stack.pop();
+          if (st) [a, b, c, d, e, f, clip, ctx.globalAlpha, ctx.globalCompositeOperation] = st;
+        },
+        beginPath: () => {
+          path = null;
+        },
+        // only a rect with no turn, which is all the slots are
+        rect: (x, y, rw, rh) => {
+          const x0 = a * x + c * y + e;
+          const y0 = b * x + d * y + f;
+          path = { x0, y0, x1: x0 + rw * a, y1: y0 + rh * d };
+        },
+        clip: () => {
+          if (!path) return;
+          clip = clip ? { x0: Math.max(clip.x0, path.x0), y0: Math.max(clip.y0, path.y0), x1: Math.min(clip.x1, path.x1), y1: Math.min(clip.y1, path.y1) } : path;
+        },
+        clearRect: () => {},
+        // only 'lighter', which is all these are
+        drawImage: (img, sx, sy, sw, sh, dx, dy) => {
+          self.quads.push({ img, a, b, c, d, e, f, sx, sy, sw, sh, dx, dy, alpha: ctx.globalAlpha, clip });
+        },
+      };
+      return { canvas: gl.canvas, ctx };
+    },
+
+    // the quads recorded since the last render() onto the canvas (its top left w x h), cleared first
+    // unless keep. gives back the canvas
+    render(keep = false) {
+      const gl = this.gl;
+      const { w, h } = this.size;
+      const canvas = gl.canvas;
+      if (canvas.width < w || canvas.height < h) {
+        canvas.width = Math.max(canvas.width, w);
+        canvas.height = Math.max(canvas.height, h);
+        keep = false;
+      }
+      gl.viewport(0, canvas.height - h, w, h);
+      if (!keep) {
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
+      const quads = this.quads;
+      this.quads = [];
+      if (quads.length === 0) return canvas;
+      const each = this.floatsEach;
+      const need = quads.length * 6 * each;
+      if (this.floats.length < need) this.floats = new Float32Array(need * 2);
+      const v = this.floats;
+      let n = 0;
+      // runs of quads from the same source, each { img, from, to } in corners
+      const runs = [];
+      for (const q of quads) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let k = 0; k < 4; k++) {
+          const u = q.dx + (k & 1 ? q.sw : 0);
+          const t = q.dy + (k & 2 ? q.sh : 0);
+          const x = q.a * u + q.c * t + q.e;
+          const y = q.b * u + q.d * t + q.f;
+          if (x < x0) x0 = x;
+          if (x > x1) x1 = x;
+          if (y < y0) y0 = y;
+          if (y > y1) y1 = y;
+        }
+        let c = q.clip ?? { x0: 0, y0: 0, x1: w, y1: h };
+        // drawn neither turned nor skewed and at least a px each way, Chrome rounds its box's edges
+        // to whole px rather than smoothing them, and samples the picture without keeping inside the
+        // part asked for
+        const straight = (Math.abs(q.b) < 1e-9 && Math.abs(q.c) < 1e-9) || (Math.abs(q.a) < 1e-9 && Math.abs(q.d) < 1e-9);
+        const hard = straight && x1 - x0 >= 1 && y1 - y0 >= 1;
+        if (hard) {
+          const r = (z) => Math.floor(z + 0.5);
+          c = { x0: Math.max(c.x0, r(x0)), y0: Math.max(c.y0, r(y0)), x1: Math.min(c.x1, r(x1)), y1: Math.min(c.y1, r(y1)) };
+        }
+        x0 = Math.max(Math.floor(x0) - 1, c.x0, 0);
+        y0 = Math.max(Math.floor(y0) - 1, c.y0, 0);
+        x1 = Math.min(Math.ceil(x1) + 1, c.x1, w);
+        y1 = Math.min(Math.ceil(y1) + 1, c.y1, h);
+        if (x1 <= x0 || y1 <= y0) continue;
+        const det = q.a * q.d - q.b * q.c;
+        if (Math.abs(det) < 1e-12) continue;
+        const inv = { a: q.d / det, b: -q.b / det, c: -q.c / det, d: q.a / det, e: (q.c * q.f - q.d * q.e) / det, f: (q.b * q.e - q.a * q.f) / det };
+        const alpha = hard ? -Math.max(q.alpha, 1e-6) : q.alpha;
+        if (runs.length === 0 || runs[runs.length - 1].img !== q.img) runs.push({ img: q.img, from: n / each, to: n / each });
+        const put = (x, y) => {
+          v[n++] = x;
+          v[n++] = y;
+          v[n++] = inv.a;
+          v[n++] = inv.c;
+          v[n++] = inv.e - q.dx;
+          v[n++] = inv.b;
+          v[n++] = inv.d;
+          v[n++] = inv.f - q.dy;
+          v[n++] = q.sx;
+          v[n++] = q.sy;
+          v[n++] = q.sw;
+          v[n++] = q.sh;
+          v[n++] = alpha;
+          v[n++] = c.x0;
+          v[n++] = c.y0;
+          v[n++] = c.x1;
+          v[n++] = c.y1;
+        };
+        put(x0, y0);
+        put(x1, y0);
+        put(x1, y1);
+        put(x0, y0);
+        put(x1, y1);
+        put(x0, y1);
+        runs[runs.length - 1].to = n / each;
+      }
+      if (n === 0) return canvas;
+      gl.useProgram(this.program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER, v.subarray(0, n), gl.DYNAMIC_DRAW);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.uniform2f(this.at.u_size, w, h);
+      gl.uniform1f(this.at.u_height, canvas.height);
+      for (const run of runs) {
+        gl.bindTexture(gl.TEXTURE_2D, this.texture(run.img));
+        gl.uniform2f(this.at.u_tex, run.img.width, run.img.height);
+        gl.drawArrays(gl.TRIANGLES, run.from, run.to - run.from);
+      }
+      return canvas;
+    },
+
+    // source canvas img's texture, sent to the GPU if it hasn't been for this stamp
+    texture(img) {
+      const gl = this.gl;
+      let t = this.textures.get(img);
+      if (!t) {
+        // canvases come and go (the atlas grows), so past a few the old ones go
+        if (this.textures.size > 32) {
+          for (const old of this.textures.values()) gl.deleteTexture(old);
+          this.textures.clear();
+          this.sent.clear();
+        }
+        t = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        this.textures.set(img, t);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      if (this.sent.get(img) !== this.stamp) {
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        this.sent.set(img, this.stamp);
+      }
+      return t;
+    },
+  };
+}
+
+// standing things' shadows on their masks (Lighting.shadowsInto()), and their light at their feet on
+// the strips (Lighting.sample())
+const ShadowGL = quadGL();
+const StripGL = quadGL();
+
 // slice m (goboAt()) in frame f's light px: x = a u + c v + e and y = b u + d v + h for gobo px u, v,
 // and how many gobo px one light px is across each of its edges (gu, gv, for going a light px past
 // them), or null if it's flat
@@ -1519,6 +1846,70 @@ function packSlots(rects, gap, run) {
 
 // ---------- the light map ----------
 
+// which parts of the glow and glowing paint canvases (build()) have had anything drawn on them yet this
+// frame, in squares of size world px. taking things out of them (cutOut(), drawThings()) skips where
+// there's nothing yet, which is most places: hundreds of arrows each cut out of an empty canvas was
+// most of what they cost. marks are boxes round what's drawn, a bit bigger, never smaller
+const GlowMarks = {
+  size: 32,
+  ox: 0,
+  oy: 0,
+  cols: 0,
+  rows: 0,
+  glow: new Uint8Array(0),
+  emit: new Uint8Array(0),
+
+  // a frame's: world px x, y to x + w, y + h, all empty
+  start(x, y, w, h) {
+    this.ox = x;
+    this.oy = y;
+    this.cols = Math.ceil(w / this.size) + 1;
+    this.rows = Math.ceil(h / this.size) + 1;
+    const n = this.cols * this.rows;
+    if (this.glow.length < n) {
+      this.glow = new Uint8Array(n);
+      this.emit = new Uint8Array(n);
+    } else {
+      this.glow.fill(0, 0, n);
+      this.emit.fill(0, 0, n);
+    }
+  },
+
+  // calls fn(index) for every square under the world box, or none if it's off the canvases
+  each(x, y, w, h, fn) {
+    const c0 = Math.max(0, Math.floor((x - this.ox) / this.size));
+    const r0 = Math.max(0, Math.floor((y - this.oy) / this.size));
+    const c1 = Math.min(this.cols - 1, Math.floor((x + w - this.ox) / this.size));
+    const r1 = Math.min(this.rows - 1, Math.floor((y + h - this.oy) / this.size));
+    for (let r = r0; r <= r1; r++) {
+      for (let c = c0; c <= c1; c++) if (fn(r * this.cols + c)) return true;
+    }
+    return false;
+  },
+
+  // which: 'glow' or 'emit'
+  mark(which, x, y, w, h) {
+    const grid = this[which];
+    this.each(x, y, w, h, (i) => {
+      grid[i] = 1;
+    });
+  },
+
+  any(which, x, y, w, h) {
+    const grid = this[which];
+    return this.each(x, y, w, h, (i) => grid[i] === 1);
+  },
+
+  // a light's halo (drawHalo()), and its window's view (drawWindowView()), with room to spare
+  markHalo(l, cell) {
+    const r = l.glowSize + l.length / 2 + 2 * cell;
+    this.mark('glow', l.x - r, l.y - l.z - r, r * 2, r * 2);
+  },
+  markView(l, cell) {
+    if (l.window) this.mark('emit', l.x - l.length / 2 - 2 * cell, l.y - l.z - 2 * cell, l.length + 4 * cell, l.z + 4 * cell);
+  },
+};
+
 const Lighting = {
   // seconds of game time, for flickers, spinning and worlds' clocks (paused with the game)
   time: 0,
@@ -1543,6 +1934,8 @@ const Lighting = {
   // the sky outside, whatever Sky % is, for windows (windowFrom()): { sky, sun (or null), toward (the
   // way along the ground to it), elevation }, lightning added in. made each frame by build()
   outside: { sky: [0.48, 0.52, 0.6], sun: null, toward: { x: 0, y: -1 }, elevation: 60 },
+  // goes up every time StripGL's sources might have changed (flushSamples())
+  sampleStamp: 0,
   // where each spotlight that follows is pointed now, by its random, { x, y, t }
   aims: new Map(),
   // which way each turning object's first light pointed when it was last lit (objectTurn())
@@ -1685,7 +2078,8 @@ const Lighting = {
 
   // an [r, g, b] of light as it's stored in the light map (headroom above)
   stored(rgb, alpha = 1) {
-    return rgbText(rgb.map((c) => c / this.headroom), alpha);
+    const h = this.headroom;
+    return rgbTextOf(rgb[0] / h, rgb[1] / h, rgb[2] / h, alpha);
   },
 
   // works out the light map (steps at the top of the file) and gives back the frame:
@@ -1726,8 +2120,13 @@ const Lighting = {
       toward: out.sun ? { x: Math.cos(out.angle), y: Math.sin(out.angle) } : { x: Math.cos(radians(inWorld.sunFrom)), y: Math.sin(radians(inWorld.sunFrom)) },
       elevation: out.sun ? out.elevation : 55,
     };
-    this.rooms.clear();
-    this.roomsOn = { map, area: reach };
+    // the rooms stay worked out while the tiles they're found in are the same: the same map and tile
+    // box round the view, outside the editor (which changes tiles)
+    const roomsKey = [Math.floor(reach.left / TILE), Math.floor(reach.right / TILE), Math.floor(reach.top / TILE), Math.floor(reach.bottom / TILE)].join();
+    if (Editor.active || scene || this.roomsOn?.map !== map || this.roomsOn?.key !== roomsKey) {
+      this.rooms.clear();
+      this.roomsOn = { map, area: reach, key: Editor.active || scene ? null : roomsKey };
+    }
     const sources = scene ? [LIGHT_SOURCES.objects] : Object.values(LIGHT_SOURCES);
     const sourced = [...sources.flatMap((source) => source(map, view)), ...(scene?.lights ?? [])];
     const things = this.things(map, reach, cell, scene?.characters ?? [player, ...enemies, ...npcs], sourced);
@@ -1776,6 +2175,7 @@ const Lighting = {
     const plain = lights.filter((l) => !own.includes(l));
     const boxes = shadowBoxes(map, reach);
     this.stats = { lights: lights.length, shadowed: own.length, things: things.length, ms: this.stats.ms };
+    this.markBodies(f, things, own, lights, sky, flash, reachSky, inWorld);
     this.drawSilhouettes(things, cell);
 
     // 1. the sky, glowing tiles and lights without shadows. the sky and glow are darker into corners
@@ -1806,23 +2206,34 @@ const Lighting = {
     }
     world(gc);
     gc.globalCompositeOperation = 'lighter';
+    GlowMarks.start(ox, oy, cols * cell, rows * cell);
     // (a thing with no room in the atlas isn't drawn there, so its halos go on here)
     const thingOwners = new Set(things.filter((t) => t.slot).map((t) => t.owner));
     for (const l of lights) {
       if (thingOwners.has(l.owner)) continue;
       this.drawHalo(gc, l);
+      GlowMarks.markHalo(l, cell);
       this.drawWindowView(emit.ctx, l, f);
+      GlowMarks.markView(l, cell);
     }
 
-    // every thing's light starts as what's reached its feet so far
+    // every thing's light starts as what's reached its feet so far. on the GPU (StripGL) when it can,
+    // put on the strips canvas before the things are (flushSamples(), stripsDone())
     const strips = this.canvases.strips;
-    fitCanvas(strips, Math.max(1, ...things.map((t) => t.cols)), Math.max(1, things.length));
+    const stripsW = Math.max(1, ...things.map((t) => t.cols));
+    const stripsH = Math.max(1, things.length);
+    fitCanvas(strips, stripsW, stripsH);
     const sc = strips.ctx;
     sc.setTransform(1, 0, 0, 1, 0, 0);
     sc.globalCompositeOperation = 'source-over';
     sc.globalAlpha = 1;
     sc.clearRect(0, 0, strips.canvas.width, strips.canvas.height);
-    things.forEach((t, i) => this.sample(sc, light.canvas, ox, oy, cell, t, i, 0, 0, 1));
+    this.stripsGL = things.length >= LIGHTING.gpuStripsFrom ? StripGL.recorder(stripsW, stripsH, ++this.sampleStamp) : null;
+    if (this.stripsGL) StripGL.render(false);
+    this.stripsCtx = this.stripsGL?.ctx ?? sc;
+    this.stripsSize = { w: stripsW, h: stripsH };
+    things.forEach((t, i) => this.sample(this.stripsCtx, light.canvas, ox, oy, cell, t, i, 0, 0, 1));
+    this.flushSamples();
 
     // 3. the sun or moon (with lightning added to it)
     const shade = a.lightShadows / 100;
@@ -1879,6 +2290,7 @@ const Lighting = {
         hc.globalCompositeOperation = 'source-over';
       }
     }
+    this.stripsDone();
     f.loose = scene ? [] : this.loose(f);
     this.drawThings(f, things, lights, world, ambient, sky, {
       lc: sharp.ctx,
@@ -2024,6 +2436,37 @@ const Lighting = {
     return list;
   },
 
+  // which things' silhouettes (step 2) are wanted this frame, as t.body: everything on the light map,
+  // and a standing thing off it only if its shadow could reach it (from the sun, a light with shadows
+  // near it, or a window). most off it are a long way round, and none of them would show
+  markBodies(f, things, own, lights, sky, flash, reachSky, inWorld) {
+    const map = { x0: f.ox, y0: f.oy, x1: f.ox + f.cols * f.cell, y1: f.oy + f.rows * f.cell };
+    const shade = f.settings.lightShadows > 0;
+    const sunUp = shade && (sky.sun || (flash > 0 && reachSky > 0));
+    const angle = sky.sun ? sky.angle : radians(inWorld.sunFrom);
+    const per = 1 / Math.tan(radians(sky.sun ? sky.elevation : 70));
+    const away = { x: -Math.cos(angle), y: -Math.sin(angle) };
+    const windows = shade && lights.some((l) => l.window);
+    const shadowed = shade ? own.filter((l) => l.shadows) : [];
+    for (const t of things) {
+      t.body = t.seen;
+      if (t.body || t.shadow !== 'sprite') continue;
+      if (windows) {
+        t.body = true;
+        continue;
+      }
+      const reach = Math.min(LIGHTING.longestShadow, per * t.height);
+      // its box, swept along its shadow, and room all round for the tilts and softening
+      const room = t.box.w + 12 * f.cell;
+      const x0 = t.box.x + Math.min(0, away.x * reach) - room;
+      const x1 = t.box.x + t.box.w + Math.max(0, away.x * reach) + room;
+      const y0 = t.box.y + Math.min(0, away.y * reach) - room;
+      const y1 = t.box.y + t.box.h + Math.max(0, away.y * reach) + room;
+      t.body = (sunUp && x1 > map.x0 && x0 < map.x1 && y1 > map.y0 && y0 < map.y1) ||
+        shadowed.some((l) => Math.hypot(t.foot.x - l.x, t.foot.y - l.y) < l.radius + l.length / 2 + t.box.w / 2);
+    }
+  },
+
   // step 2: every thing drawn small into the atlas by its own code, a box each, packed in rows. then a
   // copy shrunk a little (core: each pixel's coverage to the power of 8, so only the ones the thing
   // covers all of are left) that its light goes on, so light never spills onto the ground round it
@@ -2081,8 +2524,9 @@ const Lighting = {
       draw();
       ctx.restore();
     };
+    this.atlasFrame = (this.atlasFrame ?? 0) + 1;
     drawingInto(this.atlas, () => {
-      for (const t of things) if (t.slot) into(this.atlas, t, () => { push(); t.drawBody(); pop(); });
+      for (const t of things) if (t.slot && t.body) into(this.atlas, t, () => { push(); t.drawBody(); pop(); });
     });
     drawingInto(this.glowAtlas, () => {
       for (const t of things) if (t.slot && t.seen && t.drawGlow) into(this.glowAtlas, t, () => { push(); t.drawGlow(); pop(); });
@@ -2097,6 +2541,28 @@ const Lighting = {
     cc.globalCompositeOperation = 'destination-in';
     for (let i = 0; i < 3; i++) cc.drawImage(core.canvas, 0, 0);
     cc.globalCompositeOperation = 'source-over';
+  },
+
+  // the samples so far onto StripGL's canvas, before what they read changes. the sources are sent to
+  // the GPU again each time (a new stamp)
+  flushSamples() {
+    if (!this.stripsGL) return;
+    StripGL.stamp = ++this.sampleStamp;
+    StripGL.render(true);
+  },
+
+  // the strips from StripGL onto the strips canvas, for drawThings()
+  stripsDone() {
+    if (!this.stripsGL) return;
+    this.flushSamples();
+    const { w, h } = this.stripsSize;
+    const sc = this.canvases.strips.ctx;
+    sc.setTransform(1, 0, 0, 1, 0, 0);
+    sc.globalAlpha = 1;
+    sc.globalCompositeOperation = 'copy';
+    sc.drawImage(StripGL.gl.canvas, 0, 0, w, h, 0, 0, w, h);
+    sc.globalCompositeOperation = 'source-over';
+    this.stripsGL = null;
   },
 
   // adds what canvas src (light pixels, its top left at world ox, oy) has along thing t's feet onto
@@ -2134,7 +2600,10 @@ const Lighting = {
       beamPath(ctx, l, l.radius + l.length);
       ctx.clip();
     }
-    fillLightShape(ctx, l.x, l.y, l.radius, l.length, l.angle, (t) => this.stored(l.rgb.map((c) => c * lightFade(t))), 12);
+    fillLightShape(ctx, l.x, l.y, l.radius, l.length, l.angle, (t) => {
+      const k = lightFade(t) / this.headroom;
+      return rgbTextOf(l.rgb[0] * k, l.rgb[1] * k, l.rgb[2] * k);
+    }, 12);
     ctx.restore();
   },
 
@@ -2303,19 +2772,22 @@ const Lighting = {
     if (walls) this.cutShadows(pc, mask, all, 1, 0, 0, cell);
     if (shade > 0) {
       let any = false;
+      const sprites = this.shadowsInto(mask, w, h);
       for (const s of shadowed) {
         const away = { x: s.p.D.x * s.p.k, y: s.p.D.y * s.p.k };
-        into(mc, s);
+        into(sprites.ctx, s);
+        // its slot's all that's used of it (into())
+        const patchBox = { x0: f.ox + s.x * cell, y0: f.oy + s.y * cell, x1: f.ox + (s.x + s.w) * cell, y1: f.oy + (s.y + s.h) * cell };
         for (const t of things) {
           if (t.owner === s.l.owner) continue;
           const most = Math.min(1, LIGHTING.longestShadow / Math.max(1, s.p.k * t.height));
-          any = this.layShadow(mc, t, { x: away.x * most, y: away.y * most }, cell) || any;
+          any = this.layShadow(sprites.ctx, t, { x: away.x * most, y: away.y * most }, cell, patchBox) || any;
         }
-        mc.restore();
+        sprites.ctx.restore();
       }
-      if (any) this.cutShadows(pc, mask, all, shade, 0, 0, cell);
+      if (any) this.cutShadows(pc, sprites.done(), all, shade, 0, 0, cell);
     }
-    const sc = this.canvases.strips.ctx;
+    const sc = this.stripsCtx;
     for (const s of patches) {
       const toward = { x: -s.p.D.x, y: -s.p.D.y };
       const up = Math.sin(radians(s.p.elevation));
@@ -2326,6 +2798,7 @@ const Lighting = {
         this.sample(sc, patch.canvas, f.ox + (s.x - s.sx) * cell, f.oy + (s.y - s.sy) * cell, cell, t, i, Math.round(toward.x * n), Math.round(toward.y * n), this.facing(t, toward.x, toward.y, up), area);
       });
     }
+    this.flushSamples();
     const lc = this.canvases.light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';
@@ -2425,8 +2898,9 @@ const Lighting = {
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';
     lc.drawImage(spread.canvas, 0, 0, cols, rows, 0, 0, cols, rows);
-    const sc = this.canvases.strips.ctx;
+    const sc = this.stripsCtx;
     things.forEach((t, i) => this.sample(sc, spread.canvas, f.ox, f.oy, cell, t, i, 0, 0, 1));
+    this.flushSamples();
   },
 
   // beams in the air (shaft) and the dust in them (dust), for spotlights and the sun through windows:
@@ -2471,7 +2945,10 @@ const Lighting = {
           beams.push({ g, room: this.roomOf(l), box, slices });
         }
       }
-      if (l.kind.dust > 0) this.drawDust(gc, l, g, at, colour, world, cell);
+      if (l.kind.dust > 0) {
+        this.drawDust(gc, l, g, at, colour, world, cell);
+        GlowMarks.mark('glow', -1e9, -1e9, 2e9, 2e9);
+      }
     }
     if (beams.length === 0) return;
     const box = {
@@ -2484,6 +2961,7 @@ const Lighting = {
     gc.setTransform(1, 0, 0, 1, 0, 0);
     gc.globalCompositeOperation = 'lighter';
     gc.drawImage(canvas, box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0, box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
+    GlowMarks.mark('glow', f.ox + (box.x0 - 1) * cell, f.oy + (box.y0 - 1) * cell, (box.x1 - box.x0 + 2) * cell, (box.y1 - box.y0 + 2) * cell);
   },
 
   // drawShafts()'s beams worked out in js instead, onto a canvas it gives back (the shaft canvas, over
@@ -2707,8 +3185,25 @@ const Lighting = {
   // front or the back of the base. a point light's along is worked out for each slice, so its
   // shadow fans out from the light. overlapping copies add up ('lighter'), so fading from one tilt to
   // the other (flipping) stays solid
-  layShadow(ctx, t, along, cell) {
+  // clip ({ x0, y0, x1, y1 } world px) is the only part that's used, if given: anything laid wholly
+  // outside it (with room for the softening) isn't drawn
+  layShadow(ctx, t, along, cell, clip = null) {
     if (!t.slot || t.shadow !== 'sprite') return false;
+    const pad = (LIGHTING.softness * 4 + 6) * cell;
+    // does the atlas rect w x h drawn through transform m land in clip?
+    const lands = (m, w, h) => {
+      if (!clip) return true;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [u, v] of [[0, 0], [w, 0], [0, h], [w, h]]) {
+        const x = m[0] * u + m[2] * v + m[4];
+        const y = m[1] * u + m[3] * v + m[5];
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+      return x1 + pad > clip.x0 && x0 - pad < clip.x1 && y1 + pad > clip.y0 && y0 - pad < clip.y1;
+    };
     const at = typeof along === 'function' ? along : () => along;
     const a0 = at(t.foot.x, t.foot.y - t.thick / 2);
     if (!a0 || Math.hypot(a0.x, a0.y) < 0.01) return false;
@@ -2730,6 +3225,16 @@ const Lighting = {
     const tilts = shadowTilts(a0, slices ? (2 * t.depth) / ((slices + 1) * t.width) : t.thick / t.width);
     const inset = (Math.abs(tilts[0].tilt) * t.width) / 2;
     let any = false;
+    // each copy goes on through ctx's own transform (base) times its own, with 'lighter', and ctx is
+    // put back after: setting those once beats a save() and restore() round every copy
+    const base = ctx.getTransform();
+    const was = { op: ctx.globalCompositeOperation, alpha: ctx.globalAlpha };
+    ctx.globalCompositeOperation = 'lighter';
+    const put = (m, alpha, sx, sy, sw, sh, dy) => {
+      ctx.globalAlpha = alpha;
+      ctx.setTransform(base.a * m[0] + base.c * m[1], base.b * m[0] + base.d * m[1], base.a * m[2] + base.c * m[3], base.b * m[2] + base.d * m[3], base.a * m[4] + base.c * m[5] + base.e, base.b * m[4] + base.d * m[5] + base.f);
+      ctx.drawImage(this.atlas.canvas, sx, sy, sw, sh, 0, dy, sw, sh);
+    };
     for (let n = 0; n <= slices; n++) {
       const fy = t.foot.y - inset - (slices ? ((t.depth - 2 * inset) * n) / slices : 0);
       const a = slices ? at(t.foot.x, fy) : a0;
@@ -2749,29 +3254,32 @@ const Lighting = {
         const copies = spread > 0 ? Math.min(8, Math.ceil(spread / thick)) : 0;
         for (let c = 0; c <= copies; c++) {
           const o = copies ? (c / copies - 0.5) * spread * cell : 0;
-          ctx.save();
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = alpha;
-          ctx.transform(cell, tilt * cell, -a.x * cell, -a.y * cell, t.foot.x + lift.x + s0 + up * a.x - (a.y / len) * o, fy + lift.y + s0 * tilt + up * a.y + (a.x / len) * o);
-          ctx.drawImage(this.atlas.canvas, t.slot.x, t.slot.y, t.cols, above, 0, 0, t.cols, above);
-          ctx.restore();
+          const m = [cell, tilt * cell, -a.x * cell, -a.y * cell, t.foot.x + lift.x + s0 + up * a.x - (a.y / len) * o, fy + lift.y + s0 * tilt + up * a.y + (a.x / len) * o];
+          if (!lands(m, t.cols, above)) continue;
+          put(m, alpha, t.slot.x, t.slot.y, t.cols, above, 0);
+          any = true;
         }
-        any = true;
       }
     }
     // and its feet where they stand, as far as it slid: hidden under them, but softened they reach the
     // row just under its feet, which the shadow's own softened start left pale (floating)
     const feet = (t.foot.y - by) / cell;
     const rows = Math.min(feet, LIGHTING.contact + 1);
-    if (any && slide > 0 && rows > 0) {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.globalAlpha = Math.min(1, (slide * toLight) / (LIGHTING.contact * cell));
-      ctx.transform(cell, 0, 0, cell, bx, by);
-      ctx.drawImage(this.atlas.canvas, t.slot.x, t.slot.y + feet - rows, t.cols, rows, 0, feet - rows, t.cols, rows);
-      ctx.restore();
+    if (any && slide > 0 && rows > 0 && lands([cell, 0, 0, cell, bx, by + (feet - rows) * cell], t.cols, rows)) {
+      put([cell, 0, 0, cell, bx, by], Math.min(1, (slide * toLight) / (LIGHTING.contact * cell)), t.slot.x, t.slot.y + feet - rows, t.cols, rows, feet - rows);
     }
+    ctx.setTransform(base);
+    ctx.globalCompositeOperation = was.op;
+    ctx.globalAlpha = was.alpha;
     return any;
+  },
+
+  // where standing things' shadows go for a w x h mask: ShadowGL's stand in when it can, or mask
+  // itself. done() gives back what cutShadows() takes them out with
+  shadowsInto(mask, w, h) {
+    const gl = LIGHTING.gpuShadows ? ShadowGL.recorder(w, h, this.atlasFrame) : null;
+    if (!gl) return { ctx: mask.ctx, done: () => mask };
+    return { ctx: gl.ctx, done: () => ({ canvas: ShadowGL.render(), ctx: gl.ctx }) };
   },
 
   // takes the shadows drawn on mask (size light px square, from the top left) out of canvas c, by
@@ -2821,19 +3329,24 @@ const Lighting = {
     if (this.fillBoxShadows(m, boxes, null, away)) this.cutShadows(c, mask, size, 1, f.ox, f.oy, f.cell);
     if (shade > 0) {
       let any = false;
+      // only the light map's used (the things sample it, and they're on it)
+      const mapBox = { x0: f.ox, y0: f.oy, x1: f.ox + f.cols * f.cell, y1: f.oy + f.rows * f.cell };
+      const into = this.shadowsInto(mask, f.cols, f.rows);
+      world(into.ctx);
       for (const t of things) {
         const k = Math.min(1, LIGHTING.longestShadow / (per * t.height));
-        any = this.layShadow(m, t, { x: away.x * k, y: away.y * k }, f.cell) || any;
+        any = this.layShadow(into.ctx, t, { x: away.x * k, y: away.y * k }, f.cell, mapBox) || any;
       }
-      if (any) this.cutShadows(c, mask, size, shade, f.ox, f.oy, f.cell);
+      if (any) this.cutShadows(c, into.done(), size, shade, f.ox, f.oy, f.cell);
     }
     // sampled a little towards the sun, past the thing's own shadow
     const toward = { x: Math.cos(angle), y: Math.sin(angle) };
-    const sc = this.canvases.strips.ctx;
+    const sc = this.stripsCtx;
     things.forEach((t, i) => {
       const n = t.shadow === 'box' ? 0 : LIGHTING.nudge;
       this.sample(sc, sun.canvas, f.ox, f.oy, f.cell, t, i, Math.round(toward.x * n), Math.round(toward.y * n), this.facing(t, toward.x, toward.y, Math.sin(radians(elevation))));
     });
+    this.flushSamples();
     const lc = this.canvases.light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';
@@ -2945,7 +3458,7 @@ const Lighting = {
       oc.restore();
     }
     if (walls) this.cutShadows(oc, mask, all, 1, 0, 0, cell);
-    const sc = this.canvases.strips.ctx;
+    const sc = this.stripsCtx;
     for (const s of squares) {
       const l = s.l;
       const area = { x: s.sx, y: s.sy, w: s.size, h: s.size };
@@ -2961,12 +3474,16 @@ const Lighting = {
         this.sample(sc, one.canvas, s.x0 - s.sx * cell, s.y0 - s.sy * cell, cell, t, i, 0, 0, this.facing(t, dx, dy, up), area);
       });
     }
+    this.flushSamples();
     if (shade > 0) {
       let any = false;
+      const sprites = this.shadowsInto(mask, w, h);
       for (const s of squares) {
         const l = s.l;
         if (!l.shadows) continue;
-        into(mc, s);
+        into(sprites.ctx, s);
+        // its square's all that's used of it (into())
+        const square = { x0: s.x0, y0: s.y0, x1: s.x0 + s.size * cell, y1: s.y0 + s.size * cell };
         for (const t of s.near) {
           if (t.owner === l.owner || t.shadow !== 'sprite') continue;
           // straight away from the light from each spot of it, a px of height going this far: further
@@ -2977,11 +3494,11 @@ const Lighting = {
             const length = l.z > t.height + 1 ? Math.min(ground / (l.z - t.height), LIGHTING.longestShadow / t.height) : LIGHTING.longestShadow / t.height;
             return { x: ((x - l.x) / ground) * length, y: ((y - l.y) / ground) * length };
           };
-          any = this.layShadow(mc, t, from, cell) || any;
+          any = this.layShadow(sprites.ctx, t, from, cell, square) || any;
         }
-        mc.restore();
+        sprites.ctx.restore();
       }
-      if (any) this.cutShadows(oc, mask, all, shade, 0, 0, cell);
+      if (any) this.cutShadows(oc, sprites.done(), all, shade, 0, 0, cell);
     }
     const lc = this.canvases.light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
@@ -3132,6 +3649,9 @@ const Lighting = {
         ec.globalCompositeOperation = 'source-over';
         ec.globalAlpha = 1;
         loose[painted].draw(ec);
+        const b = loose[painted].box;
+        if (b) GlowMarks.mark('emit', b.x - cell, b.y - cell, b.w + 2 * cell, b.h + 2 * cell);
+        else GlowMarks.mark('emit', -1e9, -1e9, 2e9, 2e9);
       }
     };
     // arrows, swings, drops and remains (loose()) hide what glowed behind them so far, and what glows
@@ -3141,7 +3661,12 @@ const Lighting = {
     const cutLoose = (until) => {
       const from = cut;
       while (cut < cuts.length && cuts[cut].y < until) cut++;
-      if (cut > from) this.cutOut(cuts.slice(from, cut), f, [gc, ec]);
+      if (cut === from) return;
+      // only the ones over something glowing, out of the canvases with something there
+      const over = (i, which) => GlowMarks.any(which, i.box.x - cell, i.box.y - cell, i.box.w + 2 * cell, i.box.h + 2 * cell);
+      const items = cuts.slice(from, cut).filter((i) => over(i, 'glow') || over(i, 'emit'));
+      const ctxs = [[gc, 'glow'], [ec, 'emit']].filter(([, which]) => items.some((i) => over(i, which))).map(([c]) => c);
+      if (items.length && ctxs.length) this.cutOut(items, f, ctxs);
     };
     for (const t of things) {
       paintLoose(t.foot.y);
@@ -3161,7 +3686,10 @@ const Lighting = {
           t.rim = null;
         }
         // whatever glowed behind it is hidden by it
-        for (const c of [gc, ec]) {
+        const bx = t.box.x + t.shift.x - cell;
+        const by = t.box.y + t.shift.y - cell;
+        for (const [c, which] of [[gc, 'glow'], [ec, 'emit']]) {
+          if (!GlowMarks.any(which, bx, by, (t.cols + 2) * cell, (t.rows + 2) * cell)) continue;
           c.setTransform(1, 0, 0, 1, 0, 0);
           c.globalCompositeOperation = 'destination-out';
           c.drawImage(this.atlas.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
@@ -3174,6 +3702,8 @@ const Lighting = {
         ec.globalCompositeOperation = 'source-over';
         ec.globalAlpha = t.flicker;
         ec.drawImage(glowAtlas, x, y, t.cols, t.rows, at.x, at.y, w, h);
+        GlowMarks.mark('emit', t.box.x + t.shift.x - cell, t.box.y + t.shift.y - cell, (t.cols + 2) * cell, (t.rows + 2) * cell);
+        GlowMarks.mark('glow', t.box.x + t.shift.x - 2 * cell, t.box.y + t.shift.y - 2 * cell, (t.cols + 4) * cell, (t.rows + 4) * cell);
         ec.globalAlpha = 1;
         gc.setTransform(1, 0, 0, 1, 0, 0);
         gc.globalCompositeOperation = 'lighter';
@@ -3189,6 +3719,8 @@ const Lighting = {
       for (const l of lights) {
         if (l.owner !== t.owner) continue;
         this.drawWindowView(ec, l, f, k);
+        GlowMarks.markView(l, cell);
+        GlowMarks.markHalo(l, cell);
         const halo = halos?.get(l);
         if (halo) {
           gc.setTransform(1, 0, 0, 1, 0, 0);

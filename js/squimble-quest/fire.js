@@ -577,6 +577,11 @@ function drawFirePicture(pic, ctx = drawingContext, ox = 0, oy = 0) {
   ctx.imageSmoothingEnabled = smooth;
 }
 
+// where drawFirePicture() draws, world px
+function firePictureBox(pic, ox = 0, oy = 0) {
+  return { x: (pic.x + ox) * ART_SCALE, y: (pic.top + oy) * ART_SCALE, w: pic.w * ART_SCALE, h: pic.h * ART_SCALE };
+}
+
 const Fires = {
   // seconds of fire time, going while the game does (update())
   clock: 0,
@@ -839,7 +844,7 @@ const Fires = {
   // behind it (Lighting.drawThings()), each { y, draw(ctx) }
   loose(view) {
     const field = Particles.fireField;
-    const map = field ? field.picturesOf(view).map((pic) => ({ y: pic.y, draw: (ctx) => drawFirePicture(pic, ctx) })) : [];
+    const map = field ? field.picturesOf(view).map((pic) => ({ y: pic.y, box: firePictureBox(pic), draw: (ctx) => drawFirePicture(pic, ctx) })) : [];
     return [...map, ...this.people()].sort((p, q) => p.y - q.y);
   },
 
@@ -850,7 +855,7 @@ const Fires = {
       const field = c.burning?.field;
       if (!field || c.dead) return [];
       const o = this.originOf(c);
-      return field.picturesOf(null).map((pic) => ({ y: pic.y + o.y * ART_SCALE, draw: (ctx = drawingContext) => drawFirePicture(pic, ctx, o.x, o.y) }));
+      return field.picturesOf(null).map((pic) => ({ y: pic.y + o.y * ART_SCALE, box: firePictureBox(pic, o.x, o.y), draw: (ctx = drawingContext) => drawFirePicture(pic, ctx, o.x, o.y) }));
     });
   },
 
@@ -1208,6 +1213,11 @@ const Burning = {
     if (e.fireSparks) Particles.burst(e.fireSparks, c.x, c.y + c.h / 2, { height: c.h / 2 });
   },
 
+  // has any of map's ground ever caught fire (Fires.ground)?
+  anyGround(map) {
+    return (Fires.ground.get(map)?.tiles.size ?? 0) > 0;
+  },
+
   // every frame, from the end of Character.checkTile() (character.js): catching fire from where it's
   // standing, fire it walks into and whoever it bumps into, then burning: damage in ticks, burning out
   // (faster rolling), going out in water, lighting flammable ground, embers and smoke
@@ -1219,9 +1229,9 @@ const Burning = {
     const tile = c.tile;
     const feet = { x: c.x, y: c.y + c.h / 2 };
     if (tile?.setsAlight) this.setAlight(c, tile.burnFire, tile.alightFor, tile.burnDamage);
-    // ground burning anywhere under their feet
+    // ground burning anywhere under their feet (none to look through on a map that's never burnt)
     let ground = null;
-    for (let x = feet.x - c.w / 3; x <= feet.x + c.w / 3 && map && !ground; x += ART_SCALE) for (let y = feet.y - 4; y <= feet.y + 2 && !ground; y += ART_SCALE) ground = Fires.burningAt(map, x, y);
+    if (map && this.anyGround(map)) for (let x = feet.x - c.w / 3; x <= feet.x + c.w / 3 && !ground; x += ART_SCALE) for (let y = feet.y - 4; y <= feet.y + 2 && !ground; y += ART_SCALE) ground = Fires.burningAt(map, x, y);
     if (ground?.setsAlight) this.setAlight(c, ground, ground.alightFor, ground.burnDamage);
     c.burnGrace = Math.max(0, (c.burnGrace ?? 0) - dt);
     if (!c.burning && !c.burnGrace) {
@@ -1266,7 +1276,7 @@ const Burning = {
   // if it sets people alight, or null
   touching(c, feet) {
     const field = Particles.fireField;
-    if (!field) return null;
+    if (!field || field.blocks.size === 0) return null;
     const fy = Math.floor(feet.y / ART_SCALE);
     const x0 = Math.floor((feet.x - c.w / 2 - FIRE.touch) / ART_SCALE);
     const x1 = Math.floor((feet.x + c.w / 2 + FIRE.touch) / ART_SCALE);

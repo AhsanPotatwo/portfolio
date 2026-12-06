@@ -543,6 +543,43 @@ class TileMap {
     push();
     resetMatrix();
     noStroke();
+    // the map being played draws from TileCache (below): the same tiles, painted once into chunks.
+    // previews draw theirs every frame
+    if (typeof worldMap !== 'undefined' && this === worldMap) {
+      const sx = (half) => toPixel(camera.drawnPosition(half * TILE / 2, 0).x);
+      const sy = (half) => toPixel(camera.drawnPosition(0, half * TILE / 2).y);
+      const chunks = TileCache.chunksFor(this, firstCol, lastCol, firstRow, lastRow);
+      TileCache.drawLayer(chunks, 'base', sx, sy);
+      // animated tiles aren't in the chunks
+      for (const c of chunks) {
+        for (const [col, row, type] of c.animated) {
+          if (col < firstCol || col > lastCol || row < firstRow || row > lastRow) continue;
+          image(tileImageAt(type, col, row), x(2 * col), y(2 * row), x(2 * col + 2) - x(2 * col), y(2 * row + 2) - y(2 * row));
+        }
+      }
+      Surface.draw(this, firstCol, lastCol, firstRow, lastRow, x, y); // surface.js
+      TileCache.drawLayer(chunks, 'pieces', sx, sy);
+      pop();
+      return;
+    }
+    this.paintTiles(firstCol, lastCol, firstRow, lastRow, x, y);
+    // every corner where four tiles meet, including along the far edges (dualgrid.js): what shows
+    // under their edges, then liquids' surfaces over that (so the water under a bank's ragged edge
+    // has its shade and foam too), then the pieces
+    for (let row = firstRow; row <= lastRow + 1; row++) {
+      for (let col = firstCol; col <= lastCol + 1; col++) drawDualCorner(this, col, row, x, y, null, 'under');
+    }
+    Surface.draw(this, firstCol, lastCol, firstRow, lastRow, x, y); // surface.js
+    for (let row = firstRow; row <= lastRow + 1; row++) {
+      for (let col = firstCol; col <= lastCol + 1; col++) drawDualCorner(this, col, row, x, y, null, 'pieces');
+    }
+    pop();
+  }
+
+  // the normal tiles from firstCol, firstRow to lastCol, lastRow (already on the map), with x(half) and
+  // y(half) where half tile edges land. animated is a list to put animated tiles in instead of drawing
+  // them (TileCache), or null
+  paintTiles(firstCol, lastCol, firstRow, lastRow, x, y, animated = null) {
     for (let row = firstRow; row <= lastRow; row++) {
       const top = y(2 * row);
       const h = y(2 * row + 2) - top;
@@ -557,6 +594,10 @@ class TileMap {
         if (!type || type.dualTiles) continue;
         const left = x(2 * col);
         if (type.img) {
+          if (animated && type.frameImgs.length > 0) {
+            animated.push([col, row, type]);
+            continue;
+          }
           // its variant or animation frame (tiles.js)
           image(tileImageAt(type, col, row), left, top, x(2 * col + 2) - left, h);
           continue;
@@ -569,18 +610,6 @@ class TileMap {
         col = end;
       }
     }
-
-    // every corner where four tiles meet, including along the far edges (dualgrid.js): what shows
-    // under their edges, then liquids' surfaces over that (so the water under a bank's ragged edge
-    // has its shade and foam too), then the pieces
-    for (let row = firstRow; row <= lastRow + 1; row++) {
-      for (let col = firstCol; col <= lastCol + 1; col++) drawDualCorner(this, col, row, x, y, null, 'under');
-    }
-    Surface.draw(this, firstCol, lastCol, firstRow, lastRow, x, y); // surface.js
-    for (let row = firstRow; row <= lastRow + 1; row++) {
-      for (let col = firstCol; col <= lastCol + 1; col++) drawDualCorner(this, col, row, x, y, null, 'pieces');
-    }
-    pop();
   }
 
   // the objects that lie on the ground, with the tiles, in the order they were placed so later ones go
@@ -645,3 +674,164 @@ class TileMap {
     }
   }
 }
+
+// ---------- the tile layer, painted once ----------
+//
+// drawing every tile and dual grid corner each frame was a thousand or so image() calls. instead the
+// map being played (drawTiles()) paints its tiles into chunks, TileCache.size tiles square at the
+// tiles' own art resolution, by the same code (paintTiles(), drawDualCorner()), and each frame just
+// scales the chunks on screen. two layers a chunk: the tiles plus what shows under the dual grid
+// pieces' edges, then the pieces, so liquids' surfaces still go between (surface.js). animated tiles
+// are left out and drawn as they are each frame.
+// a chunk's painted again when any tile it reads (its own and one round it, for the corners on its
+// edges) has changed, or any tile kind's look has (the tile editor), so nothing has to tell it
+const TileCache = {
+  size: 16,
+  // chunks kept when they're off screen, at most, the ones seen longest ago go first
+  most: 64,
+  // art px a tile in the chunks (artRes())
+  res: 0,
+  chunks: new Map(),
+  map: null,
+  // the tile kinds' looks as last seen (looks()), and a number that goes up when they change
+  seen: [],
+  version: 0,
+  frame: 0,
+  painter: null,
+
+  // the biggest picture a tile has, px across, so no tile loses detail
+  artRes() {
+    let res = TILE / ART_SCALE;
+    for (const type of Object.values(TILE_TYPES)) {
+      for (const img of [type.img, type.dualTiles?.[0b1111], ...(type.variantImgs ?? []), ...(type.frameImgs ?? [])]) {
+        if (img?.width > res) res = img.width;
+      }
+    }
+    return Math.min(TILE * 2, res);
+  },
+
+  // everything about the tile kinds that changes how they're drawn. objects by identity: setTile()
+  // makes new ones
+  looks() {
+    const now = [];
+    for (const type of Object.values(TILE_TYPES)) {
+      now.push(type.name, type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.variantImgs, type.frameImgs);
+    }
+    if (now.length !== this.seen.length || now.some((v, i) => v !== this.seen[i])) {
+      this.seen = now;
+      this.version++;
+      this.res = this.artRes();
+    }
+  },
+
+  // the tiles chunk c reads, in order, as a list of names (null off the map)
+  readNames(map, c, into) {
+    const n = this.size;
+    let i = 0;
+    for (let row = c.row - 1; row <= c.row + n; row++) {
+      for (let col = c.col - 1; col <= c.col + n; col++) {
+        into[i++] = map.inside(col, row) ? map.tiles[map.index(col, row)] : null;
+      }
+    }
+    return into;
+  },
+
+  // the chunks covering firstCol..lastCol, firstRow..lastRow of map, painted and up to date
+  chunksFor(map, firstCol, lastCol, firstRow, lastRow) {
+    if (this.map !== map) {
+      this.chunks.clear();
+      this.map = map;
+    }
+    this.frame++;
+    this.looks();
+    const n = this.size;
+    const list = [];
+    // a tile further each way, for dual grid pieces hanging half a tile past the map's edges
+    for (let row = Math.floor((firstRow - 1) / n) * n; row <= lastRow + 1; row += n) {
+      for (let col = Math.floor((firstCol - 1) / n) * n; col <= lastCol + 1; col += n) {
+        const key = col + ',' + row;
+        let c = this.chunks.get(key);
+        if (!c) {
+          c = { col, row, names: [], check: [], version: -1, res: 0, base: null, pieces: null, animated: [] };
+          this.chunks.set(key, c);
+        }
+        c.used = this.frame;
+        const now = this.readNames(map, c, c.check);
+        if (c.version !== this.version || c.res !== this.res || now.some((name, i) => name !== c.names[i])) {
+          c.check = c.names;
+          c.names = now;
+          this.paint(map, c);
+        }
+        list.push(c);
+      }
+    }
+    // forget the ones off screen longest
+    if (this.chunks.size > this.most) {
+      const old = [...this.chunks.entries()].sort((p, q) => p[1].used - q[1].used);
+      for (const [key] of old.slice(0, this.chunks.size - this.most)) this.chunks.delete(key);
+    }
+    return list;
+  },
+
+  // paints chunk c's two layers
+  paint(map, c) {
+    const n = this.size;
+    const res = this.res;
+    const px = n * res;
+    if (this.painter?.width !== px) {
+      this.painter?.remove();
+      this.painter = createGraphics(px, px);
+      this.painter.pixelDensity(1);
+      this.painter.noSmooth();
+    }
+    for (const layer of ['base', 'pieces']) {
+      if (!c[layer] || c[layer].width !== px) {
+        c[layer] = document.createElement('canvas');
+        c[layer].width = c[layer].height = px;
+      }
+    }
+    c.version = this.version;
+    c.res = res;
+    c.animated = [];
+    // half tile edges in the chunk's px
+    const x = (half) => (half / 2 - c.col) * res;
+    const y = (half) => (half / 2 - c.row) * res;
+    const g = this.painter;
+    const firstCol = Math.max(map.left, c.col);
+    const lastCol = Math.min(map.left + map.cols - 1, c.col + n - 1);
+    const firstRow = Math.max(map.top, c.row);
+    const lastRow = Math.min(map.top + map.rows - 1, c.row + n - 1);
+    for (const layer of ['base', 'pieces']) {
+      g.clear();
+      drawingInto(g, () => {
+        push();
+        resetMatrix();
+        noStroke();
+        if (layer === 'base' && firstCol <= lastCol && firstRow <= lastRow) map.paintTiles(firstCol, lastCol, firstRow, lastRow, x, y, c.animated);
+        for (let row = c.row; row <= c.row + n; row++) {
+          for (let col = c.col; col <= c.col + n; col++) drawDualCorner(map, col, row, x, y, null, layer === 'base' ? 'under' : 'pieces');
+        }
+        pop();
+      }); // lighting.js
+      const ctx = c[layer].getContext('2d');
+      ctx.clearRect(0, 0, px, px);
+      ctx.drawImage(g.canvas, 0, 0);
+    }
+  },
+
+  // one layer of the chunks onto the screen, each where its edges land (sx(half), sy(half), whole
+  // device px like the tiles' own edges, so chunks meet without gaps)
+  drawLayer(chunks, layer, sx, sy) {
+    const ctx = drawingContext;
+    const smooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    const n = this.size;
+    for (const c of chunks) {
+      const left = sx(2 * c.col);
+      const top = sy(2 * c.row);
+      const px = n * c.res;
+      ctx.drawImage(c[layer], 0, 0, px, px, left, top, sx(2 * (c.col + n)) - left, sy(2 * (c.row + n)) - top);
+    }
+    ctx.imageSmoothingEnabled = smooth;
+  },
+};

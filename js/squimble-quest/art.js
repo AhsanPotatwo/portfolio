@@ -166,6 +166,21 @@ function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle 
   const left = anchor === 'start' ? 0 : anchor === 'end' ? -w : -w / 2;
   const top = anchor === 'bottom' ? -h : -h / 2;
   const flipX = art.mirror && art.directions === 1 && facing?.x < 0;
+  // not turned or flipped (most things, every frame), straight onto the canvas: p5's push(), translate()
+  // and image() cost more than the drawing. the same px, since the moves are whole numbers. tinted or
+  // erasing (the editor's ghosts) goes through p5, which does those
+  const r = typeof p5 !== 'undefined' ? p5.instance?._renderer : null;
+  if (!angle && !flipX && !flipY && r && !r._tint && !r._isErasing && r._imageMode === CORNER && art.img.canvas) {
+    const canvas = art.img.canvas;
+    const s = canvas.width / art.img.width;
+    // p5's image() takes a size of 0 as the picture's own
+    const dw = Math.round(w) || art.img.width;
+    const dh = Math.round(h) || art.img.height;
+    const fx = (frame ?? artFrame(art, time)) * fw;
+    const fy = artRow(art, facing) * fh;
+    drawingContext.drawImage(canvas, s * fx, s * fy, s * fw, s * fh, Math.round(x) + Math.round(left), Math.round(y) + Math.round(top), dw, dh);
+    return true;
+  }
   push();
   translate(Math.round(x), Math.round(y));
   if (angle) rotate(angle);
