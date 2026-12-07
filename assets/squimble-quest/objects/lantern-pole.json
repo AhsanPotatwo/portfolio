@@ -1,0 +1,21 @@
+{
+  "colour": "#6a4430",
+  "standing": true,
+  "solid": true,
+  "hitbox": [
+    8,
+    6
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/lantern-pole.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/lantern-pole-glow.png"
+  },
+  "light": [
+    {
+      "light": "paper-lantern",
+      "height": 92
+    }
+  ]
+}

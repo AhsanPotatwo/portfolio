@@ -1,0 +1,33 @@
+{
+  "width": 5,
+  "height": 3,
+  "colour": "#2c4652",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/laundromat.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/laundromat-glow.png"
+  },
+  "shadow": "box",
+  "shadowHeight": 128,
+  "light": [
+    {
+      "light": "store-window",
+      "x": -25,
+      "length": 60,
+      "colour": "#d8f4ff",
+      "strength": 0.8
+    },
+    {
+      "light": "neon-cyan",
+      "x": 6,
+      "height": 108,
+      "length": 0,
+      "cone": 360,
+      "radius": 80,
+      "strength": 0.6
+    }
+  ]
+}

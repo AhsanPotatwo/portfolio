@@ -1,0 +1,8 @@
+{
+  "colour": "#575062",
+  "texture": "pavers.png",
+  "variants": [
+    "pavers-2.png"
+  ],
+  "blendsWith": []
+}

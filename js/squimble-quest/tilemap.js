@@ -47,6 +47,12 @@ class TileMap {
     // the index() of every tile under a solid object, so collision checks are quick. addObject() and
     // removeObjectsAt() keep it up to date
     this.solidCells = new Set();
+    // posts: solid objects with a hitbox (objects.js), like lamp posts. their tiles are in solidCells
+    // too, so paths, sight and arrows treat them as before, but feet only stop at the small box
+    // (moveAlongX(), Character.stopAtOthers()). postCells are the tiles only posts make solid, and
+    // posts their boxes in world px
+    this.postCells = new Set();
+    this.posts = [];
 
     // where characters start, each { type, col, row, id }: a name from enemies.js or npcs.js, its tile
     // and takeId()'s id, plus whatever was picked in the editor (addSpawn()). the actual characters get
@@ -389,6 +395,8 @@ class TileMap {
   // same tile, so it's easier to just redo them all
   updateSolidCells() {
     this.solidCells.clear();
+    this.postCells.clear();
+    this.posts = [];
     for (const obj of this.objects) this.markSolid(obj);
   }
 
@@ -397,11 +405,37 @@ class TileMap {
   markSolid(obj) {
     const type = OBJECT_TYPES[obj.type];
     if (!type.solid) return;
+    const post = type.hitbox;
+    if (post) this.posts.push(this.hitboxOf(obj));
     for (let r = obj.row; r < obj.row + type.height; r++) {
       for (let c = obj.col; c < obj.col + type.width; c++) {
-        if (this.inside(c, r)) this.solidCells.add(this.index(c, r));
+        if (!this.inside(c, r)) continue;
+        const i = this.index(c, r);
+        // a whole solid object wins over a post on the same tile
+        if (!post) this.postCells.delete(i);
+        else if (!this.solidCells.has(i)) this.postCells.add(i);
+        this.solidCells.add(i);
       }
     }
+  }
+
+  // a post's box in world px: hitbox [width, depth] px, across the middle of its base and back from
+  // its front edge, where the foot of a lamp post stands
+  hitboxOf(obj) {
+    const type = OBJECT_TYPES[obj.type];
+    const [w, h] = type.hitbox;
+    const x = (obj.col + type.width / 2) * TILE - w / 2;
+    const y = (obj.row + type.height) * TILE - h;
+    return { x, y, w, h };
+  }
+
+  // does this tile stop feet? like isSolid(), but a tile only a post stands on doesn't: its box does
+  // (Character.stopAtOthers())
+  blocksFeet(col, row) {
+    const type = this.get(col, row);
+    if (!type || type.solid) return true;
+    const i = this.index(col, row);
+    return this.solidCells.has(i) && !this.postCells.has(i);
   }
 
   // ---------- world positions to tiles and back ----------
@@ -459,7 +493,7 @@ class TileMap {
     // from the next column, or this one if it doesn't leave it
     for (let col = from === to ? to : from + step; col !== to + step; col += step) {
       for (let row = firstRow; row <= lastRow; row++) {
-        if (this.isSolid(col, row)) {
+        if (this.blocksFeet(col, row)) {
           // right up against it
           return dx > 0 ? col * TILE - (box.x + box.w) : (col + 1) * TILE - box.x;
         }
@@ -480,7 +514,7 @@ class TileMap {
 
     for (let row = from === to ? to : from + step; row !== to + step; row += step) {
       for (let col = firstCol; col <= lastCol; col++) {
-        if (this.isSolid(col, row)) {
+        if (this.blocksFeet(col, row)) {
           return dy > 0 ? row * TILE - (box.y + box.h) : (row + 1) * TILE - box.y;
         }
       }

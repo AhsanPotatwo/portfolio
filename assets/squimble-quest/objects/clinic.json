@@ -1,0 +1,32 @@
+{
+  "width": 5,
+  "height": 3,
+  "colour": "#8a949c",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/clinic.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/clinic-glow.png"
+  },
+  "shadow": "box",
+  "shadowHeight": 176,
+  "light": [
+    {
+      "light": "store-window",
+      "x": -36,
+      "length": 70
+    },
+    {
+      "light": "neon-cyan",
+      "x": 60,
+      "height": 172,
+      "length": 0,
+      "cone": 360,
+      "radius": 90,
+      "colour": "#4af0a0",
+      "strength": 0.7
+    }
+  ]
+}

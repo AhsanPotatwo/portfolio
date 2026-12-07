@@ -2,6 +2,7 @@
   "colour": "#14151e",
   "standing": true,
   "solid": true,
+  "hitbox": [20, 12],
   "stopsCars": [
     6,
     12

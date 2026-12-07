@@ -302,11 +302,39 @@ class Character {
   moveBy(world, dx, dy) {
     const feet = this.feetBox();
     const x = this.stopAtOthers(world, feet, 'x', world.map.moveAlongX(feet, dx));
+    // walking straight into the edge of a post steps round it instead of stopping dead (slipRound())
+    if (dy === 0) dy = this.slipRound(world, feet, 'x', dx, x);
     feet.x += x;
     const y = this.stopAtOthers(world, feet, 'y', world.map.moveAlongY(feet, dy));
-    this.x += x;
+    let slid = 0;
+    if (dx === 0) {
+      const slip = this.slipRound(world, feet, 'y', dy, y);
+      if (slip) slid = this.stopAtOthers(world, feet, 'x', world.map.moveAlongX(feet, slip));
+    }
+    this.x += x + slid;
     this.y += y;
-    return { x, y };
+    return { x: x + slid, y };
+  }
+
+  // a post (TileMap.posts, the foot of a lamp post) that stopped a straight walk along axis: if the
+  // feet only catch its edge, by up to SLIP_ROUND px (config.js), the px to step sideways round its
+  // near side, no more than the walk lost. 0 if it wasn't a post or it's too square on
+  slipRound(world, feet, axis, wanted, got) {
+    const lost = Math.abs(wanted - got);
+    if (lost < 0.01) return 0;
+    const side = axis === 'x' ? 'y' : 'x';
+    const size = side === 'x' ? 'w' : 'h';
+    const moved = { ...feet, [axis]: feet[axis] + wanted };
+    for (const post of world.map.posts ?? []) {
+      if (!boxesOverlap(moved, post)) continue;
+      // px to clear it going up or left, and going down or right
+      const low = feet[side] + feet[size] - post[side];
+      const high = post[side] + post[size] - feet[side];
+      const step = Math.min(low, high);
+      if (step > SLIP_ROUND) return 0;
+      return (low < high ? -1 : 1) * Math.min(step, lost);
+    }
+    return 0;
   }
 
   // counts up px walked, and every FOOTSTEPS.stride (config.js) plays a step from the tile it's on
@@ -406,6 +434,8 @@ class Character {
     }
     // and solid things moving round the map, like cars (TileMap.movingSolids())
     for (const box of world.map.movingSolids?.() ?? []) stopAt(box);
+    // and the feet of posts (TileMap.posts)
+    for (const box of world.map.posts ?? []) stopAt(box);
     return amount;
   }
 

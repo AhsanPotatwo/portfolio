@@ -31,6 +31,9 @@
 //                   they are when it points right, and turn with it, so the light stays on its lens.
 //                   follow-spot-stand is one, and right clicking one on the map sets which way it rests
 //   solid           blocks the player
+//   hitbox          for a solid post (lamp posts, traffic lights): [width, depth] px of the box feet
+//                   stop at, across the middle of its base at the front, so you brush past instead of
+//                   bumping its whole tile. null blocks all its tiles. paths still go round it
 //   stopsCars       a traffic light: [first, last], the frames of its picture (counting from 1) when
 //                   cars stop for it, or null for never. a car stops before the crossing tile just
 //                   past it (SoundBlocks.drive() in soundblocks.js). traffic-light is [6, 12]
@@ -63,6 +66,7 @@ const OBJECT_DEFAULTS = {
   standing: false,
   turns: false,
   solid: false,
+  hitbox: null,
   stopsCars: null,
   particles: null,
   particleRate: 1,

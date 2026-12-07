@@ -158,6 +158,10 @@ const COMBAT = {
 // items.js), whatever's in your hand. it goes where you're walking, or the way you're facing if you're
 // standing still. a press during a swing is remembered for COMBAT.attackBuffer and rolls once the
 // swing's over
+// px: walking straight into a post (an object with a hitbox, like a lamp post) that the feet only
+// catch this much of steps round it instead of stopping (Character.slipRound())
+const SLIP_ROUND = 14;
+
 const ROLL = {
   // px/s and seconds, so it goes speed * time px (about 3 tiles). sand and heavy weapons (carrySpeed)
   // make it shorter, like walking

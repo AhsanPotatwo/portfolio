@@ -1,0 +1,12 @@
+{
+  "colour": "#c83a32",
+  "standing": true,
+  "solid": true,
+  "hitbox": [
+    12,
+    8
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/hydrant.png"
+  }
+}

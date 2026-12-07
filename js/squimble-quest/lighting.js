@@ -4590,6 +4590,8 @@ const ObjectEditor = {
     const heightField = new Slider({ w: 180, labelWidth: 0, label: '', min: 1, max: 12, value: draft.height, unit: ' tiles' });
     const standingField = new Checkbox({ w: 180, value: draft.standing, label: 'stands up' });
     const solidField = new Checkbox({ w: 180, value: draft.solid, label: 'blocks the way' });
+    const hitWidthField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 64, step: 2, unit: 'px', value: draft.hitbox?.[0] ?? 0, normal: 0 });
+    const hitDepthField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 64, step: 2, unit: 'px', value: draft.hitbox?.[1] ?? 0, normal: 0 });
     const stopsFromField = new NumberField({ w: 60, value: draft.stopsCars?.[0] ?? 0, min: 0, max: 99 }); // textfield.js
     const stopsToField = new NumberField({ w: 60, value: draft.stopsCars?.[1] ?? 0, min: 0, max: 99 });
     let exporting = false;
@@ -4602,6 +4604,8 @@ const ObjectEditor = {
       { label: 'Depth', field: heightField, tip: 'How many tiles its base covers going back. A house\'s roof is part of its picture above that' },
       { label: 'Standing', field: standingField, tip: 'Stands up off the floor, so characters behind it are hidden by it. Untick for rugs and puddles' },
       { label: 'Solid', field: solidField, tip: 'Blocks the player' },
+      { label: 'Post width', field: hitWidthField, tip: 'For a solid post (a lamp post): how wide the foot is that you bump into, px, in the middle of its base, so you brush past it instead of its whole tile. 0 blocks its whole base' },
+      { label: 'Post depth', field: hitDepthField, tip: 'How deep that foot is, px, back from the front of its base' },
       { label: 'Cars stop', field: stopsFromField, after: 'from frame', tip: 'For a traffic light: while its picture is on these frames (counting from 1), cars going past stop before the crossing tile next to it. 0 for never' },
       { label: '', field: stopsToField, after: 'to frame' },
       { label: '', field: new Button({ w: 180, label: 'Save and export', style: 'editor', onClick: () => { exporting = true; FormBox.confirm(); } }), tip: 'Saves, then downloads its file and any pictures you chose, for objects/' },
@@ -4696,6 +4700,7 @@ const ObjectEditor = {
       draft.height = heightField.value;
       draft.standing = standingField.value;
       draft.solid = solidField.value;
+      draft.hitbox = hitWidthField.value > 0 && hitDepthField.value > 0 ? [hitWidthField.value, hitDepthField.value] : null;
       draft.stopsCars = stopsFromField.value > 0 ? [stopsFromField.value, Math.max(stopsFromField.value, stopsToField.value)] : null;
       const scale = scaleField.value;
       for (const setting of ['image', 'glowImage']) {

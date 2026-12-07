@@ -2,6 +2,7 @@
   "colour": "#3a3f4a",
   "standing": true,
   "solid": true,
+  "hitbox": [16, 10],
   "image": {
     "image": "assets/squimble-quest/objects/lighting-test/street-lamp.png",
     "scale": 2

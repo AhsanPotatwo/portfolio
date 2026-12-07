@@ -1,0 +1,31 @@
+{
+  "width": 6,
+  "height": 3,
+  "colour": "#3e4a4c",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/flats.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/flats-glow.png"
+  },
+  "shadow": "box",
+  "shadowHeight": 304,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -48,
+      "length": 50,
+      "colour": "#a8c8ff"
+    },
+    {
+      "light": "neon-amber",
+      "height": 108,
+      "length": 0,
+      "cone": 360,
+      "radius": 80,
+      "strength": 0.6
+    }
+  ]
+}

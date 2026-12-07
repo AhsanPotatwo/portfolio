@@ -1,0 +1,8 @@
+{
+  "colour": "#7a7e8e",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/rail-left.png"
+  }
+}

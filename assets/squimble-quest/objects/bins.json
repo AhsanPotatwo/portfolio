@@ -1,0 +1,10 @@
+{
+  "width": 2,
+  "colour": "#2e6a44",
+  "standing": true,
+  "solid": true,
+  "shadowDepth": 8,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/bins.png"
+  }
+}

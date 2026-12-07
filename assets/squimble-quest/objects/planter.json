@@ -1,0 +1,10 @@
+{
+  "width": 2,
+  "colour": "#5e626e",
+  "standing": true,
+  "solid": true,
+  "shadowDepth": 8,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/planter.png"
+  }
+}

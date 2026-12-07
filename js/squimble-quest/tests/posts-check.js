@@ -1,0 +1,70 @@
+// checks posts (objects with a hitbox, objects.js): feet stop at the post's small box rather than its
+// whole tile, walking past along the next tile doesn't touch it, walking into its edge steps round it
+// (Character.slipRound()), square on it stops, and paths still treat its tile as solid (isSolid()).
+// run it with node js/squimble-quest/tests/posts-check.js
+// no output means it all passed
+const assert = require('assert');
+const { loadFighting } = require('./load');
+
+const game = loadFighting({
+  ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {},
+  SoundBlocks: { carried: () => [] },
+  TILE_TYPES: { floor: { name: 'floor', speed: 1 } },
+  OBJECT_TYPES: { post: { width: 1, height: 1, solid: true, hitbox: [12, 8] }, crate: { width: 1, height: 1, solid: true } },
+}, ['tilemap.js']);
+const { TileMap, Character, PLAYER, TILE, SLIP_ROUND } = game;
+
+const map = new TileMap(0, 0, 20, 20, 'floor');
+map.objects.push({ type: 'post', col: 10, row: 10 });
+map.updateSolidCells();
+const post = map.posts[0];
+assert.strictEqual(JSON.stringify(post), JSON.stringify({ x: 10 * TILE + 10, y: 11 * TILE - 8, w: 12, h: 8 }), 'its box is in the middle at the front of its tile');
+assert(map.isSolid(10, 10), 'paths still go round its tile');
+assert(!map.blocksFeet(10, 10), 'but feet only stop at its box');
+
+const world = { map, characters: [], enemies: [], arrows: [] };
+const walker = (x, feetBottom) => {
+  const who = Object.assign(new Character(x, 0, PLAYER), { hitParticles: null });
+  who.y = feetBottom - who.h / 2;
+  world.characters = [who];
+  return who;
+};
+const walk = (who, move, seconds) => {
+  for (let t = 0; t < seconds; t += 1 / 60) who.update({ move, aim: null, attack: false }, 1 / 60, { ...world, players: [who] });
+};
+
+// straight down onto its middle: stops on top of the box, inside its tile, not at the tile's edge
+let who = walker(post.x + post.w / 2, 9 * TILE);
+walk(who, { x: 0, y: 1 }, 1);
+const feet = who.feetBox();
+assert(Math.abs(feet.y + feet.h - post.y) < 0.01, `stops at the box (${feet.y + feet.h} vs ${post.y})`);
+assert(Math.abs(who.x - (post.x + post.w / 2)) < 0.01, 'and doesn\'t slide off square on');
+
+// from the side, level with it: a post is thinner than feet are deep, so it steps round
+who = walker(8 * TILE, post.y + post.h);
+walk(who, { x: 1, y: 0 }, 1);
+assert(who.x > 12 * TILE, 'steps round a post from the side');
+
+// along the row above its box, feet clear of it: walks straight past
+who = walker(8 * TILE, post.y - 1);
+walk(who, { x: 1, y: 0 }, 1);
+assert(who.x > 12 * TILE, 'walks past above its foot');
+
+// catching its top edge by a few px: steps up round it and carries on
+who = walker(8 * TILE, post.y + 4);
+walk(who, { x: 1, y: 0 }, 1);
+assert(who.x > 12 * TILE, 'steps round a post it only catches the edge of');
+assert(who.feetBox().y + who.feetBox().h <= post.y + 0.01, 'by going over it');
+
+// walking down onto it a little off to the side: steps round sideways
+who = walker(post.x + post.w + PLAYER.feetWidth / 2 - SLIP_ROUND + 4, 9 * TILE);
+walk(who, { x: 0, y: 1 }, 1);
+assert(who.y > 12 * TILE, 'steps round it going down too');
+
+// a crate (no hitbox) still blocks its whole tile
+map.objects.push({ type: 'crate', col: 10, row: 5 });
+map.updateSolidCells();
+assert(map.blocksFeet(10, 5), 'a solid object without a hitbox blocks its tile');
+who = walker(8 * TILE, 6 * TILE - 2);
+walk(who, { x: 1, y: 0 }, 1);
+assert(Math.abs(who.feetBox().x + who.feetBox().w - 10 * TILE) < 0.01, 'stops at the crate\'s tile');

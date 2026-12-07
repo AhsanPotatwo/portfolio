@@ -1,0 +1,19 @@
+{
+  "colour": "#22242e",
+  "standing": true,
+  "solid": true,
+  "hitbox": [
+    10,
+    8
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/ped-signal.png",
+    "frames": 12,
+    "fps": 0.5
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/ped-signal-glow.png",
+    "frames": 12,
+    "fps": 0.5
+  }
+}
