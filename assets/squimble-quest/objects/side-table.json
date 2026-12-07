@@ -2,6 +2,7 @@
   "colour": "#8a5a30",
   "standing": true,
   "solid": true,
+  "shadowDepth": 8,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/side-table.png"
   },

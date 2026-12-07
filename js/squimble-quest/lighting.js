@@ -127,16 +127,20 @@
 //   tiles     shadowHeight: px tall. null (normal) is LIGHTING.wallHeight for solid tiles that block
 //             sight (walls), and none for the rest. 0 for a solid tile that's low, like a fence
 //   objects   shadow: "sprite" (normal for standing objects) slants its picture along the ground as its
-//             shadow, for trees, lamp posts, signs and anything that isn't a box. "box" makes its tiles
-//             a solid block shadowHeight px tall (normal: its picture's height above its tiles), for
-//             houses, shacks and skyscrapers: its shadow is that block's, from whichever way the light
-//             comes. a list of boxes, each { "x", "y", "w", "h", "height" } in tiles from its top left
+//             shadow, for trees, lamp posts, signs and anything that isn't a box. "box" is a building
+//             (houses, shacks, skyscrapers): its shadow's its picture slanted the same way, so it's
+//             the picture's shape (logs past its sides, a chimney, a spire), less its roof, drawn as
+//             deep as its tiles above its front, which isn't height. it blocks all the light, like a
+//             wall (its tiles as a block till its picture's loaded). shadowHeight is how tall its
+//             front wall is, the roof above it lit by the sky (normal: its picture's height above its
+//             tiles). a list of boxes, each { "x", "y", "w", "h", "height" } in tiles from its top left
 //             tile, for buildings that aren't one block (an L shaped house, a tower on a shop). "none"
 //             for nothing (rugs, puddles). lying down objects are "none" normally
 //             shadowDepth: px. a picture slanted is a flat thing standing up (a tree, a post, a sign),
-//             but a boulder, a cart or a crate is drawn with its top showing, so the bottom
-//             shadowDepth px of its picture are its base seen from above, not height. its shadow is
-//             then cast from all of that base, front to back (layShadow()), so it's as thick lit
+//             but a boulder, a cart or a crate is drawn with its top showing, shadowDepth px of its
+//             picture, which is its base seen from above, not height. its shadow is then cast from
+//             all of that base, front to back, each slice its picture less those px (layShadow()), as
+//             a building's blocks are, so it's as thick lit
 //             from the side as from the front, only what's above the base counts as height, and its
 //             top stays lit with the light behind it (facing()). 0 (normal) for flat upright things
 //   characters  always "sprite", from their silhouette
@@ -190,6 +194,9 @@ const LIGHTING = {
   wallHeight: 32,
   // light pixels lamp and sun shadows' edges are softened over
   softness: 1,
+  // and walls' and buildings', crisper, so a building's shadow keeps its picture's shape (the log ends
+  // down a cabin's sides)
+  wallSoftness: 0.5,
   // light pixels a standing thing's shadow is slid back along itself, towards the light, when it falls
   // down the screen (layShadow()), so its softened start is hidden under its feet and the shadow's full
   // where it comes out. 0 leaves a pale line under the feet that makes characters look like they're
@@ -759,6 +766,7 @@ function objectBoxes(obj, type) {
     return shadow.map((b) => ({ x0: (obj.col + b.x) * TILE, y0: (obj.row + b.y) * TILE, x1: (obj.col + b.x + b.w) * TILE, y1: (obj.row + b.y + b.h) * TILE, h: b.height ?? objectHeight(type), owner: obj, tile: false }));
   }
   if (shadow !== 'box') return [];
+  // (a building in the light map's atlas casts its silhouette instead, layShadow())
   return [{ x0: obj.col * TILE, y0: obj.row * TILE, x1: (obj.col + type.width) * TILE, y1: (obj.row + type.height) * TILE, h: objectHeight(type), owner: obj, tile: false }];
 }
 
@@ -2177,6 +2185,9 @@ const Lighting = {
     this.stats = { lights: lights.length, shadowed: own.length, things: things.length, ms: this.stats.ms };
     this.markBodies(f, things, own, lights, sky, flash, reachSky, inWorld);
     this.drawSilhouettes(things, cell);
+    // a building in the atlas casts its silhouette (layShadow()), so its block's only for one that isn't
+    const cast = new Set(things.filter((t) => t.blocks && t.slot && t.body).map((t) => t.owner));
+    const blocks = boxes.filter((b) => !cast.has(b.owner));
 
     // 1. the sky, glowing tiles and lights without shadows. the sky and glow are darker into corners
     const ambient = hexToRgb(a.lightAmbient).map((c, i) => c / 255 + sky.sky[i] + flashRgb[i] * 0.6 * reachSky);
@@ -2242,12 +2253,12 @@ const Lighting = {
       const angle = sky.sun ? sky.angle : radians(inWorld.sunFrom);
       const elevation = sky.sun ? sky.elevation : 70;
       const colour = sun.map((c, i) => c + flashRgb[i] * 0.4 * reachSky);
-      this.drawSun(f, colour, angle, elevation, boxes, things, shade, world);
+      this.drawSun(f, colour, angle, elevation, blocks, things, shade, world);
     }
 
     // 4. lights with shadows and beams, each on its own canvas, then the sun through windows
-    this.drawOwnLights(f, own, boxes, things, shade);
-    this.drawWindows(f, lights, boxes, things, shade);
+    this.drawOwnLights(f, own, blocks, things, shade);
+    this.drawWindows(f, lights, blocks, things, shade);
     // light bouncing back off everything lit so far, in its colour
     this.drawBounce(f, things, corners);
     // beams in the air, before the things, which hide what's behind them
@@ -2378,9 +2389,12 @@ const Lighting = {
   },
 
   // the standing things the light map treats one by one (step 6), front to back like sketch.js sorts
-  // them. each { owner, foot: { x, y }, height, width (its picture's, px), depth (its base seen from
-  // above, px), thick (front to back, px: layShadow()), box (world px, on the light grid), cols, rows,
-  // shadow ('sprite', 'box' or 'none'), roofAt, drawBody(), drawGlow(), flicker }. characters are who's about,
+  // them. each { owner, foot: { x, y }, height (standing, px), width (its picture's, px), depth (its base
+  // seen from above, px), top (px of its picture that aren't height: its base's), squash (its height
+  // over its picture's: a building's, whose roof is drawn above its front), blocks (a building, whose
+  // silhouette's shadow blocks all the light), thick (front to back, px:
+  // layShadow()), box (world px, on the light grid), cols, rows, shadow ('sprite', 'box' or 'none'),
+  // roofAt, drawBody(), drawGlow(), flicker }. characters are who's about,
   // and an object's flicker is its first light's, from the frame's lights
   things(map, area, cell, characters, lights) {
     const list = [];
@@ -2405,7 +2419,7 @@ const Lighting = {
       const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24);
       const corner = c.pictureCorner();
       const shift = corner ? { x: off(corner.x), y: off(corner.y) } : { x: 0, y: 0 };
-      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });
+      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, top: 0, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });
     }
     const huge = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
     for (const obj of map.standingObjects()) {
@@ -2415,13 +2429,19 @@ const Lighting = {
       const h = Math.max(type.height * TILE, size?.h ?? 0) + 4;
       const shadow = objectShadow(type);
       const depth = shadow === 'sprite' ? Math.max(0, Math.min(type.shadowDepth ?? 0, (size?.h ?? TILE) - 2)) : 0;
+      // a building's roof is drawn as deep as its tiles above its front, so it stands that much less
+      // than its picture: its shadow's the whole picture, squashed to that (layShadow())
+      const roof = shadow === 'box' && size ? Math.max(0, Math.min(type.height * TILE, size.h - 2)) : 0;
       const glowArt = type.glowImage ? getArt(type.glowImage, 'object', type.name) : null;
       const x = (obj.col + type.width / 2) * TILE;
       const y = (obj.row + type.height) * TILE;
       add(obj, x, y, w, h, 2, {
-        height: size?.h ?? type.height * TILE,
+        height: (size?.h ?? type.height * TILE) - roof,
         width: size?.w ?? type.width * TILE,
         depth,
+        top: depth,
+        squash: roof ? (size.h - roof) / size.h : 1,
+        blocks: shadow === 'box' && Boolean(size),
         thick: depth || LIGHTING.thickness,
         shadow: shadow === 'none' ? 'none' : shadow === 'sprite' ? 'sprite' : 'box',
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
@@ -2450,7 +2470,7 @@ const Lighting = {
     const shadowed = shade ? own.filter((l) => l.shadows) : [];
     for (const t of things) {
       t.body = t.seen;
-      if (t.body || t.shadow !== 'sprite') continue;
+      if (t.body || (t.shadow !== 'sprite' && !t.blocks)) continue;
       if (windows) {
         t.body = true;
         continue;
@@ -2769,7 +2789,24 @@ const Lighting = {
       walls = this.fillBoxShadows(mc, inside, l, { x: s.p.D.x * s.p.k, y: s.p.D.y * s.p.k }) || walls;
       mc.restore();
     }
-    if (walls) this.cutShadows(pc, mask, all, 1, 0, 0, cell);
+    // and buildings' silhouettes
+    walls = this.buildingsInto(mask, w, h, (ctx) => {
+      let any = false;
+      for (const s of shadowed) {
+        const away = { x: s.p.D.x * s.p.k, y: s.p.D.y * s.p.k };
+        into(ctx, s);
+        // its slot's all that's used of it (into())
+        const patchBox = { x0: f.ox + s.x * cell, y0: f.oy + s.y * cell, x1: f.ox + (s.x + s.w) * cell, y1: f.oy + (s.y + s.h) * cell };
+        for (const t of things) {
+          if (!t.blocks || t.owner === s.l.owner) continue;
+          const most = Math.min(1, LIGHTING.longestShadow / Math.max(1, s.p.k * t.height));
+          any = this.layShadow(ctx, t, { x: away.x * most, y: away.y * most }, cell, patchBox) || any;
+        }
+        ctx.restore();
+      }
+      return any;
+    }) || walls;
+    if (walls) this.cutShadows(pc, mask, all, 1, 0, 0, cell, null, LIGHTING.wallSoftness);
     if (shade > 0) {
       let any = false;
       const sprites = this.shadowsInto(mask, w, h);
@@ -2779,7 +2816,7 @@ const Lighting = {
         // its slot's all that's used of it (into())
         const patchBox = { x0: f.ox + s.x * cell, y0: f.oy + s.y * cell, x1: f.ox + (s.x + s.w) * cell, y1: f.oy + (s.y + s.h) * cell };
         for (const t of things) {
-          if (t.owner === s.l.owner) continue;
+          if (t.owner === s.l.owner || t.blocks) continue;
           const most = Math.min(1, LIGHTING.longestShadow / Math.max(1, s.p.k * t.height));
           any = this.layShadow(sprites.ctx, t, { x: away.x * most, y: away.y * most }, cell, patchBox) || any;
         }
@@ -2794,8 +2831,8 @@ const Lighting = {
       const area = { x: s.sx, y: s.sy, w: s.w, h: s.h };
       things.forEach((t, i) => {
         if (t.owner === s.l.owner) return;
-        const n = t.shadow === 'box' ? 0 : LIGHTING.nudge;
-        this.sample(sc, patch.canvas, f.ox + (s.x - s.sx) * cell, f.oy + (s.y - s.sy) * cell, cell, t, i, Math.round(toward.x * n), Math.round(toward.y * n), this.facing(t, toward.x, toward.y, up), area);
+        const n = this.nudged(t, toward, cell);
+        this.sample(sc, patch.canvas, f.ox + (s.x - s.sx) * cell, f.oy + (s.y - s.sy) * cell, cell, t, i, n.x, n.y, this.facing(t, toward.x, toward.y, up), area);
       });
     }
     this.flushSamples();
@@ -3178,8 +3215,8 @@ const Lighting = {
   // height goes along ({ x, y } per px, or a function of where on the ground, giving null for none)
   // away from the light, and its thickness comes from tilting its rows (shadowTilts()). a thing with
   // a base (depth, shadowDepth at the top of the file) is laid down from slices of it, from the front
-  // of its base to the back, each standing that far back and only what's above it counting as height,
-  // so its shadow is the whole solid's, and its tilt only has to join each slice to the next (two
+  // of its base to the back, each standing that far back and only what's above the base counting as
+  // height, so its shadow is the whole solid's, and its tilt only has to join each slice to the next (two
   // strips of the base, overlapping, as the picture's narrower than its box, or they showed as bands).
   // the tilt's pulled in by half its spread (inset), so side on nothing runs past the feet line in
   // front or the back of the base. a point light's along is worked out for each slice, so its
@@ -3188,7 +3225,7 @@ const Lighting = {
   // clip ({ x0, y0, x1, y1 } world px) is the only part that's used, if given: anything laid wholly
   // outside it (with room for the softening) isn't drawn
   layShadow(ctx, t, along, cell, clip = null) {
-    if (!t.slot || t.shadow !== 'sprite') return false;
+    if (!t.slot || (t.shadow !== 'sprite' && !t.blocks)) return false;
     const pad = (LIGHTING.softness * 4 + 6) * cell;
     // does the atlas rect w x h drawn through transform m land in clip?
     const lands = (m, w, h) => {
@@ -3204,7 +3241,13 @@ const Lighting = {
       }
       return x1 + pad > clip.x0 && x0 - pad < clip.x1 && y1 + pad > clip.y0 && y0 - pad < clip.y1;
     };
-    const at = typeof along === 'function' ? along : () => along;
+    // along's per px of height, and a building's picture stands squash of that a px
+    const each = typeof along === 'function' ? along : () => along;
+    const squash = t.squash ?? 1;
+    const at = squash === 1 ? each : (x, y) => {
+      const a = each(x, y);
+      return a && { x: a.x * squash, y: a.y * squash };
+    };
     const a0 = at(t.foot.x, t.foot.y - t.thick / 2);
     if (!a0 || Math.hypot(a0.x, a0.y) < 0.01) return false;
     // a silhouette px (i, j) is s = bx + i cell - feet across from its feet and v = up - j cell up, and
@@ -3221,7 +3264,11 @@ const Lighting = {
     const toLight = Math.hypot(a0.x, a0.y);
     const slide = (LIGHTING.contact * cell * Math.min(1, Math.max(0, (4 * a0.y) / toLight))) / toLight;
     const lift = { x: -a0.x * slide, y: -a0.y * slide };
-    const slices = t.depth > 0 ? Math.max(2, Math.round(t.depth / (3 * cell))) : 0;
+    // lit from the side, slices lie side by side across the shadow, and thin spikes (crystals,
+    // stalagmites) in them are lines that far apart: further than a light px they showed as a comb.
+    // lit from the front or back they lie along it, overlapping, so fewer do
+    const across = Math.abs(a0.x) / Math.hypot(a0.x, a0.y);
+    const slices = t.depth > 0 ? Math.max(2, Math.round(t.depth / (3 * cell)), Math.round((t.depth * across) / cell)) : 0;
     const tilts = shadowTilts(a0, slices ? (2 * t.depth) / ((slices + 1) * t.width) : t.thick / t.width);
     const inset = (Math.abs(tilts[0].tilt) * t.width) / 2;
     let any = false;
@@ -3239,10 +3286,11 @@ const Lighting = {
       const fy = t.foot.y - inset - (slices ? ((t.depth - 2 * inset) * n) / slices : 0);
       const a = slices ? at(t.foot.x, fy) : a0;
       if (!a) continue;
-      // a slice of a base: only what's above it, to the part of a px (a whole one dips below it, and
-      // that part goes towards the light, a px of it as long as a px of shadow). a thing with no base:
-      // all of it above its feet, moved back to fy
-      const up = (slices ? fy : t.foot.y) - by;
+      // what stands above its base's top (drawn that far up its picture, so not height), the same for
+      // every slice of it. counting what's above each slice instead made
+      // the front ones the base's depth too tall, and the shadow that much too long. a thing with no
+      // base stands at its feet, moved back to fy
+      const up = t.foot.y - t.top - by;
       const above = Math.min(t.rows, up / cell);
       if (above <= 0) continue;
       const len = Math.hypot(a.x, a.y);
@@ -3282,16 +3330,35 @@ const Lighting = {
     return { ctx: gl.ctx, done: () => ({ canvas: ShadowGL.render(), ctx: gl.ctx }) };
   },
 
+  // buildings' silhouettes' shadows onto mask (its top left w x h) with the walls', which block all
+  // the light: laid by lay(ctx) (giving back whether there were any) where shadowsInto() says, then
+  // added to mask in one go
+  buildingsInto(mask, w, h, lay) {
+    const into = this.shadowsInto(mask, w, h);
+    if (!lay(into.ctx)) return false;
+    const done = into.done();
+    if (done === mask) return true;
+    const m = mask.ctx;
+    m.save();
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.globalCompositeOperation = 'lighter';
+    m.globalAlpha = 1;
+    m.drawImage(done.canvas, 0, 0, w, h, 0, 0, w, h);
+    m.restore();
+    return true;
+  },
+
   // takes the shadows drawn on mask (size light px square, from the top left) out of canvas c, by
   // `amount` (1 blocks all the light), edges softened, then clears the mask and puts its world
   // transform back (x0, y0). area ({ x, y, w, h } light px) is optional, the only part of c that has
-  // any light: blurring just that (and enough round it for the blur) is the same and much quicker
-  cutShadows(c, mask, size, amount, x0, y0, cell, area = null) {
+  // any light: blurring just that (and enough round it for the blur) is the same and much quicker.
+  // softness: light px its edges are softened over
+  cutShadows(c, mask, size, amount, x0, y0, cell, area = null, softness = LIGHTING.softness) {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'destination-out';
     c.globalAlpha = amount;
-    if (LIGHTING.softness > 0) c.filter = `blur(${LIGHTING.softness}px)`;
-    const margin = Math.ceil(LIGHTING.softness * 4);
+    if (softness > 0) c.filter = `blur(${softness}px)`;
+    const margin = Math.ceil(softness * 4);
     const ax = area ? Math.max(0, area.x - margin) : 0;
     const ay = area ? Math.max(0, area.y - margin) : 0;
     const aw = area ? Math.min(size.w, area.x + area.w + margin) - ax : size.w;
@@ -3325,17 +3392,29 @@ const Lighting = {
     m.globalAlpha = 1;
     m.clearRect(0, 0, f.cols, f.rows);
     world(m);
-    // walls and buildings block all of it, standing things Shadows % of it
-    if (this.fillBoxShadows(m, boxes, null, away)) this.cutShadows(c, mask, size, 1, f.ox, f.oy, f.cell);
+    // only the light map's used (the things sample it, and they're on it)
+    const mapBox = { x0: f.ox, y0: f.oy, x1: f.ox + f.cols * f.cell, y1: f.oy + f.rows * f.cell };
+    // a px of height's shadow, as long as it gets for something t tall
+    const along = (t) => {
+      const k = Math.min(1, LIGHTING.longestShadow / (per * t.height));
+      return { x: away.x * k, y: away.y * k };
+    };
+    // walls and buildings (their silhouettes) block all of it, standing things Shadows % of it
+    let walls = this.fillBoxShadows(m, boxes, null, away);
+    walls = this.buildingsInto(mask, f.cols, f.rows, (ctx) => {
+      world(ctx);
+      let any = false;
+      for (const t of things) if (t.blocks) any = this.layShadow(ctx, t, along(t), f.cell, mapBox) || any;
+      return any;
+    }) || walls;
+    if (walls) this.cutShadows(c, mask, size, 1, f.ox, f.oy, f.cell, null, LIGHTING.wallSoftness);
     if (shade > 0) {
       let any = false;
-      // only the light map's used (the things sample it, and they're on it)
-      const mapBox = { x0: f.ox, y0: f.oy, x1: f.ox + f.cols * f.cell, y1: f.oy + f.rows * f.cell };
       const into = this.shadowsInto(mask, f.cols, f.rows);
       world(into.ctx);
       for (const t of things) {
-        const k = Math.min(1, LIGHTING.longestShadow / (per * t.height));
-        any = this.layShadow(into.ctx, t, { x: away.x * k, y: away.y * k }, f.cell, mapBox) || any;
+        if (t.blocks) continue;
+        any = this.layShadow(into.ctx, t, along(t), f.cell, mapBox) || any;
       }
       if (any) this.cutShadows(c, into.done(), size, shade, f.ox, f.oy, f.cell);
     }
@@ -3343,8 +3422,8 @@ const Lighting = {
     const toward = { x: Math.cos(angle), y: Math.sin(angle) };
     const sc = this.stripsCtx;
     things.forEach((t, i) => {
-      const n = t.shadow === 'box' ? 0 : LIGHTING.nudge;
-      this.sample(sc, sun.canvas, f.ox, f.oy, f.cell, t, i, Math.round(toward.x * n), Math.round(toward.y * n), this.facing(t, toward.x, toward.y, Math.sin(radians(elevation))));
+      const n = this.nudged(t, toward, f.cell);
+      this.sample(sc, sun.canvas, f.ox, f.oy, f.cell, t, i, n.x, n.y, this.facing(t, toward.x, toward.y, Math.sin(radians(elevation))));
     });
     this.flushSamples();
     const lc = this.canvases.light.ctx;
@@ -3357,6 +3436,30 @@ const Lighting = {
   // how much of a light lights thing t's front (step 6): all of it from in front or overhead, less
   // from behind. dx, dy the way to the light along the ground, up how far overhead it is (0 to 1).
   // buildings work theirs out from their own shadow, so get all of it
+  // which way, and how far, a px of thing t's height goes along the ground from point light l, for each
+  // spot of it (layShadow()): straight away from the light, further the further away it is and the
+  // lower the light, or null right under it
+  awayFrom(l, t) {
+    return (x, y) => {
+      const ground = Math.hypot(x - l.x, y - l.y);
+      if (ground < 3) return null;
+      const length = l.z > t.height + 1 ? Math.min(ground / (l.z - t.height), LIGHTING.longestShadow / t.height) : LIGHTING.longestShadow / t.height;
+      return { x: ((x - l.x) / ground) * length, y: ((y - l.y) / ground) * length };
+    };
+  },
+
+  // light px from thing t's feet its light's sampled at with the light toward ({ x, y }, along the
+  // ground), past its own shadow, since facing() is what darkens a side away from the light. a
+  // building's is its base. a thing with a base shadows all of it whichever way the light is, so it's
+  // in front of it, going round behind it as the light does
+  nudged(t, toward, cell) {
+    if (t.shadow === 'box') return { x: 0, y: 0 };
+    const n = LIGHTING.nudge;
+    const behind = t.depth ? Math.min(1, Math.max(0, -toward.y * 3)) : 0;
+    const y = t.depth ? n * (1 - behind) - (t.depth / cell + n) * behind : toward.y * n;
+    return { x: Math.round(toward.x * n), y: Math.round(y) };
+  },
+
   facing(t, dx, dy, up) {
     if (t.shadow === 'box') return 1;
     const length = Math.hypot(dx, dy) || 1;
@@ -3434,6 +3537,22 @@ const Lighting = {
       walls = this.fillBoxShadows(mc, boxes, s.l, null) || walls;
       mc.restore();
     }
+    // buildings' silhouettes block all of it too
+    walls = this.buildingsInto(mask, w, h, (ctx) => {
+      let any = false;
+      for (const s of squares) {
+        if (!s.l.shadows) continue;
+        into(ctx, s);
+        // its square's all that's used of it (into())
+        const square = { x0: s.x0, y0: s.y0, x1: s.x0 + s.size * cell, y1: s.y0 + s.size * cell };
+        for (const t of things) {
+          if (!t.blocks || t.owner === s.l.owner || Math.hypot(t.foot.x - s.l.x, t.foot.y - s.l.y) >= s.reach + t.box.w / 2) continue;
+          any = this.layShadow(ctx, t, this.awayFrom(s.l, t), cell, square) || any;
+        }
+        ctx.restore();
+      }
+      return any;
+    }) || walls;
     // beams cut to their soft sides. bars' masks are all drawn first, in the same slots of a canvas of
     // their own, so it's only read once it's done
     const beams = squares.filter((s) => s.l.cone !== null && !s.l.pool);
@@ -3457,7 +3576,7 @@ const Lighting = {
       this.cutBeam(oc, s.l, { canvas: this.beamMask?.canvas, x: s.sx, y: s.sy, w: s.size, h: s.size });
       oc.restore();
     }
-    if (walls) this.cutShadows(oc, mask, all, 1, 0, 0, cell);
+    if (walls) this.cutShadows(oc, mask, all, 1, 0, 0, cell, null, LIGHTING.wallSoftness);
     const sc = this.stripsCtx;
     for (const s of squares) {
       const l = s.l;
@@ -3486,15 +3605,7 @@ const Lighting = {
         const square = { x0: s.x0, y0: s.y0, x1: s.x0 + s.size * cell, y1: s.y0 + s.size * cell };
         for (const t of s.near) {
           if (t.owner === l.owner || t.shadow !== 'sprite') continue;
-          // straight away from the light from each spot of it, a px of height going this far: further
-          // the further away it is, and the lower the light
-          const from = (x, y) => {
-            const ground = Math.hypot(x - l.x, y - l.y);
-            if (ground < 3) return null;
-            const length = l.z > t.height + 1 ? Math.min(ground / (l.z - t.height), LIGHTING.longestShadow / t.height) : LIGHTING.longestShadow / t.height;
-            return { x: ((x - l.x) / ground) * length, y: ((y - l.y) / ground) * length };
-          };
-          any = this.layShadow(sprites.ctx, t, from, cell, square) || any;
+          any = this.layShadow(sprites.ctx, t, this.awayFrom(l, t), cell, square) || any;
         }
         sprites.ctx.restore();
       }
@@ -4483,8 +4594,8 @@ const ObjectEditor = {
     const shadowDepthField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 128, step: 2, unit: 'px', value: draft.shadowDepth ?? 0, normal: 0 });
     const shadowRows = [
       { label: 'Shadow', field: shadowField, tip: 'Its picture slanted along the ground for trees, posts and signs. A block for buildings, so light can\'t get through it and its front and roof are lit right' },
-      { label: 'Block height', field: shadowHeightField, tip: 'How tall its block is, px: its front wall, with roof above. 0 works it out from its picture' },
-      { label: 'Base depth', field: shadowDepthField, tip: 'For a picture slanted: how many px at the bottom of its picture are its base seen from above, like the top of a boulder, a cart or a crate. Its shadow comes from all of it, and its top stays lit with the light behind. 0 for flat upright things: trees, posts, signs' },
+      { label: 'Block height', field: shadowHeightField, tip: 'How tall its front wall is, px, with roof above, lit by the sky. Its shadow is its picture\'s shape. 0 works it out from its picture' },
+      { label: 'Base depth', field: shadowDepthField, tip: 'For a picture slanted: how many px of its picture are its top seen from above, like the top of a boulder, a car or a table. Its shadow comes from all of it, and its top stays lit with the light behind. 0 for flat upright things: trees, posts, signs' },
     ];
 
     // the Particles tab: effects it keeps making (a fire's embers, a chimney's smoke), from where
@@ -4721,7 +4832,7 @@ function openLightGuide() {
     { heading: 'Your own building' },
     { text: 'Objects tab > New (or right click an object) opens the object box. Picture: a png from your computer, drawn with its bottom middle on the middle of its base, so a building\'s roof goes up above its tiles. Width and Depth are the tiles its base covers. Art px is 2 for art drawn at 16 px a tile.' },
     { text: 'Glow is a second png the same size, with only the parts that light up (windows, neon tubes) and everything else see-through. Those stay bright at night and dark by day, and flicker with its first light.' },
-    { text: 'Shadow: a block for buildings, so light can\'t get through them, their front is lit by what reaches their base and their roof by the sky. Block height is how tall the front wall is in px, with roof above it. Trees, posts and signs use their picture, slanted along the ground away from each light. Something drawn with its top showing (a boulder, a cart, a crate) wants a Base depth: the px at the bottom of its picture that are its base seen from above, so its shadow comes from the whole of it.' },
+    { text: 'Shadow: a block for buildings, so light can\'t get through them, their front is lit by what reaches their base and their roof by the sky. Its shadow is its picture\'s shape, less its roof (drawn as deep as its tiles above its front), slanted away from each light. Block height is how tall the front wall is in px, with roof above it. Trees, posts and signs use their picture, slanted along the ground away from each light. Something drawn with its top showing (a boulder, a car, a table) wants a Base depth: the px of its picture that are its top seen from above, so its shadow comes from the whole of it and only what stands above it counts as height.' },
     { heading: 'Lights on a building' },
     { text: 'On the Lights tab, Add a light for each window or lamp. Across and Down put it on the picture, from the middle of its base (the preview marks the one you\'re on), and Height is how far up it is. A wide window wants a longer Length than a small one, and any setting here is just this light\'s, over its kind\'s, so each window can be its own size, colour and brightness.' },
     { heading: 'Indoors' },

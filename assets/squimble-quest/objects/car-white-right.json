@@ -4,6 +4,7 @@
   "colour": "#9aa0b4",
   "standing": true,
   "solid": true,
+  "shadowDepth": 30,
   "image": {
     "image": "assets/squimble-quest/objects/city/car-white-right.png"
   },

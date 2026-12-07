@@ -3,6 +3,7 @@
   "colour": "#8a5a30",
   "standing": true,
   "solid": true,
+  "shadowDepth": 28,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/lodge-table.png"
   },

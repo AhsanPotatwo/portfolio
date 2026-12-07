@@ -2,6 +2,7 @@
   "colour": "#2a6474",
   "standing": true,
   "solid": true,
+  "shadowDepth": 22,
   "image": {
     "image": "assets/squimble-quest/objects/city/vending-machine.png"
   },
