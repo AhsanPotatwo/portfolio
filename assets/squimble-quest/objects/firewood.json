@@ -1,6 +1,7 @@
 {
   "colour": "#5a3a20",
   "standing": true,
+  "shadowDepth": 8,
   "solid": true,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/firewood.png"

@@ -2,6 +2,7 @@
   "width": 2,
   "colour": "#6b4423",
   "standing": true,
+  "shadowDepth": 6,
   "solid": true,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/bookshelf.png"

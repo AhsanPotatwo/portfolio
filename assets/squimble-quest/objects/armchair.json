@@ -1,6 +1,7 @@
 {
   "colour": "#4f6b3a",
   "standing": true,
+  "shadowDepth": 10,
   "solid": true,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/armchair.png"

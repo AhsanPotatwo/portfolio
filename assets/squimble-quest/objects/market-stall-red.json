@@ -2,6 +2,7 @@
   "width": 2,
   "colour": "#b8303a",
   "standing": true,
+  "shadowDepth": 16,
   "solid": true,
   "image": {
     "image": "assets/squimble-quest/objects/city/market-stall-red.png"

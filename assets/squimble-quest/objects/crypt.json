@@ -5,6 +5,7 @@
   "standing": true,
   "solid": true,
   "shadow": "box",
-  "shadowHeight": 108,
+  "shadowHeight": 94,
+  "gable": 20,
   "image": {"image": "assets/squimble-quest/objects/lighting-test/crypt.png"}
 }

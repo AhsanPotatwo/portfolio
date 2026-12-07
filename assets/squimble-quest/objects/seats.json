@@ -2,6 +2,7 @@
   "width": 4,
   "colour": "#962032",
   "standing": true,
+  "shadowDepth": 12,
   "solid": true,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/seats.png"

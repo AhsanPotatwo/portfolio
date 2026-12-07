@@ -17,23 +17,23 @@
       "light": "shop-window",
       "x": -24,
       "length": 100,
-      "height": 30
+      "height": 28
     },
     {
       "light": "paper-lantern",
       "x": -73,
-      "height": 70
+      "height": 68
     },
     {
       "light": "paper-lantern",
       "x": 72,
-      "height": 70
+      "height": 68
     },
     {
       "light": "shop-window",
       "x": 54,
       "length": 16,
-      "height": 40,
+      "height": 38,
       "strength": 0.4
     }
   ],

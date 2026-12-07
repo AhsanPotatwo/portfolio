@@ -1,6 +1,7 @@
 {
   "colour": "#6e7384",
   "standing": true,
+  "shadowDepth": 12,
   "solid": true,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/pillar.png"

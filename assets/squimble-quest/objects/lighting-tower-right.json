@@ -12,14 +12,14 @@
     {
       "light": "gel-green",
       "x": -22,
-      "height": 150,
+      "height": 148,
       "aim": 204,
       "throw": 335
     },
     {
       "light": "gel-green",
       "x": -14,
-      "height": 140,
+      "height": 138,
       "pool": 0,
       "throw": 0,
       "radius": 90,

@@ -133,7 +133,8 @@
 //             deep as its tiles above its front, which isn't height. it blocks all the light, like a
 //             wall (its tiles as a block till its picture's loaded). shadowHeight is how tall its
 //             front wall is, the roof above it lit by the sky (normal: its picture's height above its
-//             tiles). a list of boxes, each { "x", "y", "w", "h", "height" } in tiles from its top left
+//             tiles). gable: px its front rises to a point in the middle above that, for a gable end
+//             facing us (a crypt), so the roof either side of the point is lit as roof. a list of boxes, each { "x", "y", "w", "h", "height" } in tiles from its top left
 //             tile, for buildings that aren't one block (an L shaped house, a tower on a shop). "none"
 //             for nothing (rugs, puddles). lying down objects are "none" normally
 //             shadowDepth: px. a picture slanted is a flat thing standing up (a tree, a post, a sign),
@@ -197,6 +198,10 @@ const LIGHTING = {
   // and walls' and buildings', crisper, so a building's shadow keeps its picture's shape (the log ends
   // down a cabin's sides)
   wallSoftness: 0.5,
+  // light pixels in from each side a building's front reads the light along its base from (step 6).
+  // its outermost columns are past its sides, or in its own shadow's softened edge, and lit the front's
+  // sides in stripes that came and went with the sun
+  frontInset: 4,
   // light pixels a standing thing's shadow is slid back along itself, towards the light, when it falls
   // down the screen (layShadow()), so its softened start is hidden under its feet and the shadow's full
   // where it comes out. 0 leaves a pale line under the feet that makes characters look like they're
@@ -2394,7 +2399,8 @@ const Lighting = {
   // over its picture's: a building's, whose roof is drawn above its front), blocks (a building, whose
   // silhouette's shadow blocks all the light), thick (front to back, px:
   // layShadow()), box (world px, on the light grid), cols, rows, shadow ('sprite', 'box' or 'none'),
-  // roofAt, drawBody(), drawGlow(), flicker }. characters are who's about,
+  // roofAt (where its front's sides stop and roof starts), gable (px its front rises above that in
+  // the middle), drawBody(), drawGlow(), flicker }. characters are who's about,
   // and an object's flicker is its first light's, from the frame's lights
   things(map, area, cell, characters, lights) {
     const list = [];
@@ -2445,6 +2451,7 @@ const Lighting = {
         thick: depth || LIGHTING.thickness,
         shadow: shadow === 'none' ? 'none' : shadow === 'sprite' ? 'sprite' : 'box',
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
+        gable: type.gable ?? 0,
         drawBody: () => map.drawObject(obj, huge),
         // its fire is the map's (Fires.loose() in drawThings())
         drawGlow: glowArt ? () => drawArt(glowArt, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectTurn(obj)?.frame }) : null,
@@ -3710,7 +3717,9 @@ const Lighting = {
     const across = (t) => (t.shadow === 'box' ? Math.max(2, Math.min(64, Math.round(t.cols / 6))) : 2);
     ac.imageSmoothingEnabled = true;
     ac.imageSmoothingQuality = 'high';
-    for (const t of lit) for (let k = 0; k < 3; k++) ac.drawImage(strips, 0, row.get(t), t.cols, 1, 0, row.get(t) * 3 + k, across(t), 1);
+    // a building's from inside its base's sides (LIGHTING.frontInset)
+    const inset = (t) => (t.shadow === 'box' ? Math.min(LIGHTING.frontInset, Math.floor(t.cols / 4)) : 0);
+    for (const t of lit) for (let k = 0; k < 3; k++) ac.drawImage(strips, inset(t), row.get(t), t.cols - 2 * inset(t), 1, 0, row.get(t) * 3 + k, across(t), 1);
     // no darker than the darkest it gets (build() puts that on the light map before the things)
     ac.globalCompositeOperation = 'lighten';
     ac.fillStyle = this.stored(LIGHTING.floor);
@@ -3719,9 +3728,22 @@ const Lighting = {
     tc.imageSmoothingEnabled = true;
     for (const t of lit) tc.drawImage(average.canvas, 0, row.get(t) * 3 + 1, across(t), 1, t.slot.x, t.slot.y, t.cols, t.rows);
     tc.imageSmoothingEnabled = false;
-    // a building's front is its bottom shadowHeight px, and above that is roof, which gets the sky
+    // a building's front is its bottom shadowHeight px, and above that is roof, which gets the sky. a
+    // gable end facing us rises to a point in the middle, so the roof's cut along its slopes, a column
+    // at a time (on the art grid)
     tc.fillStyle = this.stored(ambient.map((c, i) => Math.max(LIGHTING.floor[i], c + (sky.sun?.[i] ?? 0) * 0.85)));
-    for (const t of lit) if (t.roofAt !== null && t.roofAt !== undefined) tc.fillRect(t.slot.x, t.slot.y, t.cols, Math.max(0, Math.round((t.roofAt - t.box.y) / cell)));
+    for (const t of lit) {
+      if (t.roofAt === null || t.roofAt === undefined) continue;
+      const roof = (rise) => Math.max(0, Math.round((t.roofAt - rise - t.box.y) / cell));
+      if (!t.gable) {
+        tc.fillRect(t.slot.x, t.slot.y, t.cols, roof(0));
+        continue;
+      }
+      for (let c = 0; c < t.cols; c++) {
+        const across = Math.abs(t.box.x + (c + 0.5) * cell - t.foot.x) / (t.width / 2);
+        tc.fillRect(t.slot.x + c, t.slot.y, 1, roof(t.gable * Math.max(0, 1 - across)));
+      }
+    }
     // only on them (destination-in clears all the rest of the canvas, so it's done once for them all)
     tc.globalCompositeOperation = 'destination-in';
     tc.drawImage(core, 0, 0);
@@ -4591,10 +4613,12 @@ const ObjectEditor = {
     const shadowNow = Array.isArray(draft.shadow) ? 'boxes' : draft.shadow ?? 'normal';
     const shadowField = new Picker({ w: 180, choices: Object.keys(shadows), value: shadowNow, label: (k) => shadows[k] });
     const shadowHeightField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 480, step: 2, unit: 'px', value: draft.shadowHeight ?? 0, normal: 0 });
+    const gableField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 240, step: 2, unit: 'px', value: draft.gable ?? 0, normal: 0 });
     const shadowDepthField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 128, step: 2, unit: 'px', value: draft.shadowDepth ?? 0, normal: 0 });
     const shadowRows = [
       { label: 'Shadow', field: shadowField, tip: 'Its picture slanted along the ground for trees, posts and signs. A block for buildings, so light can\'t get through it and its front and roof are lit right' },
       { label: 'Block height', field: shadowHeightField, tip: 'How tall its front wall is, px, with roof above, lit by the sky. Its shadow is its picture\'s shape. 0 works it out from its picture' },
+      { label: 'Gable', field: gableField, tip: 'For a block: how far its front rises to a point in the middle above its Block height, px, for a gable end facing you (a crypt, a chapel). The roof either side of the point is lit as roof. 0 for a flat top' },
       { label: 'Base depth', field: shadowDepthField, tip: 'For a picture slanted: how many px of its picture are its top seen from above, like the top of a boulder, a car or a table. Its shadow comes from all of it, and its top stays lit with the light behind. 0 for flat upright things: trees, posts, signs' },
     ];
 
@@ -4680,6 +4704,7 @@ const ObjectEditor = {
       if (shadowField.value !== 'boxes') draft.shadow = shadowField.value === 'normal' ? null : shadowField.value;
       draft.shadowHeight = shadowHeightField.value > 0 ? shadowHeightField.value : null;
       draft.shadowDepth = shadowDepthField.value;
+      draft.gable = gableField.value;
       draft.particles = particlesField.value;
       draft.particleRate = rateField.value / 100;
       draft.particleX = particleXField.value;

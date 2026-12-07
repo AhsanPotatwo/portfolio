@@ -2,6 +2,7 @@
   "width": 3,
   "colour": "#b08a3a",
   "standing": true,
+  "shadowDepth": 12,
   "solid": true,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/throne.png"
