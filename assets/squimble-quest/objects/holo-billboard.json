@@ -18,5 +18,9 @@
       "light": "holo-screen",
       "height": 60
     }
+  ],
+  "hitbox": [
+    112,
+    8
   ]
 }

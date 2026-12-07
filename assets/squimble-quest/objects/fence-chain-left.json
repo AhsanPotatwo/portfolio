@@ -1,0 +1,9 @@
+{
+  "colour": "#7a8090",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/fence-chain-left.png"
+  },
+  "shadow": "none"
+}

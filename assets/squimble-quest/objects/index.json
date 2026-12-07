@@ -122,5 +122,14 @@
   "hydrant",
   "rail-front",
   "rail-left",
-  "rail-right"
+  "rail-right",
+  "planter-b",
+  "fence-chain",
+  "fence-chain-post",
+  "fence-chain-left",
+  "fence-chain-right",
+  "container-rust",
+  "container-stack",
+  "crates",
+  "string-lights"
 ]

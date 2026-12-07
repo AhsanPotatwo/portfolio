@@ -1,0 +1,10 @@
+{
+  "width": 2,
+  "colour": "#94704a",
+  "standing": true,
+  "solid": true,
+  "shadowDepth": 24,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/crates.png"
+  }
+}

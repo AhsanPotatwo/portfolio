@@ -17,5 +17,9 @@
       "radius": 110,
       "shadows": false
     }
+  ],
+  "hitbox": [
+    12,
+    6
   ]
 }

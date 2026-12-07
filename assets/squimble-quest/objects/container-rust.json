@@ -1,0 +1,12 @@
+{
+  "width": 4,
+  "height": 2,
+  "colour": "#a8583e",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/container-rust.png"
+  },
+  "shadow": "box",
+  "shadowHeight": 80
+}

@@ -1,0 +1,22 @@
+{
+  "width": 4,
+  "colour": "#2a2a38",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/string-lights.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/string-lights-glow.png"
+  },
+  "shadow": "none",
+  "light": [
+    {
+      "light": "paper-lantern",
+      "colour": "#ffc890",
+      "length": 100,
+      "height": 96,
+      "radius": 90,
+      "strength": 0.55
+    }
+  ]
+}

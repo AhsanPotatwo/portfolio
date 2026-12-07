@@ -1,0 +1,27 @@
+{
+  "width": 4,
+  "height": 2,
+  "colour": "#4a5a88",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/container-stack.png"
+  },
+  "shadow": "box",
+  "shadowHeight": 160,
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/container-stack-glow.png"
+  },
+  "light": [
+    {
+      "light": "city-light",
+      "colour": "#ffb070",
+      "x": 30,
+      "y": 12,
+      "height": 150,
+      "radius": 280,
+      "strength": 1,
+      "shadows": false
+    }
+  ]
+}
