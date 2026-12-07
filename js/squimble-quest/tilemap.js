@@ -653,12 +653,7 @@ class TileMap {
       if (Editor.active) drawLightMark(obj, x, y, w, h);
       return;
     }
-    // a picture can reach up past its tiles and out past their sides, so a tree whose trunk is just
-    // below the screen still shows its top
-    const size = artDrawnSize(art);
-    const sides = Math.max(w, size?.w ?? 0) / 2;
-    const top = Math.min(y, y + h - (size?.h ?? 0));
-    if (x + w / 2 - sides > view.right || x + w / 2 + sides < view.left || top > view.bottom || y + h < view.top) return;
+    if (!this.objectOnScreen(obj, view, art)) return;
     // a lid opening plays from when it opened (StorageObjects.openedAt), anything else from page load
     const time = (millis() - (open ? StorageObjects.openedAt : 0)) / 1000;
     // a turning one (a follow spot) shows the frame pointing where its light does (lighting.js)
@@ -672,6 +667,21 @@ class TileMap {
       rect(x + 3, y + 3, w - 6, h - 6, 5);
       noStroke();
     }
+  }
+
+  // does object obj's picture (art, its type's by default) show in view? a picture can reach up past
+  // its tiles and out past their sides, so a tree whose trunk is just below the screen still shows
+  // its top
+  objectOnScreen(obj, view, art = null) {
+    const type = OBJECT_TYPES[obj.type];
+    const x = obj.col * TILE;
+    const y = obj.row * TILE;
+    const w = type.width * TILE;
+    const h = type.height * TILE;
+    const size = artDrawnSize(art ?? getArt(type.image, 'object', type.name));
+    const sides = Math.max(w, size?.w ?? 0) / 2;
+    const top = Math.min(y, y + h - (size?.h ?? 0));
+    return !(x + w / 2 - sides > view.right || x + w / 2 + sides < view.left || top > view.bottom || y + h < view.top);
   }
 }
 
@@ -765,9 +775,10 @@ const TileCache = {
         list.push(c);
       }
     }
-    // forget the ones off screen longest
+    // forget the ones off screen longest, never one on screen (a big map zoomed right out shows more
+    // than most, and they'd be painted again every frame)
     if (this.chunks.size > this.most) {
-      const old = [...this.chunks.entries()].sort((p, q) => p[1].used - q[1].used);
+      const old = [...this.chunks.entries()].filter(([, c]) => c.used !== this.frame).sort((p, q) => p[1].used - q[1].used);
       for (const [key] of old.slice(0, this.chunks.size - this.most)) this.chunks.delete(key);
     }
     return list;

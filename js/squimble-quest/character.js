@@ -755,6 +755,15 @@ class Character {
     const h = frame.h * art.scale * ((body.h * (1 - squash)) / this.settings.height);
     return { x: Math.round(this.x) + Math.round(-w / 2), y: Math.round(body.y + body.h) + Math.round(-h) };
   }
+
+  // how far from its middle (x, y) drawing it can reach, world px: its picture or body, its swing or
+  // shot being drawn (out to its reach, a bit past at full power), and a tile spare for squashing,
+  // sinking and bobbing. the game draws only the ones this near the screen (sketch.js)
+  drawnReach() {
+    const size = characterDrawnSize(this.settings);
+    const held = Math.max(this.swing?.weapon.reach ?? 0, this.charge !== null ? this.chargeWeapon.reach * 2 : 0);
+    return Math.max(this.w, this.h, size?.w ?? 0, size?.h ?? 0) + held + TILE;
+  }
 }
 
 // dev mode's red box round each one's hitbox (bodyBox()), a screen px wide at any zoom

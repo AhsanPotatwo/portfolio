@@ -488,13 +488,21 @@ function draw() {
     // since you can place them there. standing objects (trees, wardrobes, objects.js) sort by their
     // base and dead enemies' remains by where they fell (character.js). there can be thousands of
     // flying particles, so they keep their own sorted list and get drawn in runs between these
-    // (particles.js)
+    // (particles.js). only what can reach onto the screen goes in: a village of npcs is mostly off it
+    const near = (x, y, r) => x + r > view.left && x - r < view.right && y + r > view.top && y - r < view.bottom;
+    const across = (art) => Math.max(artDrawnSize(art)?.w ?? 0, artDrawnSize(art)?.h ?? 0) + TILE;
+    const characters = [];
+    for (const c of [player, ...enemies, ...npcs]) {
+      if (near(c.x, c.y, c.drawnReach())) characters.push(c);
+      // what its picture's showing still moves on, which the lighting goes by for its shadow
+      else c.artState();
+    }
     const things = [
-      ...[player, ...enemies, ...npcs].map((c) => ({ y: c.y + c.h / 2, draw: () => c.draw(false) })),
-      ...worldMap.standingObjects().map((o) => ({ y: (o.row + OBJECT_TYPES[o.type].height) * TILE, draw: () => worldMap.drawObject(o, view) })),
-      ...Remains.list.map((r) => ({ y: r.bottom, draw: () => Remains.draw(r) })),
-      ...worldMap.drops.map((d) => ({ y: Drops.where(d).y, draw: () => Drops.draw(d) })),
-      ...arrows.map((a) => ({ y: a.y, draw: () => a.draw() })),
+      ...characters.map((c) => ({ y: c.y + c.h / 2, draw: () => c.draw(false) })),
+      ...worldMap.standingObjects().filter((o) => worldMap.objectOnScreen(o, view)).map((o) => ({ y: (o.row + OBJECT_TYPES[o.type].height) * TILE, draw: () => worldMap.drawObject(o, view) })),
+      ...Remains.list.filter((r) => near(r.x, r.bottom, across(r.art))).map((r) => ({ y: r.bottom, draw: () => Remains.draw(r) })),
+      ...worldMap.drops.map((d) => [d, Drops.where(d)]).filter(([, at]) => near(at.x, at.y, at.height + TILE * 2)).map(([d, at]) => ({ y: at.y, draw: () => Drops.draw(d) })),
+      ...arrows.filter((a) => near(a.x, a.y, a.height + ARROW.length * 2)).map((a) => ({ y: a.y, draw: () => a.draw() })),
       // the fire on the map, in bands by where it stands (fire.js)
       ...Fires.things(Particles.fireField, view),
       ...Fires.people(),
