@@ -1,0 +1,17 @@
+{
+  "wave": "pink",
+  "pitch": 220,
+  "wander": 4,
+  "wanderSpeed": 0.12,
+  "attack": 0,
+  "sustain": 5000,
+  "decay": 0,
+  "repeats": 4,
+  "gap": 0,
+  "tremolo": 15,
+  "tremoloSpeed": 0.2,
+  "lowPass": 39,
+  "volume": 85,
+  "range": 50,
+  "doppler": 0
+}

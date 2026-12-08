@@ -89,17 +89,40 @@ walled.tiles[walled.index(3, 2)] = 'wall';
 const hitWall = new Arrow(archer(0), bow, 0);
 while (hitWall.update(1 / 60, { ...world, map: walled }) && hitWall.stuck === null && !hitWall.sinking);
 assert(hitWall.stuck !== null && hitWall.x > 3 * TILE - 2 && hitWall.x < 3 * TILE, `it sticks right at a wall (x ${hitWall.x})`);
-// shot down the screen at a wall, the tip it's drawn with (height px up) goes into the wall's top
-// instead of stopping short of it, with no shadow under the wall
-const tall = new TileMap(0, 0, 4, 12, 'floor');
-for (let col = 0; col < 4; col++) for (const row of [6, 7]) tall.tiles[tall.index(col, row)] = 'wall';
-const downArcher = Object.assign(new Character(TILE * 1.5, TILE, PLAYER), { targets: () => [] });
-const down = new Arrow(downArcher, bow, Math.PI / 2);
-while (down.update(1 / 60, { ...world, map: tall }) && down.stuck === null && !down.sinking);
-const tipY = down.y - down.height;
-assert(down.stuck !== null && down.buried, 'shot down, it sticks buried in the wall');
-assert(tipY >= 6 * TILE && tipY <= 6 * TILE + ARROW.bury + 1, `its tip is just into the wall's top (tip y ${tipY}, wall at ${6 * TILE})`);
-assert(!hitWall.buried, 'one shot across into a wall is not moved');
+// a band of wall across rows 6 and 7 (its top drawn on row 6) with floor either side. each shot is
+// flown a frame at a time, noting how far it moved each frame, so a jump shows
+const band = new TileMap(0, 0, 12, 14, 'floor');
+for (let col = 0; col < 12; col++) for (const row of [6, 7]) band.tiles[band.index(col, row)] = 'wall';
+const shoot = (x, y, angle) => {
+  const arrow = new Arrow(Object.assign(new Character(x, y, PLAYER), { targets: () => [] }), bow, angle);
+  let most = 0;
+  for (let frames = 0; frames < 600 && arrow.stuck === null && !arrow.sinking; frames++) {
+    const [px, py] = [arrow.x, arrow.y];
+    arrow.update(1 / 60, { ...world, map: band });
+    most = Math.max(most, Math.hypot(arrow.x - px, arrow.y - py));
+  }
+  return { arrow, most, tipY: arrow.y - arrow.height };
+};
+const frameMost = bow.arrowSpeed / 60 + 0.01;
+const wallTop = 6 * TILE, wallFoot = 8 * TILE;
+// down the screen: it flies on till the tip you see (height px up) meets the wall's top, at its own
+// speed, with no shadow from its spot under the wall
+const down = shoot(5.5 * TILE, 2 * TILE, Math.PI / 2);
+assert(down.arrow.stuck !== null && down.arrow.over, 'shot down, it sticks in the wall top');
+assert(down.tipY > wallTop - 1.5 && down.tipY <= wallTop, `its tip is at the wall's top (tip y ${down.tipY}, wall top ${wallTop})`);
+assert(down.most <= frameMost, `with no jump (${down.most} px in a frame, it flies ${frameMost})`);
+// down and across at 45 degrees, the same
+const slant = shoot(2.5 * TILE, 2 * TILE, Math.PI / 4);
+assert(slant.arrow.stuck !== null && slant.tipY > wallTop - 1.5 && slant.tipY <= wallTop && slant.most <= frameMost, `slanting down too (tip y ${slant.tipY}, ${slant.most} px)`);
+// up the screen into the wall's face: its spot stops at the foot of the wall, the tip its height up it
+const up = shoot(5.5 * TILE, 12 * TILE, -Math.PI / 2);
+assert(up.arrow.stuck !== null && !up.arrow.over, 'shot up, it sticks in the face');
+assert(up.arrow.y > wallFoot - 1 && up.arrow.y <= wallFoot + 1 && up.tipY < wallFoot && up.most <= frameMost, `at the wall's foot, tip up the face (spot y ${up.arrow.y}, tip y ${up.tipY})`);
+// along the floor in front of the wall, the tip drawn over its face: it flies on past
+const along = shoot(0.5 * TILE, 8 * TILE + 4, 0);
+assert(along.arrow.travelled >= bow.reach - 0.01 && !along.arrow.over, `one flying along in front of the wall isn't stopped (flew ${along.arrow.travelled} of ${bow.reach})`);
+// and one into a wall from the side is still stopped right at it
+assert(!hitWall.over, 'one shot across into a wall stops at its side');
 
 // every angle of a pixel arrow: one piece, the head at the tip, feathers at the back
 for (let turn = 0; turn < ARROW.turns; turn++) {

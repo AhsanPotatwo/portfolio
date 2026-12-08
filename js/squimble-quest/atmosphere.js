@@ -159,6 +159,12 @@ const ATMOSPHERE_SETTINGS = [
   { tab: 'Air', when: (a) => a.particles?.length > 0, key: 'particleAmount', label: 'Amount', normal: 100, min: 0, max: 500, step: 5, unit: '%', tip: "At 100 it's as if every tile on screen made them at their Keep going rate" },
   { tab: 'Air', section: 'Sound', key: 'sound', label: 'Sound', normal: '', choices: atmosphereSoundChoices, say: sayAtmosphereSound, tip: 'A sound that loops all over the map: a hum, wind, a fire crackling, dripping. Silent in the editor' },
   { tab: 'Air', section: 'Sound', when: (a) => a.sound, key: 'soundVolume', label: 'Volume', normal: 60, min: 0, max: 100, unit: '%', tip: 'How loud the looping sound is' },
+  // two more loops on top, for a place whose sound is layers: an engine, a pad and far off beeps, each
+  // its own length so they line up differently every time round
+  { tab: 'Air', section: 'Sound', when: (a) => a.sound, key: 'sound2', label: 'Second sound', normal: '', choices: atmosphereSoundChoices, say: sayAtmosphereSound, tip: 'Another loop on top of the first. Loops of different lengths drift against each other, so it never sounds like the same bit over and over' },
+  { tab: 'Air', section: 'Sound', when: (a) => a.sound2, key: 'sound2Volume', label: 'Volume', normal: 60, min: 0, max: 100, unit: '%', tip: 'How loud the second sound is' },
+  { tab: 'Air', section: 'Sound', when: (a) => a.sound2, key: 'sound3', label: 'Third sound', normal: '', choices: atmosphereSoundChoices, say: sayAtmosphereSound, tip: 'A third loop on top' },
+  { tab: 'Air', section: 'Sound', when: (a) => a.sound3, key: 'sound3Volume', label: 'Volume', normal: 60, min: 0, max: 100, unit: '%', tip: 'How loud the third sound is' },
 
   ...atmosphereSheetSettings('fog', 'Fog', { colour: '#dfe6ee', pattern: 'clouds', blend: 'cover', size: 320, cover: 50, softness: 60, speed: 10, direction: 0, layers: 2, churn: 40, breathe: 30 }, 'Fog drifting over the map. 0 is none'),
   ...atmosphereSheetSettings('overlay', 'Overlay', { colour: '#ffffff', pattern: 'ripples', blend: 'glow', size: 160, cover: 30, softness: 40, speed: 6, direction: 45, layers: 1, churn: 50, breathe: 0 }, 'A second sheet over the fog: ripples of light underwater, cloud shadows, stars. 0 is none'),
@@ -727,6 +733,8 @@ const Atmosphere = {
         if (!Sound.isPlaying(key)) playSound(sound, { x: 0, y: 0, map }, key, { loop: true, volume, range: Infinity, doppler: 0 });
       };
       loop(a.sound, a.soundVolume / 100, 'atmosphere');
+      loop(a.sound2, a.sound2Volume / 100, 'atmosphere 2');
+      loop(a.sound3, a.sound3Volume / 100, 'atmosphere 3');
       loop(world.weatherSound, (world.weatherVolume / 100) * hear, 'weather');
     }
     for (const { area, a: own } of this.showingAreas(map)) {

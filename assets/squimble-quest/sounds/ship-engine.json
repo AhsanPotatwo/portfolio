@@ -1,0 +1,20 @@
+{
+  "wave": "sawtooth",
+  "pitch": 48,
+  "wander": 0.2,
+  "wanderSpeed": 0.1,
+  "growl": 20,
+  "attack": 0,
+  "sustain": 4000,
+  "decay": 0,
+  "repeats": 4,
+  "gap": 0,
+  "tremolo": 12,
+  "tremoloSpeed": 0.5,
+  "voices": 3,
+  "detune": 25,
+  "lowPass": 25,
+  "volume": 50,
+  "range": 50,
+  "doppler": 0
+}

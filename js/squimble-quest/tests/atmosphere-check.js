@@ -19,7 +19,7 @@ for (const [name, settings] of assetFolder('atmospheres')) {
   defineAtmosphere(name, settings);
   const a = ATMOSPHERES[name];
   for (const effect of a.particles ?? []) assert(particles.includes(effect), `${name}'s air "${effect}" is a particle effect`);
-  assert(!a.sound || sounds.includes(a.sound), `${name}'s sound "${a.sound}" is a sound`);
+  for (const key of ['sound', 'sound2', 'sound3']) assert(!a[key] || sounds.includes(a[key]), `${name}'s ${key} "${a[key]}" is a sound`);
 }
 assert.deepStrictEqual(warnings, []);
 

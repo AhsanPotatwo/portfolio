@@ -1,0 +1,13 @@
+{
+  "wave": "pink",
+  "pitch": 160,
+  "wander": 3,
+  "wanderSpeed": 0.2,
+  "attack": 2000,
+  "sustain": 4000,
+  "decay": 5000,
+  "lowPass": 33,
+  "volume": 85,
+  "range": 50,
+  "doppler": 0
+}
