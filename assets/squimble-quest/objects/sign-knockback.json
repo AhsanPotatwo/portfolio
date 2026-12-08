@@ -7,5 +7,6 @@
   },
   "glowImage": {
     "image": "assets/squimble-quest/objects/training/sign-knockback-glow.png"
-  }
+  },
+  "light": "sign-glow"
 }

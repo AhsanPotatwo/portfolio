@@ -5,9 +5,9 @@
   "sound2Volume": 22,
   "sound3": "ship-swell",
   "sound3Volume": 20,
-  "lightAmbient": "#6f7890",
+  "lightAmbient": "#434c63",
   "lightShadows": 60,
   "lightBounce": 25,
-  "lightCorners": 30,
+  "lightCorners": 45,
   "lightPlayer": 40
 }

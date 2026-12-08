@@ -96,8 +96,9 @@ const TILE_BEHAVIOURS = [
   {
     tab: 'Light', key: 'shadowHeight', label: 'Shadow',
     field: (value) => new Picker({ w: 180, choices: [...new Set([null, 0, 8, 16, 32, 48, 64, 96, 128, value])], value, label: (h) => (h === null ? 'normal (walls 32 px)' : h === 0 ? 'none, lit like floor' : `${h} px tall`) }),
-    tip: 'How tall a block of shadow it is. Normal is 32 px for solid tiles that block sight (walls) and none for the rest. None for a wall\'s face seen from the front, so lamps light it like the floor in front of it. Tall for cliffs and rock',
+    tip: 'How tall a block of shadow it is. Normal is 32 px for solid tiles that block sight (walls) and none for the rest. Under 32 is a low wall: it shadows what\'s behind it and lamps above light its top. None for a wall\'s face seen from the front, so lamps light it like the floor in front of it, with a wall with a height behind it or light goes through. Tall for cliffs and rock',
   },
+  { tab: 'Light', key: 'ledge', label: 'Ledge', field: (value) => new Checkbox({ w: 180, value, label: 'light goes over it' }), tip: 'For the front of something low with no shadow (a stage, a dais, a canal\'s edge), so Check for problems doesn\'t say light gets through it' },
   {
     tab: 'Light', key: 'light', label: 'Light',
     field: (value) => new Picker({ w: 180, choices: [...new Set([null, ...Object.keys(LIGHT_TYPES), value])], value, label: (name) => (name === null ? 'none' : typeof name === 'string' ? name : 'its own (file)'), art: (name, x, y, size) => name && typeof name === 'string' && drawLightChoice(name, x, y, size) }),

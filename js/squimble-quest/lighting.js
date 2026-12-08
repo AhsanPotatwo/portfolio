@@ -74,7 +74,8 @@
 //      one small canvas had the browser flushing canvases between them
 //   (only things on the light map get their own light worked out in steps 3 to 6. the rest are about
 //   for their shadows)
-//   5. the tops of walls only get the sky, so the inside of rock never glows
+//   5. the tops of walls only get the sky, so the inside of rock never glows. low walls' tops keep the
+//      lamps above them (fillBoxShadows())
 //   6. the things, front to back like sketch.js draws them: each one gets the light that reached its
 //      feet (sampled in steps 1 to 4 before its own shadow was laid down), averaged so a thin shadow
 //      under it doesn't stripe it, a bit brighter on the side nearer the light, kept just inside its
@@ -125,7 +126,12 @@
 // the game can't tell from a picture how tall a thing is or which pixels are its roof, so the files
 // say, with "shadow" and "shadowHeight":
 //   tiles     shadowHeight: px tall. null (normal) is LIGHTING.wallHeight for solid tiles that block
-//             sight (walls), and none for the rest. 0 for a solid tile that's low, like a fence
+//             sight (walls), and none for the rest. lower than LIGHTING.wallHeight is a low wall (a
+//             barrier, a counter): it blocks what's lower and shadows what's behind it, and a lamp
+//             above it lights its top. 0 is a wall's face, lit like the floor in front of it, so it
+//             needs a wall with a height behind it (up the screen) or light goes straight through it
+//             (mapLightLeaks() finds those). taller walls are the solid mass up to the ceiling:
+//             lamps hang below it, so nothing gets past and their tops only get the sky
 //   objects   shadow: "sprite" (normal for standing objects) slants its picture along the ground as its
 //             shadow, for trees, lamp posts, signs and anything that isn't a box. "box" is a building
 //             (houses, shacks, skyscrapers): its shadow's its picture slanted the same way, so it's
@@ -179,7 +185,7 @@
 // since each thing's light is sampled before lamp shadows are laid down so it never darkens itself.
 // shortcut: lights that don't cast shadows (glowing particles, items, the light round you, glowing
 // tiles) aren't stopped by walls, they're small enough that it doesn't show. wall tops only get the
-// sky, never a lamp, and a roof only gets the sky too
+// sky, never a lamp (but low walls do), and a roof only gets the sky too
 
 const LIGHTING = {
   // world px in a light pixel, one art pixel of the 16 px tiles. 1 would match the 32 px art
@@ -720,6 +726,74 @@ function tileShadowHeight(type) {
   return type.solid && !type.seeThrough ? LIGHTING.wallHeight : 0;
 }
 
+// where light gets through walls on a map (the editor's Check for problems, mapProblems() in
+// mapcheck.js, and tests/lighting-check.js for every map), each { text, col, row }:
+//   a wall's face (a solid tile, shadowHeight 0) with floor straight behind it up the screen, not a
+//   wall with a height, so light goes through it both ways. one per run of them along a row
+//   a lamp without shadows near enough a wall to light the floor behind it, where it'd be in the
+//   wall's shadow if it had them
+// map is a TileMap or like one: left, top, cols, rows, get(col, row) and objects
+function mapLightLeaks(map) {
+  const leaks = [];
+  const face = (type) => Boolean(type?.solid) && type.shadowHeight === 0 && !type.ledge;
+  const floor = (type) => Boolean(type) && !type.solid;
+  for (let row = map.top; row < map.top + map.rows; row++) {
+    let run = null;
+    for (let col = map.left; col <= map.left + map.cols; col++) {
+      let behind = row;
+      if (face(map.get(col, row))) while (face(map.get(col, behind - 1))) behind--;
+      const leaky = face(map.get(col, row)) && behind === row && floor(map.get(col, row - 1));
+      if (leaky && !run) run = { col, name: map.get(col, row).name };
+      if (!leaky && run) {
+        const n = col - run.col;
+        leaks.push({ text: `${n === 1 ? 'A' : n} ${run.name} wall tile${n === 1 ? ' has' : 's have'} floor right behind, so light goes through. Put a wall with a height (shadowHeight above 0) behind, or give it one`, col: run.col, row });
+        run = null;
+      }
+    }
+  }
+  for (const obj of map.objects) {
+    const type = OBJECT_TYPES[obj.type];
+    for (const spot of lightSpots(type?.light)) {
+      const l = placedLight(placedLight(LIGHT_TYPES[spot.light], spot), obj.light);
+      if (!l || l.shadows || l.window) continue;
+      const x = (obj.col + type.width / 2) * TILE + placedNumber(obj.light, 'x', 0) + (spot.x ?? 0);
+      const y = (obj.row + type.height) * TILE - (type.lightMarker ? TILE / 2 : 0) + placedNumber(obj.light, 'y', 0) + (spot.y ?? 0);
+      if (lightBlocked(map, x, y, l, l.radius / 2)) leaks.push({ text: `A ${obj.type}'s light (${spot.light}) has no shadows and shines through a wall. Tick its Shadows, or make it smaller`, col: obj.col, row: obj.row });
+    }
+  }
+  return leaks;
+}
+
+// does light l (its settings) at x, y (world px) light any floor within reach px, in its beam, that a
+// wall should hide from it? the line to a spot on the floor passes a wall h tall at a part t of the way
+// there under its height * (1 - t)
+function lightBlocked(map, x, y, l, reach) {
+  const z = l.height;
+  const c0 = Math.floor(x / TILE);
+  const r0 = Math.floor(y / TILE);
+  const span = Math.ceil(reach / TILE);
+  for (let row = r0 - span; row <= r0 + span; row++) {
+    for (let col = c0 - span; col <= c0 + span; col++) {
+      const type = map.get(col, row);
+      if (!type || type.solid) continue;
+      const tx = (col + 0.5) * TILE;
+      const ty = (row + 0.5) * TILE;
+      const d = Math.hypot(tx - x, ty - y);
+      if (d > reach) continue;
+      const off = Math.abs(((Math.atan2(ty - y, tx - x) * 180) / Math.PI - l.aim + 540) % 360 - 180);
+      if (l.cone < 360 && off > l.cone / 2) continue;
+      for (let step = TILE / 4; step < d; step += TILE / 4) {
+        const t = step / d;
+        const wc = Math.floor((x + (tx - x) * t) / TILE);
+        const wr = Math.floor((y + (ty - y) * t) / TILE);
+        if (wc === c0 && wr === r0) continue;
+        if (tileShadowHeight(map.get(wc, wr)) > z * (1 - t)) return true;
+      }
+    }
+  }
+  return false;
+}
+
 // the solid blocks in a world box: walls (rows of tiles the same height joined into one box each, then
 // boxes the same width stacked into one, so a wall is a box or two rather than hundreds) and objects
 // that are "box" or a list of boxes. each { x0, y0, x1, y1, h, owner, tile }, world px. worked out
@@ -789,18 +863,19 @@ function objectHeight(type) {
 // the shadow of a box from a light, as a list of points round it on the ground (convex, including the
 // box's own footprint). from a point light at x, y, z (z above the box: the top's corners are pushed
 // out from the light until they hit the ground; below it, the shadow runs out past reach). from the
-// sun, `away` is how far a px of height pushes it, { x, y }
-function boxShadow(box, light, away) {
+// sun, `away` is how far a px of height pushes it, { x, y }. base (px up) puts the ground that high
+// instead: the shadow on a low wall's top
+function boxShadow(box, light, away, base = 0) {
   const corners = [[box.x0, box.y0], [box.x1, box.y0], [box.x1, box.y1], [box.x0, box.y1]];
   const pushed = corners.map(([x, y]) => {
     if (away) {
-      const k = Math.min(box.h, LIGHTING.longestShadow / Math.max(0.01, Math.hypot(away.x, away.y)));
+      const k = Math.min(box.h - base, LIGHTING.longestShadow / Math.max(0.01, Math.hypot(away.x, away.y)));
       return [x + away.x * k, y + away.y * k];
     }
     const dx = x - light.x;
     const dy = y - light.y;
     const far = (light.radius * 1.6 + Math.hypot(dx, dy)) / Math.max(1, Math.hypot(dx, dy));
-    const k = light.z > box.h + 1 ? Math.min(far, light.z / (light.z - box.h)) : far;
+    const k = light.z > box.h + 1 ? Math.min(far, (light.z - base) / (light.z - box.h)) : far;
     return [light.x + dx * k, light.y + dy * k];
   });
   return convexHull([...corners, ...pushed]);
@@ -2269,12 +2344,12 @@ const Lighting = {
     // beams in the air, before the things, which hide what's behind them
     this.drawShafts(f, lights, world);
 
-    // 5. wall tops get the sky and nothing else
+    // 5. wall tops get the sky and nothing else (low walls keep their lamps)
     const top = this.stored(ambient.map((c, i) => c + (sky.sun?.[i] ?? 0)));
     world(lc);
     lc.globalCompositeOperation = 'source-over';
     lc.fillStyle = top;
-    for (const box of boxes) if (box.tile) lc.fillRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
+    for (const box of boxes) if (box.tile && box.h >= LIGHTING.wallHeight) lc.fillRect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
 
     // 6. the things, back to front, onto a copy of the light map with its pixels split (f.sharp across,
     // a world px each normally), so a character's light lines up with its picture wherever it stands
@@ -3194,27 +3269,43 @@ const Lighting = {
   },
 
   // the shadows of boxes from light l (or the sun, `away`) filled on ctx in world positions, giving
-  // back whether there were any. boxes the light is inside or on don't count, or it'd be all shadow
+  // back whether there were any. boxes the light is inside or on don't count, or it'd be all shadow.
+  // a low wall's top (a tile lower than LIGHTING.wallHeight) under a lamp hanging above it is lit, so
+  // it's cleared again, and only taller boxes' shadows at its height fall on it
   fillBoxShadows(ctx, boxes, l, away) {
-    ctx.fillStyle = '#000';
-    ctx.beginPath();
-    let any = false;
-    for (const box of boxes) {
-      if (!away) {
-        if (box.owner && box.owner === l.owner) continue;
-        if (l.x >= box.x0 && l.x <= box.x1 && l.y >= box.y0 && l.y <= box.y1) continue;
-        const nx = Math.max(box.x0, Math.min(l.x, box.x1));
-        const ny = Math.max(box.y0, Math.min(l.y, box.y1));
-        if (Math.hypot(nx - l.x, ny - l.y) > l.radius + l.length / 2) continue;
+    const path = (list, base = 0) => {
+      ctx.beginPath();
+      for (const box of list) {
+        const points = boxShadow(box, l, away, base);
+        ctx.moveTo(points[0][0], points[0][1]);
+        for (const [x, y] of points.slice(1)) ctx.lineTo(x, y);
+        ctx.closePath();
       }
-      const points = boxShadow(box, l, away);
-      ctx.moveTo(points[0][0], points[0][1]);
-      for (const [x, y] of points.slice(1)) ctx.lineTo(x, y);
-      ctx.closePath();
-      any = true;
+      ctx.fill();
+    };
+    const near = away ? boxes : boxes.filter((box) => {
+      if (box.owner && box.owner === l.owner) return false;
+      if (l.x >= box.x0 && l.x <= box.x1 && l.y >= box.y0 && l.y <= box.y1) return false;
+      const nx = Math.max(box.x0, Math.min(l.x, box.x1));
+      const ny = Math.max(box.y0, Math.min(l.y, box.y1));
+      return Math.hypot(nx - l.x, ny - l.y) <= l.radius + l.length / 2;
+    });
+    if (!near.length) return false;
+    ctx.fillStyle = '#000';
+    path(near);
+    if (away) return true;
+    for (const top of near) {
+      if (!top.tile || top.h >= LIGHTING.wallHeight || l.z <= top.h + 1) continue;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(top.x0, top.y0, top.x1 - top.x0, top.y1 - top.y0);
+      ctx.clip();
+      ctx.clearRect(top.x0, top.y0, top.x1 - top.x0, top.y1 - top.y0);
+      const taller = near.filter((box) => box.h > top.h);
+      if (taller.length) path(taller, top.h);
+      ctx.restore();
     }
-    if (any) ctx.fill();
-    return any;
+    return true;
   },
 
   // lays thing t's silhouette down on ctx (in world positions) as its shadow, the shadow of a solid

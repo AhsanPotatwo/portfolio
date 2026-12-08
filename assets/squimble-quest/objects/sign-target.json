@@ -7,5 +7,6 @@
   },
   "glowImage": {
     "image": "assets/squimble-quest/objects/training/sign-target-glow.png"
-  }
+  },
+  "light": "sign-glow"
 }

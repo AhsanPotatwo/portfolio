@@ -28,7 +28,7 @@ Maps load with `fetch`, so the game needs a local server (`npx serve .` or VS Co
 
 **Help > Keys and mouse** in the editor lists every key. The main ones: **N** paint, **X** erase, **L** fill, **R** rectangle, **V** select, **K** pick, **Ctrl + Z/Y** undo/redo, **Space** play from the mouse, **Tab** hide the editor. Right click anything on the map for its settings.
 
-Unsaved changes are kept in the browser (yellow dot by the map's name), and **File > Recover unsaved changes** brings them back after a reload. **Map > Check for problems** finds broken warps, things in walls and missing names.
+Unsaved changes are kept in the browser (yellow dot by the map's name), and **File > Recover unsaved changes** brings them back after a reload. **Map > Check for problems** finds broken warps, things in walls, walls light gets through and missing names.
 
 ## Warps
 

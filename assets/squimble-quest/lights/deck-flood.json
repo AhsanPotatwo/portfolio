@@ -2,8 +2,7 @@
   "colour": "#e2ecff",
   "radius": 230,
   "strength": 0.95,
-  "height": 150,
-  "shadows": false,
+  "height": 80,
   "glow": 0,
   "glowSize": 0
 }

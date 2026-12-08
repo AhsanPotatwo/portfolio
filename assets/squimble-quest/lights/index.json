@@ -66,5 +66,6 @@
   "pad-glow",
   "wall-strip",
   "viewport",
-  "case-light"
+  "case-light",
+  "sign-glow"
 ]

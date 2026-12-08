@@ -169,6 +169,10 @@ const TILE_DEFAULTS = {
   // tall it is for shadows in px, null for a wall's height if it's solid and blocks sight
   light: null,
   shadowHeight: null,
+  // a solid tile with no shadow height that's the front of something low (a stage, a dais, a canal's
+  // edge), which light goes over, so the problem check (mapLightLeaks()) doesn't count it as a wall
+  // light gets through
+  ledge: false,
 };
 
 // does the dual grid tile `dual` round off onto `tile`? if not, it stops in a straight line at tile's

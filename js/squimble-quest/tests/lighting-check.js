@@ -62,6 +62,38 @@ assert(Math.min(...low.map(([, y]) => y)) < -lamp.radius, "a light below the top
 const sunny = boxShadow(box, null, { x: 0, y: 100 });
 assert(Math.max(...sunny.map(([, y]) => y)) === 32 + LIGHTING.longestShadow);
 assert.strictEqual(convexHull([[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]]).length, 4, "the hull leaves out points inside");
+// on a low wall's top (base 16 up) the same box's shadow is shorter: z - 16 over z - h
+const onTop = boxShadow(box, { ...lamp, z: 64 }, null, 16);
+assert(Math.abs(Math.min(...onTop.map(([, y]) => y)) - (100 - 100 * 1.5)) < 1e-9, 'a shadow on a low top lands that high up');
+
+// light can't get through any map's walls (mapLightLeaks()): a wall's face needs a wall with a height
+// behind it, and a lamp without shadows can't light the floor behind a wall
+const tileFiles = Object.fromEntries(assetFolder('tiles').map(([name, settings]) => [name, { shadowHeight: null, solid: false, ledge: false, ...settings, name }]));
+game.OBJECT_TYPES = {};
+for (const [name, settings] of assetFolder('objects')) game.OBJECT_TYPES[name] = { width: 1, height: 1, ...settings, name };
+const gridMap = (rows, legend, objects = [], left = 0, top = 0) => {
+  const grid = rows.map((r) => r.split(' '));
+  return { left, top, rows: grid.length, cols: grid[0].length, objects, get: (c, r) => legend[grid[r - top]?.[c - left]] ?? null };
+};
+for (const [name, m] of assetFolder('maps')) {
+  const leaks = game.mapLightLeaks(gridMap(m.rows, Object.fromEntries(Object.entries(m.legend).map(([k, t]) => [k, tileFiles[t] ?? null])), m.objects, m.left, m.top));
+  assert.strictEqual(leaks.length, 0, `light gets through walls on maps/${name}.json: ${leaks.map((l) => `${l.col},${l.row} ${l.text}`).join('; ')}`);
+}
+const floorTile = { solid: false, shadowHeight: null, name: 'floor' };
+const wallTop = { solid: true, shadowHeight: null, name: 'top' };
+const faceTile = { solid: true, shadowHeight: 0, name: 'face' };
+const ledgeTile = { ...faceTile, ledge: true };
+const leaksOf = (rows, objects) => game.mapLightLeaks(gridMap(rows, { f: floorTile, t: wallTop, w: faceTile, l: ledgeTile }, objects)).length;
+assert.strictEqual(leaksOf(['f f f', 't t t', 'w w w', 'f f f']), 0, 'a face under a wall top is fine');
+assert.strictEqual(leaksOf(['f f f', 'w w w', 'w w w', 'f f f']), 1, 'faces with floor behind them leak, one problem a run');
+assert.strictEqual(leaksOf(['f f f', 'l l l', 'f f f']), 0, "a ledge doesn't");
+LIGHT_TYPES.leaky = { ...LIGHT_TYPES['deck-flood'], shadows: false, radius: 300, height: 20 };
+game.OBJECT_TYPES.leaky = { width: 1, height: 1, light: 'leaky', name: 'leaky' };
+const walled = ['f f f f f', 'f f f f f', 't t t t t', 'f f f f f', 'f f f f f'];
+assert.strictEqual(leaksOf(walled, [{ type: 'leaky', col: 2, row: 3 }]), 1, 'a lamp without shadows lights through a wall');
+LIGHT_TYPES.leaky.shadows = true;
+assert.strictEqual(leaksOf(walled, [{ type: 'leaky', col: 2, row: 3 }]), 0, 'one with shadows is stopped by it');
+delete LIGHT_TYPES.leaky;
 
 // walls block light by their own height or a wall's, water doesn't
 assert.strictEqual(tileShadowHeight({ solid: true, seeThrough: false, shadowHeight: null }), LIGHTING.wallHeight);

@@ -1,7 +1,8 @@
 // lists in the map editor's Map menu, each a window you can drag around (ListWindow in ui.js):
 //   Check for problems  things on the map that would go wrong in the game (mapProblems()): a spawn or
 //                       arrival warp the player would be stuck in, warps that go nowhere real,
-//                       characters standing in walls, sounds, voices, items and atmospheres that don't
+//                       characters standing in walls, walls light gets through (mapLightLeaks() in
+//                       lighting.js), sounds, voices, items and atmospheres that don't
 //                       exist. it checks again while it's open, so fixing one takes it off. clicking
 //                       one goes there and flashes the tile
 //   Check every map     the same for every map, each problem with its map's name. clicking one goes to
@@ -202,6 +203,7 @@ function mapProblems(map) {
     if (!map.inside(obj.col + type.width - 1, obj.row + type.height - 1)) add(`A ${obj.type} hangs off the edge of the map`, obj.col, obj.row);
     for (const name of obj.items ?? []) if (name !== null && !ITEM_TYPES[name]) add(`A ${obj.type} starts with "${name}", which doesn't exist`, obj.col, obj.row);
   }
+  for (const leak of mapLightLeaks(map)) add(leak.text, leak.col, leak.row); // lighting.js
   for (const { type, col, row } of map.items) {
     if (!ITEM_TYPES[type]) add(`An item on the ground is "${type}", which doesn't exist`, col, row);
     else if (map.isSolid(col, row)) add(`A ${type} lies on ${stuck(col, row)}, so it can't be picked up`, col, row);

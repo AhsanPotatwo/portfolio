@@ -3,5 +3,6 @@
   "texture": "stage-front.png",
   "solid": true,
   "blendsWith": [],
-  "shadowHeight": 0
+  "shadowHeight": 0,
+  "ledge": true
 }
