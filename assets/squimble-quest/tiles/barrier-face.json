@@ -1,0 +1,7 @@
+{
+  "colour": "#6f7888",
+  "texture": "barrier-face.png",
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

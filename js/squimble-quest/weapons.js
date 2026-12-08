@@ -635,6 +635,8 @@ const ARROW = {
   checkEvery: 8,
   // seconds it stays stuck in a wall or the ground before it's gone, breaking up over the last third
   stickTime: 1.5,
+  // px its tip goes into the top of a wall it's shot down the screen into (Arrow.bury())
+  bury: 4,
   // its wood and feathers (its head is its weapon's colour), and how many angles it's drawn at
   // (arrowPixels())
   shaft: '#8b5a2b',
@@ -730,6 +732,7 @@ class Arrow {
         this.y += sin * near;
         this.travelled += near;
         this.stuck = 0;
+        this.bury(map, cos, sin);
         return true;
       }
       this.x = x;
@@ -759,6 +762,25 @@ class Arrow {
     const row = map.rowAt(y);
     const tile = map.get(col, row);
     return !tile || (tile.solid && !tile.seeThrough) || Boolean(map.solidCells?.has(map.index(col, row)));
+  }
+
+  // it's drawn height px up the screen from its spot on the floor, so going down the screen into a wall
+  // (drawn on its tiles) its spot stops at the wall with the tip you see still that far short of it.
+  // so it goes on in, out of sight, till that tip is ARROW.bury px into the wall's top. at most a bit
+  // more than its height, so one skimming along a wall doesn't slide far. objects are drawn up from
+  // their base, so the tip's already on them
+  bury(map, cos, sin) {
+    const wall = (x, y) => {
+      const tile = map.get(map.colAt(x), map.rowAt(y));
+      return !tile || (tile.solid && !tile.seeThrough);
+    };
+    if (sin <= 0 || !wall(this.x + cos, this.y + sin)) return;
+    const most = this.height * 1.5 + ARROW.bury;
+    let d = 0;
+    while (d < most && !wall(this.x + cos * d, this.y + sin * d - this.height - ARROW.bury)) d++;
+    this.x += cos * d;
+    this.y += sin * d;
+    this.buried = true;
   }
 
   // come down at the end of its flight: stuck in the ground, or into a liquid with a splash
@@ -818,7 +840,8 @@ class Arrow {
     // stuck, it breaks up over the last third of its time
     const gone = this.stuck === null ? 0 : Math.max(0, 1 - 3 * (1 - this.stuck / ARROW.stickTime));
     push();
-    if (this.height > 1) {
+    // buried in a wall its spot's under the wall, so no shadow or reflection
+    if (this.height > 1 && !this.buried) {
       this.drawReflection();
       drawArrowShadow(this);
     }

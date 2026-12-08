@@ -1,0 +1,9 @@
+{
+  "sound": "hum",
+  "soundVolume": 18,
+  "lightAmbient": "#6f7890",
+  "lightShadows": 60,
+  "lightBounce": 25,
+  "lightCorners": 30,
+  "lightPlayer": 40
+}

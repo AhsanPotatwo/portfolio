@@ -1,0 +1,23 @@
+{
+  "width": 2,
+  "colour": "#7a8393",
+  "standing": true,
+  "solid": true,
+  "shadowDepth": 28,
+  "image": {
+    "image": "assets/squimble-quest/objects/training/console.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/training/console-glow.png"
+  },
+  "light": [
+    {
+      "light": "holo-screen",
+      "y": -6,
+      "height": 40,
+      "length": 40,
+      "radius": 90,
+      "strength": 0.45
+    }
+  ]
+}

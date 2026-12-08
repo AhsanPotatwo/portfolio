@@ -1,0 +1,10 @@
+{
+  "colour": "#4d5564",
+  "texture": "deck-vent.png",
+  "stepSounds": [
+    "stone-step",
+    "stone-step-2"
+  ],
+  "stepPitch": 1.35,
+  "stepVolume": 0.6
+}

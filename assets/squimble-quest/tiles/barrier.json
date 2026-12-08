@@ -1,0 +1,7 @@
+{
+  "colour": "#8a93a3",
+  "dualGrid": true,
+  "texture": "barrier_tileset.png",
+  "solid": true,
+  "shadowHeight": 0
+}

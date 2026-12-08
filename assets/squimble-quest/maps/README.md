@@ -11,6 +11,7 @@ One `.json` file per map, listed in `index.json`. The file name is the map's nam
 | `light-*.json` | Lighting tests: `light-village` (day and night, roads to `light-city` and `light-cave`), `light-cave` (the cave showcase: a mine, a crystal pool and a lava chasm, also through the cave mouth on `example`), and the lodge, castle and playhouse rooms, whose doors lead back to `example` |
 | `node-test.json` | Lots of linked warps for testing the warp graph |
 | `ai-test.json` | 12 rooms for watching the enemy AIs (smart, careful, reckless, direct). Stand on the planks in each room |
+| `combat-test.json` | A training deck on a ship for tuning combat, through the lift pad at the end of the path on `example`. Lockers by the lift hold the weapons. Knockback lanes (light, normal and heavy dummies over a ruler in tiles), a dummy yard, an archery range (dummies 4 to 20 tiles out), a hazard arena and six sparring cells where enemies wait till you come in (the last is empty for new tests). Stand on the yellow stripes. B twice resets everyone. Every bay is the same 24 × 11 floor under its own back wall, so Select, Ctrl + X and Ctrl + V moves one into another slot with everything in it. Walls are hull over three bulkhead rows, low walls barrier over one barrier-face row, and training mat, barrier and hull draw their own edges |
 | `doppler-test.json` | Moving sounds and the doppler effect. Talk to the Sound Guide for a tour |
 
 ## Running locally

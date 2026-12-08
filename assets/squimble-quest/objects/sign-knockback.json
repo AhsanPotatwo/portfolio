@@ -1,0 +1,11 @@
+{
+  "colour": "#12303c",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/training/sign-knockback.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/training/sign-knockback-glow.png"
+  }
+}

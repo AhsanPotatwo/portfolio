@@ -1,0 +1,11 @@
+{
+  "colour": "#5b6474",
+  "texture": "deck-light.png",
+  "stepSounds": [
+    "stone-step",
+    "stone-step-2"
+  ],
+  "stepPitch": 1.35,
+  "stepVolume": 0.6,
+  "light": "walkway"
+}

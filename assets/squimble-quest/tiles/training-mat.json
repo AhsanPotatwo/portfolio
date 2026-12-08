@@ -1,0 +1,11 @@
+{
+  "colour": "#303b4b",
+  "dualGrid": true,
+  "texture": "training-mat_tileset.png",
+  "stepSounds": [
+    "stone-step",
+    "stone-step-2"
+  ],
+  "stepPitch": 0.8,
+  "stepVolume": 0.35
+}

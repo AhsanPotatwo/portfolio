@@ -61,5 +61,10 @@
   "metro-sign",
   "walkway",
   "plaza-light",
-  "headlight"
+  "headlight",
+  "deck-flood",
+  "pad-glow",
+  "wall-strip",
+  "viewport",
+  "case-light"
 ]

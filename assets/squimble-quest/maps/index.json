@@ -1,6 +1,7 @@
 [
   "default",
   "example",
+  "combat-test",
   "hut",
   "node-test",
   "ai-test",

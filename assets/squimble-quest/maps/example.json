@@ -36,20 +36,20 @@
     "di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di",
     "di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di",
     "di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di di",
-    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr di di di di di di di di di gr gr gr gr gr gr gr gr di di di di di di di di di di gr",
-    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr di di di di di di di gr gr gr gr gr gr gr gr gr di di di di di di di di di di gr",
-    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di di di di di gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di gr gr gr gr gr gr gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di di di gr gr gr gr gr gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr di di di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la di di gr gr gr di di di di di gr gr gr",
-    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la la la di di gr di sp sp sp sp sp di gr gr",
-    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la la la di di gr di sp sp sp sp sp di gr gr",
-    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la di di gr gr gr di di di di di gr gr gr",
-    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di di di gr gr gr gr gr gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di gr gr gr gr gr gr gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr",
-    "gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr"
+    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr di di di di di di di di di gr gr gr gr gr gr gr gr di di di di di di di di di di di",
+    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr di di di di di di di gr gr gr gr gr gr gr gr gr di di di di di di di di di di di",
+    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di di di di di di di",
+    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di",
+    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di gr gr gr gr gr gr gr gr gr gr gr di di",
+    "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di di di gr gr gr gr gr gr gr gr gr gr di di",
+    "gr gr gr gr gr gr gr gr gr di di di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la di di gr gr gr di di di di di gr di di",
+    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la la la di di gr di sp sp sp sp sp di di di",
+    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la la la di di gr di sp sp sp sp sp di di di",
+    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la di di gr gr gr di di di di di gr di di",
+    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di di di gr gr gr gr gr gr gr gr gr gr di di",
+    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di gr gr gr gr gr gr gr gr gr gr gr di di",
+    "gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di",
+    "gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di"
   ],
   "objects": [
     { "type": "hut", "col": -18, "row": -11, "id": "hb0000" },
@@ -93,7 +93,8 @@
     { "type": "tree", "col": 10, "row": 14, "id": "hb0010" },
     { "type": "tree", "col": 20, "row": 14, "id": "hb0011" },
     { "type": "tree", "col": 1, "row": 13, "id": "hb0012" },
-    { "type": "tree", "col": -2, "row": 9, "id": "hb0013" }
+    { "type": "tree", "col": -2, "row": 9, "id": "hb0013" },
+    { "type": "lift-pad", "col": 22, "row": 13, "id": "hblift" }
   ],
   "items": [
     { "type": "torch", "col": -22, "row": -4, "id": "hi0014" },
@@ -121,7 +122,12 @@
     { "name": "village-3", "col": -24, "row": 1, "to": "light-village", "toWarp": "to-hub", "activate": "step", "enemies": true },
     { "name": "city-1", "col": 23, "row": -1, "to": "light-city", "toWarp": "to-hub", "activate": "step", "enemies": true },
     { "name": "city", "col": 23, "row": 0, "to": "light-city", "toWarp": "to-hub", "activate": "step", "enemies": true },
-    { "name": "city-3", "col": 23, "row": 1, "to": "light-city", "toWarp": "to-hub", "activate": "step", "enemies": true }
+    { "name": "city-3", "col": 23, "row": 1, "to": "light-city", "toWarp": "to-hub", "activate": "step", "enemies": true },
+    { "name": "combat", "col": 22, "row": 14, "to": "combat-test", "toWarp": "to-hub", "activate": "step", "enemies": true },
+    { "name": "combat-2", "col": 23, "row": 14, "to": "combat-test", "toWarp": "to-hub", "activate": "step", "enemies": true },
+    { "name": "combat-3", "col": 22, "row": 13, "to": "combat-test", "toWarp": "to-hub", "activate": "step", "enemies": true },
+    { "name": "combat-4", "col": 23, "row": 13, "to": "combat-test", "toWarp": "to-hub", "activate": "step", "enemies": true },
+    { "name": "from-combat", "col": 22, "row": 12, "to": "", "toWarp": "", "activate": "step" }
   ],
   "areas": [
     { "atmosphere": "graveyard", "col": -24, "row": 4, "cols": 18, "rows": 12, "shape": "box", "fade": 3, "strength": 100 }

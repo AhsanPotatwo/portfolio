@@ -1,0 +1,19 @@
+{
+  "width": 4,
+  "colour": "#3a4251",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/training/display-case.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/training/display-case-glow.png"
+  },
+  "light": [
+    {
+      "light": "case-light",
+      "y": 4,
+      "length": 110
+    }
+  ]
+}

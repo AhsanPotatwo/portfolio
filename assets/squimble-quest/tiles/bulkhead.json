@@ -1,0 +1,8 @@
+{
+  "colour": "#8e97a7",
+  "texture": "bulkhead.png",
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0,
+  "light": "wall-strip"
+}

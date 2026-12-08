@@ -1,0 +1,7 @@
+{
+  "colour": "#3a4251",
+  "texture": "bulkhead-base.png",
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

@@ -131,5 +131,19 @@
   "container-rust",
   "container-stack",
   "crates",
-  "string-lights"
+  "string-lights",
+  "lift-pad",
+  "weapon-locker",
+  "display-case",
+  "console",
+  "viewport",
+  "ruler",
+  "deck-bench",
+  "cargo-crate",
+  "sign-knockback",
+  "sign-target",
+  "sign-range",
+  "sign-hazard",
+  "sign-sparring",
+  "sign-open"
 ]

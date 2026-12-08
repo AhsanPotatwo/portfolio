@@ -1,0 +1,10 @@
+{
+  "width": 2,
+  "colour": "#2f6b78",
+  "standing": true,
+  "solid": true,
+  "shadowDepth": 18,
+  "image": {
+    "image": "assets/squimble-quest/objects/training/deck-bench.png"
+  }
+}

@@ -89,6 +89,17 @@ walled.tiles[walled.index(3, 2)] = 'wall';
 const hitWall = new Arrow(archer(0), bow, 0);
 while (hitWall.update(1 / 60, { ...world, map: walled }) && hitWall.stuck === null && !hitWall.sinking);
 assert(hitWall.stuck !== null && hitWall.x > 3 * TILE - 2 && hitWall.x < 3 * TILE, `it sticks right at a wall (x ${hitWall.x})`);
+// shot down the screen at a wall, the tip it's drawn with (height px up) goes into the wall's top
+// instead of stopping short of it, with no shadow under the wall
+const tall = new TileMap(0, 0, 4, 12, 'floor');
+for (let col = 0; col < 4; col++) for (const row of [6, 7]) tall.tiles[tall.index(col, row)] = 'wall';
+const downArcher = Object.assign(new Character(TILE * 1.5, TILE, PLAYER), { targets: () => [] });
+const down = new Arrow(downArcher, bow, Math.PI / 2);
+while (down.update(1 / 60, { ...world, map: tall }) && down.stuck === null && !down.sinking);
+const tipY = down.y - down.height;
+assert(down.stuck !== null && down.buried, 'shot down, it sticks buried in the wall');
+assert(tipY >= 6 * TILE && tipY <= 6 * TILE + ARROW.bury + 1, `its tip is just into the wall's top (tip y ${tipY}, wall at ${6 * TILE})`);
+assert(!hitWall.buried, 'one shot across into a wall is not moved');
 
 // every angle of a pixel arrow: one piece, the head at the tip, feathers at the back
 for (let turn = 0; turn < ARROW.turns; turn++) {

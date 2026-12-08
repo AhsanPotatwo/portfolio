@@ -1,0 +1,9 @@
+{
+  "colour": "#7a8393",
+  "standing": true,
+  "solid": true,
+  "shadowDepth": 28,
+  "image": {
+    "image": "assets/squimble-quest/objects/training/cargo-crate.png"
+  }
+}

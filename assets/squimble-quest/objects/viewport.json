@@ -1,0 +1,17 @@
+{
+  "width": 6,
+  "colour": "#0a0f1e",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/training/viewport.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/training/viewport-glow.png"
+  },
+  "light": [
+    {
+      "light": "viewport"
+    }
+  ]
+}

@@ -52,5 +52,16 @@
   "rail-across",
   "cave-pool",
   "pavers",
-  "deck"
+  "deck",
+  "deck-plate",
+  "deck-vent",
+  "deck-light",
+  "hazard-stripes",
+  "bulkhead-top",
+  "bulkhead",
+  "bulkhead-base",
+  "training-mat",
+  "hull",
+  "barrier",
+  "barrier-face"
 ]
