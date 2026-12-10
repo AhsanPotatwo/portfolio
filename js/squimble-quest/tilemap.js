@@ -583,6 +583,12 @@ class TileMap {
       const sx = (half) => toPixel(camera.drawnPosition(half * TILE / 2, 0).x);
       const sy = (half) => toPixel(camera.drawnPosition(0, half * TILE / 2).y);
       const chunks = TileCache.chunksFor(this, firstCol, lastCol, firstRow, lastRow);
+      // kept for drawing walls again over what's behind them (drawWallsOver())
+      const at = (wx, wy) => {
+        const p = camera.drawnPosition(wx, wy);
+        return { x: toPixel(p.x), y: toPixel(p.y) };
+      };
+      TileCache.drawn = { map: this, chunks, sx, sy, at };
       TileCache.drawLayer(chunks, 'base', sx, sy);
       // animated tiles aren't in the chunks
       for (const c of chunks) {
@@ -707,6 +713,12 @@ class TileMap {
   // its tiles and out past their sides, so a tree whose trunk is just below the screen still shows
   // its top
   objectOnScreen(obj, view, art = null) {
+    const b = this.objectBox(obj, art);
+    return !(b.x0 > view.right || b.x1 < view.left || b.y0 > view.bottom || b.y1 < view.top);
+  }
+
+  // the box round object obj's picture (art, its type's by default) and tiles, world px { x0, y0, x1, y1 }
+  objectBox(obj, art = null) {
     const type = OBJECT_TYPES[obj.type];
     const x = obj.col * TILE;
     const y = obj.row * TILE;
@@ -714,8 +726,87 @@ class TileMap {
     const h = type.height * TILE;
     const size = artDrawnSize(art ?? getArt(type.image, 'object', type.name));
     const sides = Math.max(w, size?.w ?? 0) / 2;
-    const top = Math.min(y, y + h - (size?.h ?? 0));
-    return !(x + w / 2 - sides > view.right || x + w / 2 + sides < view.left || top > view.bottom || y + h < view.top);
+    return { x0: x + w / 2 - sides, y0: Math.min(y, y + h - (size?.h ?? 0)), x1: x + w / 2 + sides, y1: y + h };
+  }
+
+  // ---------- walls in front of things (how tall tiles stand, tiles.js) ----------
+
+  // the foot of the wall whose upright front tile col, row is part of, world px: its faces, and its
+  // top as far up from them as it's tall. null for a tile that isn't one: floor, or a wall's top
+  // further back, which is seen from above where it stands (a wall's side, a long low wall's length)
+  frontFoot(col, row) {
+    const type = this.get(col, row);
+    const h = tileHeight(type);
+    let below = row;
+    if (h > 0) {
+      while (tileHeight(this.get(col, below + 1)) === h) below++;
+      if (!wallFace(this.get(col, below + 1)) || (below - row) * TILE >= h) return null;
+    } else if (!wallFace(type)) {
+      return null;
+    }
+    while (wallFace(this.get(col, below + 1))) below++;
+    return (below + 1) * TILE;
+  }
+
+  // the walls in front of something standing with its feet at feetY, inside box ({ x0, y0, x1, y1 },
+  // world px), as boxes the same way to draw over it. whole tiles, sorted like Stardew Valley sorts its
+  // trees: a wall's upright front (frontFoot()) is in front of whatever stands behind its foot, so a
+  // pillar or the far side of a low wall hides you. everything's drawn over the rest of a wall's top,
+  // so walking along a wall never cuts your arm off. tiles side by side the same are one box
+  wallsInFront(box, feetY) {
+    const found = [];
+    for (let row = Math.floor(box.y0 / TILE); row < box.y1 / TILE; row++) {
+      let last = null;
+      for (let col = Math.floor(box.x0 / TILE); col < box.x1 / TILE; col++) {
+        const foot = this.frontFoot(col, row);
+        const from = foot !== null && foot > feetY ? row * TILE : Infinity;
+        const y0 = Math.max(from, box.y0);
+        const y1 = Math.min((row + 1) * TILE, box.y1);
+        if (y0 >= y1) {
+          last = null;
+          continue;
+        }
+        const x0 = Math.max(col * TILE, box.x0);
+        const x1 = Math.min((col + 1) * TILE, box.x1);
+        if (last && last.y0 === y0 && last.y1 === y1 && last.x1 === x0) last.x1 = x1;
+        else found.push((last = { x0, y0, x1, y1 }));
+      }
+    }
+    return found;
+  }
+
+  // is object obj on a wall (a sign, a window, a torch)? it's part of it then, so the wall never hides it
+  standsOnWall(obj) {
+    const type = OBJECT_TYPES[obj.type];
+    const tile = this.get(obj.col + Math.floor(type.width / 2), obj.row + type.height - 1);
+    return tileHeight(tile) > 0 || wallFace(tile);
+  }
+
+  // draws the walls in front of something (wallsInFront()) over it again, world positions, from the
+  // tile layer the map was drawn from this frame (TileCache.drawn). only the map being played has one
+  drawWallsOver(box, feetY) {
+    const drawn = TileCache.drawn;
+    if (drawn?.map !== this) return;
+    const walls = this.wallsInFront(box, feetY);
+    if (!walls.length) return;
+    const n = TileCache.size * TILE;
+    const chunks = drawn.chunks.filter((c) => walls.some((w) => w.x0 < (c.col * TILE) + n && w.x1 > c.col * TILE && w.y0 < (c.row * TILE) + n && w.y1 > c.row * TILE));
+    const ctx = drawingContext;
+    push();
+    resetMatrix();
+    ctx.save();
+    ctx.beginPath();
+    for (const w of walls) {
+      const a = drawn.at(w.x0, w.y0);
+      const b = drawn.at(w.x1, w.y1);
+      ctx.rect(a.x, a.y, b.x - a.x, b.y - a.y);
+    }
+    ctx.clip();
+    // shortcut: animated tiles and liquids' surfaces (drawTiles()) aren't drawn again, no wall has them
+    TileCache.drawLayer(chunks, 'base', drawn.sx, drawn.sy);
+    TileCache.drawLayer(chunks, 'pieces', drawn.sx, drawn.sy);
+    ctx.restore();
+    pop();
   }
 }
 
@@ -742,6 +833,8 @@ const TileCache = {
   version: 0,
   frame: 0,
   painter: null,
+  // this frame's chunks on screen and where world px land there (drawTiles(), drawWallsOver())
+  drawn: null,
 
   // the biggest picture a tile has, px across, so no tile loses detail
   artRes() {

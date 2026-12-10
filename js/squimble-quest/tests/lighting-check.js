@@ -8,7 +8,7 @@ const assert = require('assert');
 const { load, asset, assetFolder } = require('./load');
 
 const warnings = [];
-const game = load(['utils.js', 'lighting.js', 'worlds.js'], {
+const game = load(['utils.js', 'tiles.js', 'lighting.js', 'worlds.js'], {
   console: { warn: (w) => warnings.push(w) },
   DataFiles: { register: () => {} },
   hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
@@ -17,7 +17,7 @@ const game = load(['utils.js', 'lighting.js', 'worlds.js'], {
   HEX_COLOUR: /^#[0-9a-f]{6}$/i,
   UIElement: class {},
 });
-const { LIGHT_TYPES, LIGHT_FLICKERS, defineLight, lightSpots, boxShadow, convexHull, skyAt, tileShadowHeight, LIGHTING } = game;
+const { LIGHT_TYPES, LIGHT_FLICKERS, defineLight, lightSpots, boxShadow, convexHull, skyAt, tileHeight, WALL_HEIGHT, LIGHTING } = game;
 
 // every light loads, and its flicker is one there is
 for (const [name, settings] of assetFolder('lights')) defineLight(name, settings);
@@ -96,11 +96,11 @@ assert.strictEqual(leaksOf(walled, [{ type: 'leaky', col: 2, row: 3 }]), 0, 'one
 delete LIGHT_TYPES.leaky;
 
 // walls block light by their own height or a wall's, water doesn't
-assert.strictEqual(tileShadowHeight({ solid: true, seeThrough: false, shadowHeight: null }), LIGHTING.wallHeight);
-assert.strictEqual(tileShadowHeight({ solid: true, seeThrough: true, shadowHeight: null }), 0);
-assert.strictEqual(tileShadowHeight({ solid: true, shadowHeight: 0 }), 0);
-assert.strictEqual(tileShadowHeight({ solid: false, shadowHeight: 96 }), 96);
-assert.strictEqual(tileShadowHeight(null), 0);
+assert.strictEqual(tileHeight({ solid: true, seeThrough: false, shadowHeight: null }), WALL_HEIGHT);
+assert.strictEqual(tileHeight({ solid: true, seeThrough: true, shadowHeight: null }), 0);
+assert.strictEqual(tileHeight({ solid: true, shadowHeight: 0 }), 0);
+assert.strictEqual(tileHeight({ solid: false, shadowHeight: 96 }), 96);
+assert.strictEqual(tileHeight(null), 0);
 
 // the sun: rising from where it is at midday plus a quarter turn, highest at midday, setting a quarter
 // turn the other way. the moon's out at night, nothing's up underground

@@ -497,9 +497,29 @@ function draw() {
       // what its picture's showing still moves on, which the lighting goes by for its shadow
       else c.artState();
     }
+    // characters and standing objects behind a wall have the wall drawn again over them (wallsInFront()
+    // in tilemap.js), so its height hides them. something on a wall (a sign) is part of it. a swing
+    // goes over it, so you always see your attack (draw(false) is drawBody() then drawHeld(), and no
+    // swing once dead)
+    const character = (c) => {
+      const feet = c.y + c.h / 2;
+      const r = c.drawnReach();
+      return { y: feet, draw: () => {
+        c.drawBody();
+        worldMap.drawWallsOver({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: feet + 4 }, feet);
+        if (!c.dead) c.drawHeld();
+      } };
+    };
+    const object = (o) => {
+      const y = (o.row + OBJECT_TYPES[o.type].height) * TILE;
+      return { y, draw: () => {
+        worldMap.drawObject(o, view);
+        if (!worldMap.standsOnWall(o)) worldMap.drawWallsOver(worldMap.objectBox(o), y);
+      } };
+    };
     const things = [
-      ...characters.map((c) => ({ y: c.y + c.h / 2, draw: () => c.draw(false) })),
-      ...worldMap.standingObjects().filter((o) => worldMap.objectOnScreen(o, view)).map((o) => ({ y: (o.row + OBJECT_TYPES[o.type].height) * TILE, draw: () => worldMap.drawObject(o, view) })),
+      ...characters.map(character),
+      ...worldMap.standingObjects().filter((o) => worldMap.objectOnScreen(o, view)).map(object),
       ...Remains.list.filter((r) => near(r.x, r.bottom, across(r.art))).map((r) => ({ y: r.bottom, draw: () => Remains.draw(r) })),
       ...worldMap.drops.map((d) => [d, Drops.where(d)]).filter(([, at]) => near(at.x, at.y, at.height + TILE * 2)).map(([d, at]) => ({ y: at.y, draw: () => Drops.draw(d) })),
       ...arrows.filter((a) => near(a.x, a.y, a.height + ARROW.length * 2)).map((a) => ({ y: a.y, draw: () => a.draw() })),

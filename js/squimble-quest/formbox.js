@@ -379,15 +379,17 @@ class FormBoxTip extends UIElement {
     const tip = typeof this.under?.row.tip === 'function' ? this.under.row.tip() : this.under?.row.tip;
     if (!tip || this.time < FORM_BOX.tipDelay || ChoiceList.current || Input.buttonsHeld.size > 0) return;
     setText(11, BOLD, LEFT, CENTER);
-    const w = textWidth(tip) + 16;
+    // a long one wraps onto more lines rather than running off the screen
+    const lines = wrapText(tip, Math.min(520, GAME_W - 24)); // utils.js
+    const w = Math.max(...lines.map((line) => textWidth(line))) + 16;
     // under the row, starting under its label, kept on screen
     const x = constrain(FormBox.box.x + 12, 4, GAME_W - w - 4);
     const y = FormBox.box.y + FormBox.rowsTop + (this.under.index + 1) * FORM_BOX.rowHeight - 4;
     noStroke();
     fill(0, 0, 0, 230);
-    rect(x, y, w, 20, 3);
+    rect(x, y, w, 6 + lines.length * 14, 3);
     fill(255);
-    text(tip, x + 8, y + 10);
+    lines.forEach((line, i) => text(line, x + 8, y + 10 + i * 14));
   }
 }
 

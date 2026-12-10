@@ -166,7 +166,7 @@ const TILE_DEFAULTS = {
   fuel: 4,
 
   // light and shadow (lighting.js): a lights/ name every tile of this kind glows with (lava), and how
-  // tall it is for shadows in px, null for a wall's height if it's solid and blocks sight
+  // tall it stands in px (tileHeight() below), null for WALL_HEIGHT if it's solid and blocks sight
   light: null,
   shadowHeight: null,
   // a solid tile with no shadow height that's the front of something low (a stage, a dais, a canal's
@@ -174,6 +174,32 @@ const TILE_DEFAULTS = {
   // light gets through
   ledge: false,
 };
+
+// ---------- how tall tiles stand ----------
+// the game's seen from the front and a little above, so up the screen is both further away and
+// higher up. a wall is drawn as its top (a tile with a height) over its face (solid, height 0). its
+// upright front, the faces and its top as far up from them as it's tall, stands at its foot (the
+// bottom of the faces), so it's drawn over anything standing behind that, whole tiles at a time like
+// Stardew Valley sorts its trees: a pillar hides you, so does the far side of a low wall. the rest of
+// a wall's top is seen from above, where it stands, so whatever's beside it is drawn over it.
+// TileMap.wallsInFront() works that out for the drawing (sketch.js) and the light (lighting.js), and
+// lighting.js blocks light with a wall's top and faces together, from its foot
+
+// how tall a solid tile that blocks sight is with no shadowHeight of its own, px. under it is a low
+// wall: lamps hang above it and light its top
+const WALL_HEIGHT = 32;
+
+// how tall tile kind `type` stands, px, 0 for floor and walls' faces
+function tileHeight(type) {
+  if (!type) return 0;
+  if (type.shadowHeight !== null && type.shadowHeight !== undefined) return type.shadowHeight;
+  return type.solid && !type.seeThrough ? WALL_HEIGHT : 0;
+}
+
+// is it a wall's face: solid, upright, with no height of its own (its wall's top above it has that)?
+function wallFace(type) {
+  return Boolean(type?.solid) && !type.seeThrough && tileHeight(type) === 0;
+}
 
 // does the dual grid tile `dual` round off onto `tile`? if not, it stops in a straight line at tile's
 // edge (drawDualCorner() in dualgrid.js)

@@ -94,9 +94,9 @@ const TILE_BEHAVIOURS = [
 
   // light and shadow (lighting.js)
   {
-    tab: 'Light', key: 'shadowHeight', label: 'Shadow',
-    field: (value) => new Picker({ w: 180, choices: [...new Set([null, 0, 8, 16, 32, 48, 64, 96, 128, value])], value, label: (h) => (h === null ? 'normal (walls 32 px)' : h === 0 ? 'none, lit like floor' : `${h} px tall`) }),
-    tip: 'How tall a block of shadow it is. Normal is 32 px for solid tiles that block sight (walls) and none for the rest. Under 32 is a low wall: it shadows what\'s behind it and lamps above light its top. None for a wall\'s face seen from the front, so lamps light it like the floor in front of it, with a wall with a height behind it or light goes through. Tall for cliffs and rock',
+    tab: 'Light', key: 'shadowHeight', label: 'Height',
+    field: (value) => new Picker({ w: 180, choices: [...new Set([null, 0, 8, 16, 32, 48, 64, 96, 128, value])], value, label: (h) => (h === null ? 'normal (walls 32 px)' : h === 0 ? 'none (a wall\'s face)' : `${h} px tall`) }),
+    tip: 'How tall it stands. Normal is 32 px for solid tiles that block sight (walls) and none for the rest. A wall is its top (this tall) over its face (none): its front hides what\'s behind it, it blocks light from its foot, and its face is lit like the floor at its foot. A face needs a top above it or light goes through. Under 32 is a low wall: lamps well above light its top, a flashlight it blocks. Tall for cliffs and rock',
   },
   { tab: 'Light', key: 'ledge', label: 'Ledge', field: (value) => new Checkbox({ w: 180, value, label: 'light goes over it' }), tip: 'For the front of something low with no shadow (a stage, a dais, a canal\'s edge), so Check for problems doesn\'t say light gets through it' },
   {
