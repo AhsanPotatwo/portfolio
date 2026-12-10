@@ -97,3 +97,35 @@ for (const gap of [2, 12, 40]) {
 }
 const lamp = boxShadow(long, { x: 84, y: 0, z: 80, radius: 300 }, null);
 assert(inside(lamp, 140, 0) && !inside(lamp, 250, 0), 'a lamp well above a low wall shines over it');
+
+// a tall wall stands where its top's drawn its faces' height down: the pillar on its foot tile, so a
+// lamp behind it lights the floor beside its faces, and its shadow starts at its foot
+assert.strictEqual(pillar.back, 128, 'the pillar stands on its foot tile');
+const behindPillar = boxShadow(pillar, { x: 48, y: 0, z: 80, radius: 300 }, null);
+assert(!inside(behindPillar, 20, 100) && inside(behindPillar, 48, 200), 'its shadow starts at its foot, not its top');
+assert.strictEqual(strip.back, strip.y0, "a low wall's top stays in its own shadow");
+
+// solid things with a base touching side by side (a row of crates) cast their shadows from a close
+// light the same way, from the middle of the row, so they meet with no light between them; one apart
+// from the rest keeps its own (rowMiddles(), layShadow())
+const { Lighting, rowMiddles } = game;
+Object.assign(OBJECT_TYPES, { crate: { solid: true, standing: true, shadowDepth: 28, width: 1, height: 1 }, bench: { solid: true, standing: true, shadowDepth: 18, width: 2, height: 1 } });
+const crates = [{ type: 'crate', col: 1, row: 2 }, { type: 'crate', col: 2, row: 2 }, { type: 'bench', col: 3, row: 2 }, { type: 'crate', col: 7, row: 2 }, { type: 'crate', col: 2, row: 5 }];
+const middles = rowMiddles(crates);
+assert.deepStrictEqual(crates.map((c) => middles.get(c)), [96, 96, 96, undefined, undefined], 'a row shares its middle, ones on their own keep theirs');
+Lighting.atlas = { canvas: {} };
+// the far end (top row of the picture) of thing at x's shadow, [left, right] world px
+const tops = (x, rowMiddle) => {
+  const t = { slot: { x: 0, y: 0 }, shadow: 'sprite', foot: { x: x + 16, y: 100 }, box: { x, y: 40, w: 32 }, shift: { x: 0, y: 0 }, thick: 28, depth: 28, width: 32, cols: 16, rows: 30, top: 28, height: 60, rowMiddle };
+  const xs = [];
+  let m = null;
+  const ctx = {
+    getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+    setTransform: (a, b, c, d, e, f) => (m = { a, b, c, d, e, f }),
+    drawImage: (img, sx, sy, sw) => xs.push(m.e, m.a * sw + m.e),
+  };
+  Lighting.layShadow(ctx, t, Lighting.awayFrom({ x: 48, y: 160, z: 26 }, t), 2);
+  return [Math.min(...xs), Math.max(...xs)];
+};
+assert(tops(32, 64)[1] >= tops(64, 64)[0] - 0.5, "a row's shadows meet where they're tallest");
+assert(tops(32)[1] < tops(64)[0] - 4, 'on their own each goes its own way (why rows share)');

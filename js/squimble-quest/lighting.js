@@ -234,6 +234,10 @@ const LIGHTING = {
   thinnest: 1,
   // how much of a light behind something still lights its front, 0 to 1 (step 6 above)
   behind: 0.35,
+  // a light beside a wall's end, behind its front, lights that much of the front's corner (as facing()
+  // does an object side on), fading off over faceSideFade world px along it (faceLight())
+  faceSide: 0.65,
+  faceSideFade: 48,
   // light pixels towards the sun its light is sampled from, so a character's own shadow (which starts
   // at its feet) doesn't put it in shade
   nudge: 2,
@@ -811,10 +815,11 @@ function shadowBoxes(map, area) {
     for (let row = firstRow; row <= lastRow; row++) {
       const h = tileHeight(map.get(col, row));
       if (h <= 0) continue;
-      const top = row;
+      // its top and faces, even past the area
+      let top = row;
+      while (top > map.top && tileHeight(map.get(col, top - 1)) === h) top--;
       while (row < lastRow && tileHeight(map.get(col, row + 1)) === h) row++;
       const face = row + 1;
-      // its faces, to their foot, even past the area
       while (wallFace(map.get(col, row + 1))) row++;
       const key = `${top},${face},${row},${h}`;
       const before = open.get(key);
@@ -822,7 +827,11 @@ function shadowBoxes(map, area) {
         before.x1 = (col + 1) * TILE;
         now.set(key, before);
       } else {
-        const box = { x0: col * TILE, y0: top * TILE, x1: (col + 1) * TILE, y1: (row + 1) * TILE, h, owner: null, tile: true, face: face * TILE };
+        // a tall wall's top is drawn its faces' height above where it stands, so it stands from back to
+        // its foot: a pillar (a top over three faces) on its foot tile, not four tiles deep. a low wall's
+        // top isn't sky lit (step 5), so it stays in its own shadow
+        const back = h >= WALL_HEIGHT ? top + (row + 1 - face) : top;
+        const box = { x0: col * TILE, y0: top * TILE, x1: (col + 1) * TILE, y1: (row + 1) * TILE, h, owner: null, tile: true, face: face * TILE, back: Math.min(back, row) * TILE };
         boxes.push(box);
         now.set(key, box);
       }
@@ -862,6 +871,33 @@ function objectHeight(type) {
   return size ? Math.max(4, size.h - type.height * TILE) : TILE;
 }
 
+// solid things with a base (shadowDepth) standing side by side, touching on the same row (a row of
+// crates, benches end to end), as a Map of each to the middle of its row (world px across): a close
+// light's shadow of each goes the way from the light to that, so they lie side by side like one wide
+// thing's. each going its own way from its own middle, they parted, light between them
+function rowMiddles(objects) {
+  const rows = new Map();
+  for (const obj of objects) {
+    const type = OBJECT_TYPES[obj.type];
+    if (!type?.solid || !(type.shadowDepth > 0) || objectShadow(type) !== 'sprite') continue;
+    const feet = obj.row + type.height;
+    if (!rows.has(feet)) rows.set(feet, []);
+    rows.get(feet).push({ obj, x0: obj.col, x1: obj.col + type.width });
+  }
+  const middles = new Map();
+  for (const row of rows.values()) {
+    row.sort((p, q) => p.x0 - q.x0);
+    for (let i = 0; i < row.length;) {
+      let j = i;
+      let right = row[i].x1;
+      while (j + 1 < row.length && row[j + 1].x0 <= right) right = Math.max(right, row[++j].x1);
+      if (j > i) for (let k = i; k <= j; k++) middles.set(row[k].obj, ((row[i].x0 + right) / 2) * TILE);
+      i = j + 1;
+    }
+  }
+  return middles;
+}
+
 // the shadow of a box from a light, as a list of points round it on the ground (convex, including the
 // box's own footprint). from a point light at x, y, z (z LIGHTING.overWall or more above the box: the
 // top's corners are pushed out from the light until they hit the ground; lower, the shadow runs out
@@ -869,12 +905,14 @@ function objectHeight(type) {
 // sun, `away` is how far a px of height pushes it, { x, y }. base (px up) puts the ground that high
 // instead: the shadow on a low wall's top
 function boxShadow(box, light, away, base = 0) {
-  const corners = [[box.x0, box.y0], [box.x1, box.y0], [box.x1, box.y1], [box.x0, box.y1]];
+  // where it stands on the ground: a wall from its back (shadowBoxes())
+  const y0 = box.back ?? box.y0;
+  const corners = [[box.x0, y0], [box.x1, y0], [box.x1, box.y1], [box.x0, box.y1]];
   if (!away && light.z < box.h + LIGHTING.overWall) {
     // all of the wedge behind it, between its outermost corners from the light, out past reach, with
     // a ray down the middle too: its corners pushed out alone stopped short of reach past the far side
     // of a long wall right by the light (a flashlight held against it shone on past)
-    const middle = Math.atan2((box.y0 + box.y1) / 2 - light.y, (box.x0 + box.x1) / 2 - light.x);
+    const middle = Math.atan2((y0 + box.y1) / 2 - light.y, (box.x0 + box.x1) / 2 - light.x);
     const turns = corners.map(([x, y]) => ((Math.atan2(y - light.y, x - light.x) - middle + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     const from = Math.min(...turns);
     const to = Math.max(...turns);
@@ -2535,7 +2573,9 @@ const Lighting = {
       add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, top: 0, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });
     }
     const huge = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
-    for (const obj of map.standingObjects()) {
+    const standing = map.standingObjects();
+    const middles = rowMiddles(standing);
+    for (const obj of standing) {
       const type = OBJECT_TYPES[obj.type];
       const size = artDrawnSize(getArt(type.image, 'object', type.name));
       const w = Math.max(type.width * TILE, size?.w ?? 0) + 4;
@@ -2563,6 +2603,7 @@ const Lighting = {
         // its fire is the map's (Fires.loose() in drawThings())
         drawGlow: glowArt ? () => drawArt(glowArt, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectTurn(obj)?.frame }) : null,
         flicker: firstLight.get(obj)?.flicker ?? 1,
+        rowMiddle: middles.get(obj),
       });
     }
     // the same order sketch.js draws them in
@@ -3324,7 +3365,7 @@ const Lighting = {
       const nx = Math.max(box.x0, Math.min(l.x, box.x1));
       const ny = Math.max(box.y0, Math.min(l.y, box.y1));
       return Math.hypot(nx - l.x, ny - l.y) <= l.radius + l.length / 2;
-    }).map((box) => (onFace(box) ? { ...box, y1: box.face } : box));
+    }).map((box) => (onFace(box) ? { ...box, y1: box.face, back: box.y0 } : box));
     if (!near.length) return false;
     ctx.fillStyle = '#000';
     path(near);
@@ -3397,7 +3438,9 @@ const Lighting = {
       const a = each(x, y);
       return a && { x: a.x * squash, y: a.y * squash };
     };
-    const a0 = at(t.foot.x, t.foot.y - t.thick / 2);
+    // which way from the light: from its own middle, or its row's for things side by side (rowMiddles())
+    const ax = t.rowMiddle ?? t.foot.x;
+    const a0 = at(ax, t.foot.y - t.thick / 2);
     if (!a0 || Math.hypot(a0.x, a0.y) < 0.01) return false;
     // a silhouette px (i, j) is s = bx + i cell - feet across from its feet and v = up - j cell up, and
     // goes to the ground at its slice's feet + s (1, tilt) + v along. the silhouette was drawn shift
@@ -3433,7 +3476,7 @@ const Lighting = {
     };
     for (let n = 0; n <= slices; n++) {
       const fy = t.foot.y - inset - (slices ? ((t.depth - 2 * inset) * n) / slices : 0);
-      const a = slices ? at(t.foot.x, fy) : a0;
+      const a = slices ? at(ax, fy) : a0;
       if (!a) continue;
       // what stands above its base's top (drawn that far up its picture, so not height), the same for
       // every slice of it. counting what's above each slice instead made
@@ -3694,11 +3737,36 @@ const Lighting = {
         if (s.l.x >= b.x0 && s.l.x <= b.x1 && s.l.y >= b.face && s.l.y <= b.y1) continue;
         const px = (x) => s.sx + Math.round((x - s.x0) / cell);
         const py = (y) => s.sy + Math.round((y - s.y0) / cell);
+        ctx.globalCompositeOperation = 'source-over';
         ctx.clearRect(px(x0), py(y0), px(x1) - px(x0), py(y1) - py(y0));
         // past the square, the floor at its foot is past the light's reach
         if (b.y1 + cell <= bottom) ctx.drawImage(copy.canvas, px(x0), py(b.y1), px(x1) - px(x0), 1, px(x0), py(y0), px(x1) - px(x0), py(y1) - py(y0));
+        // a light beside a tall wall (a pillar), behind its front, lights its side and so the corner of
+        // its front, as it does an object side on (facing()): the floor beside its side (back to foot)
+        // level with the light, where a beam at it lands, fading off along it, a pillar lit round from
+        // that side. less the more it's behind rather than beside, and low walls are as they were
+        ctx.globalCompositeOperation = 'lighter';
+        for (const side of b.h >= WALL_HEIGHT ? [-1, 1] : []) {
+          const edge = side < 0 ? b.x0 : b.x1;
+          const dx = (s.l.x - edge) * side;
+          const dy = b.y1 - s.l.y;
+          const behind = Math.min(1, Math.max(0, dy / TILE)) * (dx / Math.hypot(dx, Math.max(0, dy - (b.y1 - (b.back ?? b.y0)))));
+          if (dx <= 0 || !(behind > 0)) continue;
+          const sx = edge + side * 2 * cell;
+          const sy = Math.max((b.back ?? b.y0) + cell, Math.min(b.y1 - cell, s.l.y));
+          if (Math.hypot(sx - s.l.x, sy - s.l.y) > s.l.radius || sx < s.x0 || sx >= right || sy < s.y0 || sy >= bottom || boxes.some((o) => o.tile && sx >= o.x0 && sx < o.x1 && sy >= o.y0 && sy < o.y1)) continue;
+          const fade = LIGHTING.faceSideFade / cell;
+          for (let j = 0; j < fade; j++) {
+            const col = side < 0 ? px(b.x0) + j : px(b.x1) - 1 - j;
+            if (col < px(x0) || col >= px(x1)) continue;
+            ctx.globalAlpha = LIGHTING.faceSide * behind * (1 - j / fade);
+            ctx.drawImage(copy.canvas, px(sx), py(sy), 1, 1, col, py(y0), 1, py(y1) - py(y0));
+          }
+          ctx.globalAlpha = 1;
+        }
       }
     }
+    ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = smooth;
   },
 
