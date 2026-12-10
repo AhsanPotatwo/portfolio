@@ -111,6 +111,8 @@ const DEV_OVERLAYS = [
   { name: 'bodies', label: 'Character hitboxes', note: 'what attacks hit', on: false },
   // what tile, picture and dual grid piece is drawn under the mouse (inspector.js)
   { name: 'textures', label: 'Texture inspector', note: 'under the mouse', key: 'textureInspector', on: false },
+  // floors, walls' faces and tops and how tall, and objects' fronts, as the light sees them (lighting.js)
+  { name: 'heights', label: 'Tile heights', note: 'walls, faces, floor', on: false },
   // untick to see the map plainly while editing (atmosphere.js)
   { name: 'atmosphere', label: 'Atmosphere', note: 'fog, colour, weather', on: true },
 ];

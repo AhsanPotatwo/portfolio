@@ -35,6 +35,8 @@ const EDITOR_COMMANDS = {
   enemyPaths: { label: 'Enemy AI routes', devKey: 'enemyPaths', run: () => Debug.flip('paths'), ticked: () => Debug.show.paths },
   minimap: { label: 'Minimap', run: () => Debug.flip('minimap'), ticked: () => Debug.show.minimap },
   textures: { label: 'Texture inspector', devKey: 'textureInspector', run: () => Debug.flip('textures'), ticked: () => Debug.show.textures },
+  // what each tile is to the light (lighting.js)
+  heights: { label: 'Tile heights', run: () => Debug.flip('heights'), ticked: () => Debug.show.heights },
   zoomIn: { label: 'Zoom in', devKey: 'zoomIn', run: () => gameCamera.zoomTo(gameCamera.targetZoom * 1.25) },
   zoomOut: { label: 'Zoom out', devKey: 'zoomOut', run: () => gameCamera.zoomTo(gameCamera.targetZoom / 1.25) },
   zoomReset: { label: 'Normal zoom', devKey: 'zoomReset', run: () => gameCamera.zoomTo(1) },
@@ -76,7 +78,7 @@ const EDITOR_COMMANDS = {
 const EDITOR_MENUS = [
   ['File', ['newMap', 'openMap', '-', 'save', 'saveAs', '-', 'recover']],
   ['Edit', ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'delete', '-', 'selectAll', 'deselect', '-', 'search', 'prevTab', 'nextTab']],
-  ['View', ['grid', 'atmospherePreview', 'enemyPaths', 'minimap', 'textures', '-', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'hideUI', 'devMenu', 'devPanel']],
+  ['View', ['grid', 'atmospherePreview', 'enemyPaths', 'minimap', 'textures', 'heights', '-', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'hideUI', 'devMenu', 'devPanel']],
   ['Map', ['resize', 'atmosphere', 'world', 'newWorld', 'lights', '-', 'worldMap', 'findUses', '-', 'checkMap', 'checkAll', 'artReport']],
   ['Tools', [...EDITOR_TOOLS.map(({ name }) => `tool-${name}`), '-', 'brushBigger', 'brushSmaller']],
   ['Help', ['shortcuts', 'tileGuide', 'lightGuide', '-', 'play', 'playHere']],

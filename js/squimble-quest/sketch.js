@@ -541,6 +541,8 @@ function draw() {
     for (const c of [player, ...enemies]) if (!c.dead && c.trailHealth < c.maxHealth) c.drawHealthBar();
     // over everything, so they're never hidden behind someone (weapons.js)
     DamageNumbers.draw();
+    // what each tile is to the light: floor, a wall's face or top and how tall (lighting.js)
+    if (Debug.shows('heights')) drawTileHeights(worldMap, gameCamera);
     // dev mode: each enemy's ai and its route (pathfinding.js)
     if (Debug.shows('paths')) drawEnemyPlans(enemies, gameCamera);
     // dev mode: red boxes round what attacks hit (character.js)

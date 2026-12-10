@@ -3,7 +3,7 @@
 // in tilemap.js), something on a wall is part of it, a wall's top and faces block light as one block
 // from its foot, its faces lit as the floor there is, and a light only just above a low wall (a
 // flashlight) doesn't shine over it, and shadows reaching a face climb it (shadowBoxes(), fillBoxShadows(),
-// boxShadow(), boxOnFace(), layWallShadow() in lighting.js). run it with
+// boxShadow(), boxOnFace(), layWallShadow() in lighting.js), and objects' fronts the same (climbs()). run it with
 // node js/squimble-quest/tests/height-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -158,3 +158,11 @@ assert.strictEqual(JSON.stringify(drawn), '[[24,-48,32,48]]', 'it stands up the 
 drawn.length = 0;
 Lighting.layWallShadow({ globalCompositeOperation: 'source-over', globalAlpha: 1, drawImage: (...a) => drawn.push(a) }, card, { x: 0, y: 2 }, 2, [face], 0);
 assert.strictEqual(drawn.length, 0, 'falling away from the face, none goes up it');
+
+// the same up an object's front (frontsLit()): a thing in front of it, its shadow falling up the
+// screen to it, climbs it. one behind it, beside it or whose shadow runs out first doesn't
+assert(Lighting.climbs(card, { x: 0.5, y: -2 }, face), "a shadow reaching an object's front climbs it");
+assert(!Lighting.climbs(card, { x: 0, y: 2 }, face), 'not falling away from it');
+assert(!Lighting.climbs(card, { x: 0.5, y: -2 }, { ...face, y1: 40 }), 'nor from behind it');
+assert(!Lighting.climbs(card, { x: 0.5, y: -0.4 }, face), 'nor once its shadow has run out on the floor first');
+assert(!Lighting.climbs(card, { x: 0.5, y: -2 }, { ...face, x0: 400, x1: 464 }), 'nor off to one side');
