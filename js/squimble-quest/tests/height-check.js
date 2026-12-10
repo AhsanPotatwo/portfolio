@@ -2,7 +2,8 @@
 // whole tiles, never over what's in front of it or beside the rest of its top (TileMap.wallsInFront()
 // in tilemap.js), something on a wall is part of it, a wall's top and faces block light as one block
 // from its foot, its faces lit as the floor there is, and a light only just above a low wall (a
-// flashlight) doesn't shine over it (shadowBoxes(), fillBoxShadows(), boxShadow() in lighting.js). run it with
+// flashlight) doesn't shine over it, and shadows reaching a face climb it (shadowBoxes(), fillBoxShadows(),
+// boxShadow(), boxOnFace(), layWallShadow() in lighting.js). run it with
 // node js/squimble-quest/tests/height-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -129,3 +130,31 @@ const tops = (x, rowMiddle) => {
 };
 assert(tops(32, 64)[1] >= tops(64, 64)[0] - 0.5, "a row's shadows meet where they're tallest");
 assert(tops(32)[1] < tops(64)[0] - 4, 'on their own each goes its own way (why rows share)');
+
+// a shadow reaching a wall's face climbs it (boxOnFace(), layWallShadow()): a face with its foot at
+// y 0, 0..64 across, 96 tall
+const { boxOnFace, clipToBox } = game;
+const face = { x0: 0, x1: 64, face: -96, y1: 0, tile: true };
+const highest = (points) => Math.min(...points.map(([, y]) => y));
+// a low wall (24 tall) from 32 to 64 in front of it, a lamp 80 up at y 128: the line past its top's
+// back edge drops to 80 + (24 - 80) * 128 / 96 = 5.33 px up the face
+const low = { x0: 0, x1: 64, y0: 32, y1: 64, back: 32, h: 24, tile: true, face: 48 };
+assert(Math.abs(highest(boxOnFace(low, face, { x: 32, y: 128, z: 80 }, null)) + 16 / 3) < 1e-9, "a low wall's shadow climbs the face only as far as its top's line reaches");
+// the sun at 45 degrees from in front: its top's back edge 32 px from the face drops 32 on the way
+assert(Math.abs(highest(boxOnFace(low, face, null, { x: 0, y: -1 })) - (32 - 24)) < 1e-9, "the sun's goes as far up as it has height left");
+assert.strictEqual(boxOnFace(low, face, { x: 32, y: 128, z: 30 }, null), null, 'a light too low to see over it: endless, as on the floor');
+assert.strictEqual(boxOnFace({ ...low, y0: -40, back: -40 }, face, { x: 32, y: 128, z: 80 }, null), null, 'one not wholly in front of the face has none on it');
+assert.strictEqual(boxOnFace(low, face, { x: 32, y: 40, z: 80 }, null), null, 'nor one with the light beside it');
+assert.strictEqual(JSON.stringify(clipToBox([[-10, 5], [20, 5], [20, 30], [-10, 30]], { x0: 0, y0: 0, x1: 10, y1: 10 })), '[[0,5],[10,5],[10,10],[0,10]]', 'cut to the face');
+
+// a standing thing's shadow, falling on to a face, stands up it: its picture upright, as far up as it
+// had height left reaching the face, moved along as far as getting there took it
+const drawn = [];
+const card = { slot: { x: 0, y: 0 }, shadow: 'sprite', foot: { x: 32, y: 32 }, box: { x: 16, y: -32, w: 32 }, shift: { x: 0, y: 0 }, depth: 0, cols: 16, rows: 32, top: 0 };
+Lighting.layWallShadow({ globalCompositeOperation: 'source-over', globalAlpha: 1, drawImage: (...a) => drawn.push(a.slice(5)) }, card, { x: 0.5, y: -2 }, 2, [face], 0);
+// 32 px from the face at 2 px a px of height uses up 16 of its 64: its top 48 px stand up the face
+// from its foot, 8 px along
+assert.strictEqual(JSON.stringify(drawn), '[[24,-48,32,48]]', 'it stands up the face from its foot');
+drawn.length = 0;
+Lighting.layWallShadow({ globalCompositeOperation: 'source-over', globalAlpha: 1, drawImage: (...a) => drawn.push(a) }, card, { x: 0, y: 2 }, 2, [face], 0);
+assert.strictEqual(drawn.length, 0, 'falling away from the face, none goes up it');

@@ -131,7 +131,9 @@
 //             and a lamp well above it (LIGHTING.overWall) lights its top. 0 is a wall's face: a wall
 //             is its top and the faces under it, blocking light as one block from the faces' foot
 //             (shadowBoxes()), and the faces are lit as the floor at their foot is (fillBoxShadows(),
-//             faceLight()). faces need a wall with a
+//             faceLight()). a shadow reaching a face climbs it rather than lying on past it as if it
+//             were floor: a box's as far up as the line past its top gets (boxOnFace()), a standing
+//             thing's upright, as high as it had height left (layWallShadow()). faces need a wall with a
 //             height above them (up the screen) or light goes straight through them (mapLightLeaks()
 //             finds those). taller walls are the solid mass up to the ceiling: lamps hang below it,
 //             so nothing gets past and their tops only get the sky. standing things' shadows never
@@ -946,6 +948,113 @@ function hullAcross(points, at) {
     right = Math.max(right, x);
   });
   return left < right ? [left, right] : null;
+}
+
+// box's shadow up wall's face from light l (or the sun, `away` as in boxShadow()), as points round it
+// in world px, a face drawn with its height going up the screen from its foot (y1). where the lines
+// from the light past the box's corners meet the face's upright plane, so a low wall's shadow climbs
+// a wall behind it only part way, higher the nearer it stands, rather than all the way up it. null when
+// that can't be worked out (the box isn't wholly in front of the face with the light in front of it,
+// or the light's too low to see over it, when its shadow's endless): the face then takes the shadow on
+// the floor at its foot, straight up it (faceShadow())
+function boxOnFace(box, wall, l, away) {
+  const back = box.back ?? box.y0;
+  if (box === wall || back < wall.y1) return null;
+  let a = null;
+  if (away) {
+    // only as long as it is on the floor (boxShadow())
+    const k = Math.min(1, LIGHTING.longestShadow / (Math.max(0.01, Math.hypot(away.x, away.y)) * box.h));
+    a = { x: away.x * k, y: away.y * k };
+    if (a.y > -0.01) return null;
+  } else if (l.y <= box.y1 + 0.5 || l.z < box.h + LIGHTING.overWall) return null;
+  const points = [];
+  for (const x of [box.x0, box.x1]) {
+    for (const y of [back, box.y1]) {
+      for (const z of [0, box.h]) {
+        if (a) {
+          // px of height it drops getting from y to the face's plane
+          const drop = (wall.y1 - y) / a.y;
+          points.push([x + a.x * drop, wall.y1 - (z - drop)]);
+        } else {
+          const t = (wall.y1 - l.y) / (y - l.y);
+          points.push([l.x + t * (x - l.x), wall.y1 - (l.z + t * (z - l.z))]);
+        }
+      }
+    }
+  }
+  return convexHull(points);
+}
+
+// the shadows of boxes (near light l, or the sun) on wall's face, added to ctx's path in world
+// positions, cut to world box `clip` (the face, or the part of it that's used): each box's up the face
+// where it can be (boxOnFace()), otherwise what's on the floor at the face's foot, straight up (its own
+// from a light behind it, a wall beside it). hulls: each box's boxShadow(), worked out once for all
+// the faces. cut here rather than with the canvas's clip, which was a lot of canvas calls a face
+function faceShadow(ctx, boxes, hulls, wall, l, away, clip) {
+  const foot = wall.y1 + 0.5;
+  // the tops of low walls the floor at its foot runs over, lit by a lamp well above them, with only
+  // taller boxes' shadows on them (fillBoxShadows()): a barrier up against a wall's foot
+  const tops = away ? [] : boxes.filter((b) => b.tile && b.h < WALL_HEIGHT && l.z >= b.h + LIGHTING.overWall && b.y0 <= foot && foot < b.face);
+  boxes.forEach((box, i) => {
+    const up = boxOnFace(box, wall, l, away);
+    if (up) {
+      const cut = clipToBox(up, clip);
+      if (cut.length < 3) return;
+      ctx.moveTo(cut[0][0], cut[0][1]);
+      for (const [x, y] of cut.slice(1)) ctx.lineTo(x, y);
+      ctx.closePath();
+      return;
+    }
+    const across = hullAcross(hulls[i], foot);
+    if (!across) return;
+    let parts = [[Math.max(across[0], clip.x0), Math.min(across[1], clip.x1)]];
+    for (const t of tops) {
+      if (box.h > t.h) continue;
+      parts = parts.flatMap(([a, b]) => [[a, Math.min(b, t.x0)], [Math.max(a, t.x1), b]]);
+    }
+    for (const [a, b] of parts) if (a < b) ctx.rect(a, clip.y0, b - a, clip.y1 - clip.y0);
+  });
+}
+
+// the part of a convex shape (points round it) inside box { x0, y0, x1, y1 } (Sutherland-Hodgman)
+function clipToBox(points, box) {
+  let out = points;
+  for (const [axis, edge, keep] of [[0, box.x0, 1], [0, box.x1, -1], [1, box.y0, 1], [1, box.y1, -1]]) {
+    const inside = (p) => (p[axis] - edge) * keep >= 0;
+    const was = out;
+    out = [];
+    was.forEach((p, i) => {
+      const q = was[(i + 1) % was.length];
+      if (inside(p)) out.push(p);
+      if (inside(p) !== inside(q)) {
+        const t = (edge - p[axis]) / (q[axis] - p[axis]);
+        out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+      }
+    });
+    if (!out.length) return out;
+  }
+  return out;
+}
+
+// wall's face (a box, world px) and margin px round it, but not past a side another of faces is
+// beside: a shadow drawn there to soften against was cut into that face too, a dark stripe down its edge
+function pastFace(wall, faces, margin) {
+  const next = (test) => faces.some((o) => o !== wall && test(o));
+  const across = (o) => o.x0 < wall.x1 && o.x1 > wall.x0;
+  const upDown = (o) => o.face < wall.y1 && o.y1 > wall.face;
+  return {
+    x0: wall.x0 - (next((o) => upDown(o) && o.x1 <= wall.x0 && o.x1 > wall.x0 - margin) ? 0 : margin),
+    x1: wall.x1 + (next((o) => upDown(o) && o.x0 >= wall.x1 && o.x0 < wall.x1 + margin) ? 0 : margin),
+    y0: wall.face - (next((o) => across(o) && o.y1 <= wall.face && o.y1 > wall.face - margin) ? 0 : margin),
+    y1: wall.y1 + (next((o) => across(o) && o.face >= wall.y1 && o.face < wall.y1 + margin) ? 0 : margin),
+  };
+}
+
+// the box round rects ({ x, y, w, h })
+function boundsOf(rects) {
+  const x = Math.min(...rects.map((r) => r.x));
+  const y = Math.min(...rects.map((r) => r.y));
+  return { x, y, w: Math.max(...rects.map((r) => r.x + r.w)) - x, h: Math.max(...rects.map((r) => r.y + r.h)) - y };
 }
 
 // the points round the outside of some points, in order (monotone chain)
@@ -3347,6 +3456,20 @@ const Lighting = {
   // a wall's faces get the shadows on the floor at their foot instead (below). a low wall's top (a
   // tile lower than WALL_HEIGHT) under a lamp hanging well above it is lit, so it's cleared again, and
   // only taller boxes' shadows at its height fall on it
+  // the boxes that shadow light l (all of them for the sun): near enough, not its own or one it's in,
+  // and one with it on its face (a torch) just its top
+  nearBoxes(boxes, l, away) {
+    if (away) return boxes;
+    const onFace = (box) => box.tile && l.x >= box.x0 && l.x <= box.x1 && l.y >= box.face && l.y <= box.y1;
+    return boxes.filter((box) => {
+      if (box.owner && box.owner === l.owner) return false;
+      if (l.x >= box.x0 && l.x <= box.x1 && l.y >= box.y0 && l.y <= (box.tile ? box.face : box.y1)) return false;
+      const nx = Math.max(box.x0, Math.min(l.x, box.x1));
+      const ny = Math.max(box.y0, Math.min(l.y, box.y1));
+      return Math.hypot(nx - l.x, ny - l.y) <= l.radius + l.length / 2;
+    }).map((box) => (onFace(box) ? { ...box, y1: box.face, back: box.y0 } : box));
+  },
+
   fillBoxShadows(ctx, boxes, l, away) {
     const path = (list, base = 0) => {
       ctx.beginPath();
@@ -3358,14 +3481,7 @@ const Lighting = {
       }
       ctx.fill();
     };
-    const onFace = (box) => box.tile && !away && l.x >= box.x0 && l.x <= box.x1 && l.y >= box.face && l.y <= box.y1;
-    const near = away ? boxes : boxes.filter((box) => {
-      if (box.owner && box.owner === l.owner) return false;
-      if (l.x >= box.x0 && l.x <= box.x1 && l.y >= box.y0 && l.y <= (box.tile ? box.face : box.y1)) return false;
-      const nx = Math.max(box.x0, Math.min(l.x, box.x1));
-      const ny = Math.max(box.y0, Math.min(l.y, box.y1));
-      return Math.hypot(nx - l.x, ny - l.y) <= l.radius + l.length / 2;
-    }).map((box) => (onFace(box) ? { ...box, y1: box.face, back: box.y0 } : box));
+    const near = this.nearBoxes(boxes, l, away);
     if (!near.length) return false;
     ctx.fillStyle = '#000';
     path(near);
@@ -3379,19 +3495,20 @@ const Lighting = {
       draw();
       ctx.restore();
     };
-    // each px of a face stands at its foot, so it's in the walls' shadows that are on the floor there,
-    // straight up it: lit from in front, in its own shadow from behind, and between as the floor is
-    const faces = near.filter((wall) => wall.tile && wall.face < wall.y1);
-    const hulls = faces.length ? near.map((box) => boxShadow(box, l, away)) : [];
-    for (const wall of faces) {
-      within(wall.x0, wall.face, wall.x1, wall.y1, () => {
-        for (const hull of hulls) {
-          const across = hullAcross(hull, wall.y1 + 0.5);
-          if (across) ctx.fillRect(across[0], wall.face, across[1] - across[0], wall.y1 - wall.face);
-        }
-      });
+    // a face stands across the floor: boxes in front throw their shadows up it, the rest are as on the
+    // floor at its foot, straight up it (faceShadow()). lamps' faces are faceLight()'s
+    if (away) {
+      const faces = near.filter((wall) => wall.tile && wall.face < wall.y1);
+      const hulls = faces.length ? near.map((box) => boxShadow(box, l, away)) : [];
+      for (const wall of faces) {
+        within(wall.x0, wall.face, wall.x1, wall.y1, () => {
+          ctx.beginPath();
+          faceShadow(ctx, near, hulls, wall, l, away, { x0: wall.x0, y0: wall.face, x1: wall.x1, y1: wall.y1 });
+          ctx.fill();
+        });
+      }
+      return true;
     }
-    if (away) return true;
     for (const top of near) {
       if (!top.tile || top.h >= WALL_HEIGHT || l.z < top.h + LIGHTING.overWall) continue;
       const taller = near.filter((box) => box.h > top.h);
@@ -3514,6 +3631,63 @@ const Lighting = {
     return any;
   },
 
+  // thing t's shadow up the faces of walls (faces: boxes, world px) it falls on, on ctx in world
+  // positions. a face stands across the shadow's way, so what of it would lie on past a face's foot
+  // stands up the face instead, as high as it had height left on reaching it: its picture upright
+  // (a face is upright too), moved along the ground as far as reaching the face takes it and down by
+  // the height that used up. near a wall all of it stands up it, further off only its top, so the
+  // shadow comes along the floor and bends up the wall. layShadow() leaves faces be (cutShadows()'s
+  // except). each face's copy is drawn `margin` px past it, so softened its edges stay dark, and is cut
+  // only into the faces (cutShadows()'s only). a thing with a base does it from slices of it, its
+  // depth climbing the wall too
+  layWallShadow(ctx, t, along, cell, faces, margin) {
+    if (!t.slot || t.shadow !== 'sprite' || !faces.length) return false;
+    const each = typeof along === 'function' ? along : () => along;
+    const ax = t.rowMiddle ?? t.foot.x;
+    const bx = t.box.x + t.shift.x;
+    const by = t.box.y + t.shift.y;
+    // as in layShadow(): only what stands above its base's top is height
+    const up = t.foot.y - t.top - by;
+    const above = Math.min(t.rows, up / cell);
+    if (above <= 0) return false;
+    const a0 = each(ax, t.foot.y);
+    if (!a0 || a0.y > -0.01) return false;
+    // slices close enough that their copies, each a little higher and along, meet, up to a few: each
+    // copy runs on down past the face's foot, so they're nested and only the top edge steps
+    const slices = t.depth > 0 ? Math.min(6, Math.max(2, Math.ceil((t.depth * Math.max(1, Math.abs(a0.x))) / (-a0.y * cell)))) : 0;
+    const was = { op: ctx.globalCompositeOperation, alpha: ctx.globalAlpha };
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 1;
+    let any = false;
+    for (const w of faces) {
+      if (w.y1 > t.foot.y || w.x1 + margin < t.box.x - up * 2 || w.x0 - margin > t.box.x + t.box.w + up * 2) continue;
+      let c = null;
+      for (let n = 0; n <= slices; n++) {
+        const fy = t.foot.y - (slices ? (t.depth * n) / slices : 0);
+        const a = slices ? each(ax, fy) : a0;
+        if (!a || a.y > -0.01 || fy < w.y1) continue;
+        // px of height used up getting from fy to the face's foot
+        const climb = (fy - w.y1) / -a.y;
+        if (climb >= up) continue;
+        const x = bx + a.x * climb;
+        const y = w.y1 - up + climb;
+        // cut to the face (and margin) by drawing only that part of the picture: a canvas clip for
+        // each was most of what they cost
+        c ??= pastFace(w, faces, margin);
+        const x0 = Math.max(x, c.x0);
+        const y0 = Math.max(y, c.y0);
+        const x1 = Math.min(x + t.cols * cell, c.x1);
+        const y1 = Math.min(y + above * cell, c.y1);
+        if (x0 >= x1 || y0 >= y1) continue;
+        ctx.drawImage(this.atlas.canvas, t.slot.x + (x0 - x) / cell, t.slot.y + (y0 - y) / cell, (x1 - x0) / cell, (y1 - y0) / cell, x0, y0, x1 - x0, y1 - y0);
+        any = true;
+      }
+    }
+    ctx.globalCompositeOperation = was.op;
+    ctx.globalAlpha = was.alpha;
+    return any;
+  },
+
   // where standing things' shadows go for a w x h mask: ShadowGL's stand in when it can, or mask
   // itself. done() gives back what cutShadows() takes them out with
   shadowsInto(mask, w, h) {
@@ -3543,19 +3717,17 @@ const Lighting = {
   // takes the shadows drawn on mask (size light px square, from the top left) out of canvas c, by
   // `amount` (1 blocks all the light), edges softened, then clears the mask and puts its world
   // transform back (x0, y0). area ({ x, y, w, h } light px) is optional, the only part of c that has
-  // any light: blurring just that (and enough round it for the blur) is the same and much quicker.
+  // any light: blurring just that (and enough round it for the blur) is the same and much quicker. or
+  // a list of them, not overlapping (each light's slot's faces).
   // softness: light px its edges are softened over. except: { x, y, w, h } light px of c (not
-  // overlapping) left as they are, the tops of walls under standing things' shadows (wallTops())
-  cutShadows(c, mask, size, amount, x0, y0, cell, area = null, softness = LIGHTING.softness, except = null) {
+  // overlapping) left as they are, the tops of walls under standing things' shadows (wallTops()). only:
+  // rects like except, the only parts of c changed (walls' faces)
+  cutShadows(c, mask, size, amount, x0, y0, cell, area = null, softness = LIGHTING.softness, except = null, only = null) {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalCompositeOperation = 'destination-out';
     c.globalAlpha = amount;
     if (softness > 0) c.filter = `blur(${softness}px)`;
     const margin = Math.ceil(softness * 4);
-    const ax = area ? Math.max(0, area.x - margin) : 0;
-    const ay = area ? Math.max(0, area.y - margin) : 0;
-    const aw = area ? Math.min(size.w, area.x + area.w + margin) - ax : size.w;
-    const ah = area ? Math.min(size.h, area.y + area.h + margin) - ay : size.h;
     if (except?.length) {
       c.save();
       c.beginPath();
@@ -3563,8 +3735,21 @@ const Lighting = {
       for (const r of except) c.rect(r.x, r.y, r.w, r.h);
       c.clip('evenodd');
     }
-    if (aw > 0 && ah > 0) c.drawImage(mask.canvas, ax, ay, aw, ah, ax, ay, aw, ah);
+    if (only) {
+      c.save();
+      c.beginPath();
+      for (const r of only) c.rect(r.x, r.y, r.w, r.h);
+      c.clip();
+    }
+    for (const a of Array.isArray(area) ? area : [area]) {
+      const ax = a ? Math.max(0, a.x - margin) : 0;
+      const ay = a ? Math.max(0, a.y - margin) : 0;
+      const aw = a ? Math.min(size.w, a.x + a.w + margin) - ax : size.w;
+      const ah = a ? Math.min(size.h, a.y + a.h + margin) - ay : size.h;
+      if (aw > 0 && ah > 0) c.drawImage(mask.canvas, ax, ay, aw, ah, ax, ay, aw, ah);
+    }
     if (except?.length) c.restore();
+    if (only) c.restore();
     c.filter = 'none';
     c.globalAlpha = 1;
     mask.ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3578,16 +3763,7 @@ const Lighting = {
   // shortcut: a thing taller than a low wall would shadow its top a little. it'd need its shadow laid
   // again, from its height above the wall
   wallTops(boxes, within, x0, y0, sx, sy, cell) {
-    const tops = [];
-    for (const b of boxes) {
-      if (!b.tile || b.h >= WALL_HEIGHT) continue;
-      const left = Math.max(b.x0, within.x0);
-      const right = Math.min(b.x1, within.x1);
-      const top = Math.max(b.y0, within.y0);
-      const bottom = Math.min(b.face, within.y1);
-      if (left < right && top < bottom) tops.push({ x: sx + (left - x0) / cell, y: sy + (top - y0) / cell, w: (right - left) / cell, h: (bottom - top) / cell });
-    }
-    return tops;
+    return boxes.filter((b) => b.tile && b.h < WALL_HEIGHT).map((b) => this.lightRect(within, x0, y0, sx, sy, cell, b.x0, b.y0, b.x1, b.face)).filter(Boolean);
   },
 
   // step 3: sunlight over the light map, minus the shadows, sampled by the things on the way
@@ -3635,7 +3811,18 @@ const Lighting = {
         if (t.blocks) continue;
         any = this.layShadow(into.ctx, t, along(t), f.cell, mapBox) || any;
       }
-      if (any) this.cutShadows(c, into.done(), size, shade, f.ox, f.oy, f.cell, null, LIGHTING.softness, this.wallTops(boxes, mapBox, f.ox, f.oy, 0, 0, f.cell));
+      const faces = this.faceRects(boxes, mapBox, f.ox, f.oy, 0, 0, f.cell);
+      if (any) this.cutShadows(c, into.done(), size, shade, f.ox, f.oy, f.cell, null, LIGHTING.softness, [...this.wallTops(boxes, mapBox, f.ox, f.oy, 0, 0, f.cell), ...faces]);
+      // and up the faces they reach (layWallShadow())
+      const walls = boxes.filter((b) => b.tile && b.face < b.y1);
+      if (faces.length) {
+        let up = false;
+        const onWalls = { ctx: mask.ctx, done: () => mask };
+        world(onWalls.ctx);
+        const margin = Math.ceil(LIGHTING.softness * 4 + 1) * f.cell;
+        for (const t of things) if (!t.blocks) up = this.layWallShadow(onWalls.ctx, t, along(t), f.cell, walls, margin) || up;
+        if (up) this.cutShadows(c, onWalls.done(), size, shade, f.ox, f.oy, f.cell, boundsOf(faces), LIGHTING.softness, null, faces);
+      }
     }
     // sampled a little towards the sun, past the thing's own shadow
     const toward = { x: Math.cos(angle), y: Math.sin(angle) };
@@ -3706,25 +3893,40 @@ const Lighting = {
     packSlots(squares, gap, (batch) => this.drawOwnBatch(f, batch, boxes, things, shade));
   },
 
+  // light px rect { x, y, w, h } of a canvas whose (sx, sy) is world (x0, y0), of world box x0..x1,
+  // y0..y1 cut to world box `within`, or null if none of it's in it
+  lightRect(within, x0, y0, sx, sy, cell, left, top, right, bottom) {
+    const l = Math.max(left, within.x0);
+    const r = Math.min(right, within.x1);
+    const t = Math.max(top, within.y0);
+    const b = Math.min(bottom, within.y1);
+    return l < r && t < b ? { x: sx + (l - x0) / cell, y: sy + (t - y0) / cell, w: (r - l) / cell, h: (b - t) / cell } : null;
+  },
+
+  // the faces of walls in boxes inside world box `within`, as light px rects like wallTops()
+  faceRects(boxes, within, x0, y0, sx, sy, cell) {
+    return boxes.filter((b) => b.tile && b.face < b.y1).map((b) => this.lightRect(within, x0, y0, sx, sy, cell, b.x0, b.face, b.x1, b.y1)).filter(Boolean);
+  },
+
   // walls' faces in drawOwnBatch()'s squares on ctx (one) get the light that reached the floor at their
-  // foot, straight up them, as a face stands there. what was worked out on a face itself was the floor
-  // further back, so a flashlight shining past a pillar's side lit its front. a light on a face (a
-  // torch) still lights the face round it, and lights without shadows go through walls anyway
-  faceLight(ctx, squares, boxes, cell) {
+  // foot before any shadows (unlit, a copy of ctx then), straight up them, as a face stands there, and
+  // then their own shadows (faceShadow()). what was worked out on a face itself was the floor further
+  // back, so a flashlight shining past a pillar's side lit its front. a light on a face (a torch) still
+  // lights the face round it, and lights without shadows go through walls anyway.
+  // shortcut: a building's silhouette (layShadow()) doesn't reach a face under a lamp; give faceShadow()
+  // its block if one ever stands in front of a wall
+  faceLight(ctx, squares, boxes, cell, unlit) {
     const faces = boxes.filter((b) => b.tile && b.face < b.y1);
     const lit = squares.filter((s) => s.l.shadows);
     if (!faces.length || !lit.length) return;
-    // read from a copy, so drawing them doesn't read what it's drawing on
-    const copy = this.canvases.faces ??= lightCanvas();
-    fitCanvas(copy, ctx.canvas.width, ctx.canvas.height);
-    copy.ctx.setTransform(1, 0, 0, 1, 0, 0);
-    copy.ctx.globalCompositeOperation = 'copy';
-    copy.ctx.drawImage(ctx.canvas, 0, 0);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1;
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
+    // which faces of which squares got their foot's light, to have their shadows cut, and then the
+    // light round a pillar's side
+    const done = [];
     for (const s of lit) {
       const right = s.x0 + s.size * cell;
       const bottom = s.y0 + s.size * cell;
@@ -3737,33 +3939,79 @@ const Lighting = {
         if (s.l.x >= b.x0 && s.l.x <= b.x1 && s.l.y >= b.face && s.l.y <= b.y1) continue;
         const px = (x) => s.sx + Math.round((x - s.x0) / cell);
         const py = (y) => s.sy + Math.round((y - s.y0) / cell);
-        ctx.globalCompositeOperation = 'source-over';
         ctx.clearRect(px(x0), py(y0), px(x1) - px(x0), py(y1) - py(y0));
         // past the square, the floor at its foot is past the light's reach
-        if (b.y1 + cell <= bottom) ctx.drawImage(copy.canvas, px(x0), py(b.y1), px(x1) - px(x0), 1, px(x0), py(y0), px(x1) - px(x0), py(y1) - py(y0));
-        // a light beside a tall wall (a pillar), behind its front, lights its side and so the corner of
-        // its front, as it does an object side on (facing()): the floor beside its side (back to foot)
-        // level with the light, where a beam at it lands, fading off along it, a pillar lit round from
-        // that side. less the more it's behind rather than beside, and low walls are as they were
-        ctx.globalCompositeOperation = 'lighter';
-        for (const side of b.h >= WALL_HEIGHT ? [-1, 1] : []) {
-          const edge = side < 0 ? b.x0 : b.x1;
-          const dx = (s.l.x - edge) * side;
-          const dy = b.y1 - s.l.y;
-          const behind = Math.min(1, Math.max(0, dy / TILE)) * (dx / Math.hypot(dx, Math.max(0, dy - (b.y1 - (b.back ?? b.y0)))));
-          if (dx <= 0 || !(behind > 0)) continue;
-          const sx = edge + side * 2 * cell;
-          const sy = Math.max((b.back ?? b.y0) + cell, Math.min(b.y1 - cell, s.l.y));
-          if (Math.hypot(sx - s.l.x, sy - s.l.y) > s.l.radius || sx < s.x0 || sx >= right || sy < s.y0 || sy >= bottom || boxes.some((o) => o.tile && sx >= o.x0 && sx < o.x1 && sy >= o.y0 && sy < o.y1)) continue;
-          const fade = LIGHTING.faceSideFade / cell;
-          for (let j = 0; j < fade; j++) {
-            const col = side < 0 ? px(b.x0) + j : px(b.x1) - 1 - j;
-            if (col < px(x0) || col >= px(x1)) continue;
-            ctx.globalAlpha = LIGHTING.faceSide * behind * (1 - j / fade);
-            ctx.drawImage(copy.canvas, px(sx), py(sy), 1, 1, col, py(y0), 1, py(y1) - py(y0));
-          }
-          ctx.globalAlpha = 1;
+        if (b.y1 + cell <= bottom) ctx.drawImage(unlit.canvas, px(x0), py(b.y1), px(x1) - px(x0), 1, px(x0), py(y0), px(x1) - px(x0), py(y1) - py(y0));
+        done.push({ s, b, x0, x1, y0, y1, px, py });
+      }
+    }
+    if (!done.length) {
+      ctx.imageSmoothingEnabled = smooth;
+      return;
+    }
+    // then their shadows cut straight out, each face's kept to itself, and crisp: softened, a face's
+    // edges paled unless drawn past it, and cutting them only into the faces then cost a tenth of the
+    // frame in the cave
+    const near = new Map();
+    const rects = done.map((d) => ({ x: d.px(d.x0), y: d.py(d.y0), w: d.px(d.x1) - d.px(d.x0), h: d.py(d.y1) - d.py(d.y0) }));
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    done.forEach((d, i) => {
+      if (!near.has(d.s)) {
+        const list = this.nearBoxes(boxes, d.s.l, null);
+        near.set(d.s, { list, hulls: list.map((box) => boxShadow(box, d.s.l, null)) });
+      }
+      // the light px it took its foot's light into, as world px
+      const r = rects[i];
+      const at = (x, y) => [d.s.x0 + (x - d.s.sx) * cell, d.s.y0 + (y - d.s.sy) * cell];
+      const [x0, y0] = at(r.x, r.y);
+      const [x1, y1] = at(r.x + r.w, r.y + r.h);
+      // points go on the path through the transform set when they're added, so it's set for each
+      ctx.setTransform(1 / cell, 0, 0, 1 / cell, d.s.sx - d.s.x0 / cell, d.s.sy - d.s.y0 / cell);
+      const n = near.get(d.s);
+      faceShadow(ctx, n.list, n.hulls, d.b, d.s.l, null, { x0, y0, x1, y1 });
+    });
+    ctx.fill();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    // the side light reads the floor with its shadows from a copy, so drawing it doesn't read what
+    // it's drawing on. made only once one needs it, as it's rare and the whole canvas
+    let copy = null;
+    const copied = () => {
+      if (copy) return copy;
+      copy = this.canvases.faces ??= lightCanvas();
+      fitCanvas(copy, ctx.canvas.width, ctx.canvas.height);
+      copy.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      copy.ctx.globalCompositeOperation = 'copy';
+      copy.ctx.drawImage(ctx.canvas, 0, 0);
+      return copy;
+    };
+    for (const { s, b, x0, x1, y0, y1, px, py } of done) {
+      const right = s.x0 + s.size * cell;
+      const bottom = s.y0 + s.size * cell;
+      // a light beside a tall wall (a pillar), behind its front, lights its side and so the corner of
+      // its front, as it does an object side on (facing()): the floor beside its side (back to foot)
+      // level with the light, where a beam at it lands, fading off along it, a pillar lit round from
+      // that side. less the more it's behind rather than beside, and low walls are as they were
+      ctx.globalCompositeOperation = 'lighter';
+      for (const side of b.h >= WALL_HEIGHT ? [-1, 1] : []) {
+        const edge = side < 0 ? b.x0 : b.x1;
+        const dx = (s.l.x - edge) * side;
+        const dy = b.y1 - s.l.y;
+        const behind = Math.min(1, Math.max(0, dy / TILE)) * (dx / Math.hypot(dx, Math.max(0, dy - (b.y1 - (b.back ?? b.y0)))));
+        if (dx <= 0 || !(behind > 0)) continue;
+        const sx = edge + side * 2 * cell;
+        const sy = Math.max((b.back ?? b.y0) + cell, Math.min(b.y1 - cell, s.l.y));
+        if (Math.hypot(sx - s.l.x, sy - s.l.y) > s.l.radius || sx < s.x0 || sx >= right || sy < s.y0 || sy >= bottom || boxes.some((o) => o.tile && sx >= o.x0 && sx < o.x1 && sy >= o.y0 && sy < o.y1)) continue;
+        const fade = LIGHTING.faceSideFade / cell;
+        for (let j = 0; j < fade; j++) {
+          const col = side < 0 ? px(b.x0) + j : px(b.x1) - 1 - j;
+          if (col < px(x0) || col >= px(x1)) continue;
+          ctx.globalAlpha = LIGHTING.faceSide * behind * (1 - j / fade);
+          ctx.drawImage(copied().canvas, px(sx), py(sy), 1, 1, col, py(y0), 1, py(y1) - py(y0));
         }
+        ctx.globalAlpha = 1;
       }
     }
     ctx.globalCompositeOperation = 'source-over';
@@ -3859,8 +4107,16 @@ const Lighting = {
       this.cutBeam(oc, s.l, { canvas: this.beamMask?.canvas, x: s.sx, y: s.sy, w: s.size, h: s.size });
       oc.restore();
     }
+    // faces start from the light at their foot before any shadows (faceLight())
+    const unlit = this.canvases.unlit ??= lightCanvas();
+    if (boxes.some((b) => b.tile && b.face < b.y1)) {
+      fitCanvas(unlit, w, h);
+      unlit.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      unlit.ctx.globalCompositeOperation = 'copy';
+      unlit.ctx.drawImage(one.canvas, 0, 0, w, h, 0, 0, w, h);
+    }
     if (walls) this.cutShadows(oc, mask, all, 1, 0, 0, cell, null, LIGHTING.wallSoftness);
-    this.faceLight(oc, squares, boxes, cell);
+    this.faceLight(oc, squares, boxes, cell, unlit);
     const sc = this.stripsCtx;
     for (const s of squares) {
       const l = s.l;
@@ -3893,8 +4149,29 @@ const Lighting = {
         }
         sprites.ctx.restore();
       }
-      const tops = squares.filter((s) => s.l.shadows).flatMap((s) => this.wallTops(boxes, { x0: s.x0, y0: s.y0, x1: s.x0 + s.size * cell, y1: s.y0 + s.size * cell }, s.x0, s.y0, s.sx, s.sy, cell));
-      if (any) this.cutShadows(oc, sprites.done(), all, shade, 0, 0, cell, null, LIGHTING.softness, tops);
+      const lit = squares.filter((s) => s.l.shadows);
+      const box = (s) => ({ x0: s.x0, y0: s.y0, x1: s.x0 + s.size * cell, y1: s.y0 + s.size * cell });
+      const faces = new Map(lit.map((s) => [s, this.faceRects(boxes, box(s), s.x0, s.y0, s.sx, s.sy, cell)]));
+      const tops = lit.flatMap((s) => this.wallTops(boxes, box(s), s.x0, s.y0, s.sx, s.sy, cell));
+      if (any) this.cutShadows(oc, sprites.done(), all, shade, 0, 0, cell, null, LIGHTING.softness, [...tops, ...[...faces.values()].flat()]);
+      // and up the faces they reach, cut into each light's faces that got any. on the mask itself: a few
+      // copies, where a second go on the GPU cost more than they did
+      const onWalls = { ctx: mask.ctx, done: () => mask };
+      const margin = Math.ceil(LIGHTING.softness * 4 + 1) * cell;
+      const up = [];
+      for (const s of lit) {
+        if (!faces.get(s).length) continue;
+        const b = box(s);
+        const walls = boxes.filter((o) => o.tile && o.face < o.y1 && o.x1 > b.x0 && o.x0 < b.x1 && o.y1 > b.y0 && o.face < b.y1);
+        let got = false;
+        into(onWalls.ctx, s);
+        for (const t of s.near) {
+          if (t.owner !== s.l.owner && t.shadow === 'sprite') got = this.layWallShadow(onWalls.ctx, t, this.awayFrom(s.l, t), cell, walls, margin) || got;
+        }
+        onWalls.ctx.restore();
+        if (got) up.push(faces.get(s));
+      }
+      if (up.length) this.cutShadows(oc, onWalls.done(), all, shade, 0, 0, cell, up.map(boundsOf), LIGHTING.softness, null, up.flat());
     }
     const lc = this.canvases.light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
