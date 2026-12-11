@@ -10,6 +10,8 @@ const { loadFighting, asset } = require('./load');
 const game = loadFighting({
   ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {}, SoundBlocks: { carried: () => [] },
   TILE_TYPES: { floor: { speed: 1 }, wall: { speed: 1, solid: true } },
+  // walls up to the ceiling (tiles.js isn't loaded): none is raised (TileMap.raisedWall())
+  tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
   constrain: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), radians: (d) => d * Math.PI / 180,
 }, ['tilemap.js', 'dialogue.js']);
 const { Character, PLAYER, STAND_STILL, TileMap, Dialogue, TILE } = game;

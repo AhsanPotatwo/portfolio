@@ -63,5 +63,6 @@
   "training-mat",
   "hull",
   "barrier",
-  "barrier-face"
+  "barrier-face",
+  "barrier-face-top"
 ]

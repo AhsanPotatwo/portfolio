@@ -165,7 +165,7 @@ class TileMap {
   // world or fall in a hole. (get() only gives back a tile if it's on the map, so index() is safe after)
   isSolid(col, row) {
     const type = this.get(col, row);
-    return !type || type.solid || this.solidCells.has(this.index(col, row));
+    return !type || (type.solid && !this.openGround(col, row)) || this.solidCells.has(this.index(col, row));
   }
 
   // can you see from one world point to the other? solid tiles block it unless they're seeThrough
@@ -179,7 +179,7 @@ class TileMap {
       const col = this.colAt(x1 + (x2 - x1) * (i / steps));
       const row = this.rowAt(y1 + (y2 - y1) * (i / steps));
       const type = this.get(col, row);
-      if (!type || (type.solid && !type.seeThrough)) return false;
+      if (!type || (type.solid && !type.seeThrough && !this.openGround(col, row))) return false;
       if (objects && this.solidCells.has(this.index(col, row))) return false;
     }
     return true;
@@ -433,7 +433,7 @@ class TileMap {
   // (Character.stopAtOthers())
   blocksFeet(col, row) {
     const type = this.get(col, row);
-    if (!type || type.solid) return true;
+    if (!type || (type.solid && !this.openGround(col, row))) return true;
     const i = this.index(col, row);
     return this.solidCells.has(i) && !this.postCells.has(i);
   }
@@ -731,10 +731,55 @@ class TileMap {
 
   // ---------- walls in front of things (how tall tiles stand, tiles.js) ----------
 
+  // a wall short of the ceiling (reachesCeiling() in tiles.js) and a tile or more tall is raised, like
+  // a crate or a building in Stardew Valley: each bit of it is drawn its height up the screen from the
+  // ground it stands on. its top's first rows, as many as it's tiles tall, and the faces under them
+  // are drawn over open floor behind it, where you can walk and it hides you. a divider running up
+  // the screen stands on the floor its tiles' height further down, so it meets a back wall that much
+  // up its face. the raised wall tile col, row is part of, { top, foot (its first and last rows),
+  // up (rows its height is) }, or null
+  raisedWall(col, row) {
+    let top = row;
+    let type = this.get(col, top);
+    while (wallFace(type)) type = this.get(col, --top);
+    const h = tileHeight(type);
+    const up = Math.floor(h / TILE);
+    if (h <= 0 || up < 1 || reachesCeiling(type)) return null;
+    while (tileHeight(this.get(col, top - 1)) === h) top--;
+    let foot = row;
+    while (tileHeight(this.get(col, foot + 1)) === h) foot++;
+    while (wallFace(this.get(col, foot + 1))) foot++;
+    return { top, foot, up };
+  }
+
+  // is tile col, row a raised wall's drawn over open floor (raisedWall())? things walk, see and fly
+  // there as on the floor (isSolid(), clearLine(), Arrow.ground() in weapons.js)
+  openGround(col, row) {
+    if (!this.get(col, row)?.solid) return false;
+    const wall = this.raisedWall(col, row);
+    return Boolean(wall) && row < wall.top + wall.up && row < wall.foot;
+  }
+
   // the foot of the wall whose upright front tile col, row is part of, world px: its faces, and its
   // top as far up from them as it's tall. null for a tile that isn't one: floor, or a wall's top
-  // further back, which is seen from above where it stands (a wall's side, a long low wall's length)
+  // further back, which is seen from above where it stands (a wall's side, a long low wall's length).
+  // every bit of a raised wall is upright, standing on the floor its height down (raisedWall()).
+  // kept for the frame (p5's frameCount), as every character and object asks about the tiles round it
   frontFoot(col, row) {
+    if (!this.inside(col, row)) return null;
+    const frame = globalThis.frameCount;
+    if (frame === undefined || this.footsFrame !== frame) {
+      this.foots = new Map();
+      this.footsFrame = frame;
+    }
+    const i = this.index(col, row);
+    if (!this.foots.has(i)) this.foots.set(i, this.workOutFrontFoot(col, row));
+    return this.foots.get(i);
+  }
+
+  workOutFrontFoot(col, row) {
+    const raised = this.raisedWall(col, row);
+    if (raised) return (Math.min(row + raised.up, raised.foot) + 1) * TILE;
     const type = this.get(col, row);
     const h = tileHeight(type);
     let below = row;
@@ -749,30 +794,43 @@ class TileMap {
   }
 
   // the walls in front of something standing with its feet at feetY, inside box ({ x0, y0, x1, y1 },
-  // world px), as boxes the same way to draw over it. whole tiles, sorted like Stardew Valley sorts its
-  // trees: a wall's upright front (frontFoot()) is in front of whatever stands behind its foot, so a
-  // pillar or the far side of a low wall hides you. everything's drawn over the rest of a wall's top,
-  // so walking along a wall never cuts your arm off. tiles side by side the same are one box
-  wallsInFront(box, feetY) {
+  // world px), as boxes the same way to draw over it. sorted like a crate: a stretch of a wall's
+  // upright front (frontFoot()) only hides what stands behind it, its feet (feet: { x0, x1 }, feetOf())
+  // over that stretch and further back than its foot. beside it, or beside the rest of a wall's top,
+  // you're drawn over the wall, so walking past a corner never cuts you off. a raised wall's taller
+  // than you, so any of it standing further forward than your feet hides you, beside it too (an arm
+  // over a divider). whole tiles, tiles side by side the same are one box
+  wallsInFront(box, feetY, feet) {
+    feet ??= box;
     const found = [];
+    const c0 = Math.floor(Math.min(box.x0, feet.x0) / TILE);
+    const c1 = Math.ceil(Math.max(box.x1, feet.x1) / TILE);
     for (let row = Math.floor(box.y0 / TILE); row < box.y1 / TILE; row++) {
-      let last = null;
-      for (let col = Math.floor(box.x0 / TILE); col < box.x1 / TILE; col++) {
+      const y0 = Math.max(row * TILE, box.y0);
+      const y1 = Math.min((row + 1) * TILE, box.y1);
+      if (y0 >= y1) continue;
+      for (let col = c0, end; col < c1; col = end) {
         const foot = this.frontFoot(col, row);
-        const from = foot !== null && foot > feetY ? row * TILE : Infinity;
-        const y0 = Math.max(from, box.y0);
-        const y1 = Math.min((row + 1) * TILE, box.y1);
-        if (y0 >= y1) {
-          last = null;
-          continue;
-        }
+        for (end = col + 1; end < c1 && this.frontFoot(end, row) === foot; end++);
+        if (foot === null || foot <= feetY) continue;
+        if (!this.raisedWall(col, row) && (col * TILE >= feet.x1 || end * TILE <= feet.x0)) continue;
         const x0 = Math.max(col * TILE, box.x0);
-        const x1 = Math.min((col + 1) * TILE, box.x1);
-        if (last && last.y0 === y0 && last.y1 === y1 && last.x1 === x0) last.x1 = x1;
-        else found.push((last = { x0, y0, x1, y1 }));
+        const x1 = Math.min(end * TILE, box.x1);
+        if (x0 < x1) found.push({ x0, y0, x1, y1 });
       }
     }
     return found;
+  }
+
+  // the feet of something drawn standing, world px across ({ x0, x1 }): a character's feetBox(), an
+  // object's tiles. null for anything else
+  feetOf(thing) {
+    if (thing instanceof Character) {
+      const f = thing.feetBox();
+      return { x0: f.x, x1: f.x + f.w };
+    }
+    const type = OBJECT_TYPES[thing?.type];
+    return type && thing.col !== undefined ? { x0: thing.col * TILE, x1: (thing.col + type.width) * TILE } : null;
   }
 
   // is object obj on a wall (a sign, a window, a torch)? it's part of it then, so the wall never hides it
@@ -784,10 +842,10 @@ class TileMap {
 
   // draws the walls in front of something (wallsInFront()) over it again, world positions, from the
   // tile layer the map was drawn from this frame (TileCache.drawn). only the map being played has one
-  drawWallsOver(box, feetY) {
+  drawWallsOver(box, feetY, feet) {
     const drawn = TileCache.drawn;
     if (drawn?.map !== this) return;
-    const walls = this.wallsInFront(box, feetY);
+    const walls = this.wallsInFront(box, feetY, feet);
     if (!walls.length) return;
     const n = TileCache.size * TILE;
     const chunks = drawn.chunks.filter((c) => walls.some((w) => w.x0 < (c.col * TILE) + n && w.x1 > c.col * TILE && w.y0 < (c.row * TILE) + n && w.y1 > c.row * TILE));

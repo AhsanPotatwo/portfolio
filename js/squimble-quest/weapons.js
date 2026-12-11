@@ -719,7 +719,7 @@ class Arrow {
     const cos = Math.cos(this.angle);
     const sin = Math.sin(this.angle);
     // its spot going over a wall's top edge into it, flying down the screen (blocked())
-    const overAt = (y) => this.over || (sin > 0 && map.rowAt(y) > map.rowAt(this.y) && !this.wall(map, this.x, this.y) && this.wall(map, this.x, y));
+    const overAt = (y) => this.over || (sin > 0 && map.rowAt(y) > map.rowAt(this.y) && !this.ground(map, this.x, this.y) && this.ground(map, this.x, y));
     while (left > 0) {
       const step = Math.min(left, ARROW.checkEvery);
       left -= step;
@@ -730,14 +730,14 @@ class Arrow {
         // on up to it a px at a time, so it sticks in it rather than up to a step short
         let near = 0;
         while (near + 1 < step && !this.blocked(map, this.x + cos * (near + 1), this.y + sin * (near + 1), overAt(this.y + sin * (near + 1)))) near++;
-        this.over = overAt(this.y + sin * near) && this.wall(map, this.x + cos * near, this.y + sin * near);
+        this.over = overAt(this.y + sin * near) && this.ground(map, this.x + cos * near, this.y + sin * near);
         this.x += cos * near;
         this.y += sin * near;
         this.travelled += near;
         this.stuck = 0;
         return true;
       }
-      this.over = overAt(y) && this.wall(map, x, y);
+      this.over = overAt(y) && this.ground(map, x, y);
       this.x = x;
       this.y = y;
       this.travelled += step;
@@ -763,17 +763,24 @@ class Arrow {
   // tip's on them. so do walls (wall()), but one whose top edge its spot has just gone over (over) only
   // once the tip you see, height px up the screen, gets to the wall's top. that's drawn on the wall's
   // tiles, so till then the arrow's still flying over the floor in front of it. flying up into a wall's
-  // face or along into its side, its spot meeting the wall is the tip meeting the face height px up it
+  // face or along into its side, its spot meeting the wall is the tip meeting the face height px up it.
+  // its spot's on the floor, so it flies on behind a raised wall (openGround() in tilemap.js) till it
+  // meets what the wall stands on
   blocked(map, x, y, over = false) {
     if (map.solidCells?.has(map.index(map.colAt(x), map.rowAt(y)))) return true;
-    if (!this.wall(map, x, y)) return false;
+    if (!this.ground(map, x, y)) return false;
     return !over || this.wall(map, x, y - this.height);
   }
 
-  // is there a wall at world x, y? empty and off-map tiles are, same as clearLine() in tilemap.js
+  // is there a wall drawn at world x, y? empty and off-map tiles are, same as clearLine() in tilemap.js
   wall(map, x, y) {
     const tile = map.get(map.colAt(x), map.rowAt(y));
     return !tile || (tile.solid && !tile.seeThrough);
+  }
+
+  // is there a wall on the floor at world x, y: one drawn there, but not a raised wall's open floor?
+  ground(map, x, y) {
+    return this.wall(map, x, y) && !map.openGround?.(map.colAt(x), map.rowAt(y));
   }
 
   // come down at the end of its flight: stuck in the ground, or into a liquid with a splash

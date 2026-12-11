@@ -17,7 +17,7 @@ const game = load(['utils.js', 'tiles.js', 'lighting.js', 'worlds.js'], {
   HEX_COLOUR: /^#[0-9a-f]{6}$/i,
   UIElement: class {},
 });
-const { LIGHT_TYPES, LIGHT_FLICKERS, defineLight, lightSpots, boxShadow, convexHull, skyAt, tileHeight, WALL_HEIGHT, LIGHTING } = game;
+const { LIGHT_TYPES, LIGHT_FLICKERS, defineLight, lightSpots, boxShadow, convexHull, skyAt, tileHeight, reachesCeiling, WALL_HEIGHT, LIGHTING } = game;
 
 // every light loads, and its flicker is one there is
 for (const [name, settings] of assetFolder('lights')) defineLight(name, settings);
@@ -101,6 +101,10 @@ assert.strictEqual(tileHeight({ solid: true, seeThrough: true, shadowHeight: nul
 assert.strictEqual(tileHeight({ solid: true, shadowHeight: 0 }), 0);
 assert.strictEqual(tileHeight({ solid: false, shadowHeight: 96 }), 96);
 assert.strictEqual(tileHeight(null), 0);
+// a wall left at the normal height or 96 px tall reaches the ceiling (its top only gets the sky); a
+// lower one with its own height (a barrier two tiles tall) has its top lit by a lamp above it
+assert(reachesCeiling({ solid: true, shadowHeight: null }) && reachesCeiling({ solid: true, shadowHeight: 96 }));
+assert(!reachesCeiling({ solid: true, shadowHeight: 64 }) && !reachesCeiling({ solid: true, shadowHeight: 24 }) && !reachesCeiling({ solid: true, shadowHeight: 0 }));
 
 // the sun: rising from where it is at midday plus a quarter turn, highest at midday, setting a quarter
 // turn the other way. the moon's out at night, nothing's up underground

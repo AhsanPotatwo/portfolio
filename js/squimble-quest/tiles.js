@@ -180,8 +180,12 @@ const TILE_DEFAULTS = {
 // higher up. a wall is drawn as its top (a tile with a height) over its face (solid, height 0). its
 // upright front, the faces and its top as far up from them as it's tall, stands at its foot (the
 // bottom of the faces), so it's drawn over anything standing behind that, whole tiles at a time like
-// Stardew Valley sorts its trees: a pillar hides you, so does the far side of a low wall. the rest of
-// a wall's top is seen from above, where it stands, so whatever's beside it is drawn over it.
+// Stardew Valley sorts its trees: a pillar hides you, so does the far side of a low wall. like a crate
+// it only hides what has its feet behind it, never what stands beside its corner. the rest of
+// a wall's top is seen from above, where it stands, so whatever's beside it is drawn over it. a wall
+// short of the ceiling and a tile or more tall is raised (TileMap.raisedWall()), like a crate: it
+// stands only on its foot, every bit of it hides what's behind where it stands, beside it too, and
+// its top and upper faces are drawn over open floor you can walk behind it on.
 // TileMap.wallsInFront() works that out for the drawing (sketch.js) and the light (lighting.js), and
 // lighting.js blocks light with a wall's top and faces together, from its foot
 
@@ -194,6 +198,16 @@ function tileHeight(type) {
   if (!type) return 0;
   if (type.shadowHeight !== null && type.shadowHeight !== undefined) return type.shadowHeight;
   return type.solid && !type.seeThrough ? WALL_HEIGHT : 0;
+}
+
+// does tile kind `type` reach the ceiling: the solid mass, lamps hanging below it, its top only getting
+// the sky? a wall left at the normal height does, and one CEILING_HEIGHT px or taller. a wall with a
+// lower height of its own (a barrier, a partition two tiles tall) is that tall, and a lamp hanging well
+// above it lights its top
+const CEILING_HEIGHT = 96;
+function reachesCeiling(type) {
+  const h = tileHeight(type);
+  return h > 0 && (h >= CEILING_HEIGHT || type.shadowHeight === null || type.shadowHeight === undefined);
 }
 
 // is it a wall's face: solid, upright, with no height of its own (its wall's top above it has that)?

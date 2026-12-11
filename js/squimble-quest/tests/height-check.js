@@ -54,6 +54,9 @@ assert.strictEqual(column(3, 64).length, 0, 'nothing hides you beside a low wall
 walls = column(3, 140);
 assert(covered(walls, 112, 110) && covered(walls, 112, 135), "its front hides what's behind its foot");
 assert(!covered(walls, 112, 80), 'and not the rest of its top');
+// beside its corner, feet past its end, its front never cuts into you (like beside a crate)
+assert.strictEqual(map.wallsInFront({ x0: 100, y0: 90, x1: 150, y1: 144 }, 140, { x0: 132, x1: 148 }).length, 0, 'nothing hides you beside its corner');
+assert(covered(map.wallsInFront({ x0: 100, y0: 90, x1: 150, y1: 144 }, 140, { x0: 110, x1: 126 }), 112, 110), 'but its whole stretch does when you are behind it');
 
 // a top taller than its faces still hides nothing in front of its foot
 assert.strictEqual(column(5, 100).length, 0, 'a tall top over a short face hides nothing in front of it');
@@ -188,3 +191,35 @@ assert(near(at(8, 10), [32, -50]) && near(at(0, 10), [-8, -50]), "a lamp's shado
 assert(near(at(0, 15), [0, 0]) && near(at(16, 15), [64, 0]), 'and meets a face where it should');
 const up = Lighting.wallSpot(lit, Lighting.awayFrom(bulb, lit)(32, 100), bulb, 32, 100, 0, 16, 80);
 assert(near([up.x, up.y + 15 * 2 * up.k], [0, 0]) && up.k === 2, "the face's copy, twice its size, goes on up from there");
+
+// a raised wall (64 px, short of the ceiling, TileMap.raisedWall()) stands on its foot: a front wall
+// (row 2 its top, rows 3 and 4 its faces) and a divider up the screen (col 1) meeting a back wall's face
+// (col 1, row 0 under a 96 px top off the map). its top and upper face are drawn over open floor
+// behind it, where you walk, it hides you, light from there is behind it
+TILE_TYPES.r = { name: 'r', solid: true, shadowHeight: 64 };
+const raisedRows = [
+  'w r f f',
+  'f r f f',
+  'r r r r',
+  'w w w w',
+  'w w w w',
+  'f f f f',
+];
+const raised = new TileMap(0, 0, 4, raisedRows.length, 'f');
+raisedRows.forEach((r, row) => r.split(' ').forEach((name, col) => (raised.tiles[raised.index(col, row)] = name)));
+assert.strictEqual(JSON.stringify(raised.raisedWall(0, 3)), JSON.stringify({ top: 2, foot: 4, up: 2 }), 'a face is part of the raised wall above it');
+assert(raised.openGround(0, 2) && raised.openGround(0, 3) && !raised.isSolid(0, 3), 'its top and upper face are open floor');
+assert(raised.isSolid(0, 4) && raised.blocksFeet(0, 4), 'it stands on its foot');
+assert(raised.openGround(1, 0) && raised.openGround(1, 1) && raised.isSolid(1, 2) && raised.isSolid(1, 3), "a divider stands its height down the screen from its top");
+assert(raised.clearLine(16, 70, 16, 120) && !raised.clearLine(16, 70, 16, 150), 'you see across the open floor, not through its foot');
+assert.strictEqual(raised.frontFoot(0, 2), 160, "each bit of it hides what's behind the floor it stands on");
+assert.strictEqual(raised.frontFoot(1, 0), 96);
+// beside the divider, behind where it stands, its edge hides an arm over it, though your feet aren't by it
+assert(covered(raised.wallsInFront({ x0: 40, y0: 20, x1: 90, y1: 63 }, 60, { x0: 66, x1: 88 }), 50, 40), 'a raised wall hides an arm reaching over it');
+assert.strictEqual(raised.wallsInFront({ x0: 40, y0: 120, x1: 90, y1: 170 }, 165, { x0: 66, x1: 88 }).length, 0, 'but nothing in front of it');
+// lighting: the front wall stands on its foot row, the back wall's face (col 1, row 0) goes on down
+// behind the divider's top to the floor
+const raisedBoxes = shadowBoxes(raised, { left: 0, top: 0, right: 127, bottom: 191 });
+const frontBox = raisedBoxes.find((b) => b.x0 === 0 && b.y0 === 64);
+assert(frontBox.raised && frontBox.back === 128 && frontBox.y1 === 160, 'a raised front wall stands on its foot row');
+assert(raisedBoxes.some((b) => b.x0 === 32 && b.y0 === 0 && b.raised && b.back === 64), 'the divider stands from two rows down its top');

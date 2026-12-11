@@ -3,5 +3,5 @@
   "dualGrid": true,
   "texture": "barrier_tileset.png",
   "solid": true,
-  "shadowHeight": 24
+  "shadowHeight": 64
 }

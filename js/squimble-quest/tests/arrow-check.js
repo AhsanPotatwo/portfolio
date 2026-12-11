@@ -21,6 +21,7 @@ const mud = { speed: 1, sink: 0.3 };
 const game = loadFighting({
   ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {},
   TILE_TYPES: { floor: { speed: 1 }, water, mud },
+  tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
   constrain: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), radians: (d) => (d * Math.PI) / 180,
   Surface, Particles: { burst: () => drips++ },
 }, ['tilemap.js']);
@@ -158,6 +159,7 @@ const drops = load(['tilemap.js', 'inventory.js'], {
   UIElement: class {},
   Button: class {},
   TILE_TYPES: { floor: { speed: 1 }, water, mud },
+  tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
   ITEM_TYPES,
   createItem: (name) => ({ type: ITEM_TYPES[name] }),
   randomBetween: (a, b) => a + Math.random() * (b - a),

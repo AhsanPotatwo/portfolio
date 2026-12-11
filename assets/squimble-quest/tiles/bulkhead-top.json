@@ -2,6 +2,6 @@
   "colour": "#8e97a7",
   "texture": "bulkhead-top.png",
   "solid": true,
-  "blendsWith": [],
+  "blendsWith": ["barrier"],
   "shadowHeight": 0
 }

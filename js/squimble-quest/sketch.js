@@ -506,7 +506,7 @@ function draw() {
       const r = c.drawnReach();
       return { y: feet, draw: () => {
         c.drawBody();
-        worldMap.drawWallsOver({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: feet + 4 }, feet);
+        worldMap.drawWallsOver({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: feet + 4 }, feet, worldMap.feetOf(c));
         if (!c.dead) c.drawHeld();
       } };
     };
@@ -514,7 +514,7 @@ function draw() {
       const y = (o.row + OBJECT_TYPES[o.type].height) * TILE;
       return { y, draw: () => {
         worldMap.drawObject(o, view);
-        if (!worldMap.standsOnWall(o)) worldMap.drawWallsOver(worldMap.objectBox(o), y);
+        if (!worldMap.standsOnWall(o)) worldMap.drawWallsOver(worldMap.objectBox(o), y, worldMap.feetOf(o));
       } };
     };
     const things = [
@@ -522,7 +522,12 @@ function draw() {
       ...worldMap.standingObjects().filter((o) => worldMap.objectOnScreen(o, view)).map(object),
       ...Remains.list.filter((r) => near(r.x, r.bottom, across(r.art))).map((r) => ({ y: r.bottom, draw: () => Remains.draw(r) })),
       ...worldMap.drops.map((d) => [d, Drops.where(d)]).filter(([, at]) => near(at.x, at.y, at.height + TILE * 2)).map(([d, at]) => ({ y: at.y, draw: () => Drops.draw(d) })),
-      ...arrows.filter((a) => near(a.x, a.y, a.height + ARROW.length * 2)).map((a) => ({ y: a.y, draw: () => a.draw() })),
+      // an arrow flying behind a wall is hidden by it like anything else, but not one whose spot's gone
+      // over a wall's top edge: its tip's on the top then (Arrow.blocked() in weapons.js)
+      ...arrows.filter((a) => near(a.x, a.y, a.height + ARROW.length * 2)).map((a) => ({ y: a.y, draw: () => {
+        a.draw();
+        if (!a.over) worldMap.drawWallsOver({ x0: a.x - ARROW.length, y0: a.y - a.height - ARROW.length, x1: a.x + ARROW.length, y1: a.y + 4 }, a.y);
+      } })),
       // the fire on the map, in bands by where it stands (fire.js)
       ...Fires.things(Particles.fireField, view),
       ...Fires.people(),
