@@ -3624,49 +3624,51 @@ const Lighting = {
 
   // the glowing tiles (their "light"): a light pixel per tile, blurred by their reach. ones reaching
   // more than half a tile blend smoothly into each other (lava); the rest light just their own tile,
-  // its edges softened (lit floor panels)
+  // its edges softened (lit floor panels).
+  // a pass per radius: one blur for all of them took the biggest in reach, so lava coming near the
+  // view's edge blurred every lit panel on screen flat, switching them dim and back as you walked
   drawTileGlow(lc, map, f) {
-    for (const crisp of [false, true]) this.drawTileGlowPass(lc, map, f, crisp);
-  },
-
-  drawTileGlowPass(lc, map, f, crisp) {
     const { view } = f;
     const margin = 4;
     const firstCol = Math.max(map.left, Math.floor(view.left / TILE) - margin);
     const lastCol = Math.min(map.left + map.cols - 1, Math.floor(view.right / TILE) + margin);
     const firstRow = Math.max(map.top, Math.floor(view.top / TILE) - margin);
     const lastRow = Math.min(map.top + map.rows - 1, Math.floor(view.bottom / TILE) + margin);
-    let tiny = null;
-    let reach = 0;
+    // radius -> [col, row, light] of the tiles glowing that far
+    const passes = new Map();
     for (let row = firstRow; row <= lastRow; row++) {
       for (let col = firstCol; col <= lastCol; col++) {
         const type = map.get(col, row);
         const spot = type?.light && lightSpots(type.light)[0];
-        if (!spot || (LIGHT_TYPES[spot.light].radius <= TILE / 2) !== crisp) continue;
-        if (!tiny) {
-          tiny = this.canvases.mask;
-          fitCanvas(tiny, lastCol - firstCol + 1, lastRow - firstRow + 1);
-          tiny.ctx.setTransform(1, 0, 0, 1, 0, 0);
-          tiny.ctx.globalCompositeOperation = 'source-over';
-          tiny.ctx.globalAlpha = 1;
-          tiny.ctx.clearRect(0, 0, tiny.canvas.width, tiny.canvas.height);
-        }
+        if (!spot) continue;
         const l = LIGHT_TYPES[spot.light];
+        if (!passes.has(l.radius)) passes.set(l.radius, []);
+        passes.get(l.radius).push([col, row, l]);
+      }
+    }
+    const w = lastCol - firstCol + 1;
+    const h = lastRow - firstRow + 1;
+    const s = TILE / f.cell;
+    for (const [radius, tiles] of passes) {
+      const tiny = this.canvases.mask;
+      fitCanvas(tiny, w, h);
+      tiny.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      tiny.ctx.globalCompositeOperation = 'source-over';
+      tiny.ctx.globalAlpha = 1;
+      tiny.ctx.clearRect(0, 0, w + 1, h + 1);
+      for (const [col, row, l] of tiles) {
         const level = l.strength * LIGHT_FLICKERS[l.flicker](this.time * l.flickerSpeed, (col * 0.13 + row * 0.07) % 1 * 100, l.flickerAmount);
-        reach = Math.max(reach, l.radius);
         tiny.ctx.fillStyle = this.stored(l.rgb.map((c) => c * level));
         tiny.ctx.fillRect(col - firstCol, row - firstRow, 1, 1);
       }
+      lc.save();
+      lc.setTransform(1, 0, 0, 1, 0, 0);
+      lc.imageSmoothingEnabled = radius > TILE / 2;
+      // blur is in light pixels on the light map, so a tile's glow reaches about its radius
+      lc.filter = `blur(${Math.max(1, radius / f.cell / 2.5)}px)`;
+      lc.drawImage(tiny.canvas, 0, 0, w, h, (firstCol * TILE - f.ox) / f.cell, (firstRow * TILE - f.oy) / f.cell, w * s, h * s);
+      lc.restore();
     }
-    if (!tiny) return;
-    lc.save();
-    lc.setTransform(1, 0, 0, 1, 0, 0);
-    lc.imageSmoothingEnabled = !crisp;
-    // blur is in light pixels on the light map, so a tile's glow reaches about its radius
-    lc.filter = `blur(${Math.max(1, reach / f.cell / 2.5)}px)`;
-    const s = TILE / f.cell;
-    lc.drawImage(tiny.canvas, 0, 0, lastCol - firstCol + 1, lastRow - firstRow + 1, (firstCol * TILE - f.ox) / f.cell, (firstRow * TILE - f.oy) / f.cell, (lastCol - firstCol + 1) * s, (lastRow - firstRow + 1) * s);
-    lc.restore();
   },
 
   // the shadows of boxes from light l (or the sun, `away`) filled on ctx in world positions, giving
