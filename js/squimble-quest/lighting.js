@@ -310,6 +310,9 @@ const LIGHTING = {
   windowSpill: 0.55,
   windowFull: 0.45,
   windowGrazing: 0.04,
+  // how far past grazing the sun must come in, and how bright it must be (0 to 1), for a window's
+  // spill shadows to go wholly the sun's way (awayFrom())
+  windowSunFull: 0.3,
   // spotlights: the most a low one's pool stretches, how fast one that follows catches up (bigger is
   // quicker), and how big the lens its beam leaves from is, px
   poolStretch: 3,
@@ -4294,7 +4297,23 @@ const Lighting = {
     };
     // which light, for shadowFrom()
     away.light = l;
-    return away;
+    // a window's spill turns to the sun's way (its patch's, drawWindowBatch()) as the sun comes in
+    // through it, so shadows go with the light. faded in by how straight in and how bright it is
+    const p = l.window && windowPatch(l);
+    if (!p) return away;
+    const full = LIGHTING.windowSunFull;
+    const straight = Math.min(1, (p.D.x * Math.cos(l.aim) + p.D.y * Math.sin(l.aim) - LIGHTING.windowGrazing) / full);
+    const w = straight * Math.min(1, Math.max(...Lighting.outside.sun) / full);
+    if (!(w > 0)) return away;
+    const most = Math.min(1, LIGHTING.longestShadow / Math.max(1, p.k * t.height));
+    const sun = { x: p.D.x * p.k * most, y: p.D.y * p.k * most };
+    const turned = (x, y) => {
+      const a = away(x, y) ?? { x: 0, y: 0 };
+      return { x: a.x + (sun.x - a.x) * w, y: a.y + (sun.y - a.y) * w };
+    };
+    // seen from further back the more it's the sun's (parallel when wholly), never a jump
+    turned.light = { ...l, x: l.x - p.D.x * w * LIGHTING.longestShadow * 4, y: l.y - p.D.y * w * LIGHTING.longestShadow * 4 };
+    return turned;
   },
 
   // where thing t's shadow is cast from by point light l, so that it spreads out from it as a real one
