@@ -793,6 +793,17 @@ class TileMap {
     return (below + 1) * TILE;
   }
 
+  // is something small (a particle) on the floor at x, feetY and seen at world x, y (up the screen by
+  // however high it is) hidden by a wall drawn there standing in front of it (frontFoot())? blood lying
+  // or flying behind a raised wall. one whose spot is in a wall is on its top (rain on a roof) and shows
+  hides(x, y, feetY) {
+    const col = this.colAt(x);
+    const row = this.rowAt(y);
+    if (!this.get(col, row)?.solid) return false;
+    const foot = this.frontFoot(col, row);
+    return foot !== null && foot > feetY && !this.isSolid(col, this.rowAt(feetY));
+  }
+
   // the walls in front of something standing with its feet at feetY, inside box ({ x0, y0, x1, y1 },
   // world px), as boxes the same way to draw over it. sorted like a crate: a stretch of a wall's
   // upright front (frontFoot()) only hides what stands behind it, its feet (feet: { x0, x1 }, feetOf())

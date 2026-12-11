@@ -520,8 +520,16 @@ function draw() {
     const things = [
       ...characters.map(character),
       ...worldMap.standingObjects().filter((o) => worldMap.objectOnScreen(o, view)).map(object),
-      ...Remains.list.filter((r) => near(r.x, r.bottom, across(r.art))).map((r) => ({ y: r.bottom, draw: () => Remains.draw(r) })),
-      ...worldMap.drops.map((d) => [d, Drops.where(d)]).filter(([, at]) => near(at.x, at.y, at.height + TILE * 2)).map(([d, at]) => ({ y: at.y, draw: () => Drops.draw(d) })),
+      // the dead and dropped things behind a wall are hidden by it too
+      ...Remains.list.filter((r) => near(r.x, r.bottom, across(r.art))).map((r) => ({ y: r.bottom, draw: () => {
+        Remains.draw(r);
+        const a = across(r.art);
+        worldMap.drawWallsOver({ x0: r.x - a, y0: r.bottom - a, x1: r.x + a, y1: r.bottom + 4 }, r.bottom);
+      } })),
+      ...worldMap.drops.map((d) => [d, Drops.where(d)]).filter(([, at]) => near(at.x, at.y, at.height + TILE * 2)).map(([d, at]) => ({ y: at.y, draw: () => {
+        Drops.draw(d);
+        worldMap.drawWallsOver({ x0: at.x - TILE, y0: at.y - at.height - TILE, x1: at.x + TILE, y1: at.y + 4 }, at.y);
+      } })),
       // an arrow flying behind a wall is hidden by it like anything else, but not one whose spot's gone
       // over a wall's top edge: its tip's on the top then (Arrow.blocked() in weapons.js)
       ...arrows.filter((a) => near(a.x, a.y, a.height + ARROW.length * 2)).map((a) => ({ y: a.y, draw: () => {
@@ -533,7 +541,7 @@ function draw() {
       ...Fires.people(),
     ];
     things.sort((a, b) => a.y - b.y);
-    Particles.drawFlyingWith(things, view);
+    Particles.drawFlyingWith(things, view, worldMap);
     // light and shadow over the map and its things (lighting.js)
     Lighting.draw(gameCamera, worldMap);
     // fog, colour and the rest of the map's atmosphere over all of it, then its areas' (atmosphere.js),

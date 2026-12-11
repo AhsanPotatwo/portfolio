@@ -3698,6 +3698,17 @@ const Lighting = {
     if (!near.length) return false;
     ctx.fillStyle = '#000';
     path(near);
+    // a raised wall's top (TileMap.raisedWall()) is drawn over the open floor behind where it stands
+    // (back), so the light on that floor isn't its. a light too low to see over it never reaches its
+    // top from any side (its faces take their foot's light, faceLight())
+    if (!away) {
+      const low = near.filter((b) => b.raised && b.back > b.y0 && l.z < b.h + LIGHTING.overWall);
+      if (low.length) {
+        ctx.beginPath();
+        for (const b of low) ctx.rect(b.x0, b.y0, b.x1 - b.x0, b.back - b.y0);
+        ctx.fill();
+      }
+    }
     // only the parts of ctx inside rect (world px) are changed by draw()
     const within = (x0, y0, x1, y1, draw) => {
       ctx.save();

@@ -223,3 +223,7 @@ const raisedBoxes = shadowBoxes(raised, { left: 0, top: 0, right: 127, bottom: 1
 const frontBox = raisedBoxes.find((b) => b.x0 === 0 && b.y0 === 64);
 assert(frontBox.raised && frontBox.back === 128 && frontBox.y1 === 160, 'a raised front wall stands on its foot row');
 assert(raisedBoxes.some((b) => b.x0 === 32 && b.y0 === 0 && b.raised && b.back === 64), 'the divider stands from two rows down its top');
+// particles: blood lying or flying low on the open floor behind it is hidden, high enough it shows
+// over it, in front of it it shows, and one on a wall's own top (rain on a roof) is part of the wall
+assert(raised.hides(16, 100, 100) && raised.hides(16, 70, 40), 'blood behind a raised wall is hidden by it');
+assert(!raised.hides(16, 40, 100) && !raised.hides(16, 140, 170) && !raised.hides(16, 150, 150), 'not above it, in front of it or on it');

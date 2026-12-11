@@ -697,6 +697,8 @@ class ParticleSystem {
     let onLiquid = false;
     for (const p of this.list) {
       if (p.z > 0 || !this.onScreen(p, view)) continue;
+      // lying behind a raised wall, under it (TileMap.hides())
+      if (map?.hides?.(p.x, p.y, p.y)) continue;
       // ripples are drawn on the liquid's surface instead, a picture px at a time (surface.js)
       if (map && onSurface(p)) continue;
       if (p.effect.onLiquid && map) onLiquid = true;
@@ -711,7 +713,7 @@ class ParticleSystem {
     map.clipToLiquid(view); // tilemap.js
     const liquid = this.beginDrawing();
     for (const p of this.list) {
-      if (p.z <= 0 && p.effect.onLiquid && !onSurface(p) && this.onScreen(p, view)) this.drawOne(p, liquid);
+      if (p.z <= 0 && p.effect.onLiquid && !onSurface(p) && this.onScreen(p, view) && !map.hides?.(p.x, p.y, p.y)) this.drawOne(p, liquid);
     }
     this.endDrawing(liquid);
     ctx.restore();
@@ -720,9 +722,9 @@ class ParticleSystem {
   // the flying ones on screen, sorted in with `things` (each { y, draw() }, already sorted by y) so
   // whatever's lower on screen is in front, then drawn (sketch.js). they're drawn in runs between the
   // things, rather than each being a thing of its own to sort, which cost a little object for every
-  // particle every frame
-  drawFlyingWith(things, view) {
-    const flying = this.sortFlying(view);
+  // particle every frame. map's walls hide the ones behind them (TileMap.hides()), and their shadows
+  drawFlyingWith(things, view, map = null) {
+    const flying = this.sortFlying(view, map);
     let from = 0;
     for (const thing of things) {
       // a particle level with a thing goes behind it, like the sort this replaced
@@ -739,10 +741,12 @@ class ParticleSystem {
   // (this.order): last frame's that are still flying on screen, in last frame's order, then new ones
   // on the end. particles barely move in a frame, so it's nearly sorted already, which the browser's
   // sort gets through in about one pass
-  sortFlying(view) {
+  sortFlying(view, map) {
     const stamp = ++this.stamp;
     for (const p of this.list) {
-      if (p.z > 0 && this.onScreen(p, view)) p.stamp = stamp;
+      if (p.z <= 0 || !this.onScreen(p, view) || map?.hides?.(p.x, p.y - p.z, p.y)) continue;
+      p.stamp = stamp;
+      p.spotHidden = Boolean(map?.hides?.(p.x, p.y, p.y));
     }
     const order = this.order;
     let kept = 0;
@@ -864,7 +868,7 @@ class ParticleSystem {
     p.drawAlpha = alpha;
     p.drawHalf = size / 2;
     // a shadow on its floor spot, fainter the higher it is
-    p.drawShadow = e.shadow && p.z > 0 ? alpha * 0.3 * (1 - p.z / 200) : 0;
+    p.drawShadow = e.shadow && p.z > 0 && !p.spotHidden ? alpha * 0.3 * (1 - p.z / 200) : 0;
     if (p.drawShadow > 0) this.shadows.push(p);
 
     // a p5 image is 1 x 1 until it's loaded
