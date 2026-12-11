@@ -753,28 +753,44 @@ class TileMap {
   }
 
   // is tile col, row a raised wall's drawn over open floor (raisedWall())? things walk, see and fly
-  // there as on the floor (isSolid(), clearLine(), Arrow.ground() in weapons.js)
+  // there as on the floor (isSolid(), clearLine(), Arrow.ground() in weapons.js). kept for the frame
+  // (forFrame()): every particle there asks, every step
   openGround(col, row) {
     if (!this.get(col, row)?.solid) return false;
-    const wall = this.raisedWall(col, row);
-    return Boolean(wall) && row < wall.top + wall.up && row < wall.foot;
+    const opens = this.forFrame('opens');
+    const i = this.index(col, row);
+    let open = opens.get(i);
+    if (open === undefined) {
+      const wall = this.raisedWall(col, row);
+      opens.set(i, (open = Boolean(wall) && row < wall.top + wall.up && row < wall.foot));
+    }
+    return open;
+  }
+
+  // a Map by tile index (index()) kept as this[name] till the next frame (p5's frameCount), for what's
+  // worked out about tiles, so the editor's changes still show straight away
+  forFrame(name) {
+    const frame = globalThis.frameCount;
+    if (frame === undefined || this.frames?.[name] !== frame) {
+      this[name] = new Map();
+      (this.frames ??= {})[name] = frame;
+    }
+    return this[name];
   }
 
   // the foot of the wall whose upright front tile col, row is part of, world px: its faces, and its
   // top as far up from them as it's tall. null for a tile that isn't one: floor, or a wall's top
   // further back, which is seen from above where it stands (a wall's side, a long low wall's length).
   // every bit of a raised wall is upright, standing on the floor its height down (raisedWall()).
-  // kept for the frame (p5's frameCount), as every character and object asks about the tiles round it
+  // kept for the frame (forFrame()), as every character, object and particle asks about the tiles
+  // round it
   frontFoot(col, row) {
     if (!this.inside(col, row)) return null;
-    const frame = globalThis.frameCount;
-    if (frame === undefined || this.footsFrame !== frame) {
-      this.foots = new Map();
-      this.footsFrame = frame;
-    }
+    const foots = this.forFrame('foots');
     const i = this.index(col, row);
-    if (!this.foots.has(i)) this.foots.set(i, this.workOutFrontFoot(col, row));
-    return this.foots.get(i);
+    let foot = foots.get(i);
+    if (foot === undefined) foots.set(i, (foot = this.workOutFrontFoot(col, row)));
+    return foot;
   }
 
   workOutFrontFoot(col, row) {
@@ -793,15 +809,19 @@ class TileMap {
     return (below + 1) * TILE;
   }
 
-  // is something small (a particle) on the floor at x, feetY and seen at world x, y (up the screen by
-  // however high it is) hidden by a wall drawn there standing in front of it (frontFoot())? blood lying
-  // or flying behind a raised wall. one whose spot is in a wall is on its top (rain on a roof) and shows
-  hides(x, y, feetY) {
-    const col = this.colAt(x);
-    const row = this.rowAt(y);
-    if (!this.get(col, row)?.solid) return false;
-    const foot = this.frontFoot(col, row);
-    return foot !== null && foot > feetY && !this.isSolid(col, this.rowAt(feetY));
+  // the bits of walls' upright fronts (frontFoot()) inside world box x0, y0, x1, y1, each tile's
+  // x0, y0, x1, y1, foot added onto the end of `out` (numbers, not an object each: there's one call or
+  // two for every particle every frame). for something small (a particle) to be drawn behind or in
+  // front of by where it stands, px by px (ParticleSystem.meetWalls() in particles.js)
+  frontsIn(x0, y0, x1, y1, out) {
+    for (let row = this.rowAt(y0); row * TILE < y1; row++) {
+      for (let col = this.colAt(x0); col * TILE < x1; col++) {
+        if (!this.get(col, row)?.solid) continue;
+        const foot = this.frontFoot(col, row);
+        if (foot === null) continue;
+        out.push(Math.max(col * TILE, x0), Math.max(row * TILE, y0), Math.min((col + 1) * TILE, x1), Math.min((row + 1) * TILE, y1), foot);
+      }
+    }
   }
 
   // the walls in front of something standing with its feet at feetY, inside box ({ x0, y0, x1, y1 },
@@ -854,10 +874,13 @@ class TileMap {
   // draws the walls in front of something (wallsInFront()) over it again, world positions, from the
   // tile layer the map was drawn from this frame (TileCache.drawn). only the map being played has one
   drawWallsOver(box, feetY, feet) {
+    if (TileCache.drawn?.map === this) this.drawWallRects(this.wallsInFront(box, feetY, feet));
+  }
+
+  // draws the tile layer again inside world px rects ({ x0, y0, x1, y1 }) of walls
+  drawWallRects(walls) {
     const drawn = TileCache.drawn;
-    if (drawn?.map !== this) return;
-    const walls = this.wallsInFront(box, feetY, feet);
-    if (!walls.length) return;
+    if (drawn?.map !== this || !walls.length) return;
     const n = TileCache.size * TILE;
     const chunks = drawn.chunks.filter((c) => walls.some((w) => w.x0 < (c.col * TILE) + n && w.x1 > c.col * TILE && w.y0 < (c.row * TILE) + n && w.y1 > c.row * TILE));
     const ctx = drawingContext;

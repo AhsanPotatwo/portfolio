@@ -11,7 +11,7 @@ const { load, assetFolder } = require('./load');
 const warnings = [];
 // the canvas bits particles.js touches when it loads. nothing gets drawn here
 class Path2D { lineTo() {} moveTo() {} arc() {} ellipse() {} bezierCurveTo() {} closePath() {} }
-const game = load(['utils.js', 'datafiles.js', 'particles.js'], { console: { warn: (w) => warnings.push(w) }, Path2D, radians: (d) => (d * Math.PI) / 180, loadImage: () => ({}) });
+const game = load(['utils.js', 'datafiles.js', 'particles.js'], { console: { warn: (w) => warnings.push(w) }, Path2D, radians: (d) => (d * Math.PI) / 180, loadImage: () => ({}), ART_SCALE: 2 });
 const { ParticleSystem, PARTICLE_EFFECTS, PARTICLE_CHAIN_DEPTH, defineParticles, particleRgb } = game;
 
 // every effect file loads, with no typo'd settings
@@ -220,3 +220,25 @@ for (const length of [1, 2, 4, 8, 15]) for (let a = 0; a < 32; a++) {
   }
   assert.strictEqual(reached.size, on.size, `a streak ${length} long at turn ${a} is one line`);
 }
+
+// by walls (meetWalls()): a wall front over tiles y 32 to 96 standing on y 96, its foot row solid.
+// lying behind it the wall's drawn back over it, in front poking over it it goes in among the things,
+// flying in front over it the same, and lying on the wall's top it's part of it
+const walls = {
+  colAt: (x) => Math.floor(x / 32), rowAt: (y) => Math.floor(y / 32), isSolid: (col, row) => row === 2,
+  frontsIn: (x0, y0, x1, y1, out) => { if (x0 < 32 && x1 > 0 && y0 < 96 && y1 > 32) out.push(Math.max(x0, 0), Math.max(y0, 32), Math.min(x1, 32), Math.min(y1, 96), 96); },
+};
+const sorter = new ParticleSystem();
+const bit = (y, z = 0) => ({ effect: PARTICLE_EFFECTS.blood, x: 16, y, z, size: 5, age: 0, life: 1, shrink: 1 });
+const met = (p) => (sorter.meetWalls(p, walls), [Boolean(p.over), p.front]);
+const wholeTiles = new Map();
+const lying = bit(50);
+sorter.meetWalls(lying, walls, wholeTiles);
+assert.strictEqual(lying.over, 'all', "lying wholly behind it, it isn't drawn");
+sorter.meetWalls({ ...bit(50), x: 30 }, walls, wholeTiles);
+assert.strictEqual(JSON.stringify([...wholeTiles.values()]), JSON.stringify([{ x0: 0, y0: 32, x1: 32, y1: 64 }]), 'lying behind it, the whole tile it is behind is drawn back');
+assert.deepStrictEqual(met(bit(50)), [true, false], 'blood lying behind a wall has it drawn over it');
+assert.deepStrictEqual(met(bit(98)), [false, true], 'in front poking over it, it goes in with the things');
+assert.deepStrictEqual(met(bit(150)), [false, false], 'clear of it, it lies on the floor');
+assert.deepStrictEqual(met(bit(120, 60)), [false, true], 'flying in front over it it shows');
+assert.deepStrictEqual(met(bit(70)), [false, false], "on the wall's own top it's part of it");

@@ -388,6 +388,8 @@ class ParticleSystem {
     // each time rather than made new
     this.buckets = new Map();
     this.shadows = [];
+    // the wall fronts round a particle (meetWalls())
+    this.fronts = [];
   }
 
   // particles from an effect (a PARTICLE_EFFECTS name, or its settings) bursting out from above the
@@ -651,8 +653,14 @@ class ParticleSystem {
       // flames start inside the solid campfire) ignores walls, or it'd bounce about in there forever.
       // shortcut: walls are as tall as the sky, so a bit flying over a wall still bounces off it.
       // giving tiles a height would fix it
-      // a fast one goes in steps of at most a tile, so it can't skip over a thin wall
-      const walls = e.hitsWalls && map && !map.isSolid(map.colAt(p.x), map.rowAt(p.y));
+      // a fast one goes in steps of at most a tile, so it can't skip over a thin wall. one burst out
+      // into a wall (its burst's area reaching in from someone stood against it) starts from the
+      // middle of its burst instead, or it'd fly out through the wall
+      if (e.hitsWalls && map && p.age <= dt && map.isSolid(map.colAt(p.x), map.rowAt(p.y)) && !map.isSolid(map.colAt(p.ox), map.rowAt(p.oy))) {
+        p.x = p.ox;
+        p.y = p.oy;
+      }
+      const walls =e.hitsWalls && map && !map.isSolid(map.colAt(p.x), map.rowAt(p.y));
       // sliding along the floor off the shore, it falls in (fallIn())
       const dry = onFloor && map && !map.get(map.colAt(p.x), map.rowAt(p.y))?.liquid;
       const bounce = -e.bounce / 100;
@@ -694,17 +702,28 @@ class ParticleSystem {
   // the camera's (camera.view()) so ones off the screen get skipped, or leave it out for all of them
   drawFloor(view, map) {
     const batch = this.beginDrawing();
+    const behind = [];
+    // the wall tiles they're behind, whole (nothing else is drawn on them yet), by tile
+    const tiles = new Map();
     let onLiquid = false;
     for (const p of this.list) {
       if (p.z > 0 || !this.onScreen(p, view)) continue;
-      // lying behind a raised wall, under it (TileMap.hides())
-      if (map?.hides?.(p.x, p.y, p.y)) continue;
+      p.over = null;
+      p.front = false;
       // ripples are drawn on the liquid's surface instead, a picture px at a time (surface.js)
       if (map && onSurface(p)) continue;
-      if (p.effect.onLiquid && map) onLiquid = true;
-      else this.drawOne(p, batch);
+      if (p.effect.onLiquid && map) {
+        onLiquid = true;
+        continue;
+      }
+      // one poking over a wall it's in front of goes in among the things (drawFlyingWith())
+      this.meetWalls(p, map, tiles);
+      if (p.over === 'all') continue;
+      if (p.over) behind.push(p);
+      else if (!p.front) this.drawOne(p, batch);
     }
     this.endDrawing(batch);
+    this.drawBehind(behind, map, [...tiles.values()]);
     if (!onLiquid) return;
     // the ones that only show over liquids (ripples) go in a second run, clipped to the liquid tiles
     // on screen, so they stop at the shore
@@ -713,7 +732,7 @@ class ParticleSystem {
     map.clipToLiquid(view); // tilemap.js
     const liquid = this.beginDrawing();
     for (const p of this.list) {
-      if (p.z <= 0 && p.effect.onLiquid && !onSurface(p) && this.onScreen(p, view) && !map.hides?.(p.x, p.y, p.y)) this.drawOne(p, liquid);
+      if (p.z <= 0 && p.effect.onLiquid && !onSurface(p) && this.onScreen(p, view)) this.drawOne(p, liquid);
     }
     this.endDrawing(liquid);
     ctx.restore();
@@ -722,31 +741,95 @@ class ParticleSystem {
   // the flying ones on screen, sorted in with `things` (each { y, draw() }, already sorted by y) so
   // whatever's lower on screen is in front, then drawn (sketch.js). they're drawn in runs between the
   // things, rather than each being a thing of its own to sort, which cost a little object for every
-  // particle every frame. map's walls hide the ones behind them (TileMap.hides()), and their shadows
+  // particle every frame. map's walls are drawn back over the ones behind them (meetWalls()), and the
+  // ones lying in front of a wall poking over it are in here too (drawFloor())
   drawFlyingWith(things, view, map = null) {
-    const flying = this.sortFlying(view, map);
+    const flying = this.sortFlying(view);
     let from = 0;
     for (const thing of things) {
       // a particle level with a thing goes behind it, like the sort this replaced
       let to = from;
       while (to < flying.length && flying[to].y < thing.y) to++;
-      this.drawRange(flying, from, to);
+      this.drawRun(flying, from, to, map);
       thing.draw();
       from = to;
     }
-    this.drawRange(flying, from, flying.length);
+    this.drawRun(flying, from, flying.length, map);
+  }
+
+  // list[from] to list[to - 1], the ones behind a wall first with it drawn back over them, then the
+  // rest, which are in front of any wall they're over
+  drawRun(list, from, to, map) {
+    if (!map) return this.drawRange(list, from, to);
+    const behind = [];
+    for (let i = from; i < to; i++) {
+      const p = list[i];
+      // lying ones met them in drawFloor()
+      if (p.z > 0) this.meetWalls(p, map);
+      if (p.over) behind.push(p);
+    }
+    this.drawBehind(behind, map, behind.flatMap((p) => p.over));
+    const batch = this.beginDrawing();
+    for (let i = from; i < to; i++) if (!list[i].over) this.drawOne(list[i], batch);
+    this.endDrawing(batch);
+  }
+
+  // particles behind walls (meetWalls()), drawn and then the walls drawn back over them in rects
+  // (world px, tilemap.js)
+  drawBehind(list, map, rects) {
+    if (!list.length) return;
+    this.drawRange(list);
+    map.drawWallRects(rects);
+  }
+
+  // the bits of wall fronts (TileMap.frontsIn()) particle p and its shadow are drawn over, sorted the
+  // way a crate is: those standing in front of its spot are drawn back over it (p.over, world px rects,
+  // or null), and poking over one it's in front of (p.front) it's drawn in among the things, so a wall
+  // drawn back over someone behind it (drawWallsOver()) doesn't cut it. one on a wall's top (rain on a
+  // roof, its spot in the wall) is part of the wall. with tiles (a Map), the whole tiles it's behind go
+  // in there by tile instead, and p.over is just true: lying ones are drawn before anything else, so
+  // one rect a tile does for all of them (a rect each was a thousand in a fight), and one wholly
+  // behind them isn't drawn at all (p.over 'all')
+  meetWalls(p, map, tiles = null) {
+    p.over = null;
+    p.front = false;
+    if (!map?.frontsIn) return;
+    // room for rounding onto the art's grid (fillPixels())
+    const r = particleSize(p) / 2 + ART_SCALE * 2;
+    const found = this.fronts;
+    found.length = 0;
+    map.frontsIn(p.x - r, p.y - p.z - r, p.x + r, p.y - p.z + r, found);
+    if (p.z > 0 && p.effect.shadow) map.frontsIn(p.x - r, p.y - r, p.x + r, p.y + r, found);
+    if (!found.length || map.isSolid(map.colAt(p.x), map.rowAt(p.y))) return;
+    // how much of a lying one's box the walls it's behind cover (tiles don't overlap)
+    let hidden = 0;
+    for (let i = 0; i < found.length; i += 5) {
+      if (found[i + 4] > p.y) hidden += (found[i + 2] - found[i]) * (found[i + 3] - found[i + 1]);
+    }
+    if (tiles && p.z <= 0 && hidden >= 4 * r * r - 1e-6) {
+      p.over = 'all';
+      return;
+    }
+    for (let i = 0; i < found.length; i += 5) {
+      if (found[i + 4] <= p.y) p.front = true;
+      else if (tiles) {
+        const col = Math.floor(found[i] / TILE);
+        const row = Math.floor(found[i + 1] / TILE);
+        const key = `${col},${row}`;
+        if (!tiles.has(key)) tiles.set(key, { x0: col * TILE, y0: row * TILE, x1: (col + 1) * TILE, y1: (row + 1) * TILE });
+        p.over = true;
+      } else (p.over ??= []).push({ x0: found[i], y0: found[i + 1], x1: found[i + 2], y1: found[i + 3] });
+    }
   }
 
   // the flying ones on screen sorted by their floor spot (y). the order is kept from frame to frame
   // (this.order): last frame's that are still flying on screen, in last frame's order, then new ones
   // on the end. particles barely move in a frame, so it's nearly sorted already, which the browser's
   // sort gets through in about one pass
-  sortFlying(view, map) {
+  sortFlying(view) {
     const stamp = ++this.stamp;
     for (const p of this.list) {
-      if (p.z <= 0 || !this.onScreen(p, view) || map?.hides?.(p.x, p.y - p.z, p.y)) continue;
-      p.stamp = stamp;
-      p.spotHidden = Boolean(map?.hides?.(p.x, p.y, p.y));
+      if ((p.z > 0 || p.front) && this.onScreen(p, view)) p.stamp = stamp;
     }
     const order = this.order;
     let kept = 0;
@@ -868,7 +951,7 @@ class ParticleSystem {
     p.drawAlpha = alpha;
     p.drawHalf = size / 2;
     // a shadow on its floor spot, fainter the higher it is
-    p.drawShadow = e.shadow && p.z > 0 && !p.spotHidden ? alpha * 0.3 * (1 - p.z / 200) : 0;
+    p.drawShadow = e.shadow && p.z > 0 ? alpha * 0.3 * (1 - p.z / 200) : 0;
     if (p.drawShadow > 0) this.shadows.push(p);
 
     // a p5 image is 1 x 1 until it's loaded
