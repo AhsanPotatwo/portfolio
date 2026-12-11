@@ -26,11 +26,13 @@
 //   windows      a light with window ticked is the sky outside coming in (windowFrom()): its soft
 //                spill, and the sun, moon or lightning through the glass as a patch on the floor in the
 //                glass's shape, moving round with the time of day, things in the room shadowing it
+//                (all of it: it's the sun itself, so the panes never show through a crate's shadow)
 //                (drawWindows()). the glass is panes, or a picture (stained glass), and shows the
 //                outside at that hour (drawWindowView(), paintView() in worlds.js) or its glow picture
 //   spotlights   a light with a pool throws its glass (a gobo) onto the floor where it's pointed
 //                (drawPool()), and can follow the player
-//   in the air   shaft and dust: a window's or spotlight's beam showing in dusty air (drawShafts())
+//   in the air   shaft and dust: a window's or spotlight's beam showing in dusty air (drawShafts()),
+//                dark past anything standing in it (shaftBlocks())
 //   flames       wander moves a light about, so the shadows it casts sway
 //   bounce       Light > Indoors > Bounce: light coming back off what it lit, in its colour (drawBounce())
 //   corners      Light > Indoors > Corners: less of the sky and bounce gets into corners (cornerShade())
@@ -53,7 +55,9 @@
 // the game's seen from an angle, so up the screen is both further away and higher up. light and
 // shadow work on the ground, in world px, and height is separate: a lamp hangs `height` px above its
 // spot, a character's shadow is its picture slanted along the ground away from the light, feet on its
-// feet, and a building's shadow is its footprint pushed out by its height. a character, tree or door
+// feet, and a building's shadow is its footprint pushed out by its height. from a lamp it's the thing
+// as seen from the lamp, so it spreads out the further it goes, and the nearer the lamp the bigger, on
+// the floor and up a wall alike (shadowFrom()). a character, tree or door
 // is a little thick front to back too, so lit from the side its shadow's a straight line along its
 // feet, starting at its side (layShadow())
 //
@@ -240,6 +244,10 @@ const LIGHTING = {
   // how far off side on (as a part of the shadow's length, sideways) the shadow fades from one way
   // round to the other, rather than flipping over at once (shadowTilts())
   flipBand: 0.1,
+  // the widest a standing thing's shadow from a lamp gets, at its far end, times the thing's width. a
+  // lamp's shadow spreads out from it, the more the nearer it is to the thing's height, so one held
+  // low (a flashlight, a candle) would throw one wider than the room (layShadow(), shadowFrom())
+  widest: 3,
   // the thinnest a px of a shadow is drawn, light px: a pole at a low slant lays each px down thinner
   // than a light px, and canvas, sampling at px centres, broke it into dots (layShadow())
   thinnest: 1,
@@ -310,6 +318,10 @@ const LIGHTING = {
   // beams in the air: how bright the dust is, and the most slices a beam's drawn in
   dustBright: 0.9,
   shaftSlices: 160,
+  // how many px a side, at most, where a beam's rays are stopped by things in it is worked out over
+  // (shaftBlocks()), and fewer when there's a lot in its way: about this many rays times things a beam
+  shaftBlocks: 32,
+  shaftTests: 6000,
   // light bouncing off things (Light > Indoors > Bounce): light px in a bounce px, as it's worked out
   // small and spread out
   bounceStep: 4,
@@ -1506,9 +1518,11 @@ const ShaftGL = {
   buffer: null,
   floats: new Float32Array(4096),
   textures: new WeakMap(),
-  // floats a corner: x, y, u, v, r, g, b, and the gobo px a light px moves (u across, u down, v
-  // across, v down)
-  floatsEach: 11,
+  // floats a corner: x, y, u, v, r, g, b, the gobo px a light px moves (u across, u down, v
+  // across, v down), and how far its slice is from where the light leaves (0) to the floor (1)
+  floatsEach: 12,
+  // a texture where nothing's stopped (shaftBlocks() null)
+  open: null,
 
   start() {
     if (this.gl !== null) return this.gl;
@@ -1528,23 +1542,26 @@ const ShaftGL = {
     // a slice's corner in light px, its spot on the gobo (gobo px, a px past its edges all round), its
     // tint (0 to 1) and the gobo px a light px moves across and down (u then v)
     gl.attachShader(program, shader(gl.VERTEX_SHADER, `
-      attribute vec2 a_pos; attribute vec2 a_uv; attribute vec3 a_tint; attribute vec4 a_step;
+      attribute vec2 a_pos; attribute vec2 a_uv; attribute vec3 a_tint; attribute vec4 a_step; attribute float a_along;
       uniform vec2 u_size;
-      varying vec2 v_uv; varying vec3 v_tint; varying vec4 v_step;
+      varying vec2 v_uv; varying vec3 v_tint; varying vec4 v_step; varying float v_along;
       void main() {
-        v_uv = a_uv; v_tint = a_tint; v_step = a_step;
+        v_uv = a_uv; v_tint = a_tint; v_step = a_step; v_along = a_along;
         gl_Position = vec4(a_pos.x / u_size.x * 2.0 - 1.0, 1.0 - a_pos.y / u_size.y * 2.0, 0.0, 1.0);
       }`));
     // the gobo px under the light px's middle times the tint (like tinted() makes it), faded by its
     // alpha and by how many of 4 x 4 spots in the light px the slice covers, as shaftSlice() does in
     // js. a GPU's MAX can't fade towards what's there, so a part covered px goes on dimmer instead,
-    // which is the same over black. u_plain is for the room's rects going into the stencil
+    // which is the same over black. u_plain is for the room's rects going into the stencil. past where
+    // its ray's stopped (u_blocks, shaftBlocks()) there's none
     gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
       precision highp float;
-      uniform sampler2D u_gobo; uniform float u_plain; uniform vec2 u_tex;
-      varying vec2 v_uv; varying vec3 v_tint; varying vec4 v_step;
+      uniform sampler2D u_gobo; uniform sampler2D u_blocks; uniform float u_plain; uniform vec2 u_tex; uniform vec2 u_blocksSize;
+      varying vec2 v_uv; varying vec3 v_tint; varying vec4 v_step; varying float v_along;
       void main() {
         if (u_plain > 0.5) { gl_FragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
+        vec2 b = clamp(floor(v_uv / u_tex * u_blocksSize), vec2(0.0), u_blocksSize - 1.0);
+        if (v_along > texture2D(u_blocks, (b + 0.5) / u_blocksSize).a + 0.5 / 255.0) discard;
         float inside = 0.0;
         for (int j = 0; j < 4; j++) {
           for (int i = 0; i < 4; i++) {
@@ -1573,6 +1590,9 @@ const ShaftGL = {
       gobo: gl.getUniformLocation(program, 'u_gobo'),
       tex: gl.getUniformLocation(program, 'u_tex'),
       step: gl.getAttribLocation(program, 'a_step'),
+      along: gl.getAttribLocation(program, 'a_along'),
+      blocks: gl.getUniformLocation(program, 'u_blocks'),
+      blocksSize: gl.getUniformLocation(program, 'u_blocksSize'),
     };
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
@@ -1585,8 +1605,20 @@ const ShaftGL = {
     gl.vertexAttribPointer(at.tint, 3, gl.FLOAT, false, stride, 16);
     gl.enableVertexAttribArray(at.step);
     gl.vertexAttribPointer(at.step, 4, gl.FLOAT, false, stride, 28);
+    gl.enableVertexAttribArray(at.along);
+    gl.vertexAttribPointer(at.along, 1, gl.FLOAT, false, stride, 44);
     gl.useProgram(program);
     gl.uniform1i(at.gobo, 0);
+    gl.uniform1i(at.blocks, 1);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    const open = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, open);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, 1, 1, 0, gl.ALPHA, gl.UNSIGNED_BYTE, new Uint8Array([255]));
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    this.open = open;
+    this.blocks = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.blocks);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
     gl.enable(gl.BLEND);
     gl.blendEquation(max);
     Object.assign(this, { gl, max, program, at, buffer });
@@ -1627,7 +1659,7 @@ const ShaftGL = {
     const v = this.floats;
     let n = 0;
     const flat = [0, 0, 0, 0];
-    const corner = (x, y, u, w, tint, step = flat) => {
+    const corner = (x, y, u, w, tint, step = flat, along = 0) => {
       v[n++] = x;
       v[n++] = y;
       v[n++] = u;
@@ -1639,6 +1671,7 @@ const ShaftGL = {
       v[n++] = step[1];
       v[n++] = step[2];
       v[n++] = step[3];
+      v[n++] = along;
     };
     const none = [0, 0, 0];
     const runs = beams.map((b) => {
@@ -1657,7 +1690,7 @@ const ShaftGL = {
       }
       const roomEnd = n / each;
       const { w: gw, h: gh } = b.g;
-      for (const { m, tint } of b.slices) {
+      for (const { m, tint, s: along } of b.slices) {
         const s = sliceInFrame(m, f);
         if (!s) continue;
         // a px past each edge, for the smoothed edges
@@ -1666,7 +1699,7 @@ const ShaftGL = {
         const v0 = -s.gv;
         const v1 = gh + s.gv;
         const step = [s.d / s.det, -s.c / s.det, -s.b / s.det, s.a / s.det];
-        const at = (u, w) => corner(s.a * u + s.c * w + s.e, s.b * u + s.d * w + s.h, u, w, tint, step);
+        const at = (u, w) => corner(s.a * u + s.c * w + s.e, s.b * u + s.d * w + s.h, u, w, tint, step, along);
         at(u0, v0);
         at(u1, v0);
         at(u1, v1);
@@ -1702,6 +1735,16 @@ const ShaftGL = {
       } else gl.disable(gl.STENCIL_TEST);
       gl.uniform1f(this.at.plain, 0);
       gl.uniform2f(this.at.tex, b.g.w, b.g.h);
+      gl.activeTexture(gl.TEXTURE1);
+      if (b.blocks) {
+        gl.bindTexture(gl.TEXTURE_2D, this.blocks);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.ALPHA, b.blocks.w, b.blocks.h, 0, gl.ALPHA, gl.UNSIGNED_BYTE, b.blocks.data);
+        gl.uniform2f(this.at.blocksSize, b.blocks.w, b.blocks.h);
+      } else {
+        gl.bindTexture(gl.TEXTURE_2D, this.open);
+        gl.uniform2f(this.at.blocksSize, 1, 1);
+      }
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.texture(b.g));
       gl.drawArrays(gl.TRIANGLES, roomEnd, end - roomEnd);
     }
@@ -1731,9 +1774,10 @@ function quadGL() {
     textures: new Map(),
     sent: new Map(),
     stamp: 0,
-    // floats a corner: x, y (canvas px), the inverse transform (6), the source rect (4), alpha
-    // (negative for a straight one), clip (4)
-    floatsEach: 17,
+    // floats a corner: x, y (canvas px), the inverse transform (9: a picture in perspective, a shadow
+    // from a lamp, has a third row, 0 0 1 otherwise), the source rect (4), alpha (negative for a
+    // straight one), clip (4)
+    floatsEach: 20,
     quads: [],
     size: { w: 0, h: 0 },
 
@@ -1752,31 +1796,33 @@ function quadGL() {
       };
       const program = gl.createProgram();
       gl.attachShader(program, shader(gl.VERTEX_SHADER, `
-        attribute vec2 a_pos; attribute vec3 a_inv0; attribute vec3 a_inv1; attribute vec4 a_src; attribute float a_alpha; attribute vec4 a_clip;
+        attribute vec2 a_pos; attribute vec3 a_inv0; attribute vec3 a_inv1; attribute vec3 a_inv2; attribute vec4 a_src; attribute float a_alpha; attribute vec4 a_clip;
         uniform vec2 u_size;
-        varying vec3 v_inv0; varying vec3 v_inv1; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip;
+        varying vec3 v_inv0; varying vec3 v_inv1; varying vec3 v_inv2; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip;
         void main() {
-          v_inv0 = a_inv0; v_inv1 = a_inv1; v_src = a_src; v_alpha = a_alpha; v_clip = a_clip;
+          v_inv0 = a_inv0; v_inv1 = a_inv1; v_inv2 = a_inv2; v_src = a_src; v_alpha = a_alpha; v_clip = a_clip;
           gl_Position = vec4(a_pos.x / u_size.x * 2.0 - 1.0, 1.0 - a_pos.y / u_size.y * 2.0, 0.0, 1.0);
         }`));
       // p: the px's middle in canvas px (gl_FragCoord counts up from the bottom). (x, y) where it is in
-      // the source rect (0 to its w and h, before the transform). its distance to each edge in canvas
-      // px, over a px either side, is how much it covers
+      // the source rect (0 to its w and h, before the transform), over q in perspective. its distance
+      // to each edge in canvas px, over a px either side, is how much it covers
       gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
         precision highp float;
         uniform sampler2D u_src; uniform vec2 u_tex; uniform float u_height;
-        varying vec3 v_inv0; varying vec3 v_inv1; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip;
+        varying vec3 v_inv0; varying vec3 v_inv1; varying vec3 v_inv2; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip;
         void main() {
           vec2 p = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
           if (p.x < v_clip.x || p.y < v_clip.y || p.x >= v_clip.z || p.y >= v_clip.w) discard;
-          float x = dot(v_inv0, vec3(p, 1.0));
-          float y = dot(v_inv1, vec3(p, 1.0));
+          float q = dot(v_inv2, vec3(p, 1.0));
+          if (q <= 0.0) discard;
+          float x = dot(v_inv0, vec3(p, 1.0)) / q;
+          float y = dot(v_inv1, vec3(p, 1.0)) / q;
           vec2 uv = vec2(v_src.x + x, v_src.y + y);
           float cover = 1.0;
           // straight ones are cut to their rounded box (the clip) and sampled as they are
           if (v_alpha > 0.0) {
-            float lx = length(v_inv0.xy);
-            float ly = length(v_inv1.xy);
+            float lx = length((v_inv0.xy - x * v_inv2.xy) / q);
+            float ly = length((v_inv1.xy - y * v_inv2.xy) / q);
             cover = clamp(x / lx + 0.5, 0.0, 1.0) * clamp((v_src.z - x) / lx + 0.5, 0.0, 1.0)
               * clamp(y / ly + 0.5, 0.0, 1.0) * clamp((v_src.w - y) / ly + 0.5, 0.0, 1.0);
             if (cover <= 0.0) discard;
@@ -1791,13 +1837,13 @@ function quadGL() {
         this.gl = false;
       });
       const at = {};
-      for (const n of ['pos', 'inv0', 'inv1', 'src', 'alpha', 'clip']) at[n] = gl.getAttribLocation(program, 'a_' + n);
+      for (const n of ['pos', 'inv0', 'inv1', 'inv2', 'src', 'alpha', 'clip']) at[n] = gl.getAttribLocation(program, 'a_' + n);
       for (const u of ['size', 'src', 'tex', 'height']) at['u_' + u] = gl.getUniformLocation(program, 'u_' + u);
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       const stride = this.floatsEach * 4;
       let offset = 0;
-      for (const [n, size] of [['pos', 2], ['inv0', 3], ['inv1', 3], ['src', 4], ['alpha', 1], ['clip', 4]]) {
+      for (const [n, size] of [['pos', 2], ['inv0', 3], ['inv1', 3], ['inv2', 3], ['src', 4], ['alpha', 1], ['clip', 4]]) {
         gl.enableVertexAttribArray(at[n]);
         gl.vertexAttribPointer(at[n], size, gl.FLOAT, false, stride, offset);
         offset += size * 4;
@@ -1862,6 +1908,13 @@ function quadGL() {
         drawImage: (img, sx, sy, sw, sh, dx, dy) => {
           self.quads.push({ img, a, b, c, d, e, f, sx, sy, sw, sh, dx, dy, alpha: ctx.globalAlpha, clip });
         },
+        // drawImage() with the picture in perspective: px (u, v) of where it'd go (dx, dy and on, w by
+        // h as it is) goes to (x, y) / w for [x, y, w] = m (9, by rows) times [u, v, 1], through the
+        // transform. a 2D context can't, so only this has it
+        drawProjected: (img, sx, sy, sw, sh, dx, dy, m) => {
+          const p = [a * m[0] + c * m[3] + e * m[6], a * m[1] + c * m[4] + e * m[7], a * m[2] + c * m[5] + e * m[8], b * m[0] + d * m[3] + f * m[6], b * m[1] + d * m[4] + f * m[7], b * m[2] + d * m[5] + f * m[8], m[6], m[7], m[8]];
+          self.quads.push({ img, p, sx, sy, sw, sh, dx, dy, alpha: ctx.globalAlpha, clip });
+        },
       };
       return { canvas: gl.canvas, ctx };
     },
@@ -1893,12 +1946,17 @@ function quadGL() {
       // runs of quads from the same source, each { img, from, to } in corners
       const runs = [];
       for (const q of quads) {
+        // the transform as 3 rows of 3 (affine ones' last 0 0 1)
+        const m = q.p ?? [q.a, q.c, q.e, q.b, q.d, q.f, 0, 0, 1];
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        let behind = false;
         for (let k = 0; k < 4; k++) {
           const u = q.dx + (k & 1 ? q.sw : 0);
           const t = q.dy + (k & 2 ? q.sh : 0);
-          const x = q.a * u + q.c * t + q.e;
-          const y = q.b * u + q.d * t + q.f;
+          const z = m[6] * u + m[7] * t + m[8];
+          if (z <= 0) behind = true;
+          const x = (m[0] * u + m[1] * t + m[2]) / z;
+          const y = (m[3] * u + m[4] * t + m[5]) / z;
           if (x < x0) x0 = x;
           if (x > x1) x1 = x;
           if (y < y0) y0 = y;
@@ -1908,7 +1966,8 @@ function quadGL() {
         // drawn neither turned nor skewed and at least a px each way, Chrome rounds its box's edges
         // to whole px rather than smoothing them, and samples the picture without keeping inside the
         // part asked for
-        const straight = (Math.abs(q.b) < 1e-9 && Math.abs(q.c) < 1e-9) || (Math.abs(q.a) < 1e-9 && Math.abs(q.d) < 1e-9);
+        if (behind) continue;
+        const straight = !q.p && ((Math.abs(q.b) < 1e-9 && Math.abs(q.c) < 1e-9) || (Math.abs(q.a) < 1e-9 && Math.abs(q.d) < 1e-9));
         const hard = straight && x1 - x0 >= 1 && y1 - y0 >= 1;
         if (hard) {
           const r = (z) => Math.floor(z + 0.5);
@@ -1919,20 +1978,36 @@ function quadGL() {
         x1 = Math.min(Math.ceil(x1) + 1, c.x1, w);
         y1 = Math.min(Math.ceil(y1) + 1, c.y1, h);
         if (x1 <= x0 || y1 <= y0) continue;
-        const det = q.a * q.d - q.b * q.c;
-        if (Math.abs(det) < 1e-12) continue;
-        const inv = { a: q.d / det, b: -q.b / det, c: -q.c / det, d: q.a / det, e: (q.c * q.f - q.d * q.e) / det, f: (q.b * q.e - q.a * q.f) / det };
+        // its inverse, by rows. an affine one's worked out as it always was, so it draws the same
+        let inv;
+        if (!q.p) {
+          const det = q.a * q.d - q.b * q.c;
+          if (Math.abs(det) < 1e-12) continue;
+          inv = [q.d / det, -q.c / det, (q.c * q.f - q.d * q.e) / det, -q.b / det, q.a / det, (q.b * q.e - q.a * q.f) / det, 0, 0, 1];
+        } else {
+          const [p0, p1, p2, p3, p4, p5, p6, p7, p8] = m;
+          const c0 = p4 * p8 - p5 * p7;
+          const c1 = p5 * p6 - p3 * p8;
+          const c2 = p3 * p7 - p4 * p6;
+          const det = p0 * c0 + p1 * c1 + p2 * c2;
+          if (Math.abs(det) < 1e-12) continue;
+          inv = [c0 / det, (p2 * p7 - p1 * p8) / det, (p1 * p5 - p2 * p4) / det, c1 / det, (p0 * p8 - p2 * p6) / det, (p2 * p3 - p0 * p5) / det, c2 / det, (p1 * p6 - p0 * p7) / det, (p0 * p4 - p1 * p3) / det];
+        }
         const alpha = hard ? -Math.max(q.alpha, 1e-6) : q.alpha;
         if (runs.length === 0 || runs[runs.length - 1].img !== q.img) runs.push({ img: q.img, from: n / each, to: n / each });
+        // (x, y) of the source rect is a row over the last, less dx, dy (times the last, the same)
         const put = (x, y) => {
           v[n++] = x;
           v[n++] = y;
-          v[n++] = inv.a;
-          v[n++] = inv.c;
-          v[n++] = inv.e - q.dx;
-          v[n++] = inv.b;
-          v[n++] = inv.d;
-          v[n++] = inv.f - q.dy;
+          v[n++] = inv[0] - q.dx * inv[6];
+          v[n++] = inv[1] - q.dx * inv[7];
+          v[n++] = inv[2] - q.dx * inv[8];
+          v[n++] = inv[3] - q.dy * inv[6];
+          v[n++] = inv[4] - q.dy * inv[7];
+          v[n++] = inv[5] - q.dy * inv[8];
+          v[n++] = inv[6];
+          v[n++] = inv[7];
+          v[n++] = inv[8];
           v[n++] = q.sx;
           v[n++] = q.sy;
           v[n++] = q.sw;
@@ -2020,8 +2095,9 @@ function sliceInFrame(m, f) {
 // it), taking the brighter of that and what's there as much as the slice covers the px (4 x 4 spots
 // in it, like a canvas smooths edges, so a slice squashed thinner than a quarter px can miss them
 // all) and the gobo px's alpha. mask (light px of the frame, 1 to light) keeps it in a room, or null.
-// ShaftGL's shader does the same
-function shaftSlice(image, mask, m, g, tint, f, box) {
+// ShaftGL's shader does the same. blocks (shaftBlocks()) leaves out the part of each ray past where it's
+// stopped, along (0 to 1) being how far this slice is
+function shaftSlice(image, mask, m, g, tint, f, box, blocks = null, along = 0) {
   const s = sliceInFrame(m, f);
   if (!s) return;
   const { a, b, c, d, e, h, det } = s;
@@ -2058,7 +2134,8 @@ function shaftSlice(image, mask, m, g, tint, f, box) {
       if (inside === 0) continue;
       const k = y * width + x;
       if (mask && !mask[k]) continue;
-      const gi = (Math.min(gh - 1, Math.max(0, Math.floor(v))) * gw + Math.min(gw - 1, Math.max(0, Math.floor(u)))) * 4;
+      if (blocks && along > blocks.at(u, v)) continue;
+      const gi =(Math.min(gh - 1, Math.max(0, Math.floor(v))) * gw + Math.min(gw - 1, Math.max(0, Math.floor(u)))) * 4;
       const ga = px[gi + 3] / 255;
       if (ga === 0) continue;
       const o = k * 4;
@@ -2071,6 +2148,104 @@ function shaftSlice(image, mask, m, g, tint, f, box) {
     }
   }
 }
+
+// how far (0 to 1) each ray of beam l (gobo g, at(s) its slice s of the way, goboAt()) gets before a
+// standing thing in things stops it, so a throne in front of a window or someone walking through a
+// spotlight leaves the dusty beam past them dark, as its floor is. each thing is a box: its picture's
+// width, its base's depth (or LIGHTING.thickness) and its height above that. null when none is in its
+// way, or { w, h, data (Uint8Array, 255 for never stopped), at(u, v) (gobo px, 0 to 1) }, over the
+// gobo at most LIGHTING.shaftBlocks px a side. kept from frame to frame while nothing in it moves
+// shortcut: boxes, not silhouettes (a ray past a squimble's ear stops too), and walls (low ones)
+// don't stop them
+function shaftBlocks(l, g, at, things) {
+  const m0 = at(0);
+  const m1 = at(1);
+  const point = (m, u, v) => [m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]];
+  // where a ray leaves from, on the ground and up: the glass (its height down the gobo) or the lens
+  const from = (u, v) => {
+    const z = l.pool ? l.z : l.z - ((l.z - l.window.sill) * v) / g.h;
+    const [x, y] = point(m0, u, v);
+    return [x, y + z, z];
+  };
+  // only things in its way: a ray's only as low as something h tall the last h / (its height) of the
+  // way, so near where it lands (the corners' floor ends), that part of the longest way a ray goes
+  const corners = [[0, 0], [g.w, 0], [0, g.h], [g.w, g.h]];
+  const starts = corners.map(([u, v]) => from(u, v));
+  const lands = corners.map(([u, v]) => point(m1, u, v));
+  const x0 = Math.min(...lands.map((p) => p[0]));
+  const x1 = Math.max(...lands.map((p) => p[0]));
+  const y0 = Math.min(...lands.map((p) => p[1]));
+  const y1 = Math.max(...lands.map((p) => p[1]));
+  const lowest = Math.max(1, Math.min(...starts.map((p) => p[2])));
+  const longest = Math.max(...starts.map((p, k) => Math.hypot(lands[k][0] - p[0], lands[k][1] - p[1])));
+  // each box's x0, x1, y0, y1 (its back and feet), height, in a row
+  const boxes = [];
+  for (const t of things) {
+    if (t.owner === l.owner || (t.shadow !== 'sprite' && !t.blocks)) continue;
+    const half = t.width / 2;
+    const back = t.foot.y - Math.max(t.depth || 0, LIGHTING.thickness);
+    const up = t.height - (t.top || 0);
+    const near = Math.min(1, up / lowest) * longest;
+    if (up > 0 && t.foot.x + half > x0 - near && t.foot.x - half < x1 + near && t.foot.y > y0 - near && back < y1 + near) boxes.push(t.foot.x - half, t.foot.x + half, back, t.foot.y, up);
+  }
+  if (!boxes.length) return null;
+  // the same as last frame (nothing moved in it, nor the light more than a light px, as the sun through
+  // a window creeps round): last frame's
+  const key = `${l.x},${l.y},${l.kind.name}`;
+  const same = m0.concat(m1).map((v) => Math.round(v / LIGHTING.cell)).concat(boxes).join();
+  const kept = SHAFT_BLOCKS.get(key);
+  if (kept?.same === same) return kept.blocks;
+  const n = boxes.length;
+  const side = Math.max(8, Math.min(LIGHTING.shaftBlocks, Math.round(Math.sqrt(LIGHTING.shaftTests / (n / 5)))));
+  const w = Math.min(g.w, side);
+  const h = Math.min(g.h, side);
+  const data = new Uint8Array(w * h).fill(255);
+  for (let j = 0; j < h; j++) {
+    for (let i = 0; i < w; i++) {
+      const u = ((i + 0.5) * g.w) / w;
+      const v = ((j + 0.5) * g.h) / h;
+      // where it leaves from (on the ground, and up) and lands, as from() and point() say
+      const oz = l.pool ? l.z : l.z - ((l.z - l.window.sill) * v) / g.h;
+      const ox = m0[0] * u + m0[2] * v + m0[4];
+      const oy = m0[1] * u + m0[3] * v + m0[5] + oz;
+      const px = m1[0] * u + m1[2] * v + m1[4];
+      const py = m1[1] * u + m1[3] * v + m1[5];
+      // a ray s of the way is at o + s (p - o) on the ground, oz (1 - s) up: where it's inside each box
+      const dx = px - ox;
+      const dy = py - oy;
+      let first = 1;
+      for (let k = 0; k < n; k += 5) {
+        let enter = Math.max(0, 1 - boxes[k + 4] / oz);
+        let leave = 1;
+        if (Math.abs(dx) < 1e-9) {
+          if (ox < boxes[k] || ox > boxes[k + 1]) continue;
+        } else {
+          const p = (boxes[k] - ox) / dx;
+          const q = (boxes[k + 1] - ox) / dx;
+          enter = Math.max(enter, Math.min(p, q));
+          leave = Math.min(leave, Math.max(p, q));
+        }
+        if (Math.abs(dy) < 1e-9) {
+          if (oy < boxes[k + 2] || oy > boxes[k + 3]) continue;
+        } else {
+          const p = (boxes[k + 2] - oy) / dy;
+          const q = (boxes[k + 3] - oy) / dy;
+          enter = Math.max(enter, Math.min(p, q));
+          leave = Math.min(leave, Math.max(p, q));
+        }
+        if (enter < leave && enter < first) first = enter;
+      }
+      data[j * w + i] = Math.round(first * 255);
+    }
+  }
+  const blocks = { w, h, data, at: (u, v) => data[Math.min(h - 1, Math.max(0, Math.floor((v * h) / g.h))) * w + Math.min(w - 1, Math.max(0, Math.floor((u * w) / g.w)))] / 255 };
+  if (SHAFT_BLOCKS.size > 64) SHAFT_BLOCKS.clear();
+  SHAFT_BLOCKS.set(key, { same, blocks });
+  return blocks;
+}
+
+// shaftBlocks()'s last for each beam, by where its light is and its kind
+const SHAFT_BLOCKS = new Map();
 
 // where the sun, moon or lightning through window l lands, or null if it can't get in:
 // { W (along the wall), D (the way it goes along the ground), k (px along the ground per px of
@@ -2366,6 +2541,7 @@ const Lighting = {
       this.headroom = 'filter' in CanvasRenderingContext2D.prototype ? LIGHTING.headroom : 1;
     }
     const view = camera.view();
+    this.exact = LIGHTING.gpuShadows && Boolean(ShadowGL.start()) && !ShadowGL.gl.isContextLost();
     // bigger light pixels when zoomed out a lot, in steps of 2 so they stay on the art's pixel grid.
     // a number, though the picker gives back its words' key
     let cell = Number(a.lightPixel) || LIGHTING.cell;
@@ -2527,7 +2703,7 @@ const Lighting = {
     // light bouncing back off everything lit so far, in its colour
     this.drawBounce(f, things, corners);
     // beams in the air, before the things, which hide what's behind them
-    this.drawShafts(f, lights, world);
+    this.drawShafts(f, lights, world, things);
 
     // 5. wall tops get the sky and nothing else (low walls keep their lamps)
     const top = this.stored(ambient.map((c, i) => c + (sky.sun?.[i] ?? 0)));
@@ -3107,7 +3283,9 @@ const Lighting = {
         }
         sprites.ctx.restore();
       }
-      if (any) this.cutShadows(pc, sprites.done(), all, shade, 0, 0, cell);
+      // all of it: it's the sun straight through the glass, and Shadows % of it left the glass's panes
+      // showing through a crate's or a throne's shadow. what lights a shadow is the room's other light
+      if (any) this.cutShadows(pc, sprites.done(), all, 1, 0, 0, cell);
     }
     const sc = this.stripsCtx;
     for (const s of patches) {
@@ -3232,19 +3410,20 @@ const Lighting = {
   // a 2D canvas blends 'lighten' on the GPU by copying the whole canvas first, every slice, which cost
   // indoor maps half their frame rate. so the slices go to ShaftGL, whose GPU blend takes the brighter
   // with no copying, or are worked out in js (shaftSlice()) without WebGL
-  drawShafts(f, lights, world) {
+  drawShafts(f, lights, world, things) {
     const lit = lights.filter((l) => (l.kind?.shaft > 0 || l.kind?.dust > 0) && (l.pool || windowPatch(l)));
     if (lit.length === 0) return;
     const { cell, cols, rows } = f;
     const gc = this.canvases.glow.ctx;
     const levels = 16;
-    // each beam's { g, room, box (light px it can reach), slices ({ m, tint }) }
+    // each beam's { g, room, box (light px it can reach), slices ({ m, tint, s }), blocks (shaftBlocks()) }
     const beams = [];
     for (const l of lit) {
       const p = l.pool ? null : windowPatch(l);
       const g = lightGobo(l);
       const colour = l.pool ? l.rgb : l.sun;
       const at = (t) => goboAt(l, g, p, t);
+      const blocks = shaftBlocks(l, g, at, things);
       if (l.kind.shaft > 0) {
         // each level's colour, as a canvas would round it, 0 to 255
         const tints = Array.from({ length: levels }, (_, q) => colour.map((v) => Math.max(0, Math.min(255, Math.round(v * l.kind.shaft * ((q + 1) / levels) * 255)))));
@@ -3262,13 +3441,13 @@ const Lighting = {
           const slices = [];
           for (let k = 0; k <= count; k++) {
             const t = k / count;
-            slices.push({ m: at(t), tint: tints[Math.max(0, Math.min(levels - 1, Math.round(shaftFade(t) * levels) - 1))] });
+            slices.push({ m: at(t), tint: tints[Math.max(0, Math.min(levels - 1, Math.round(shaftFade(t) * levels) - 1))], s: t });
           }
-          beams.push({ g, room: this.roomOf(l), box, slices });
+          beams.push({ g, room: this.roomOf(l), box, slices, blocks });
         }
       }
       if (l.kind.dust > 0) {
-        this.drawDust(gc, l, g, at, colour, world, cell);
+        this.drawDust(gc, l, g, at, colour, world, cell, blocks);
         GlowMarks.mark('glow', -1e9, -1e9, 2e9, 2e9);
       }
     }
@@ -3304,7 +3483,7 @@ const Lighting = {
     s.box = box;
     for (const beam of beams) {
       const mask = this.shaftMask(s, beam.room, f, beam.box);
-      for (const { m, tint } of beam.slices) shaftSlice(s.image, mask, m, beam.g, tint, f, beam.box);
+      for (const { m, tint, s: along } of beam.slices) shaftSlice(s.image, mask, m, beam.g, tint, f, beam.box, beam.blocks, along);
     }
     const shaft = this.canvases.shaft;
     fitCanvas(shaft, cols, rows);
@@ -3333,7 +3512,7 @@ const Lighting = {
   // specks of dust drifting slowly about in a beam, a light px each, seen only when one turns and
   // catches the light. each drifts on its own through the beam (at(s) is where its slice s is) and
   // fades out near the beam's edges, so one going out one side and back in the other doesn't show
-  drawDust(gc, l, g, at, colour, world, cell) {
+  drawDust(gc, l, g, at, colour, world, cell, blocks) {
     const seed = lightHash(Math.round(l.x) * 0.13 + Math.round(l.y) * 0.07, 3) * 100;
     const t = this.time;
     const wrap = (v) => v - Math.floor(v);
@@ -3349,7 +3528,7 @@ const Lighting = {
       const edge = Math.min(1, 6 * Math.min(u, 1 - u, v, 1 - v, s, 1 - s));
       const glint = Math.max(0, lightNoise(t * 0.8 + i * 3.1, seed + 60) - 0.45) / 0.55;
       const bright = edge * glint * LIGHTING.dustBright;
-      if (bright < 0.03 || !g.solid(u, v)) continue;
+      if (bright < 0.03 || !g.solid(u, v) || (blocks && s > blocks.at(u * g.w, v * g.h))) continue;
       const m = at(s);
       const x = m[0] * u * g.w + m[2] * v * g.h + m[4];
       const y = m[1] * u * g.w + m[3] * v * g.h + m[5];
@@ -3548,8 +3727,10 @@ const Lighting = {
   // strips of the base, overlapping, as the picture's narrower than its box, or they showed as bands).
   // the tilt's pulled in by half its spread (inset), so side on nothing runs past the feet line in
   // front or the back of the base. a point light's along is worked out for each slice, so its
-  // shadow fans out from the light. overlapping copies add up ('lighter'), so fading from one tilt to
-  // the other (flipping) stays solid
+  // shadow fans out from the light, and (where ctx can, on the GPU) each copy's in perspective from
+  // where shadowFrom() says, so it spreads out as it goes, wider the nearer the light, as it does up a
+  // wall (layWallShadow()). overlapping copies add up ('lighter'), so fading from one tilt to the
+  // other (flipping) stays solid
   // clip ({ x0, y0, x1, y1 } world px) is the only part that's used, if given: anything laid wholly
   // outside it (with room for the softening) isn't drawn
   layShadow(ctx, t, along, cell, clip = null) {
@@ -3569,8 +3750,25 @@ const Lighting = {
       }
       return x1 + pad > clip.x0 && x0 - pad < clip.x1 && y1 + pad > clip.y0 && y0 - pad < clip.y1;
     };
+    // the same for a copy in perspective (m by rows, 9) of its rows v0 to h
+    const landsProjected = (m, w, v0, h) => {
+      if (!clip) return true;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      for (const [u, v] of [[0, v0], [w, v0], [0, h], [w, h]]) {
+        const z = m[6] * u + m[7] * v + m[8];
+        const x = (m[0] * u + m[1] * v + m[2]) / z;
+        const y = (m[3] * u + m[4] * v + m[5]) / z;
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+      return x1 + pad > clip.x0 && x0 - pad < clip.x1 && y1 + pad > clip.y0 && y0 - pad < clip.y1;
+    };
     // along's per px of height, and a building's picture stands squash of that a px
     const each = typeof along === 'function' ? along : () => along;
+    // the point light it's from, when it can be laid in perspective
+    const light = typeof along === 'function' && typeof ctx.drawProjected === 'function' ? along.light : null;
     const squash = t.squash ?? 1;
     const at = squash === 1 ? each : (x, y) => {
       const a = each(x, y);
@@ -3614,8 +3812,10 @@ const Lighting = {
     };
     for (let n = 0; n <= slices; n++) {
       const fy = t.foot.y - inset - (slices ? ((t.depth - 2 * inset) * n) / slices : 0);
+      const ay = slices ? fy : t.foot.y - t.thick / 2;
       const a = slices ? at(ax, fy) : a0;
       if (!a) continue;
+      const from = light && this.shadowFrom(light, t, each(ax, ay), ax, ay);
       // what stands above its base's top (drawn that far up its picture, so not height), the same for
       // every slice of it. counting what's above each slice instead made
       // the front ones the base's depth too tall, and the shadow that much too long. a thing with no
@@ -3632,6 +3832,27 @@ const Lighting = {
         const copies = spread > 0 ? Math.min(8, Math.ceil(spread / thick)) : 0;
         for (let c = 0; c <= copies; c++) {
           const o = copies ? (c / copies - 0.5) * spread * cell : 0;
+          if (from) {
+            // a px of it (i, j), h px up, lands at from + (its spot on the ground - from) / (1 - h /
+            // from.z), slid by move. rows near the light's height would land past everything (none of
+            // its picture's that high, only the room round it in the atlas), so it's drawn from where
+            // it's halfway from its top to the light
+            const move = { x: lift.x - (a.y / len) * o, y: lift.y + (a.x / len) * o };
+            const k = squash / from.z;
+            const top = Math.max(0, Math.ceil((up - (t.height - (t.top || 0) + from.z) / 2 / squash) / cell));
+            if (top >= above) continue;
+            const m = [
+              cell, (from.x + move.x) * k * cell, bx - (from.x + move.x) * k * up + move.x,
+              tilt * cell, (from.y + move.y) * k * cell, fy + s0 * tilt - (from.y + move.y) * k * up + move.y,
+              0, k * cell, 1 - k * up,
+            ];
+            if (!landsProjected(m, t.cols, top, above)) continue;
+            ctx.globalAlpha = alpha;
+            ctx.setTransform(base);
+            ctx.drawProjected(this.atlas.canvas, t.slot.x, t.slot.y + top, t.cols, above - top, 0, top, m);
+            any = true;
+            continue;
+          }
           const m = [cell, tilt * cell, -a.x * cell, -a.y * cell, t.foot.x + lift.x + s0 + up * a.x - (a.y / len) * o, fy + lift.y + s0 * tilt + up * a.y + (a.x / len) * o];
           if (!lands(m, t.cols, above)) continue;
           put(m, alpha, t.slot.x, t.slot.y, t.cols, above, 0);
@@ -3660,10 +3881,11 @@ const Lighting = {
   // shadow comes along the floor and bends up the wall. layShadow() leaves faces be (cutShadows()'s
   // except). each face's copy is drawn `margin` px past it, so softened its edges stay dark, and is cut
   // only into the faces (cutShadows()'s only). a thing with a base does it from slices of it, its
-  // depth climbing the wall too
+  // depth climbing the wall too. from a lamp it's bigger the nearer the lamp is (wallSpot())
   layWallShadow(ctx, t, along, cell, faces, margin) {
     if (!t.slot || t.shadow !== 'sprite' || !faces.length) return false;
     const each = typeof along === 'function' ? along : () => along;
+    const light = typeof along === 'function' && this.exactShadows() ? along.light : null;
     const ax = t.rowMiddle ?? t.foot.x;
     const bx = t.box.x + t.shift.x;
     const by = t.box.y + t.shift.y;
@@ -3681,32 +3903,59 @@ const Lighting = {
     ctx.globalAlpha = 1;
     let any = false;
     for (const w of faces) {
-      if (w.y1 > t.foot.y || w.x1 + margin < t.box.x - up * 2 || w.x0 - margin > t.box.x + t.box.w + up * 2) continue;
+      if (w.y1 > t.foot.y || w.x1 + margin < t.box.x - up * 2 - t.box.w * LIGHTING.widest || w.x0 - margin > t.box.x + t.box.w * (1 + LIGHTING.widest) + up * 2) continue;
       let c = null;
       for (let n = 0; n <= slices; n++) {
         const fy = t.foot.y - (slices ? (t.depth * n) / slices : 0);
         const a = slices ? each(ax, fy) : a0;
         if (!a || a.y > -0.01 || fy < w.y1) continue;
-        // px of height used up getting from fy to the face's foot
-        const climb = (fy - w.y1) / -a.y;
-        if (climb >= up) continue;
-        const x = bx + a.x * climb;
-        const y = w.y1 - up + climb;
+        const spot = this.wallSpot(t, a, light, ax, fy, w.y1, bx, up);
+        if (!spot) continue;
+        const { x, y } = spot;
+        // world px a silhouette px is up the wall
+        const px = cell * spot.k;
         // cut to the face (and margin) by drawing only that part of the picture: a canvas clip for
         // each was most of what they cost
         c ??= pastFace(w, faces, margin);
         const x0 = Math.max(x, c.x0);
         const y0 = Math.max(y, c.y0);
-        const x1 = Math.min(x + t.cols * cell, c.x1);
-        const y1 = Math.min(y + above * cell, c.y1);
+        const x1 = Math.min(x + t.cols * px, c.x1);
+        const y1 = Math.min(y + above * px, c.y1);
         if (x0 >= x1 || y0 >= y1) continue;
-        ctx.drawImage(this.atlas.canvas, t.slot.x + (x0 - x) / cell, t.slot.y + (y0 - y) / cell, (x1 - x0) / cell, (y1 - y0) / cell, x0, y0, x1 - x0, y1 - y0);
+        ctx.drawImage(this.atlas.canvas, t.slot.x + (x0 - x) / px, t.slot.y + (y0 - y) / px, (x1 - x0) / px, (y1 - y0) / px, x0, y0, x1 - x0, y1 - y0);
         any = true;
       }
     }
     ctx.globalCompositeOperation = was.op;
     ctx.globalAlpha = was.alpha;
     return any;
+  },
+
+  // where thing t's silhouette goes up a face whose foot is at wy (world px), cast from its slice
+  // standing at fy (its box's left at bx, its top up px above its base): { x, y (its top left), k (how
+  // big, 1 its own size) }, or null when none of it reaches. a is along (per px of height) at ax, fy.
+  // from the sun it's upright, moved along as far as reaching the face takes it and down by the height
+  // that used. from point light `light` (when floor shadows are in perspective too, layShadow()) it's
+  // as seen from where shadowFrom() says, so bigger the nearer that is, going on up from where its
+  // floor shadow meets the face
+  wallSpot(t, a, light, ax, fy, wy, bx, up) {
+    if (light) {
+      const from = this.shadowFrom(light, t, a, ax, fy);
+      if (!from || from.y <= fy) return null;
+      const k = (from.y - wy) / (from.y - fy);
+      if (from.z + k * (t.height - (t.top || 0) - from.z) <= 0) return null;
+      return { x: from.x + k * (bx - from.x), y: wy - from.z + k * (from.z - up), k };
+    }
+    // px of height used up getting from fy to the face's foot
+    const climb = (fy - wy) / -a.y;
+    if (climb >= up) return null;
+    return { x: bx + a.x * climb, y: wy - up + climb, k: 1 };
+  },
+
+  // are standing things' floor shadows from lamps laid in perspective (layShadow(), on the GPU)? walls
+  // follow them, or the two wouldn't meet. worked out once a frame (build())
+  exactShadows() {
+    return this.exact ?? false;
   },
 
   // ---------- shadows up the fronts of things ----------
@@ -3728,14 +3977,15 @@ const Lighting = {
   // layWallShadow() works it out, a little generously
   climbs(t, along, w) {
     if (w.y1 >= t.foot.y) return false;
-    const a = typeof along === 'function' ? along(t.rowMiddle ?? t.foot.x, t.foot.y) : along;
+    const ax = t.rowMiddle ?? t.foot.x;
+    const a = typeof along === 'function' ? along(ax, t.foot.y) : along;
     if (!a || a.y > -0.01) return false;
     const up = t.foot.y - t.top - (t.box.y + t.shift.y);
-    const climb = (t.foot.y - (t.depth || 0) - w.y1) / -a.y;
-    if (climb >= up) return false;
-    const x = t.box.x + t.shift.x + a.x * climb;
+    const light = typeof along === 'function' && this.exactShadows() ? along.light : null;
+    const spot = this.wallSpot(t, a, light, ax, t.foot.y - (t.depth || 0), w.y1, t.box.x + t.shift.x, up);
+    if (!spot) return false;
     const room = (t.depth || 0) + 4 * LIGHTING.cell;
-    return x - room < w.x1 && x + t.box.w + room > w.x0;
+    return spot.x - room < w.x1 && spot.x + t.box.w * spot.k + room > w.x0;
   },
 
   // the things in groups a shadow climbs, each group's as a Map of group to [{ r, by (its casters) }],
@@ -4036,12 +4286,31 @@ const Lighting = {
   // spot of it (layShadow()): straight away from the light, further the further away it is and the
   // lower the light, or null right under it
   awayFrom(l, t) {
-    return (x, y) => {
+    const away = (x, y) => {
       const ground = Math.hypot(x - l.x, y - l.y);
       if (ground < 3) return null;
       const length = l.z > t.height + 1 ? Math.min(ground / (l.z - t.height), LIGHTING.longestShadow / t.height) : LIGHTING.longestShadow / t.height;
       return { x: ((x - l.x) / ground) * length, y: ((y - l.y) / ground) * length };
     };
+    // which light, for shadowFrom()
+    away.light = l;
+    return away;
+  },
+
+  // where thing t's shadow is cast from by point light l, so that it spreads out from it as a real one
+  // does, rather than staying the thing's width: a shadow from a lamp is the thing seen from the lamp,
+  // bigger the further from it it lands, on the floor and up a wall alike. a (awayFrom()'s, per px of
+  // height) at ground spot x, y says how far its top's shadow lands (kept short of
+  // LIGHTING.longestShadow), and from l the shadow lands there exactly. a lamp low or close enough to
+  // spread it more than LIGHTING.widest is moved back along the ground, and up, till it doesn't, its
+  // top's shadow still landing there. { x, y (ground), z (up) }
+  shadowFrom(l, t, a, x, y) {
+    if (!a) return null;
+    const len = Math.hypot(a.x, a.y);
+    const top = t.height - (t.top || 0);
+    if (len < 1e-6 || top <= 0) return null;
+    const far = Math.max(Math.hypot(x - l.x, y - l.y), (top * len) / (LIGHTING.widest - 1));
+    return { x: x - (a.x / len) * far, y: y - (a.y / len) * far, z: top + far / len };
   },
 
   // light px from thing t's feet its light's sampled at with the light toward ({ x, y }, along the

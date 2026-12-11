@@ -166,3 +166,25 @@ assert(!Lighting.climbs(card, { x: 0, y: 2 }, face), 'not falling away from it')
 assert(!Lighting.climbs(card, { x: 0.5, y: -2 }, { ...face, y1: 40 }), 'nor from behind it');
 assert(!Lighting.climbs(card, { x: 0.5, y: -0.4 }, face), 'nor once its shadow has run out on the floor first');
 assert(!Lighting.climbs(card, { x: 0.5, y: -2 }, { ...face, x0: 400, x1: 464 }), 'nor off to one side');
+
+// a lamp's shadow is the thing as seen from it (layShadow() in perspective, wallSpot()): a thing 60
+// tall, 32 wide, its feet at 32, 100, a lamp 100 up straight in front of it at 32, 200. its top's
+// shadow lands 2.5 times as far from the lamp as its feet are (100 / (100 - 60)), 2.5 times as wide,
+// and the row 50 up reaches a face whose foot is at y 0 twice its width, just where the face's copy of
+// it, twice its size, starts
+const lit = { slot: { x: 0, y: 0 }, shadow: 'sprite', foot: { x: 32, y: 100 }, box: { x: 16, y: 20, w: 32 }, shift: { x: 0, y: 0 }, thick: 4, depth: 0, width: 32, cols: 16, rows: 40, top: 0, height: 60 };
+const bulb = { x: 32, y: 200, z: 100 };
+let seen = null;
+Lighting.layShadow({
+  getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+  setTransform: () => {},
+  drawImage: () => {},
+  drawProjected: (img, sx, sy, sw, sh, dx, dy, m) => (seen = m),
+}, lit, Lighting.awayFrom(bulb, lit), 2);
+const at = (u, v) => [0, 3].map((r) => (seen[r] * u + seen[r + 1] * v + seen[r + 2]) / (seen[6] * u + seen[7] * v + seen[8]));
+const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-6;
+// its picture's rows are 2 px each from 80 up (its atlas box) down, so 60 up is row 10 and 50 up row 15
+assert(near(at(8, 10), [32, -50]) && near(at(0, 10), [-8, -50]), "a lamp's shadow spreads out from it");
+assert(near(at(0, 15), [0, 0]) && near(at(16, 15), [64, 0]), 'and meets a face where it should');
+const up = Lighting.wallSpot(lit, Lighting.awayFrom(bulb, lit)(32, 100), bulb, 32, 100, 0, 16, 80);
+assert(near([up.x, up.y + 15 * 2 * up.k], [0, 0]) && up.k === 2, "the face's copy, twice its size, goes on up from there");
