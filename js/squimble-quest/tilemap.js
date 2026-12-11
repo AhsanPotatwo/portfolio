@@ -752,7 +752,8 @@ class TileMap {
     return { top, foot, up };
   }
 
-  // is tile col, row a raised wall's drawn over open floor (raisedWall())? things walk, see and fly
+  // is tile col, row a raised wall's drawn over open floor (raisedWall()), with no wall behind its top?
+  // things walk, see and fly
   // there as on the floor (isSolid(), clearLine(), Arrow.ground() in weapons.js). kept for the frame
   // (forFrame()): every particle there asks, every step
   openGround(col, row) {
@@ -762,7 +763,8 @@ class TileMap {
     let open = opens.get(i);
     if (open === undefined) {
       const wall = this.raisedWall(col, row);
-      opens.set(i, (open = Boolean(wall) && row < wall.top + wall.up && row < wall.foot));
+      // a divider's top climbing a back wall is drawn over that wall, not floor
+      opens.set(i, (open = Boolean(wall) && row < wall.top + wall.up && row < wall.foot && !this.get(col, wall.top - 1)?.solid));
     }
     return open;
   }

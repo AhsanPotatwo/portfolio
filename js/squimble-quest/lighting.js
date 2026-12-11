@@ -698,14 +698,16 @@ const LIGHT_SOURCES = {
   }),
   // what characters hold and wear, from their feet line (as far back as the middle of their shadow's
   // thickness, so two people side by side throw each other's straight along the ground). a beam points
-  // where they aim, starting a little in front
-  held: () => [player, ...enemies, ...npcs].flatMap((c) => {
+  // where they aim, starting a little in front, never inside a wall or a solid thing (a light in one
+  // isn't shadowed by it, nearBoxes(): facing down a one-row lane, it shone through the wall below)
+  held: (map) => [player, ...enemies, ...npcs].flatMap((c) => {
     if (c.dead) return [];
     const items = [c.heldItem(), ...c.worn()].filter(Boolean);
     return items.flatMap((item) => lightSpots(item.light).map((spot) => {
       const light = placedLight(LIGHT_TYPES[spot.light], spot);
       const feet = c.y + c.h / 2 - LIGHTING.thickness / 2;
-      const ahead = light.cone < 360 ? 10 : 0;
+      let ahead = light.cone < 360 ? 10 : 0;
+      while (ahead > 0 && map.isSolid(map.colAt(c.x + Math.cos(c.aimAngle) * ahead), map.rowAt(feet + Math.sin(c.aimAngle) * ahead))) ahead -= 2;
       return lightFrom(light, c.x + Math.cos(c.aimAngle) * ahead, feet + Math.sin(c.aimAngle) * ahead, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });
     }));
   }),
@@ -848,10 +850,14 @@ function shadowBoxes(map, area) {
       const face = row + 1;
       while (wallFace(map.get(col, row + 1))) row++;
       // a wall's faces go on down to the floor behind a raised wall's top drawn over them (a divider
-      // meeting a back wall, TileMap.raisedWall()), so it stands and is lit as the rest of it is
+      // meeting a back wall, TileMap.raisedWall()), so it stands as the rest of it does. they're lit
+      // only down to `shown`, where they're drawn: below it the divider's top is lit as the rest of it
+      const shown = (row + 1) * TILE;
       const raised = h > 0 && map.raisedWall?.(col, row + 1);
       if (raised && raised.top === row + 1 && wallFace(map.get(col, row))) row = Math.min(row + raised.up, raised.foot - 1);
-      const key = `${top},${face},${row},${h}`;
+      // a divider's top climbing a back wall (TileMap.openGround()) is drawn over the wall, not floor
+      const climbs = Boolean(map.raisedWall?.(col, top)) && Boolean(map.get(col, top - 1)?.solid);
+      const key = `${top},${face},${row},${h},${shown},${climbs}`;
       const before = open.get(key);
       if (before) {
         before.x1 = (col + 1) * TILE;
@@ -861,7 +867,7 @@ function shadowBoxes(map, area) {
         // its foot: a pillar (a top over three faces) on its foot tile, not four tiles deep. a low wall's
         // top isn't sky lit (step 5), so it stays in its own shadow
         const back = h >= WALL_HEIGHT ? top + (row + 1 - face) : top;
-        const box = { x0: col * TILE, y0: top * TILE, x1: (col + 1) * TILE, y1: (row + 1) * TILE, h, owner: null, tile: true, ceiling: reachesCeiling(map.get(col, top)), raised: Boolean(map.raisedWall?.(col, top)), face: face * TILE, back: Math.min(back, row) * TILE };
+        const box = { x0: col * TILE, y0: top * TILE, x1: (col + 1) * TILE, y1: (row + 1) * TILE, h, owner: null, tile: true, ceiling: reachesCeiling(map.get(col, top)), raised: Boolean(map.raisedWall?.(col, top)), face: face * TILE, back: Math.min(back, row) * TILE, shown, climbs };
         boxes.push(box);
         now.set(key, box);
       }
@@ -962,6 +968,12 @@ function boxShadow(box, light, away, base = 0) {
     return [light.x + dx * k, light.y + dy * k];
   });
   return convexHull([...corners, ...pushed]);
+}
+
+// where a wall box's faces stop being drawn, world px: its foot, or a divider's top drawn over the
+// rest (shadowBoxes())
+function shownTo(box) {
+  return box.shown ?? box.y1;
 }
 
 // where a convex shape (points round it) crosses the line y = at, [left, right], or null
@@ -3722,12 +3734,12 @@ const Lighting = {
     // a face stands across the floor: boxes in front throw their shadows up it, the rest are as on the
     // floor at its foot, straight up it (faceShadow()). lamps' faces are faceLight()'s
     if (away) {
-      const faces = near.filter((wall) => wall.tile && wall.face < wall.y1);
+      const faces = near.filter((wall) => wall.tile && wall.face < shownTo(wall));
       const hulls = faces.length ? near.map((box) => boxShadow(box, l, away)) : [];
       for (const wall of faces) {
-        within(wall.x0, wall.face, wall.x1, wall.y1, () => {
+        within(wall.x0, wall.face, wall.x1, shownTo(wall), () => {
           ctx.beginPath();
-          faceShadow(ctx, near, hulls, wall, l, away, { x0: wall.x0, y0: wall.face, x1: wall.x1, y1: wall.y1 });
+          faceShadow(ctx, near, hulls, wall, l, away, { x0: wall.x0, y0: wall.face, x1: wall.x1, y1: shownTo(wall) });
           ctx.fill();
         });
       }
@@ -4416,7 +4428,39 @@ const Lighting = {
 
   // the faces of walls in boxes inside world box `within`, as light px rects like wallTops()
   faceRects(boxes, within, x0, y0, sx, sy, cell) {
-    return boxes.filter((b) => b.tile && b.face < b.y1).map((b) => this.lightRect(within, x0, y0, sx, sy, cell, b.x0, b.face, b.x1, b.y1)).filter(Boolean);
+    return boxes.filter((b) => b.tile && b.face < shownTo(b)).map((b) => this.lightRect(within, x0, y0, sx, sy, cell, b.x0, b.face, b.x1, shownTo(b))).filter(Boolean);
+  },
+
+  // a divider's top where it climbs a back wall (box.climbs, y0 to back) is lit as the rest of its top:
+  // the light on its first row standing on the floor (back), straight up, in drawOwnBatch()'s squares
+  // on ctx. the floor worked out there was behind the back wall, in its shadow
+  climbedLight(ctx, squares, boxes, cell) {
+    const climbed = boxes.filter((b) => b.climbs && b.back > b.y0);
+    if (!climbed.length) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'copy';
+    ctx.globalAlpha = 1;
+    const smooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    for (const s of squares) {
+      if (!s.l.shadows) continue;
+      for (const b of climbed) {
+        const x0 = Math.max(b.x0, s.x0);
+        const x1 = Math.min(b.x1, s.x0 + s.size * cell);
+        const y0 = Math.max(b.y0, s.y0);
+        if (x0 >= x1 || y0 >= b.back || b.back + cell > s.y0 + s.size * cell) continue;
+        const px = (x) => s.sx + Math.round((x - s.x0) / cell);
+        const py = (y) => s.sy + Math.round((y - s.y0) / cell);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(px(x0), py(y0), px(x1) - px(x0), py(b.back) - py(y0));
+        ctx.clip();
+        ctx.drawImage(ctx.canvas, px(x0), py(b.back), px(x1) - px(x0), 1, px(x0), py(y0), px(x1) - px(x0), py(b.back) - py(y0));
+        ctx.restore();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.imageSmoothingEnabled = smooth;
   },
 
   // walls' faces in drawOwnBatch()'s squares on ctx (one) get the light that reached the floor at their
@@ -4427,7 +4471,7 @@ const Lighting = {
   // shortcut: a building's silhouette (layShadow()) doesn't reach a face under a lamp; give faceShadow()
   // its block if one ever stands in front of a wall
   faceLight(ctx, squares, boxes, cell, unlit) {
-    const faces = boxes.filter((b) => b.tile && b.face < b.y1);
+    const faces = boxes.filter((b) => b.tile && b.face < shownTo(b));
     const lit = squares.filter((s) => s.l.shadows);
     if (!faces.length || !lit.length) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -4445,7 +4489,7 @@ const Lighting = {
         const x0 = Math.max(b.x0, s.x0);
         const x1 = Math.min(b.x1, right);
         const y0 = Math.max(b.face, s.y0);
-        const y1 = Math.min(b.y1, bottom);
+        const y1 = Math.min(shownTo(b), bottom);
         if (x0 >= x1 || y0 >= y1) continue;
         if (!b.raised && s.l.x >= b.x0 && s.l.x <= b.x1 && s.l.y >= b.face && s.l.y <= b.y1) continue;
         const px = (x) => s.sx + Math.round((x - s.x0) / cell);
@@ -4641,6 +4685,7 @@ const Lighting = {
     }
     if (walls) this.cutShadows(oc, mask, all, 1, 0, 0, cell, softAreas(LIGHTING.wallSoftness), LIGHTING.wallSoftness);
     this.faceLight(oc, squares, boxes, cell, unlit);
+    this.climbedLight(oc, squares, boxes, cell);
     const sc = this.stripsCtx;
     for (const s of squares) {
       const l = s.l;

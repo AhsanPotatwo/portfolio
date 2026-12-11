@@ -212,6 +212,10 @@ assert(raised.openGround(0, 2) && raised.openGround(0, 3) && !raised.isSolid(0, 
 assert(raised.isSolid(0, 4) && raised.blocksFeet(0, 4), 'it stands on its foot');
 assert(raised.openGround(1, 0) && raised.openGround(1, 1) && raised.isSolid(1, 2) && raised.isSolid(1, 3), "a divider stands its height down the screen from its top");
 assert(raised.clearLine(16, 70, 16, 120) && !raised.clearLine(16, 70, 16, 150), 'you see across the open floor, not through its foot');
+// a divider's top climbing a back wall's face (w above it) is drawn over that wall, not open floor
+const climbing = new TileMap(0, 0, 1, 5, 'f');
+['w', 'r', 'r', 'w', 'w'].forEach((name, row) => (climbing.tiles[row] = name));
+assert(!climbing.openGround(0, 1) && climbing.isSolid(0, 2), "you can't walk into a back wall behind a divider's top");
 assert.strictEqual(raised.frontFoot(0, 2), 160, "each bit of it hides what's behind the floor it stands on");
 assert.strictEqual(raised.frontFoot(1, 0), 96);
 // beside the divider, behind where it stands, its edge hides an arm over it, though your feet aren't by it
