@@ -4966,7 +4966,7 @@ const Lighting = {
         const x0 = t.box.x + t.shift.x;
         const y0 = t.box.y + t.shift.y;
         const box = { x0, y0, x1: x0 + t.box.w, y1: y0 + t.box.h };
-        const walls = f.map.wallsInFront(box, t.foot.y, f.map.feetOf(t.owner));
+        const walls = f.map.wallsInFront(box, t.foot.y);
         if (walls.length) hidden.set(t, walls);
       }
     }

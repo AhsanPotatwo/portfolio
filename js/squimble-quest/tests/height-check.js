@@ -1,5 +1,5 @@
 // checks how tall tiles stand (tiles.js): a wall's upright front is drawn over what's behind its foot,
-// whole tiles, never over what's in front of it or beside the rest of its top (TileMap.wallsInFront()
+// whole tiles, beside it too, never over what's in front of it or beside the rest of its top (TileMap.wallsInFront()
 // in tilemap.js), something on a wall is part of it, a wall's top and faces block light as one block
 // from its foot, its faces lit as the floor there is, and a light only just above a low wall (a
 // flashlight) doesn't shine over it, and shadows reaching a face climb it (shadowBoxes(), fillBoxShadows(),
@@ -54,9 +54,12 @@ assert.strictEqual(column(3, 64).length, 0, 'nothing hides you beside a low wall
 walls = column(3, 140);
 assert(covered(walls, 112, 110) && covered(walls, 112, 135), "its front hides what's behind its foot");
 assert(!covered(walls, 112, 80), 'and not the rest of its top');
-// beside its corner, feet past its end, its front never cuts into you (like beside a crate)
-assert.strictEqual(map.wallsInFront({ x0: 100, y0: 90, x1: 150, y1: 144 }, 140, { x0: 132, x1: 148 }).length, 0, 'nothing hides you beside its corner');
-assert(covered(map.wallsInFront({ x0: 100, y0: 90, x1: 150, y1: 144 }, 140, { x0: 110, x1: 126 }), 112, 110), 'but its whole stretch does when you are behind it');
+// beside its corner, feet past its end but behind its foot, its front hides the bit of you over it
+// (like beside a crate), whole tiles, and nothing of you past its edge
+walls = map.wallsInFront({ x0: 100, y0: 90, x1: 150, y1: 144 }, 140);
+assert(covered(walls, 112, 110) && covered(walls, 120, 135), 'its front hides you beside its corner');
+assert(!covered(walls, 130, 110), 'but not past its edge');
+assert.strictEqual(map.wallsInFront({ x0: 100, y0: 90, x1: 150, y1: 164 }, 160).length, 0, 'or once you are in front of it');
 
 // a top taller than its faces still hides nothing in front of its foot
 assert.strictEqual(column(5, 100).length, 0, 'a tall top over a short face hides nothing in front of it');
@@ -216,11 +219,12 @@ assert(raised.clearLine(16, 70, 16, 120) && !raised.clearLine(16, 70, 16, 150), 
 const climbing = new TileMap(0, 0, 1, 5, 'f');
 ['w', 'r', 'r', 'w', 'w'].forEach((name, row) => (climbing.tiles[row] = name));
 assert(!climbing.openGround(0, 1) && climbing.isSolid(0, 2), "you can't walk into a back wall behind a divider's top");
+assert.strictEqual(climbing.frontFoot(0, 0), 96, "the back wall's face over it stands on the floor behind the divider's top, as the light has it");
 assert.strictEqual(raised.frontFoot(0, 2), 160, "each bit of it hides what's behind the floor it stands on");
 assert.strictEqual(raised.frontFoot(1, 0), 96);
 // beside the divider, behind where it stands, its edge hides an arm over it, though your feet aren't by it
-assert(covered(raised.wallsInFront({ x0: 40, y0: 20, x1: 90, y1: 63 }, 60, { x0: 66, x1: 88 }), 50, 40), 'a raised wall hides an arm reaching over it');
-assert.strictEqual(raised.wallsInFront({ x0: 40, y0: 120, x1: 90, y1: 170 }, 165, { x0: 66, x1: 88 }).length, 0, 'but nothing in front of it');
+assert(covered(raised.wallsInFront({ x0: 40, y0: 20, x1: 90, y1: 63 }, 60), 50, 40), 'a raised wall hides an arm reaching over it');
+assert.strictEqual(raised.wallsInFront({ x0: 40, y0: 120, x1: 90, y1: 170 }, 165).length, 0, 'but nothing in front of it');
 // lighting: the front wall stands on its foot row, the back wall's face (col 1, row 0) goes on down
 // behind the divider's top to the floor
 const raisedBoxes = shadowBoxes(raised, { left: 0, top: 0, right: 127, bottom: 191 });

@@ -181,8 +181,9 @@ const TILE_DEFAULTS = {
 // upright front, the faces and its top as far up from them as it's tall, stands at its foot (the
 // bottom of the faces), so it's drawn over anything standing behind that, whole tiles at a time like
 // Stardew Valley sorts its trees: a pillar hides you, so does the far side of a low wall. like a crate
-// it only hides what has its feet behind it, never what stands beside its corner. the rest of
-// a wall's top is seen from above, where it stands, so whatever's beside it is drawn over it. a wall
+// it hides what has its feet behind it, beside it too: an arm reaching past a wall's end is inside it.
+// the rest of a wall's top is seen from above, where it stands, so whatever's beside it is drawn over
+// it. a wall
 // short of the ceiling and a tile or more tall is raised (TileMap.raisedWall()), like a crate: it
 // stands only on its foot, every bit of it hides what's behind where it stands, beside it too, and
 // its top and upper faces are drawn over open floor you can walk behind it on.

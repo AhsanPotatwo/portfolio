@@ -782,7 +782,8 @@ class TileMap {
 
   // the foot of the wall whose upright front tile col, row is part of, world px: its faces, and its
   // top as far up from them as it's tall. null for a tile that isn't one: floor, or a wall's top
-  // further back, which is seen from above where it stands (a wall's side, a long low wall's length).
+  // further back, which is seen from above where it stands (a wall's side, a long low wall's length):
+  // a sprite's wider than its feet, so hugging a side wall you'd lose half of it.
   // every bit of a raised wall is upright, standing on the floor its height down (raisedWall()).
   // kept for the frame (forFrame()), as every character, object and particle asks about the tiles
   // round it
@@ -800,14 +801,17 @@ class TileMap {
     if (raised) return (Math.min(row + raised.up, raised.foot) + 1) * TILE;
     const type = this.get(col, row);
     const h = tileHeight(type);
+    if (h <= 0 && !wallFace(type)) return null;
     let below = row;
     if (h > 0) {
       while (tileHeight(this.get(col, below + 1)) === h) below++;
       if (!wallFace(this.get(col, below + 1)) || (below - row) * TILE >= h) return null;
-    } else if (!wallFace(type)) {
-      return null;
     }
     while (wallFace(this.get(col, below + 1))) below++;
+    // its faces go on down to the floor behind a raised wall's top drawn over them (a divider meeting
+    // a back wall), as the light has them (shadowBoxes() in lighting.js)
+    const behind = wallFace(this.get(col, below)) ? this.raisedWall(col, below + 1) : null;
+    if (behind && behind.top === below + 1) below = Math.min(below + behind.up, behind.foot - 1);
     return (below + 1) * TILE;
   }
 
@@ -827,43 +831,24 @@ class TileMap {
   }
 
   // the walls in front of something standing with its feet at feetY, inside box ({ x0, y0, x1, y1 },
-  // world px), as boxes the same way to draw over it. sorted like a crate: a stretch of a wall's
-  // upright front (frontFoot()) only hides what stands behind it, its feet (feet: { x0, x1 }, feetOf())
-  // over that stretch and further back than its foot. beside it, or beside the rest of a wall's top,
-  // you're drawn over the wall, so walking past a corner never cuts you off. a raised wall's taller
-  // than you, so any of it standing further forward than your feet hides you, beside it too (an arm
-  // over a divider). whole tiles, tiles side by side the same are one box
-  wallsInFront(box, feetY, feet) {
-    feet ??= box;
+  // world px), as boxes the same way to draw over it. sorted like a crate: any wall's upright front
+  // standing further forward than your feet (frontFoot()) hides you, beside it too (an arm reaching
+  // past a wall's end is inside it). whole tiles, tiles side by side the same are one box
+  wallsInFront(box, feetY) {
     const found = [];
-    const c0 = Math.floor(Math.min(box.x0, feet.x0) / TILE);
-    const c1 = Math.ceil(Math.max(box.x1, feet.x1) / TILE);
+    const c1 = Math.ceil(box.x1 / TILE);
     for (let row = Math.floor(box.y0 / TILE); row < box.y1 / TILE; row++) {
       const y0 = Math.max(row * TILE, box.y0);
       const y1 = Math.min((row + 1) * TILE, box.y1);
       if (y0 >= y1) continue;
-      for (let col = c0, end; col < c1; col = end) {
+      for (let col = Math.floor(box.x0 / TILE), end; col < c1; col = end) {
         const foot = this.frontFoot(col, row);
         for (end = col + 1; end < c1 && this.frontFoot(end, row) === foot; end++);
         if (foot === null || foot <= feetY) continue;
-        if (!this.raisedWall(col, row) && (col * TILE >= feet.x1 || end * TILE <= feet.x0)) continue;
-        const x0 = Math.max(col * TILE, box.x0);
-        const x1 = Math.min(end * TILE, box.x1);
-        if (x0 < x1) found.push({ x0, y0, x1, y1 });
+        found.push({ x0: Math.max(col * TILE, box.x0), y0, x1: Math.min(end * TILE, box.x1), y1 });
       }
     }
     return found;
-  }
-
-  // the feet of something drawn standing, world px across ({ x0, x1 }): a character's feetBox(), an
-  // object's tiles. null for anything else
-  feetOf(thing) {
-    if (thing instanceof Character) {
-      const f = thing.feetBox();
-      return { x0: f.x, x1: f.x + f.w };
-    }
-    const type = OBJECT_TYPES[thing?.type];
-    return type && thing.col !== undefined ? { x0: thing.col * TILE, x1: (thing.col + type.width) * TILE } : null;
   }
 
   // is object obj on a wall (a sign, a window, a torch)? it's part of it then, so the wall never hides it
@@ -875,8 +860,8 @@ class TileMap {
 
   // draws the walls in front of something (wallsInFront()) over it again, world positions, from the
   // tile layer the map was drawn from this frame (TileCache.drawn). only the map being played has one
-  drawWallsOver(box, feetY, feet) {
-    if (TileCache.drawn?.map === this) this.drawWallRects(this.wallsInFront(box, feetY, feet));
+  drawWallsOver(box, feetY) {
+    if (TileCache.drawn?.map === this) this.drawWallRects(this.wallsInFront(box, feetY));
   }
 
   // draws the tile layer again inside world px rects ({ x0, y0, x1, y1 }) of walls

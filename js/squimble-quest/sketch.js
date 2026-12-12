@@ -507,7 +507,7 @@ function draw() {
       const r = c.drawnReach();
       return { y: feet, draw: () => {
         c.drawBody();
-        worldMap.drawWallsOver({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: feet + 4 }, feet, worldMap.feetOf(c));
+        worldMap.drawWallsOver({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: feet + 4 }, feet);
         if (!c.dead) c.drawHeld();
       } };
     };
@@ -515,7 +515,7 @@ function draw() {
       const y = (o.row + OBJECT_TYPES[o.type].height) * TILE;
       return { y, draw: () => {
         worldMap.drawObject(o, view);
-        if (!worldMap.standsOnWall(o)) worldMap.drawWallsOver(worldMap.objectBox(o), y, worldMap.feetOf(o));
+        if (!worldMap.standsOnWall(o)) worldMap.drawWallsOver(worldMap.objectBox(o), y);
       } };
     };
     const things = [
