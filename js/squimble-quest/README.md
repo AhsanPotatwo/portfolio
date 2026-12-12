@@ -42,7 +42,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Sound | `sound.js`, `soundblocks.js`, `soundeditor.js` |
 | Effects | `particles.js`, `atmosphere.js`, `worlds.js`, `lighting.js` |
 | UI | `ui.js`, `button.js`, `textfield.js`, `formbox.js`, `hud.js`, `pausemenu.js`, `access.js` |
-| Editor | `editor.js`, `editormenu.js`, `edittools.js`, `edithistory.js`, `mapcheck.js` |
+| Editor | `editor.js`, `editormenu.js`, `edittools.js`, `edithistory.js`, `mapcheck.js`, `artguide.js` (Help > Art guide) |
 | Dev mode | `debug.js` |
 
 ## Rules to keep

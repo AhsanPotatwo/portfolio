@@ -363,21 +363,37 @@ const LIST_WINDOW_ROW = 20;
 
 // a FloatingWindow of reading, scrolled with the wheel, like Help > Making tiles (tileeditor.js).
 //   blocks  a list of { heading: 'words' }, { text: 'words' } (wrapped to fit), and { height, draw(x,
-//           y, w) } for anything drawn, like a diagram, height px tall
-const GUIDE_WINDOW = { pad: 12, line: 16, gap: 8, scrollStep: 48 };
+//           y, w) } for anything drawn, like a diagram, height px tall. a drawn one can have click(x, y,
+//           w) too, x and y from its top left (the Art guide's dual grid toy, artguide.js)
+//   pages   instead of blocks, [{ name, blocks }] with a tab for each along the top
+const GUIDE_WINDOW = { pad: 12, line: 16, gap: 8, scrollStep: 48, tabHeight: 24 };
 
 class GuideWindow extends FloatingWindow {
   constructor(options) {
     super(options);
-    this.blocks = options.blocks;
+    this.pages = options.pages ?? null;
+    this.blocks = options.blocks ?? this.pages[0].blocks;
     // px scrolled down
     this.scroll = 0;
   }
 
+  // the page tabs' { page, x, w } along the top, or none
+  tabs() {
+    if (!this.pages) return [];
+    setText(11, BOLD, CENTER, CENTER);
+    let x = this.x + 6;
+    return this.pages.map((page) => {
+      const tab = { page, x, w: Math.ceil(textWidth(page.name)) + 16 };
+      x += tab.w + 2;
+      return tab;
+    });
+  }
+
   // where the words go, and how tall it all is with them wrapped to fit
   contentBox() {
-    const { pad } = GUIDE_WINDOW;
-    return { x: this.x + pad, y: this.contentTop() + pad, w: this.w - pad * 2 - 6, h: this.y + this.h - this.contentTop() - pad * 2 };
+    const { pad, tabHeight } = GUIDE_WINDOW;
+    const top = this.contentTop() + (this.pages ? tabHeight : 0);
+    return { x: this.x + pad, y: top + pad, w: this.w - pad * 2 - 6, h: this.y + this.h - top - pad * 2 };
   }
 
   // each block with its lines (headings and text) and its height
@@ -399,6 +415,23 @@ class GuideWindow extends FloatingWindow {
       // used up so the map behind doesn't zoom
       Input.wheel = 0;
     }
+    if (!hovered || !Input.buttonsPressed.has('left')) return;
+    const { x, y } = Input.mouse;
+    const top = this.contentTop();
+    if (y < top + GUIDE_WINDOW.tabHeight) {
+      const tab = this.tabs().find((t) => x >= t.x && x < t.x + t.w);
+      if (tab) {
+        this.blocks = tab.page.blocks;
+        this.scroll = 0;
+      }
+      return;
+    }
+    const box = this.contentBox();
+    let blockTop = box.y - this.scroll;
+    for (const block of this.laidOut()) {
+      if (block.click && y >= blockTop && y < blockTop + block.height && y >= box.y) block.click(x - box.x, y - blockTop, box.w);
+      blockTop += block.h;
+    }
   }
 
   draw() {
@@ -410,10 +443,21 @@ class GuideWindow extends FloatingWindow {
     const maxScroll = Math.max(0, total - box.h);
     this.scroll = constrain(this.scroll, 0, maxScroll);
 
-    // only inside the window, below the title bar
+    const tabsBottom = this.contentTop() + (this.pages ? GUIDE_WINDOW.tabHeight : 0);
+    for (const tab of this.tabs()) {
+      const open = tab.page.blocks === this.blocks;
+      noStroke();
+      fill(open ? C.accent : C.header);
+      rect(tab.x, this.contentTop() + 4, tab.w, GUIDE_WINDOW.tabHeight - 6, 3);
+      fill(open ? C.text : C.dimText);
+      setText(11, BOLD, CENTER, CENTER);
+      text(tab.page.name, tab.x + tab.w / 2, this.contentTop() + 4 + (GUIDE_WINDOW.tabHeight - 6) / 2);
+    }
+
+    // only inside the window, below the title bar and tabs
     drawingContext.save();
     drawingContext.beginPath();
-    drawingContext.rect(this.x, this.contentTop() + 1, this.w, this.h - FLOATING_WINDOW.titleHeight - 1);
+    drawingContext.rect(this.x, tabsBottom + 1, this.w, this.y + this.h - tabsBottom - 1);
     drawingContext.clip();
     let y = box.y - this.scroll;
     for (const block of blocks) {

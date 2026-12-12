@@ -48,7 +48,7 @@ Pictures draw at their own size, bottom middle on the feet, never stretched to t
 | Particles | `picture` | particle editor |
 | UI, buttons, font | `UI_ART`, `BUTTON_STYLES`, `GAME_FONT` | config.js |
 
-Missing state pictures fall back to `image`. Full details at the top of `art.js`.
+Missing state pictures fall back to `image`. Full details at the top of `art.js`. The editor's Help > Art guide shows all of this with pictures: sizes, floors, dual grid tilesets, walls, objects, character sheets and where the files go.
 
 ## Checking
 

@@ -62,6 +62,7 @@
 //   pausemenu.js  the pause menu: sound, screen, accessibility and assist settings, and keys (after formbox.js)
 //   deathscreen.js the placeholder death screen: "You died" and Respawn (after button.js)
 //   inspector.js  the texture inspector: what tile, picture and dual grid piece is drawn where (U)
+//   artguide.js   Help > Art guide: making tiles, walls, objects and characters, drawn with the real art
 //   debug.js      dev mode (` or Ctrl + D)
 //
 // every spot that'd get in the way of multiplayer is marked with a "multiplayer:" comment, so search

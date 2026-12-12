@@ -70,6 +70,7 @@ const EDITOR_COMMANDS = {
   shortcuts: { label: 'Keys and mouse', run: () => openShortcuts() },
   tileGuide: { label: 'Making tiles', run: () => openTileGuide() },
   lightGuide: { label: 'Lights and buildings', run: () => openLightGuide() }, // lighting.js
+  artGuide: { label: 'Art guide', run: () => openArtGuide() }, // artguide.js
   play: { label: 'Play', run: () => Editor.close(player, gameCamera) },
   playHere: { label: 'Play here', key: 'editorPlayHere', run: () => Editor.startPlayHere() },
 };
@@ -81,7 +82,7 @@ const EDITOR_MENUS = [
   ['View', ['grid', 'atmospherePreview', 'enemyPaths', 'minimap', 'textures', 'heights', '-', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'hideUI', 'devMenu', 'devPanel']],
   ['Map', ['resize', 'atmosphere', 'world', 'newWorld', 'lights', '-', 'worldMap', 'findUses', '-', 'checkMap', 'checkAll', 'artReport']],
   ['Tools', [...EDITOR_TOOLS.map(({ name }) => `tool-${name}`), '-', 'brushBigger', 'brushSmaller']],
-  ['Help', ['shortcuts', 'tileGuide', 'lightGuide', '-', 'play', 'playHere']],
+  ['Help', ['shortcuts', 'artGuide', 'tileGuide', 'lightGuide', '-', 'play', 'playHere']],
 ];
 
 // the words for a command's key, like Ctrl+Z, or '' if it hasn't got one (keyName() in debug.js)
