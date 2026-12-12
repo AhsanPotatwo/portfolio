@@ -203,9 +203,9 @@
 
 const LIGHTING = {
   // world px in a light pixel, one art pixel of the 16 px tiles. 1 would match the 32 px art
+  // whatever the zoom: bigger light pixels zoomed out blurred and lost shadows, so a map looked
+  // different from afar (zoomed right out it's about 2 million light pixels, which costs little)
   cell: 2,
-  // the most light pixels the light map has. zoomed out further than that, light pixels get bigger
-  maxCells: 320000,
   // how much brighter than full lights can add up to before they're rolled off to white (lightTone()).
   // 1 is no room: overlapping lights go flat white
   headroom: 2,
@@ -267,7 +267,7 @@ const LIGHTING = {
   gpuStripsFrom: 100,
   // the most lights with shadows at once, and beams without (windows, neon), the closest to the middle
   // of the screen, each on its own canvas. the rest light up without shadows, and beams with hard sides
-  maxShadowed: 16,
+  maxShadowed: 32,
   maxBeams: 24,
   // how big, light px, the canvas those lights are worked out on is (drawOwnLights()), at least. more
   // than fit on it are done in turns
@@ -2538,7 +2538,7 @@ const Lighting = {
   },
 
   // how many sharp light map pixels across one of the light map's (step 6): enough that one is a world
-  // px at the normal 2 px light pixels. bigger light pixels (zoomed right out) stay at 2, for speed
+  // px at the normal 2 px light pixels. bigger light pixels (Light pixel 4 px) stay at 2, for speed
   sharpness(cell) {
     return cell >= 2 ? 2 : 1;
   },
@@ -2561,10 +2561,8 @@ const Lighting = {
     }
     const view = camera.view();
     this.exact = LIGHTING.gpuShadows && Boolean(ShadowGL.start()) && !ShadowGL.gl.isContextLost();
-    // bigger light pixels when zoomed out a lot, in steps of 2 so they stay on the art's pixel grid.
-    // a number, though the picker gives back its words' key
-    let cell = Number(a.lightPixel) || LIGHTING.cell;
-    while (((view.right - view.left) / cell) * ((view.bottom - view.top) / cell) > LIGHTING.maxCells) cell *= 2;
+    // the look's light pixel, a number, though the picker gives back its words' key
+    const cell = Number(a.lightPixel) || LIGHTING.cell;
     // what's around: the lights that reach the view, shadow boxes, and the things standing up
     const reach = { left: view.left - 400, right: view.right + 400, top: view.top - 400, bottom: view.bottom + 400 };
     // the map's world's clock and sun (worlds.js). a preview's scene keeps its own hour, whatever dev
@@ -2730,6 +2728,15 @@ const Lighting = {
     lc.globalCompositeOperation = 'source-over';
     lc.fillStyle = top;
     for (const box of boxes) if (box.ceiling) lc.fillRect(box.x0, box.y0, box.x1 - box.x0, box.face - box.y0);
+    // and so does the space past the map's edges, with nothing to land on (zoomed out, trees' shadows
+    // and lamps' pools lay across it). a preview's scene is off its map, so it keeps its light
+    if (!scene) {
+      const b = map.bounds();
+      lc.beginPath();
+      lc.rect(ox, oy, cols * cell, rows * cell);
+      lc.rect(b.left, b.top, b.right - b.left, b.bottom - b.top);
+      lc.fill('evenodd');
+    }
 
     // 6. the things, back to front, onto a copy of the light map with its pixels split (f.sharp across,
     // a world px each normally), so a character's light lines up with its picture wherever it stands
