@@ -186,7 +186,8 @@ const TILE_DEFAULTS = {
 // it. a wall
 // short of the ceiling and a tile or more tall is raised (TileMap.raisedWall()), like a crate: it
 // stands only on its foot, every bit of it hides what's behind where it stands, beside it too, and
-// its top and upper faces are drawn over open floor you can walk behind it on.
+// its top and upper faces are drawn over open floor you can walk behind it on. so is a pillar up to
+// the ceiling (TileMap.freeStanding()).
 // TileMap.wallsInFront() works that out for the drawing (sketch.js) and the light (lighting.js), and
 // lighting.js blocks light with a wall's top and faces together, from its foot
 

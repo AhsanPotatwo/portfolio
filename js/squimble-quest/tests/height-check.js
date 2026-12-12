@@ -47,6 +47,10 @@ let walls = column(1, 150);
 assert(covered(walls, 48, 40) && covered(walls, 48, 100) && covered(walls, 48, 150), "the pillar hides what's behind it");
 assert(!covered(walls, 48, 20), 'but not the floor behind it');
 assert.strictEqual(column(1, 170).length, 0, "nothing in front of its foot is hidden");
+// up to the ceiling, it still stands only on its foot: you walk round behind it (freeStanding()).
+// the tall top over a short face (col 5) isn't built so, it stays solid
+assert(!map.isSolid(1, 1) && !map.isSolid(1, 3) && map.isSolid(1, 4) && map.blocksFeet(1, 4), 'you walk behind the pillar');
+assert(map.isSolid(5, 1) && map.isSolid(5, 2), 'a wall not built as a pillar stays solid');
 
 // walking along the low wall you're drawn over its top, so it never cuts your arm off. near its end,
 // its front (the face and the top just over it) hides you till you're past its foot

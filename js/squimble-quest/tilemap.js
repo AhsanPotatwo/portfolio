@@ -762,11 +762,37 @@ class TileMap {
     const i = this.index(col, row);
     let open = opens.get(i);
     if (open === undefined) {
-      const wall = this.raisedWall(col, row);
+      const wall = this.raisedWall(col, row) ?? this.freeStanding(col, row);
       // a divider's top climbing a back wall is drawn over that wall, not floor
       opens.set(i, (open = Boolean(wall) && row < wall.top + wall.up && row < wall.foot && !this.get(col, wall.top - 1)?.solid));
     }
     return open;
+  }
+
+  // a wall up to the ceiling standing on its own in a room, built like a raised one: one row of tops
+  // over as many rows of faces as it's tiles tall, floor behind it and at both ends of its top (a
+  // pillar). it's walked behind like a raised wall (raisedWall() gives the same), only for
+  // openGround(): the light already has it standing on its foot (shadowBoxes() in lighting.js). a
+  // room's back wall runs into its side walls, and rock or a default wall isn't built so, they stay solid
+  freeStanding(col, row) {
+    let top = row;
+    while (wallFace(this.get(col, top))) top--;
+    const type = this.get(col, top);
+    const up = Math.floor(tileHeight(type) / TILE);
+    if (!reachesCeiling(type) || up < 1) return null;
+    const floor = (c, r) => this.inside(c, r) && !this.get(c, r)?.solid;
+    const built = (c) => {
+      let foot = top;
+      while (wallFace(this.get(c, foot + 1))) foot++;
+      return foot - top === up && floor(c, top - 1) && floor(c, foot + 1);
+    };
+    let left = col;
+    let right = col;
+    while (this.get(left - 1, top) === type) left--;
+    while (this.get(right + 1, top) === type) right++;
+    if (!floor(left - 1, top) || !floor(right + 1, top)) return null;
+    for (let c = left; c <= right; c++) if (!built(c)) return null;
+    return { top, foot: top + up, up };
   }
 
   // a Map by tile index (index()) kept as this[name] till the next frame (p5's frameCount), for what's
