@@ -257,6 +257,9 @@ const LIGHTING = {
   // does an object side on), fading off over faceSideFade world px along it (faceLight())
   faceSide: 0.65,
   faceSideFade: 48,
+  // a beam (a light with a cone) lights a face up to its own height and as far again above as it's
+  // spread out sideways by then, fading off over this many world px above that (faceLight())
+  faceBeamSoft: 16,
   // light pixels towards the sun its light is sampled from, so a character's own shadow (which starts
   // at its feet) doesn't put it in shade
   nudge: 2,
@@ -867,7 +870,7 @@ function shadowBoxes(map, area) {
         // its foot: a pillar (a top over three faces) on its foot tile, not four tiles deep. a low wall's
         // top isn't sky lit (step 5), so it stays in its own shadow
         const back = h >= WALL_HEIGHT ? top + (row + 1 - face) : top;
-        const box = { x0: col * TILE, y0: top * TILE, x1: (col + 1) * TILE, y1: (row + 1) * TILE, h, owner: null, tile: true, ceiling: reachesCeiling(map.get(col, top)), raised: Boolean(map.raisedWall?.(col, top)), face: face * TILE, back: Math.min(back, row) * TILE, shown, climbs };
+        const box = { x0: col * TILE, y0: top * TILE, x1: (col + 1) * TILE, y1: (row + 1) * TILE, h, owner: null, tile: true, ceiling: reachesCeiling(map.get(col, top)), raised: Boolean(map.raisedWall?.(col, top)), stands: Boolean(map.freeStanding?.(col, top)), face: face * TILE, back: Math.min(back, row) * TILE, shown, climbs };
         boxes.push(box);
         now.set(key, box);
       }
@@ -968,6 +971,13 @@ function boxShadow(box, light, away, base = 0) {
     return [light.x + dx * k, light.y + dy * k];
   });
   return convexHull([...corners, ...pushed]);
+}
+
+// where a light in a wall box is inside it, world px: from `from`, or a pillar walked behind
+// (TileMap.freeStanding()) only from its foot tile, where it stands: its top and upper faces are drawn
+// over open floor, and a flashlight held there is behind it, so it's shadowed by it
+function solidFrom(box, from) {
+  return box.stands ? box.back : from;
 }
 
 // where a wall box's faces stop being drawn, world px: its foot, or a divider's top drawn over the
@@ -3724,14 +3734,14 @@ const Lighting = {
   // (a flashlight just ahead of you) is on the side of it it's nearer
   nearBoxes(boxes, l, away) {
     if (away) return boxes;
-    const onFace = (box) => box.tile && !box.raised && l.x >= box.x0 && l.x <= box.x1 && l.y >= box.face && l.y <= box.y1;
+    const onFace = (box) => box.tile && !box.raised && l.x >= box.x0 && l.x <= box.x1 && l.y >= solidFrom(box, box.face) && l.y <= box.y1;
     const against = (box) => {
       if (!box.raised || l.x < box.x0 || l.x > box.x1 || l.y < box.back || l.y > box.y1) return box;
       return l.y < (box.back + box.y1) / 2 ? { ...box, back: Math.min(box.y1, l.y + 1) } : { ...box, y1: Math.max(box.back, l.y - 1) };
     };
     return boxes.filter((box) => {
       if (box.owner && box.owner === l.owner) return false;
-      if (!box.raised && l.x >= box.x0 && l.x <= box.x1 && l.y >= box.y0 && l.y <= (box.tile ? box.face : box.y1)) return false;
+      if (!box.raised && l.x >= box.x0 && l.x <= box.x1 && l.y >= solidFrom(box, box.y0) && l.y <= (box.tile ? box.face : box.y1)) return false;
       const nx = Math.max(box.x0, Math.min(l.x, box.x1));
       const ny = Math.max(box.y0, Math.min(l.y, box.y1));
       return Math.hypot(nx - l.x, ny - l.y) <= l.radius + l.length / 2;
@@ -3895,12 +3905,14 @@ const Lighting = {
       ctx.setTransform(base.a * m[0] + base.c * m[1], base.b * m[0] + base.d * m[1], base.a * m[2] + base.c * m[3], base.b * m[2] + base.d * m[3], base.a * m[4] + base.c * m[5] + base.e, base.b * m[4] + base.d * m[5] + base.f);
       ctx.drawImage(this.atlas.canvas, sx, sy, sw, sh, 0, dy, sw, sh);
     };
-    for (let n = 0; n <= slices; n++) {
+    // every slice goes the one way, from the light to the middle of its base, and is seen from the
+    // one spot: each its own way from its own spot, a light close beside a boulder fanned them out into
+    // strips with light between (as one wide thing's parts did, rowMiddles())
+    const ay = slices ? t.foot.y - t.depth / 2 : t.foot.y - t.thick / 2;
+    const a = slices ? at(ax, ay) : a0;
+    const from = light && this.shadowFrom(light, t, each(ax, ay), ax, ay);
+    for (let n = 0; a && n <= slices; n++) {
       const fy = t.foot.y - inset - (slices ? ((t.depth - 2 * inset) * n) / slices : 0);
-      const ay = slices ? fy : t.foot.y - t.thick / 2;
-      const a = slices ? at(ax, fy) : a0;
-      if (!a) continue;
-      const from = light && this.shadowFrom(light, t, each(ax, ay), ax, ay);
       // what stands above its base's top (drawn that far up its picture, so not height), the same for
       // every slice of it. counting what's above each slice instead made
       // the front ones the base's depth too tall, and the shadow that much too long. a thing with no
@@ -4557,7 +4569,7 @@ const Lighting = {
         const y0 = Math.max(b.face, s.y0);
         const y1 = Math.min(shownTo(b), bottom);
         if (x0 >= x1 || y0 >= y1) continue;
-        if (!b.raised && s.l.x >= b.x0 && s.l.x <= b.x1 && s.l.y >= b.face && s.l.y <= b.y1) continue;
+        if (!b.raised && s.l.x >= b.x0 && s.l.x <= b.x1 && s.l.y >= solidFrom(b, b.face) && s.l.y <= b.y1) continue;
         const px = (x) => s.sx + Math.round((x - s.x0) / cell);
         const py = (y) => s.sy + Math.round((y - s.y0) / cell);
         ctx.clearRect(px(x0), py(y0), px(x1) - px(x0), py(y1) - py(y0));
@@ -4638,8 +4650,38 @@ const Lighting = {
         ctx.globalAlpha = 1;
       }
     }
+    this.beamsUpFaces(ctx, done, cell);
     ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = smooth;
+  },
+
+  // a beam spreads up a face as it spreads across the floor: from the foot up to the light's height,
+  // and above that as far as it's widened sideways getting there (its cone), fading off over
+  // LIGHTING.faceBeamSoft. a face's light is its foot's stretched up it, so a flashlight held along a
+  // wall lit its face to the top with the brightest of its light, right by it: a lit block in a corner.
+  // lamps (no cone) still light faces all the way up. done: faceLight()'s faces of each square
+  beamsUpFaces(ctx, done, cell) {
+    const beams = done.filter((d) => d.s.l.cone !== null && !d.s.l.pool && !(d.s.l.length > 0));
+    if (!beams.length) return;
+    // alpha 1 above the line (0) to none at it, moved down to each column's line
+    const soft = LIGHTING.faceBeamSoft / cell;
+    const fade = ctx.createLinearGradient(0, -soft, 0, 0);
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = fade;
+    for (const { s, b, x0, x1, y0, y1, px, py } of beams) {
+      const { l } = s;
+      const spread = Math.tan(Math.min(l.cone, radians(170)) / 2);
+      for (let c = px(x0); c < px(x1); c++) {
+        const x = s.x0 + (c - s.sx + 0.5) * cell;
+        const line = s.sy + (b.y1 - l.z - Math.hypot(x - l.x, b.y1 - l.y) * spread - s.y0) / cell;
+        if (line <= py(y0)) continue;
+        ctx.setTransform(1, 0, 0, 1, 0, line);
+        ctx.fillRect(c, py(y0) - line, 1, Math.min(line, py(y1)) - py(y0));
+      }
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   },
 
   // drawOwnLights()'s squares, each { l, reach, x0, y0 (world px of its top left), size, sx, sy (its
