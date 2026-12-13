@@ -198,6 +198,17 @@ assert(near(at(8, 10), [32, -50]) && near(at(0, 10), [-8, -50]), "a lamp's shado
 assert(near(at(0, 15), [0, 0]) && near(at(16, 15), [64, 0]), 'and meets a face where it should');
 const up = Lighting.wallSpot(lit, Lighting.awayFrom(bulb, lit)(32, 100), bulb, 32, 100, 0, 16, 80);
 assert(near([up.x, up.y + 15 * 2 * up.k], [0, 0]) && up.k === 2, "the face's copy, twice its size, goes on up from there");
+// the same with a base 20 deep is one copy swept from its front to its back (drawProjected()'s sweep),
+// not a copy for each slice of it: a lamp draws a slice further back bigger, so near one slices a px
+// apart at the base fanned out into strips with light between them
+const sweeps = [];
+Lighting.layShadow({
+  getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+  setTransform: () => {},
+  drawImage: () => sweeps.push('slice'),
+  drawProjected: (img, sx, sy, sw, sh, dx, dy, m, sweep) => sweeps.push(sweep),
+}, { ...lit, depth: 20, thick: 20 }, Lighting.awayFrom(bulb, lit), 2);
+assert.strictEqual(JSON.stringify(sweeps), '[{"x":0,"y":-20}]', "a lamp's shadow of a thing with a base is one copy swept through its depth");
 
 // a raised wall (64 px, short of the ceiling, TileMap.raisedWall()) stands on its foot: a front wall
 // (row 2 its top, rows 3 and 4 its faces) and a divider up the screen (col 1) meeting a back wall's face

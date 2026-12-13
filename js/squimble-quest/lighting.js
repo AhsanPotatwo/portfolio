@@ -1826,9 +1826,9 @@ function quadGL() {
     stamp: 0,
     // floats a quad (one instance of the 6 corners in corners): its box (4, canvas px), the inverse
     // transform (9: a picture in perspective, a shadow from a lamp, has a third row, 0 0 1 otherwise),
-    // the source rect (4), alpha (negative for a straight one), clip (4). written once a quad rather
-    // than once a corner, which was most of what a frame's thousands of them cost
-    floatsEach: 22,
+    // the source rect (4), alpha (negative for a straight one), clip (4), sweep (2, drawProjected()).
+    // written once a quad rather than once a corner, which was most of what a frame's thousands cost
+    floatsEach: 24,
     quads: [],
     size: { w: 0, h: 0 },
 
@@ -1852,40 +1852,93 @@ function quadGL() {
       const program = gl.createProgram();
       // a corner picks its box's edges (not mixed between them, which could land a hair off)
       gl.attachShader(program, shader(gl.VERTEX_SHADER, `
-        attribute vec2 a_corner; attribute vec4 a_box; attribute vec3 a_inv0; attribute vec3 a_inv1; attribute vec3 a_inv2; attribute vec4 a_src; attribute float a_alpha; attribute vec4 a_clip;
+        attribute vec2 a_corner; attribute vec4 a_box; attribute vec3 a_inv0; attribute vec3 a_inv1; attribute vec3 a_inv2; attribute vec4 a_src; attribute float a_alpha; attribute vec4 a_clip; attribute vec2 a_sweep;
         uniform vec2 u_size;
-        varying vec3 v_inv0; varying vec3 v_inv1; varying vec3 v_inv2; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip;
+        varying vec3 v_inv0; varying vec3 v_inv1; varying vec3 v_inv2; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip; varying vec2 v_sweep;
         void main() {
-          v_inv0 = a_inv0; v_inv1 = a_inv1; v_inv2 = a_inv2; v_src = a_src; v_alpha = a_alpha; v_clip = a_clip;
+          v_inv0 = a_inv0; v_inv1 = a_inv1; v_inv2 = a_inv2; v_src = a_src; v_alpha = a_alpha; v_clip = a_clip; v_sweep = a_sweep;
           vec2 pos = vec2(a_corner.x > 0.5 ? a_box.z : a_box.x, a_corner.y > 0.5 ? a_box.w : a_box.y);
           gl_Position = vec4(pos.x / u_size.x * 2.0 - 1.0, 1.0 - pos.y / u_size.y * 2.0, 0.0, 1.0);
         }`));
       // p: the px's middle in canvas px (gl_FragCoord counts up from the bottom). (x, y) where it is in
       // the source rect (0 to its w and h, before the transform), over q in perspective. its distance
       // to each edge in canvas px, over a px either side, is how much it covers
+      // a swept one (v_sweep: the way it's swept, canvas px at its own size) is every copy of it moved
+      // up to that way times how much bigger it's drawn there (1 / q), as a solid's depth is (layShadow())
       gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
         precision highp float;
         uniform sampler2D u_src; uniform vec2 u_tex; uniform float u_height;
-        varying vec3 v_inv0; varying vec3 v_inv1; varying vec3 v_inv2; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip;
+        varying vec3 v_inv0; varying vec3 v_inv1; varying vec3 v_inv2; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip; varying vec2 v_sweep;
+        // (lo, hi) kept to where a + b v is within min to max
+        vec2 within(vec2 r, float a, float b, float lo, float hi) {
+          if (abs(b) < 1e-9) return a >= lo && a <= hi ? r : vec2(1.0, 0.0);
+          float v0 = (lo - a) / b;
+          float v1 = (hi - a) / b;
+          return vec2(max(r.x, min(v0, v1)), min(r.y, max(v0, v1)));
+        }
+        // the most of the picture any copy puts at p. the transform the other way (f) is the inverse's
+        // inverse; a copy s of the way along puts the picture's (x, y) at (f01 (x, y, 1) + s way) / w,
+        // w = f2 (x, y, 1). for p that's two straight lines in x, s and y, so the px of the picture that
+        // land on p lie on a line through it: kept to the picture and 0 <= s <= 1, it's stepped along
+        // half a px of the picture at a time. stepping along the canvas instead, lit side on (the
+        // picture squashed flat) a step crossed several of its px, and stepped over they left stripes
+        vec4 swept(vec2 p) {
+          vec3 c0 = cross(v_inv1, v_inv2);
+          vec3 c1 = cross(v_inv2, v_inv0);
+          vec3 c2 = cross(v_inv0, v_inv1);
+          float det = dot(v_inv0, c0);
+          if (abs(det) < 1e-12) return vec4(0.0);
+          vec3 f0 = vec3(c0.x, c1.x, c2.x) / det;
+          vec3 f1 = vec3(c0.y, c1.y, c2.y) / det;
+          vec3 f2 = vec3(c0.z, c1.z, c2.z) / det;
+          float a11 = f0.x - p.x * f2.x;
+          float a21 = f1.x - p.y * f2.x;
+          float d = a11 * v_sweep.y - v_sweep.x * a21;
+          if (abs(d) < 1e-9) return vec4(0.0);
+          vec2 b1 = vec2(p.x * f2.z - f0.z, p.x * f2.y - f0.y);
+          vec2 b2 = vec2(p.y * f2.z - f1.z, p.y * f2.y - f1.y);
+          // x = X.x + X.y y, s = S.x + S.y y, w = W.x + W.y y
+          vec2 X = (v_sweep.y * b1 - v_sweep.x * b2) / d;
+          vec2 S = (a11 * b2 - a21 * b1) / d;
+          vec2 W = vec2(f2.x * X.x + f2.z, f2.x * X.y + f2.y);
+          vec2 r = vec2(0.0, v_src.w);
+          r = within(r, X.x, X.y, 0.0, v_src.z);
+          r = within(r, S.x, S.y, 0.0, 1.0);
+          r = within(r, W.x, W.y, 1e-6, 1e9);
+          if (r.x > r.y) return vec4(0.0);
+          float steps = min(256.0, ceil(2.0 * (r.y - r.x) * max(1.0, abs(X.y))));
+          vec4 c = vec4(0.0);
+          for (int i = 0; i <= 256; i++) {
+            if (float(i) > steps) break;
+            float y = mix(r.x, r.y, steps > 0.0 ? float(i) / steps : 0.0);
+            vec2 uv = clamp(v_src.xy + vec2(X.x + X.y * y, y), v_src.xy + 0.5, v_src.xy + max(vec2(0.5), v_src.zw - 0.5));
+            c = max(c, texture2D(u_src, uv / u_tex));
+          }
+          return c;
+        }
         void main() {
           vec2 p = vec2(gl_FragCoord.x, u_height - gl_FragCoord.y);
           if (p.x < v_clip.x || p.y < v_clip.y || p.x >= v_clip.z || p.y >= v_clip.w) discard;
+          vec4 c = vec4(0.0);
           float q = dot(v_inv2, vec3(p, 1.0));
-          if (q <= 0.0) discard;
-          float x = dot(v_inv0, vec3(p, 1.0)) / q;
-          float y = dot(v_inv1, vec3(p, 1.0)) / q;
-          vec2 uv = vec2(v_src.x + x, v_src.y + y);
-          float cover = 1.0;
-          // straight ones are cut to their rounded box (the clip) and sampled as they are
-          if (v_alpha > 0.0) {
-            float lx = length((v_inv0.xy - x * v_inv2.xy) / q);
-            float ly = length((v_inv1.xy - y * v_inv2.xy) / q);
-            cover = clamp(x / lx + 0.5, 0.0, 1.0) * clamp((v_src.z - x) / lx + 0.5, 0.0, 1.0)
-              * clamp(y / ly + 0.5, 0.0, 1.0) * clamp((v_src.w - y) / ly + 0.5, 0.0, 1.0);
-            if (cover <= 0.0) discard;
-            uv = clamp(uv, v_src.xy + 0.5, v_src.xy + max(vec2(0.5), v_src.zw - 0.5));
+          if (q > 0.0) {
+            float x = dot(v_inv0, vec3(p, 1.0)) / q;
+            float y = dot(v_inv1, vec3(p, 1.0)) / q;
+            vec2 uv = vec2(v_src.x + x, v_src.y + y);
+            float cover = 1.0;
+            // straight ones are cut to their rounded box (the clip) and sampled as they are
+            if (v_alpha > 0.0) {
+              float lx = length((v_inv0.xy - x * v_inv2.xy) / q);
+              float ly = length((v_inv1.xy - y * v_inv2.xy) / q);
+              cover = clamp(x / lx + 0.5, 0.0, 1.0) * clamp((v_src.z - x) / lx + 0.5, 0.0, 1.0)
+                * clamp(y / ly + 0.5, 0.0, 1.0) * clamp((v_src.w - y) / ly + 0.5, 0.0, 1.0);
+              uv = clamp(uv, v_src.xy + 0.5, v_src.xy + max(vec2(0.5), v_src.zw - 0.5));
+            }
+            if (cover > 0.0) c = texture2D(u_src, uv / u_tex) * cover;
           }
-          gl_FragColor = texture2D(u_src, uv / u_tex) * abs(v_alpha) * cover;
+          if (v_sweep != vec2(0.0)) c = max(c, swept(p));
+          if (c.a <= 0.0) discard;
+          gl_FragColor = c * abs(v_alpha);
         }`));
       gl.linkProgram(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return false;
@@ -1894,7 +1947,7 @@ function quadGL() {
         this.gl = false;
       });
       const at = {};
-      for (const n of ['corner', 'box', 'inv0', 'inv1', 'inv2', 'src', 'alpha', 'clip']) at[n] = gl.getAttribLocation(program, 'a_' + n);
+      for (const n of ['corner', 'box', 'inv0', 'inv1', 'inv2', 'src', 'alpha', 'clip', 'sweep']) at[n] = gl.getAttribLocation(program, 'a_' + n);
       for (const u of ['size', 'src', 'tex', 'height']) at['u_' + u] = gl.getUniformLocation(program, 'u_' + u);
       // two triangles, corners in the order they always were: top left, top right, bottom right, top
       // left, bottom right, bottom left
@@ -1905,7 +1958,7 @@ function quadGL() {
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       // the rest a quad each, pointed at each run's first in render()
-      this.fields = [['box', 4], ['inv0', 3], ['inv1', 3], ['inv2', 3], ['src', 4], ['alpha', 1], ['clip', 4]];
+      this.fields = [['box', 4], ['inv0', 3], ['inv1', 3], ['inv2', 3], ['src', 4], ['alpha', 1], ['clip', 4], ['sweep', 2]];
       for (const [n] of this.fields) {
         gl.enableVertexAttribArray(at[n]);
         divisor(at[n], 1);
@@ -1973,10 +2026,12 @@ function quadGL() {
         },
         // drawImage() with the picture in perspective: px (u, v) of where it'd go (dx, dy and on, w by
         // h as it is) goes to (x, y) / w for [x, y, w] = m (9, by rows) times [u, v, 1], through the
-        // transform. a 2D context can't, so only this has it
-        drawProjected: (img, sx, sy, sw, sh, dx, dy, m) => {
+        // transform. a 2D context can't, so only this has it. sweep ({ x, y }, optional) draws it as every
+        // copy with m's [x, y] moved up to that far (a solid's depth, layShadow()) in one go
+        drawProjected: (img, sx, sy, sw, sh, dx, dy, m, sweep) => {
           const p = [a * m[0] + c * m[3] + e * m[6], a * m[1] + c * m[4] + e * m[7], a * m[2] + c * m[5] + e * m[8], b * m[0] + d * m[3] + f * m[6], b * m[1] + d * m[4] + f * m[7], b * m[2] + d * m[5] + f * m[8], m[6], m[7], m[8]];
-          self.quads.push({ img, p, sx, sy, sw, sh, dx, dy, alpha: ctx.globalAlpha, clip });
+          const way = sweep && { x: a * sweep.x + c * sweep.y, y: b * sweep.x + d * sweep.y };
+          self.quads.push({ img, p, sx, sy, sw, sh, dx, dy, alpha: ctx.globalAlpha, clip, sweep: way });
         },
       };
       return { canvas: gl.canvas, ctx };
@@ -2013,6 +2068,8 @@ function quadGL() {
         const m = q.p ?? [q.a, q.c, q.e, q.b, q.d, q.f, 0, 0, 1];
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         let behind = false;
+        // swept, its far copy's corners count too
+        const way = q.sweep;
         for (let k = 0; k < 4; k++) {
           const u = q.dx + (k & 1 ? q.sw : 0);
           const t = q.dy + (k & 2 ? q.sh : 0);
@@ -2020,10 +2077,14 @@ function quadGL() {
           if (z <= 0) behind = true;
           const x = (m[0] * u + m[1] * t + m[2]) / z;
           const y = (m[3] * u + m[4] * t + m[5]) / z;
-          if (x < x0) x0 = x;
-          if (x > x1) x1 = x;
-          if (y < y0) y0 = y;
-          if (y > y1) y1 = y;
+          for (let s = 0; s <= (way ? 1 : 0); s++) {
+            const sx = s ? x + way.x / z : x;
+            const sy = s ? y + way.y / z : y;
+            if (sx < x0) x0 = sx;
+            if (sx > x1) x1 = sx;
+            if (sy < y0) y0 = sy;
+            if (sy > y1) y1 = sy;
+          }
         }
         let c = q.clip ?? { x0: 0, y0: 0, x1: w, y1: h };
         // drawn neither turned nor skewed and at least a px each way, Chrome rounds its box's edges
@@ -2081,6 +2142,8 @@ function quadGL() {
         v[n++] = c.y0;
         v[n++] = c.x1;
         v[n++] = c.y1;
+        v[n++] = way ? way.x : 0;
+        v[n++] = way ? way.y : 0;
         runs[runs.length - 1].to = n / each;
       }
       if (n === 0) return canvas;
@@ -3821,8 +3884,8 @@ const Lighting = {
   // height, so its shadow is the whole solid's, and its tilt only has to join each slice to the next (two
   // strips of the base, overlapping, as the picture's narrower than its box, or they showed as bands).
   // the tilt's pulled in by half its spread (inset), so side on nothing runs past the feet line in
-  // front or the back of the base. a point light's along is worked out for each slice, so its
-  // shadow fans out from the light, and (where ctx can, on the GPU) each copy's in perspective from
+  // front or the back of the base. on the GPU a lamp's shadow of it is one copy swept through its depth
+  // instead of slices (drawProjected()), and each copy's in perspective from
   // where shadowFrom() says, so it spreads out as it goes, wider the nearer the light, as it does up a
   // wall (layWallShadow()). overlapping copies add up ('lighter'), so fading from one tilt to the
   // other (flipping) stays solid
@@ -3911,7 +3974,12 @@ const Lighting = {
     const ay = slices ? t.foot.y - t.depth / 2 : t.foot.y - t.thick / 2;
     const a = slices ? at(ax, ay) : a0;
     const from = light && this.shadowFrom(light, t, each(ax, ay), ax, ay);
-    for (let n = 0; a && n <= slices; n++) {
+    // in perspective a slice further back is drawn bigger too, the more the nearer the light, so near
+    // a lamp slices a px apart at the base were further apart out along the shadow, with light
+    // between (a fan of strips). there the front slice is swept to the back one on the GPU instead
+    // (drawProjected()), every slice between, so its depth is solid however near the lamp
+    const sweep = from && slices ? { x: 0, y: -(t.depth - 2 * inset) } : null;
+    for (let n = 0; a && n <= (sweep ? 0 : slices); n++) {
       const fy = t.foot.y - inset - (slices ? ((t.depth - 2 * inset) * n) / slices : 0);
       // what stands above its base's top (drawn that far up its picture, so not height), the same for
       // every slice of it. counting what's above each slice instead made
@@ -3943,10 +4011,11 @@ const Lighting = {
               tilt * cell, (from.y + move.y) * k * cell, fy + s0 * tilt - (from.y + move.y) * k * up + move.y,
               0, k * cell, 1 - k * up,
             ];
-            if (!landsProjected(m, t.cols, top, above)) continue;
+            const back = sweep && m.map((v, i) => (i === 5 ? v + sweep.y : v));
+            if (!landsProjected(m, t.cols, top, above) && !(back && landsProjected(back, t.cols, top, above))) continue;
             ctx.globalAlpha = alpha;
             ctx.setTransform(base);
-            ctx.drawProjected(this.atlas.canvas, t.slot.x, t.slot.y + top, t.cols, above - top, 0, top, m);
+            ctx.drawProjected(this.atlas.canvas, t.slot.x, t.slot.y + top, t.cols, above - top, 0, top, m, sweep);
             any = true;
             continue;
           }
