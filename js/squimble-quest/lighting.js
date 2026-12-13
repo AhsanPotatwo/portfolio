@@ -1287,10 +1287,14 @@ function fillLightShape(ctx, x, y, r, length, angle, colourAt, steps) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(angle);
+  const stops = [];
+  for (let k = 0; k <= steps; k++) stops.push(colourAt(k / steps));
   const round = (cx, from, to) => {
-    const gradient = ctx.createRadialGradient(cx, 0, 0, cx, 0, r);
-    for (let k = 0; k <= steps; k++) gradient.addColorStop(k / steps, colourAt(k / steps));
-    ctx.fillStyle = gradient;
+    ctx.fillStyle = lightGradient(ctx, `r${cx},${r},${stops}`, () => {
+      const gradient = ctx.createRadialGradient(cx, 0, 0, cx, 0, r);
+      stops.forEach((c, k) => gradient.addColorStop(k / steps, c));
+      return gradient;
+    });
     ctx.fillRect(from, -r, to - from, r * 2);
   };
   if (half <= 0) {
@@ -1298,12 +1302,29 @@ function fillLightShape(ctx, x, y, r, length, angle, colourAt, steps) {
   } else {
     round(-half, -half - r, -half);
     round(half, half, half + r);
-    const band = ctx.createLinearGradient(0, -r, 0, r);
-    for (let k = 0; k <= steps * 2; k++) band.addColorStop(k / (steps * 2), colourAt(Math.abs(k / steps - 1)));
-    ctx.fillStyle = band;
+    const band = [];
+    for (let k = 0; k <= steps * 2; k++) band.push(colourAt(Math.abs(k / steps - 1)));
+    ctx.fillStyle = lightGradient(ctx, `b${r},${band}`, () => {
+      const gradient = ctx.createLinearGradient(0, -r, 0, r);
+      band.forEach((c, k) => gradient.addColorStop(k / (steps * 2), c));
+      return gradient;
+    });
     ctx.fillRect(-half, -r, length, r * 2);
   }
   ctx.restore();
+}
+
+// ctx's gradient for key (its shape and colours), made by make() the first time. the same lights ask
+// for the same ones every frame, and making them was a good part of what drawing a light cost. flickering
+// lights ask for new ones, so past a few hundred they're all let go
+const LIGHT_GRADIENTS = new WeakMap();
+
+function lightGradient(ctx, key, make) {
+  let kept = LIGHT_GRADIENTS.get(ctx);
+  if (!kept || kept.size > 400) LIGHT_GRADIENTS.set(ctx, (kept = new Map()));
+  let g = kept.get(key);
+  if (!g) kept.set(key, (g = make()));
+  return g;
 }
 
 // a beam is every point of its light shining the same way. a point light's is one wedge. a bar's is a
@@ -1793,10 +1814,11 @@ function quadGL() {
     textures: new Map(),
     sent: new Map(),
     stamp: 0,
-    // floats a corner: x, y (canvas px), the inverse transform (9: a picture in perspective, a shadow
-    // from a lamp, has a third row, 0 0 1 otherwise), the source rect (4), alpha (negative for a
-    // straight one), clip (4)
-    floatsEach: 20,
+    // floats a quad (one instance of the 6 corners in corners): its box (4, canvas px), the inverse
+    // transform (9: a picture in perspective, a shadow from a lamp, has a third row, 0 0 1 otherwise),
+    // the source rect (4), alpha (negative for a straight one), clip (4). written once a quad rather
+    // than once a corner, which was most of what a frame's thousands of them cost
+    floatsEach: 22,
     quads: [],
     size: { w: 0, h: 0 },
 
@@ -1807,6 +1829,10 @@ function quadGL() {
       const options = { alpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, premultipliedAlpha: true };
       const gl = canvas.getContext('webgl2', options) ?? canvas.getContext('webgl', options);
       if (!gl) return false;
+      // instances: WebGL 2 has them, WebGL 1 nearly always through this
+      const ext = gl.drawArraysInstanced ? null : gl.getExtension('ANGLE_instanced_arrays');
+      if (!gl.drawArraysInstanced && !ext) return false;
+      const divisor = (i, n) => (ext ? ext.vertexAttribDivisorANGLE(i, n) : gl.vertexAttribDivisor(i, n));
       const shader = (type, source) => {
         const sh = gl.createShader(type);
         gl.shaderSource(sh, source);
@@ -1814,13 +1840,15 @@ function quadGL() {
         return sh;
       };
       const program = gl.createProgram();
+      // a corner picks its box's edges (not mixed between them, which could land a hair off)
       gl.attachShader(program, shader(gl.VERTEX_SHADER, `
-        attribute vec2 a_pos; attribute vec3 a_inv0; attribute vec3 a_inv1; attribute vec3 a_inv2; attribute vec4 a_src; attribute float a_alpha; attribute vec4 a_clip;
+        attribute vec2 a_corner; attribute vec4 a_box; attribute vec3 a_inv0; attribute vec3 a_inv1; attribute vec3 a_inv2; attribute vec4 a_src; attribute float a_alpha; attribute vec4 a_clip;
         uniform vec2 u_size;
         varying vec3 v_inv0; varying vec3 v_inv1; varying vec3 v_inv2; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip;
         void main() {
           v_inv0 = a_inv0; v_inv1 = a_inv1; v_inv2 = a_inv2; v_src = a_src; v_alpha = a_alpha; v_clip = a_clip;
-          gl_Position = vec4(a_pos.x / u_size.x * 2.0 - 1.0, 1.0 - a_pos.y / u_size.y * 2.0, 0.0, 1.0);
+          vec2 pos = vec2(a_corner.x > 0.5 ? a_box.z : a_box.x, a_corner.y > 0.5 ? a_box.w : a_box.y);
+          gl_Position = vec4(pos.x / u_size.x * 2.0 - 1.0, 1.0 - pos.y / u_size.y * 2.0, 0.0, 1.0);
         }`));
       // p: the px's middle in canvas px (gl_FragCoord counts up from the bottom). (x, y) where it is in
       // the source rect (0 to its w and h, before the transform), over q in perspective. its distance
@@ -1856,17 +1884,23 @@ function quadGL() {
         this.gl = false;
       });
       const at = {};
-      for (const n of ['pos', 'inv0', 'inv1', 'inv2', 'src', 'alpha', 'clip']) at[n] = gl.getAttribLocation(program, 'a_' + n);
+      for (const n of ['corner', 'box', 'inv0', 'inv1', 'inv2', 'src', 'alpha', 'clip']) at[n] = gl.getAttribLocation(program, 'a_' + n);
       for (const u of ['size', 'src', 'tex', 'height']) at['u_' + u] = gl.getUniformLocation(program, 'u_' + u);
+      // two triangles, corners in the order they always were: top left, top right, bottom right, top
+      // left, bottom right, bottom left
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1]), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(at.corner);
+      gl.vertexAttribPointer(at.corner, 2, gl.FLOAT, false, 0, 0);
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-      const stride = this.floatsEach * 4;
-      let offset = 0;
-      for (const [n, size] of [['pos', 2], ['inv0', 3], ['inv1', 3], ['inv2', 3], ['src', 4], ['alpha', 1], ['clip', 4]]) {
+      // the rest a quad each, pointed at each run's first in render()
+      this.fields = [['box', 4], ['inv0', 3], ['inv1', 3], ['inv2', 3], ['src', 4], ['alpha', 1], ['clip', 4]];
+      for (const [n] of this.fields) {
         gl.enableVertexAttribArray(at[n]);
-        gl.vertexAttribPointer(at[n], size, gl.FLOAT, false, stride, offset);
-        offset += size * 4;
+        divisor(at[n], 1);
       }
+      this.instances = (n) => (ext ? ext.drawArraysInstancedANGLE(gl.TRIANGLES, 0, 6, n) : gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, n));
       gl.useProgram(program);
       gl.uniform1i(at.u_src, 0);
       gl.enable(gl.BLEND);
@@ -1958,11 +1992,11 @@ function quadGL() {
       this.quads = [];
       if (quads.length === 0) return canvas;
       const each = this.floatsEach;
-      const need = quads.length * 6 * each;
+      const need = quads.length * each;
       if (this.floats.length < need) this.floats = new Float32Array(need * 2);
       const v = this.floats;
       let n = 0;
-      // runs of quads from the same source, each { img, from, to } in corners
+      // runs of quads from the same source, each { img, from, to } in quads
       const runs = [];
       for (const q of quads) {
         // the transform as 3 rows of 3 (affine ones' last 0 0 1)
@@ -2014,35 +2048,29 @@ function quadGL() {
         }
         const alpha = hard ? -Math.max(q.alpha, 1e-6) : q.alpha;
         if (runs.length === 0 || runs[runs.length - 1].img !== q.img) runs.push({ img: q.img, from: n / each, to: n / each });
+        v[n++] = x0;
+        v[n++] = y0;
+        v[n++] = x1;
+        v[n++] = y1;
         // (x, y) of the source rect is a row over the last, less dx, dy (times the last, the same)
-        const put = (x, y) => {
-          v[n++] = x;
-          v[n++] = y;
-          v[n++] = inv[0] - q.dx * inv[6];
-          v[n++] = inv[1] - q.dx * inv[7];
-          v[n++] = inv[2] - q.dx * inv[8];
-          v[n++] = inv[3] - q.dy * inv[6];
-          v[n++] = inv[4] - q.dy * inv[7];
-          v[n++] = inv[5] - q.dy * inv[8];
-          v[n++] = inv[6];
-          v[n++] = inv[7];
-          v[n++] = inv[8];
-          v[n++] = q.sx;
-          v[n++] = q.sy;
-          v[n++] = q.sw;
-          v[n++] = q.sh;
-          v[n++] = alpha;
-          v[n++] = c.x0;
-          v[n++] = c.y0;
-          v[n++] = c.x1;
-          v[n++] = c.y1;
-        };
-        put(x0, y0);
-        put(x1, y0);
-        put(x1, y1);
-        put(x0, y0);
-        put(x1, y1);
-        put(x0, y1);
+        v[n++] = inv[0] - q.dx * inv[6];
+        v[n++] = inv[1] - q.dx * inv[7];
+        v[n++] = inv[2] - q.dx * inv[8];
+        v[n++] = inv[3] - q.dy * inv[6];
+        v[n++] = inv[4] - q.dy * inv[7];
+        v[n++] = inv[5] - q.dy * inv[8];
+        v[n++] = inv[6];
+        v[n++] = inv[7];
+        v[n++] = inv[8];
+        v[n++] = q.sx;
+        v[n++] = q.sy;
+        v[n++] = q.sw;
+        v[n++] = q.sh;
+        v[n++] = alpha;
+        v[n++] = c.x0;
+        v[n++] = c.y0;
+        v[n++] = c.x1;
+        v[n++] = c.y1;
         runs[runs.length - 1].to = n / each;
       }
       if (n === 0) return canvas;
@@ -2052,10 +2080,16 @@ function quadGL() {
       gl.activeTexture(gl.TEXTURE0);
       gl.uniform2f(this.at.u_size, w, h);
       gl.uniform1f(this.at.u_height, canvas.height);
+      const stride = each * 4;
       for (const run of runs) {
         gl.bindTexture(gl.TEXTURE_2D, this.texture(run.img));
         gl.uniform2f(this.at.u_tex, run.img.width, run.img.height);
-        gl.drawArrays(gl.TRIANGLES, run.from, run.to - run.from);
+        let offset = run.from * stride;
+        for (const [name, size] of this.fields) {
+          gl.vertexAttribPointer(this.at[name], size, gl.FLOAT, false, stride, offset);
+          offset += size * 4;
+        }
+        this.instances(run.to - run.from);
       }
       return canvas;
     },
@@ -4451,6 +4485,8 @@ const Lighting = {
     ctx.globalAlpha = 1;
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
+    // each { x, y (the row stretched up), w, top (where it goes from, to y) }
+    const jobs = [];
     for (const s of squares) {
       if (!s.l.shadows) continue;
       for (const b of climbed) {
@@ -4460,14 +4496,35 @@ const Lighting = {
         if (x0 >= x1 || y0 >= b.back || b.back + cell > s.y0 + s.size * cell) continue;
         const px = (x) => s.sx + Math.round((x - s.x0) / cell);
         const py = (y) => s.sy + Math.round((y - s.y0) / cell);
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(px(x0), py(y0), px(x1) - px(x0), py(b.back) - py(y0));
-        ctx.clip();
-        ctx.drawImage(ctx.canvas, px(x0), py(b.back), px(x1) - px(x0), 1, px(x0), py(y0), px(x1) - px(x0), py(b.back) - py(y0));
-        ctx.restore();
+        jobs.push({ x: px(x0), y: py(b.back), w: px(x1) - px(x0), top: py(y0) });
       }
     }
+    if (!jobs.length) {
+      ctx.imageSmoothingEnabled = smooth;
+      return;
+    }
+    // the rows copied out first, a row each: drawing a canvas onto itself copies all of it, every time.
+    // one whose row an earlier one's already drawn over reads it off the canvas itself, as it changed
+    const rows = (this.canvases.climbed ??= lightCanvas());
+    fitCanvas(rows, Math.max(...jobs.map((j) => j.w)), jobs.length);
+    const rc = rows.ctx;
+    rc.setTransform(1, 0, 0, 1, 0, 0);
+    rc.globalCompositeOperation = 'source-over';
+    rc.globalAlpha = 1;
+    rc.clearRect(0, 0, rows.canvas.width, rows.canvas.height);
+    jobs.forEach((j, i) => {
+      j.direct = jobs.slice(0, i).some((o) => j.y >= o.top && j.y < o.y && j.x < o.x + o.w && j.x + j.w > o.x);
+      if (!j.direct) rc.drawImage(ctx.canvas, j.x, j.y, j.w, 1, 0, i, j.w, 1);
+    });
+    jobs.forEach((j, i) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(j.x, j.top, j.w, j.y - j.top);
+      ctx.clip();
+      if (j.direct) ctx.drawImage(ctx.canvas, j.x, j.y, j.w, 1, j.x, j.top, j.w, j.y - j.top);
+      else ctx.drawImage(rows.canvas, 0, i, j.w, 1, j.x, j.top, j.w, j.y - j.top);
+      ctx.restore();
+    });
     ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = smooth;
   },
