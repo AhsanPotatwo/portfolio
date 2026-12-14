@@ -93,13 +93,13 @@ function drawHealthPiece({ x, y, w, h }, piece, p) {
   rect(inner.x + inner.w - u * 4, inner.y + u, u * 2, u);
 
   if (!framed) drawBits(locketBits(h / u), x, y, { o: c.outline, l: c.accentLight, a: c.accent, e: c.accentEdge, w: c.well });
-  // a beat is the bigger heart for a moment, a ui pixel out all round
+  // in the locket's middle with as much room above as below (its tip a half pixel low, since its lobes
+  // carry its weight). a beat lights it up for a moment
   const low = p.health > 0 && p.health <= p.maxHealth * piece.low;
   const beat = low && (millis() / 1000) % piece.beat < 0.12;
-  const heart = { o: c.outline, f: c.health, l: c.healthLight, d: deep(c.health, 0.3) };
-  const art = beat ? UI_BITS.heartBeat : UI_BITS.heart;
-  const size = bitsSize(art);
-  drawBits(art, x + snap((h - size.w) / 2), y + snap((h - size.h) / 2), heart);
+  const heart = beat ? { o: c.outline, f: c.healthLight, l: c.key, d: c.health } : { o: c.outline, f: c.health, l: c.healthLight, d: deep(c.health, 0.3) };
+  const size = bitsSize(UI_BITS.heart);
+  drawBits(UI_BITS.heart, x + snap((h - size.w) / 2), y + Math.ceil((h - size.h) / 2 / u) * u, heart);
 
   if (!piece.numbers) return;
   // the health out of the most, a ui pixel between letters, in the middle of the vial's height
@@ -124,7 +124,7 @@ function locketBits(n) {
     const d = Math.hypot(dx, dy);
     if (d > r) return '.';
     if (d > r - 1) return 'o';
-    if (d <= r - 3.2) return 'w';
+    if (d <= r - 3) return 'w';
     const lit = -(dx + dy) / (d * Math.SQRT2);
     return lit > 0.55 ? 'l' : lit < -0.35 ? 'e' : 'a';
   }).join(''));

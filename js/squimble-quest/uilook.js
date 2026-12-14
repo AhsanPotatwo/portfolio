@@ -99,10 +99,9 @@ function bitsSize(rows) {
 }
 
 const UI_BITS = {
-  // the health locket's heart, and one a ui pixel bigger all round for a beat, both odd widths so they
-  // sit in its middle. o outline, f fill, l its shine top left, d its shade down the right
-  heart: ['.ooo...ooo.', 'ollfo.offfo', 'olfffoffffo', 'offffffffdo', '.offffffdo.', '..offffdo..', '...offdo...', '....odo....', '.....o.....'],
-  heartBeat: ['..ooo...ooo..', '.ollfo.offfo.', 'ollfffofffffo', 'olfffffffffdo', 'offffffffffdo', '.offffffffdo.', '..offffffdo..', '...offffdo...', '....offdo....', '.....odo.....', '......o......'],
+  // the health locket's heart, an odd width so it sits in its middle (locketBits() in hud.js). o outline,
+  // f fill, l its shine top left, d its shade down the right
+  heart: ['.ooo.ooo.', 'ollfofffo', 'olfffffdo', 'offffffdo', '.offffdo.', '..offdo..', '...odo...', '....o....'],
   // what goes in an empty equipment slot, by wear place (WEAR_PLACES in items.js)
   head: ['....###....', '..##...##..', '.#.......#.', '.#.......#.', '###########'],
   body: ['.###...###.', '#...###...#', '#.........#', '.##.....##.', '..#.....#..', '..#.....#..', '..#.....#..', '..#######..'],

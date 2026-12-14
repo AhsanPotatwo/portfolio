@@ -28,7 +28,7 @@ const mirror = (row) => [...row].reverse().join('');
 for (const [name, rows] of Object.entries(UI_BITS)) {
   assert.ok(rows.every((row) => row.length === rows[0].length), `UI_BITS.${name}'s rows aren't all as long`);
 }
-for (const name of ['heart', 'heartBeat', 'head', 'body', 'legs', 'accessory', 'close']) {
+for (const name of ['heart', 'head', 'body', 'legs', 'accessory', 'close']) {
   for (const row of UI_BITS[name]) {
     const plain = row.replace(/[ld]/g, 'f');
     assert.strictEqual(plain, mirror(plain), `UI_BITS.${name} isn't symmetric: ${row}`);

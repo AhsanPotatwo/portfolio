@@ -24,3 +24,17 @@ for (const [name, block] of Object.entries(HUD)) {
   const { x, y, w, h } = hudBox(block);
   assert.ok(x >= 0 && y >= 0 && x + w <= GAME_W && y + h <= GAME_H, `HUD.${name} is off the screen`);
 }
+
+// the heart sits in the locket's dark middle, two ui pixels clear of the ring straight up, down and to
+// each side, placed the way drawHealthPiece() does
+const { locketBits, UI_BITS } = load(['config.js', 'uilook.js', 'hud.js'], { Button: class {} });
+const n = HUD.health.h / 2;
+const locket = locketBits(n);
+const heart = UI_BITS.heart;
+const [left, top] = [Math.round((n - heart[0].length) / 2), Math.ceil((n - heart.length) / 2)];
+heart.forEach((row, j) => [...row].forEach((ch, i) => {
+  if (ch === '.') return;
+  for (const [dx, dy] of [[0, 0], [1, 0], [2, 0], [-1, 0], [-2, 0], [0, 1], [0, 2], [0, -1], [0, -2]]) {
+    assert.strictEqual(locket[top + j + dy][left + i + dx], 'w', `the heart's pixel ${i}, ${j} is too near the locket's ring`);
+  }
+}));
