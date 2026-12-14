@@ -128,6 +128,39 @@ const UI_DIGITS = [
   ['.#.', '#.#', '.##', '..#', '##.'],
 ];
 
+// capital letters and digits for a key cap (drawKeyCap()), like UI_BITS, since the pixel font's are hard
+// to read that small
+const UI_LETTERS = {
+  A: ['.##.', '#..#', '####', '#..#', '#..#'],
+  B: ['###.', '#..#', '###.', '#..#', '###.'],
+  C: ['.###', '#...', '#...', '#...', '.###'],
+  D: ['###.', '#..#', '#..#', '#..#', '###.'],
+  E: ['####', '#...', '###.', '#...', '####'],
+  F: ['####', '#...', '###.', '#...', '#...'],
+  G: ['.###', '#...', '#.##', '#..#', '.###'],
+  H: ['#..#', '#..#', '####', '#..#', '#..#'],
+  I: ['###', '.#.', '.#.', '.#.', '###'],
+  J: ['..##', '...#', '...#', '#..#', '.##.'],
+  K: ['#..#', '#.#.', '##..', '#.#.', '#..#'],
+  L: ['#...', '#...', '#...', '#...', '####'],
+  M: ['#...#', '##.##', '#.#.#', '#...#', '#...#'],
+  N: ['#..#', '##.#', '#.##', '#..#', '#..#'],
+  O: ['.##.', '#..#', '#..#', '#..#', '.##.'],
+  P: ['###.', '#..#', '###.', '#...', '#...'],
+  Q: ['.##.', '#..#', '#..#', '#.#.', '.#.#'],
+  R: ['###.', '#..#', '###.', '#.#.', '#..#'],
+  S: ['.###', '#...', '.##.', '...#', '###.'],
+  T: ['###', '.#.', '.#.', '.#.', '.#.'],
+  U: ['#..#', '#..#', '#..#', '#..#', '.##.'],
+  V: ['#...#', '#...#', '.#.#.', '.#.#.', '..#..'],
+  W: ['#...#', '#...#', '#.#.#', '##.##', '#...#'],
+  X: ['#..#', '#..#', '.##.', '#..#', '#..#'],
+  Y: ['#.#', '#.#', '.#.', '.#.', '.#.'],
+  Z: ['####', '...#', '.##.', '#...', '####'],
+  0: ['.#.', '#.#', '#.#', '#.#', '.#.'],
+  ...Object.fromEntries(UI_DIGITS.map((rows, i) => [i + 1, rows])),
+};
+
 // ---------- boxes ----------
 
 // a box in the look. big ones (panels) get the style's stitches or nails too
@@ -303,17 +336,27 @@ function drawWearBits(wear, x, y) {
 }
 
 // a little key with words on (the E over things you can use, the talking box's E). x, y is its top
-// left and size its height. it sits on its edge, so it's two ui pixels taller, and gets wider for
-// longer words
+// left and size its face's height. one outline goes round the face and the darker edge under it, so
+// it's two ui pixels taller, and it gets wider for longer words. a letter or digit is drawn from
+// UI_LETTERS, with the key a ui pixel wider if that's what puts it in the middle
 function drawKeyCap(x, y, size, words) {
   const c = uiLook();
+  const p = UI_PX;
+  const bits = UI_LETTERS[words];
   setText(Math.round(size * 0.62));
-  const w = Math.max(size, Math.ceil((textWidth(words) + 10) / UI_PX) * UI_PX);
+  const w = bits ? size + ((size / p - bits[0].length) % 2) * p : Math.max(size, Math.ceil((textWidth(words) + 10) / p) * p);
   [x, y] = [Math.round(x - (w - size) / 2), Math.round(y)];
-  pxBlob(x, y + UI_PX * 2, w, size, c.keyEdge);
-  pxBox(x, y, w, size, c.outline, c.key);
-  fill(c.keyText);
-  text(words, x + w / 2, y + size / 2 + 1);
+  pxBox(x, y, w, size + p * 2, c.outline, c.keyEdge);
+  // the face, its bottom corners stepped in onto the edge
+  fill(c.key);
+  rect(x + p, y + p, w - p * 2, size - p * 3);
+  rect(x + p * 2, y + size - p * 2, w - p * 4, p);
+  if (!bits) {
+    fill(c.keyText);
+    return text(words, x + w / 2, y + size / 2);
+  }
+  const { w: bw, h: bh } = bitsSize(bits);
+  drawBits(bits, x + (w - bw) / 2, y + p + Math.floor((size - p * 2 - bh) / 2 / p) * p, c.keyText);
 }
 
 // ---------- buttons ----------
