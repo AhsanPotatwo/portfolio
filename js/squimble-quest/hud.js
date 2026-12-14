@@ -27,36 +27,39 @@ function hudBox({ anchor, x, y, w, h }) {
   return { x: Math.round(across), y: Math.round(down), w, h };
 }
 
-// the player's health: a frame, the empty bar, the health just lost draining away (trailHealth,
-// character.js), the health, and the numbers. UI_ART's playerHealth, playerHealthBack and
-// playerHealthFill replace the drawn ones
+// the player's health: a box with a heart and the bar in it, the health just lost draining away
+// (trailHealth, character.js), and the numbers. below piece.low the heart beats. UI_ART's playerHealth,
+// playerHealthBack and playerHealthFill replace the drawn ones
 function drawHealthPiece({ x, y, w, h }, piece, p) {
-  const f = piece.frame;
-  if (!drawArtBox(uiArt('playerHealth'), x - f, y - f, w + f * 2, h + f * 2)) drawFlatBox(x - f, y - f, w + f * 2, h + f * 2); // ui.js
+  const c = uiLook(); // uilook.js
+  const u = UI_PX;
+  if (!drawArtBox(uiArt('playerHealth'), x, y, w, h)) drawLookBox(x, y, w, h, false);
+  const bar = { x: x + u * 14, y: y + u * 4, w: w - u * 18, h: h - u * 8 };
   noStroke();
-  if (!drawArtBox(uiArt('playerHealthBack'), x, y, w, h)) {
-    fill(UI_BOX.well);
-    rect(x, y, w, h);
+  if (!drawArtBox(uiArt('playerHealthBack'), bar.x, bar.y, bar.w, bar.h)) {
+    fill(c.healthBack);
+    rect(bar.x, bar.y, bar.w, bar.h);
   }
-  const share = (health) => Math.round(w * Math.max(0, health / p.maxHealth));
+  const share = (health) => Math.round(bar.w * Math.max(0, health / p.maxHealth));
   fill(piece.trailColour);
-  rect(x, y, share(p.trailHealth), h);
+  rect(bar.x, bar.y, share(p.trailHealth), bar.h);
   const left = share(p.health);
-  if (!drawArtBox(uiArt('playerHealthFill'), x, y, left, h)) {
-    fill(p.health <= p.maxHealth * piece.low ? piece.lowColour : piece.colour);
-    rect(x, y, left, h);
+  if (!drawArtBox(uiArt('playerHealthFill'), bar.x, bar.y, left, bar.h)) {
+    fill(c.health);
+    rect(bar.x, bar.y, left, bar.h);
+    fill(c.healthLight);
+    rect(bar.x, bar.y, left, u);
   }
+  // a beat is the bigger heart for a moment, a ui pixel out all round
+  const low = p.health > 0 && p.health <= p.maxHealth * piece.low;
+  const beat = low && (millis() / 1000) % piece.beat < 0.12;
+  const heart = { o: c.outline, f: c.health, l: c.healthLight };
+  if (beat) drawBits(UI_BITS.heartBeat, x + u * 2, y + u * 2, heart);
+  else drawBits(UI_BITS.heart, x + u * 3, y + u * 3, heart);
   if (piece.textSize > 0) {
+    fill(c.key);
     setText(piece.textSize);
-    // outlined so it reads over the bar and the empty part. round joins, or sharp corners (the 1, 7
-    // and 5) get spikes
-    push();
-    stroke(UI_BOX.edge);
-    strokeWeight(3);
-    strokeJoin(ROUND);
-    fill(255);
-    text(`${Math.ceil(p.health)} / ${p.maxHealth}`, x + w / 2, y + h / 2);
-    pop();
+    text(`${Math.ceil(p.health)} / ${p.maxHealth}`, bar.x + bar.w / 2, bar.y + bar.h / 2 + 1);
   }
 }
 
@@ -80,9 +83,9 @@ function drawMessage() {
   const shown = fitText(hudMessage.text, GAME_W - 64);
   const w = textWidth(shown) + 32;
   noStroke();
-  // UI_ART.message (config.js, art.js), or the drawn box (ui.js)
-  if (!drawArtBox(uiArt('message'), (GAME_W - w) / 2, 48, w, 34)) drawFlatBox((GAME_W - w) / 2, 48, w, 34);
-  fill(255);
+  // UI_ART.message (config.js, art.js), or the drawn box (uilook.js)
+  if (!drawArtBox(uiArt('message'), (GAME_W - w) / 2, 48, w, 34)) drawLookBox((GAME_W - w) / 2, 48, w, 34, false);
+  fill(uiLook().text);
   text(shown, GAME_W / 2, 65);
 }
 

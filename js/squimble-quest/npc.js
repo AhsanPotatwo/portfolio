@@ -32,24 +32,17 @@ class Npc extends Character {
 
 // a little key over something you can press E on (INTERACTABLES, interact.js), showing the interact
 // key's letter (it can be changed in the pause menu). x is its middle and bottom is its bottom edge,
-// in world positions. UI_ART.keyPrompt (config.js, art.js) is the key, with the letter on top
+// in world positions. UI_ART.keyPrompt (config.js, art.js) is the key, with the letter on top, or
+// it's drawKeyCap() in the ui's look
 function drawKeyPrompt(x, bottom) {
-  const size = 18;
+  const size = 22;
   const left = Math.round(x - size / 2);
-  const top = Math.round(bottom) - size;
-  // or a key on its edge, like the page's (ui.js)
-  if (!drawArtBox(uiArt('keyPrompt'), left, top, size, size)) {
-    // a dark outline round the key and its edge, so it shows on light ground too
-    stroke(0, 0, 0, 170);
-    strokeWeight(2);
-    fill(UI_BOX.keyEdge);
-    steppedRect(left, top, size, size + 3, 2);
+  const top = Math.round(bottom) - size - UI_PX * 2;
+  const words = keyName(KEYS.interact[0]); // debug.js
+  if (drawArtBox(uiArt('keyPrompt'), left, top, size, size)) {
     noStroke();
-    fill(UI_BOX.key);
-    steppedRect(left, top, size, size, 2);
-  }
-  noStroke();
-  fill(UI_BOX.keyText);
-  setText(12);
-  text(keyName(KEYS.interact[0]), left + size / 2, top + size / 2 + 1); // debug.js
+    fill(uiLook().keyText);
+    setText(13);
+    text(words, left + size / 2, top + size / 2 + 1);
+  } else drawKeyCap(left, top, size, words); // uilook.js
 }

@@ -1,8 +1,7 @@
 /* squimble quest page, loaded on top of styles.css.
    flat colours like the home page, but this page is the game's world in daylight, seen from above: its
    own grass, sand and water colours, the blue of the player for the things that matter, and dark ink
-   boxes like the game's own panels (UI_BOX in js/squimble-quest/config.js draws them the same). corners
-   have a square notch cut out, boxes and keys sit on a solid darker edge, headings are in a pixel font */
+   boxes. corners have a square notch cut out, boxes and keys sit on a solid darker edge, headings are in a pixel font */
 .sq-page{
   --grass:      #6fae4f;
   --ink:        #1c2618;

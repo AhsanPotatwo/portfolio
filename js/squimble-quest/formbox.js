@@ -11,7 +11,8 @@
 //   Slider    drag to pick a number (the sound editor's knobs)
 //   FormHeading  a heading across a row, which can open and shut the rows under it
 //   FormNote  a line of dim words across a row
-// the typing fields are in textfield.js, and the colours are EDITOR_COLOURS (editor.js)
+// the typing fields are in textfield.js, and the colours are EDITOR_COLOURS (editor.js), or the game's
+// ui look (uilook.js) on the pause menu
 
 // all in screen px: the box's width, the space between rows, field height, title bar height, footer
 // height (where the buttons go), extra width when there's a side column (open()'s side), and tab
@@ -39,6 +40,14 @@ const FormBox = {
   backdrop: null,
   // the mouse position while dragging the title bar, otherwise null
   dragFrom: null,
+  // on for a box on the game's panel (open()'s art: 'panel', the pause menu): it and its fields are
+  // drawn in the ui's look (uilook.js). tabStrip is the px of folder tabs above the panel then (the
+  // folder style), titleTop how far down the title bar starts (under the tabs, or clear of the
+  // panel's stitches and nails), and rowsWidth how wide the rows are, without the side column
+  look: false,
+  tabStrip: 0,
+  titleTop: 0,
+  rowsWidth: FORM_BOX.width,
   // the label of the tab each kind of box was last on, by memoryKey(), so the item box opens on the
   // Feel tab again if that's where you were
   lastTabs: {},
@@ -70,7 +79,9 @@ const FormBox = {
   //   onCancel    optional, runs when it's closed without confirming (like to undo those previews)
   //   cancelLabel optional words for the Cancel button, or null to leave it out (the pause menu)
   //   art         optional UI_ART name (config.js) for the box's picture instead of the editor's drawn
-  //               window (the pause menu's 'panel'). the fields on it stay drawn
+  //               window. 'panel' is the game's panel (the pause menu): with no picture for it the box,
+  //               its buttons and its fields are drawn in the ui's look (uilook.js)
+  //   width       optional px for the rows instead of FORM_BOX.width (the pause menu's are wider)
   //   memory      optional name its open tab is remembered by (lastTabs), otherwise the title up to
   //               any colon, so every "Item: ..." box shares one
   open(options) {
@@ -82,44 +93,52 @@ const FormBox = {
     // built from scratch every time, sized to fit what's in it
     this.tabs = options.tabs ?? [{ rows: options.rows ?? [] }];
     const tabbed = Boolean(options.tabs);
-    this.rowsTop = FORM_BOX.titleHeight + 12 + (tabbed ? FORM_BOX.tabHeight + 8 : 0);
+    this.look = options.art === 'panel';
+    // the folder style puts the tabs on top, sticking up out of the panel, instead of under the title
+    const folderTabs = this.look && tabbed && uiStyle() === 'folder' && !uiArt('panel');
+    this.tabStrip = folderTabs ? FOLDER_TAB : 0;
+    this.titleTop = this.tabStrip + (this.look && !folderTabs ? 6 : 0);
+    this.rowsWidth = options.width ?? FORM_BOX.width;
+    this.rowsTop = this.titleTop + FORM_BOX.titleHeight + 12 + (tabbed && !folderTabs ? FORM_BOX.tabHeight + 8 : 0);
     this.mostRows = Math.max(options.minRows ?? 0, ...(options.mostRows ? [options.mostRows] : this.tabs.map(({ rows }) => rows.length)));
     // a body gets the same gap under it as the last row's field has, so the hint isn't on it
     this.rowsHeight = options.body ? options.bodyHeight + FORM_BOX.rowHeight - FORM_BOX.fieldHeight : this.mostRows * FORM_BOX.rowHeight;
-    const w = options.body ? options.bodyWidth + 32 : FORM_BOX.width + (options.side ? options.sideWidth ?? FORM_BOX.sideWidth : 0);
-    const h = this.rowsTop + this.rowsHeight + (options.hint ? 20 : 0) + FORM_BOX.footerHeight;
-    const x = (GAME_W - w) / 2;
-    const y = (GAME_H - h) / 2;
+    const w = options.body ? options.bodyWidth + 32 : this.rowsWidth + (options.side ? options.sideWidth ?? FORM_BOX.sideWidth : 0);
+    // in the look the hint goes in the footer, beside the confirm button, and the footer's taller for
+    // the line above it and the button's edge
+    this.hintRoom = options.hint && !this.look ? 20 : 0;
+    this.footerHeight = FORM_BOX.footerHeight + (this.look ? 14 : 0);
+    const h = this.rowsTop + this.rowsHeight + this.hintRoom + this.footerHeight;
+    const x = Math.round((GAME_W - w) / 2);
+    const y = Math.round((GAME_H - h) / 2);
     this.box = { x, y, w, h };
     this.dragFrom = null;
     const add = (element) => UI.add(Object.assign(element, { group: 'form-box' }));
 
     // covers the whole screen so nothing behind it can be clicked
     this.backdrop = add(new FormBoxBackdrop({ x: 0, y: 0, w: GAME_W, h: GAME_H, box: this.box }));
-    // the x in the title bar, which goes red when hovered like a window's close button
-    add(new Button({
-      x: x + w - 26, y: y + 4, w: 22, h: FORM_BOX.titleHeight - 8, label: '×',
+    // the x in the title bar, which goes red when hovered like a window's close button (or the look's x)
+    const close = { x: x + w - 26 - (this.titleTop - this.tabStrip), y: y + this.titleTop + 4, w: 22, h: FORM_BOX.titleHeight - 8, onClick: () => this.close() };
+    add(this.look ? new LookButton({ ...close, kind: 'close' }) : new Button({
+      ...close, label: '×',
       style: { ...BUTTON_STYLES.editor, fill: 'rgba(0, 0, 0, 0)', border: 'rgba(0, 0, 0, 0)', hoverFill: BUTTON_STYLES.danger.fill, pressedFill: BUTTON_STYLES.danger.pressedFill, textSize: 16 },
-      onClick: () => this.close(),
     }));
-    // the tabs under the title, each as wide as its label, all squashed to fit if there are loads. they
-    // go across the side column too, which starts under them
-    setText(11, BOLD, CENTER, CENTER, BUTTON_STYLES.default.font);
-    const tabWidths = this.tabs.map(({ label }) => textWidth(label ?? '') + 14);
+    // the tabs under the title (or folder tabs along the top), each as wide as its label, all squashed
+    // to fit if there are loads. they go across the side column too, which starts under them
+    if (this.look) setText(folderTabs ? FOLDER_TAB_TEXT : 12);
+    else setText(11, BOLD, CENTER, CENTER, BUTTON_STYLES.default.font);
+    const tabWidths = this.tabs.map(({ label }) => Math.round((textWidth(label ?? '') + (folderTabs ? 18 : 14)) / 2) * 2);
     const room = w - 32 - FORM_BOX.tabGap * (this.tabs.length - 1);
     const squash = Math.min(1, room / tabWidths.reduce((a, b) => a + b, 0));
     let tabX = x + 16;
     this.tabButtons = tabbed ? this.tabs.map(({ label }, i) => {
-      const button = add(new Button({
-        x: tabX, y: y + FORM_BOX.titleHeight + 10, w: tabWidths[i] * squash, h: FORM_BOX.tabHeight, label,
-        // on the game's panel (the pause menu), in its colours (UI_BOX in config.js)
-        style: options.art === 'panel'
-          ? { ...BUTTON_STYLES.editor, fill: '#2b3a24', hoverFill: '#364830', pressedFill: UI_BOX.edge, border: UI_BOX.line, textSize: 11 }
-          : { ...BUTTON_STYLES.editor, textSize: 11 },
+      const tab = {
+        x: tabX, y: folderTabs ? y : y + this.titleTop + FORM_BOX.titleHeight + 10, w: Math.round(tabWidths[i] * squash), h: folderTabs ? FOLDER_TAB : FORM_BOX.tabHeight + 2, label,
         // a toggle so the open one lights up. the click flips it, then showTab() sets them all right
         toggle: true,
         onClick: () => this.showTab(i),
-      }));
+      };
+      const button = add(this.look ? new LookButton({ ...tab, kind: 'tab' }) : new Button({ ...tab, style: { ...BUTTON_STYLES.editor, textSize: 11 } }));
       tabX += button.w + FORM_BOX.tabGap;
       return button;
     }) : [];
@@ -128,16 +147,18 @@ const FormBox = {
     // the side column: to the right of the rows, from level with them down to the hint (which goes
     // all the way across, so it isn't hidden under it) or the footer
     const sideTop = this.rowsTop;
-    const sideBottom = h - FORM_BOX.footerHeight - (options.hint ? 20 : 0);
-    if (options.side) options.side(x + FORM_BOX.width, y + sideTop, (options.sideWidth ?? FORM_BOX.sideWidth) - 16, sideBottom - sideTop - 6).forEach(add);
+    const sideBottom = h - this.footerHeight - this.hintRoom;
+    if (options.side) options.side(x + this.rowsWidth, y + sideTop, (options.sideWidth ?? FORM_BOX.sideWidth) - 16, sideBottom - sideTop - 6).forEach(add);
     if (options.body) options.body(x + 16, y + this.rowsTop, options.bodyWidth, options.bodyHeight).forEach(add);
     // bottom right, where you'd expect them
     const buttonY = y + h - (FORM_BOX.footerHeight + 24) / 2;
-    if (options.cancelLabel !== null) add(new Button({ x: x + w - 182, y: buttonY, w: 80, h: 24, label: options.cancelLabel ?? 'Cancel', style: 'editor', onClick: () => this.close() }));
-    this.confirmButton = add(new Button({
-      x: x + w - 96, y: buttonY, w: 80, h: 24, label: options.confirmLabel, style: 'editorPrimary',
-      onClick: () => this.confirm(),
-    }));
+    const cancel = { x: x + w - 182, y: buttonY, w: 80, h: 24, label: options.cancelLabel ?? 'Cancel', onClick: () => this.close() };
+    if (options.cancelLabel !== null) add(this.look ? new LookButton(cancel) : new Button({ ...cancel, style: 'editor' }));
+    // in the look it's a key on its edge, up off the bottom so it's clear of the panel's own edge
+    const confirm = { x: x + w - 96, y: buttonY, w: 80, h: 24, label: options.confirmLabel, onClick: () => this.confirm() };
+    this.confirmButton = add(this.look
+      ? new LookButton({ ...confirm, x: x + w - 112, y: y + h - 40, w: 96, h: 30, kind: 'primary', textSize: 14 })
+      : new Button({ ...confirm, style: 'editorPrimary' }));
     // last, so it's on top of the fields
     add(new FormBoxTip());
 
@@ -176,7 +197,7 @@ const FormBox = {
   // the open tab's row the mouse is over (anywhere along it, label and all) as { row, index }, or null
   rowUnderMouse() {
     const { x, y } = Input.mouse;
-    if (x < this.box.x || x >= this.box.x + FORM_BOX.width) return null;
+    if (x < this.box.x || x >= this.box.x + this.rowsWidth) return null;
     const gap = (FORM_BOX.rowHeight - FORM_BOX.fieldHeight) / 2;
     const index = Math.floor((y - this.box.y - this.rowsTop + gap) / FORM_BOX.rowHeight);
     const row = this.rows()[index];
@@ -268,7 +289,8 @@ const FormBox = {
   drag() {
     const { x, y } = Input.mouse;
     const box = this.box;
-    const onTitle = x >= box.x && x < box.x + box.w && y >= box.y && y < box.y + FORM_BOX.titleHeight;
+    const titleTop = box.y + this.titleTop;
+    const onTitle = x >= box.x && x < box.x + box.w && y >= titleTop && y < titleTop + FORM_BOX.titleHeight;
     if (Input.buttonsPressed.has('left') && UI.hovered === this.backdrop && onTitle) this.dragFrom = { x, y };
     if (!this.dragFrom) return;
     if (!Input.buttonsHeld.has('left')) {
@@ -309,16 +331,12 @@ class FormBoxBackdrop extends UIElement {
     fill(0, 0, 0, 40);
     rect(0, 0, GAME_W, GAME_H);
 
-    const C = EDITOR_COLOURS;
     const { titleHeight, footerHeight } = FORM_BOX;
-    // the game's panel (the pause menu, drawPanel() in inventory.js), other art (art.js), or a window
-    // with a darker title bar and footer
+    if (FormBox.look) return this.drawLook();
+    const C = EDITOR_COLOURS;
+    // other art (art.js), or a window with a darker title bar and footer
     const { art } = FormBox.options;
-    if (art === 'panel') {
-      drawPanel(x, y, w, h);
-      fill(UI_BOX.line);
-      rect(x + 12, y + titleHeight, w - 24, 2);
-    } else if (!drawArtBox(art && uiArt(art), x, y, w, h)) {
+    if (!drawArtBox(art && uiArt(art), x, y, w, h)) {
       fill(C.bar);
       stroke(C.edge);
       strokeWeight(1);
@@ -355,6 +373,41 @@ class FormBoxBackdrop extends UIElement {
       text(hint, x + 16, y + rowsTop + 6 + rowsHeight);
     }
   }
+
+  // on the game's panel (the pause menu) in the ui's look (uilook.js): the panel, under the folder
+  // tabs if there are any, with a line under the title in the folder style
+  drawLook() {
+    const { x, y, w, h } = this.box;
+    const { title, hint } = FormBox.options;
+    const { rowsTop, rowsHeight, tabStrip, titleTop } = FormBox;
+    const c = uiLook();
+    const titleMiddle = y + titleTop + FORM_BOX.titleHeight / 2 + 2;
+    drawPanel(x, y + tabStrip, w, h - tabStrip); // inventory.js
+    // lines cut in under the title and over the footer
+    if (uiStyle() === 'folder') drawGroove(x + 16, y + titleTop + FORM_BOX.titleHeight + 2, w - 32);
+    drawGroove(x + 16, y + h - FormBox.footerHeight + 2, w - 32);
+    noStroke();
+    fill(c.text);
+    setText(16, BOLD, LEFT, CENTER);
+    text(title, x + 16 + (titleTop - tabStrip), titleMiddle);
+    FormBox.rows().forEach(({ label, field, after }, i) => {
+      const middleY = y + rowsTop + FORM_BOX.fieldHeight / 2 + i * FORM_BOX.rowHeight;
+      fill(c.text);
+      setText(13, BOLD, LEFT, CENTER);
+      text(label, x + 16, middleY);
+      if (after) {
+        fill(c.dimText);
+        setText(12, BOLD, LEFT, CENTER);
+        text(after, field.x + field.w + 8, middleY);
+      }
+    });
+    // level with the confirm button's face, clear of it
+    if (hint) {
+      fill(c.dimText);
+      setText(11, BOLD, LEFT, CENTER);
+      text(fitText(hint, w - 140), x + 16, y + h - 26);
+    }
+  }
 }
 
 // the tip of the row the mouse rests on (a row's tip, see FormBox.open()), in a little box under it
@@ -385,6 +438,7 @@ class FormBoxTip extends UIElement {
     // under the row, starting under its label, kept on screen
     const x = constrain(FormBox.box.x + 12, 4, GAME_W - w - 4);
     const y = FormBox.box.y + FormBox.rowsTop + (this.under.index + 1) * FORM_BOX.rowHeight - 4;
+    if (FormBox.look) return drawLookTip(lines, x, y, w); // uilook.js
     noStroke();
     fill(0, 0, 0, 230);
     rect(x, y, w, 6 + lines.length * 14, 3);
@@ -459,6 +513,7 @@ class Picker extends UIElement {
     const middleY = this.y + this.h / 2;
     const zone = this.hovered ? this.mouseZone() : null;
     const open = ChoiceList.current?.owner === this;
+    if (this.group === 'form-box' && FormBox.look) return drawLookPicker(this, zone, open); // uilook.js
     drawFieldBox(this, this.hovered || open);
 
     // the arrows at each end, with the hovered one lit up
@@ -621,6 +676,7 @@ class ChoiceList extends UIElement {
   }
 
   draw() {
+    if (this.group === 'form-box' && FormBox.look && !this.owner.multi) return drawLookChoiceList(this); // uilook.js
     const C = EDITOR_COLOURS;
     const { rowHeight, rows } = CHOICE_LIST;
     const owner = this.owner;
@@ -699,7 +755,8 @@ class Checkbox extends UIElement {
   draw() {
     push();
     if (!this.enabled) drawingContext.globalAlpha *= BUTTON_STYLES.default.disabledAlpha;
-    this.drawBox();
+    if (this.group === 'form-box' && FormBox.look) drawLookCheckbox(this); // uilook.js
+    else this.drawBox();
     pop();
   }
 
@@ -972,6 +1029,11 @@ class Slider extends UIElement {
   draw() {
     push();
     if (!this.enabled) drawingContext.globalAlpha *= BUTTON_STYLES.default.disabledAlpha;
+    if (this.group === 'form-box' && FormBox.look) {
+      drawLookSlider(this); // uilook.js
+      pop();
+      return;
+    }
     const middleY = this.y + this.h / 2;
     const bar = this.bar();
     noStroke();

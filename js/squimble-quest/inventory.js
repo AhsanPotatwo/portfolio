@@ -29,7 +29,7 @@ const HOTBAR_SCROLL_STEP = 60;
 const HOTBAR_LAYOUT = {
   slotSize: 44,
   gap: 6,
-  bottom: 10,
+  bottom: 16,
 };
 
 // the slots for things you wear, after the bag, in the order the inventory screen shows them (the
@@ -191,29 +191,24 @@ const Hotbar = {
     UI.showGroup('hotbar', visible);
   },
 
-  // the held item's name above the hotbar, in screen positions
+  // the held item's name on a tag above the hotbar, in screen positions (uilook.js)
   drawLabel() {
     const item = this.inventory.held();
-    fill(255);
-    setText(14, BOLD, CENTER, BOTTOM);
-    // dark outline so you can read it on any ground
-    stroke(0, 0, 0, 170);
-    strokeWeight(3);
-    // in its rarity's colour (items.js)
-    if (item) fill(itemRarity(item).colour);
-    text(item ? item.type.label : 'Empty hands', GAME_W / 2, GAME_H - HOTBAR_LAYOUT.slotSize - 16);
+    const words = item ? item.type.label : 'Empty hands';
+    setText(14);
+    const w = Math.round(textWidth(words) / UI_PX) * UI_PX + 24;
+    const h = 22;
+    const top = GAME_H - HOTBAR_LAYOUT.bottom - HOTBAR_LAYOUT.slotSize - 14 - h;
+    drawLookBox(GAME_W / 2 - w / 2, top, w, h, false);
+    fill(uiLook().text);
+    text(words, GAME_W / 2, top + h / 2 + 1);
   },
 };
 
-// the inventory screen's colours: the picked hotbar slot and slots the dragged item can be worn in.
-// other slots are outlined in UI_BOX.line (config.js)
+// the ring round slots the dragged item can be worn in. the rest are the ui's colours (UI_COLOURS)
 const INVENTORY_COLOURS = {
-  picked: '#ffd23f',
   fits: '#7ec8ff',
 };
-
-// px across the notch in each slot's corners, smaller than the panels' (UI_BOX.step) to suit their size
-const SLOT_STEP = 3;
 
 // a slot on the hotbar, the inventory screen or a chest's box. it's a Button so it gets clicking for free, and it
 // draws the slot and its item. hotbar slots show their number, and a ring when they're picked. empty
@@ -238,23 +233,18 @@ class ItemSlot extends Button {
     const equipment = this.inventory.equipmentAt(this.slot);
     const dragged = InventoryScreen.dragging?.item ?? null;
     const fits = equipment && dragged && this.inventory.fits(this.slot, dragged);
-    const C = INVENTORY_COLOURS;
+    const c = uiLook(); // uilook.js
 
     push();
     if (equipment && dragged && !fits) drawingContext.globalAlpha *= 0.4;
-    // UI_ART's slot pictures (config.js, art.js), with the picked, fits and hover rings drawn over a
-    // slot picture unless the picked one has its own. or the drawn box
+    // UI_ART's slot pictures (config.js, art.js), with a ring drawn over a slot picture when it's
+    // picked (unless that has its own picture), fits or is hovered. or the drawn slot, which can lift
     const pickedArt = selected ? uiArt('slotPicked') : null;
-    const ring = selected ? C.picked : fits ? C.fits : this.hovered ? 255 : UI_BOX.line;
-    const thick = selected || fits ? 3 : 1.5;
     const art = drawArtBox(pickedArt ?? uiArt('slot'), this.x, this.y, this.w, this.h);
-    if (!art) {
-      noStroke();
-      fill(UI_BOX.well);
-      steppedRect(this.x, this.y, this.w, this.h, SLOT_STEP);
-    }
-    if (equipment && !item && !drawArt(uiArt('wearIcons', equipment.wear), this.x + this.w / 2, this.y + this.h / 2, { anchor: 'centre' })) {
-      drawWearIcon(equipment.wear, this.x + this.w / 2, this.y + this.h / 2, this.w * 0.5);
+    const lift = art ? 0 : drawSlotBox(this.x, this.y, this.w, this.h, { picked: selected, fits, hovered: this.hovered });
+    const top = this.y - lift;
+    if (equipment && !item && !drawArt(uiArt('wearIcons', equipment.wear), this.x + this.w / 2, top + this.h / 2, { anchor: 'centre' })) {
+      drawWearBits(equipment.wear, this.x + this.w / 2, top + this.h / 2);
     }
 
     // kept inside the slot so its glow and sparkles don't spill out, and faded while it's being dragged
@@ -262,30 +252,20 @@ class ItemSlot extends Button {
       // 44 - 14 = 30 px, three times the 10 px item icons so their pixels stay even
       const pad = 7;
       if (InventoryScreen.dragging === this) drawingContext.globalAlpha *= 0.3;
-      clipToNotched(this.x, this.y, this.w, this.h, SLOT_STEP); // ui.js
-      drawGlowingItem(item, this.x + this.w / 2, this.y + this.h / 2, this.w - pad * 2, this.w / 2);
+      clipToNotched(this.x + UI_PX, top + UI_PX, this.w - UI_PX * 2, this.h - UI_PX * 2, UI_PX); // ui.js
+      drawGlowingItem(item, this.x + this.w / 2, top + this.h / 2, this.w - pad * 2, this.w / 2);
       drawingContext.restore();
     }
 
-    // the ring goes over the item. on a slot picture only the picked, fits and hover ones
-    if (!art || fits || this.hovered || (selected && !pickedArt)) {
-      noFill();
-      stroke(ring);
-      strokeWeight(thick);
-      steppedRect(this.x, this.y, this.w, this.h, SLOT_STEP);
-    }
+    if (art && (fits || this.hovered || (selected && !pickedArt))) pxBox(this.x, this.y, this.w, this.h, selected ? c.accent : fits ? INVENTORY_COLOURS.fits : c.text);
     pop();
 
-    // the number in the top left, inside the corner's notch, outlined so it shows over a bright glow
+    // the number in the top left corner
     if (!onHotbar) return;
-    push();
-    stroke(UI_BOX.edge);
-    strokeWeight(3);
-    strokeJoin(ROUND);
-    fill(selected ? C.picked : 230);
+    noStroke();
+    fill(selected ? c.text : c.dimText);
     setText(10, BOLD, LEFT, TOP);
-    text(this.slot + 1, this.x + SLOT_STEP + 2, this.y + SLOT_STEP + 1);
-    pop();
+    text(this.slot + 1, this.x + UI_PX * 2 + 1, top + UI_PX * 2);
   }
 }
 
@@ -322,33 +302,52 @@ function drawWearIcon(wear, x, y, size) {
 // a big picture of a character turned towards the mouse, wearing what it's wearing (drawCharacter() in
 // character.js), standing on a dark floor. the inventory screen shows you in one and the editor's enemy
 // and npc boxes show who's being edited (editor.js). just for show, clicks go through.
+//   turnable  facing a set way instead of the mouse, turned by two arrow buttons under its feet that
+//             it makes (turnButtons())
 //   look  () => { settings, worn, caption }: settings is PLAYER or an enemy or npc type, worn its
 //         item types, and caption optional lines of text
 //         along the bottom. it's read every frame, so the picture changes as things get put on and
 //         taken off
 //   background  a UI_ART name (config.js) for its background, drawn as the game's well while it has no
 //               picture, or left out for the editor's dark well
+// a turnable preview's ways to face, in the order its forward arrow turns it: front, then its right
+// side towards you... and px at its bottom for the arrows (and the gap under them)
+const PREVIEW_TURNS = [{ x: 0, y: 1 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: -1, y: 0 }];
+const PREVIEW_TURN_ROW = 24;
+// px a caption line takes
+const PREVIEW_LINE = 14;
+
 class CharacterPreview extends UIElement {
   constructor(options) {
     super({ ...options, interactive: false });
     this.look = options.look;
     this.background = options.background ?? null;
+    // which of PREVIEW_TURNS it's facing, or null to face the mouse
+    this.turn = options.turnable ? 0 : null;
+  }
+
+  // the arrow buttons that turn it, to add to the ui with it. they sit under its feet, above its caption
+  turnButtons(group) {
+    const [w, h] = [22, 18];
+    const y = this.y + this.h - this.look().caption.length * PREVIEW_LINE - PREVIEW_TURN_ROW;
+    const middle = Math.round(this.x + this.w / 2);
+    const turn = (by) => { this.turn = (this.turn + by + PREVIEW_TURNS.length) % PREVIEW_TURNS.length; };
+    return [['back', -1, middle - w - 3], ['forward', 1, middle + 3]].map(([bits, by, x]) => new LookButton({ x, y, w, h, kind: 'arrow', bits, group, visible: false, onClick: () => turn(by) })); // uilook.js
   }
 
   draw() {
     const { settings, worn = [], caption = [] } = this.look();
     const { x, y, w, h } = this;
-    const lineHeight = 14;
+    const lineHeight = PREVIEW_LINE;
     const textH = caption.length * lineHeight;
-    // its picture (art.js), or the game's well (UI_BOX in config.js) when it has a background setting
-    // and the editor's (editor.js) when it doesn't
+    // room at the bottom for the caption, and the arrows above it
+    const bottomH = textH + (this.turn === null ? 0 : PREVIEW_TURN_ROW);
+    // its picture (art.js), or the game's well (uilook.js) when it has a background setting and the
+    // editor's (editor.js) when it doesn't
     if (!drawArtBox(this.background && uiArt(this.background), x, y, w, h)) {
-      strokeWeight(this.background ? 1.5 : 1);
-      if (this.background) {
-        fill(UI_BOX.well);
-        stroke(UI_BOX.line);
-        steppedRect(x, y, w, h);
-      } else {
+      if (this.background) drawWell(x, y, w, h);
+      else {
+        strokeWeight(1);
         fill(EDITOR_COLOURS.well);
         stroke(EDITOR_COLOURS.edge);
         rect(x, y, w, h, 6);
@@ -358,15 +357,15 @@ class CharacterPreview extends UIElement {
     // as big as fits, in whole steps so pixel art stays square. a picture can be bigger than the body
     // (drawCharacter() in character.js), so whichever's bigger has to fit
     const size = characterDrawnSize(settings); // character.js
-    const zoom = Math.max(1, Math.floor(Math.min((h - textH - 28) / Math.max(settings.height, size?.h ?? 0), (w - 20) / Math.max(settings.width, size?.w ?? 0))));
+    const zoom = Math.max(1, Math.floor(Math.min((h - bottomH - 28) / Math.max(settings.height, size?.h ?? 0), (w - 20) / Math.max(settings.width, size?.w ?? 0))));
     const cx = Math.round(x + w / 2);
-    const cy = Math.round(y + (h - textH) / 2);
+    const cy = Math.round(y + (h - bottomH) / 2);
     // a shadow on the floor under its feet
     const feetY = cy + (settings.height * zoom) / 2;
     noStroke();
     fill(0, 0, 0, 110);
     ellipse(cx, feetY, settings.width * zoom * 1.4, 6 * zoom);
-    const facing = directionFromAngle(Math.atan2(Input.mouse.y - cy, Input.mouse.x - cx)); // utils.js
+    const facing = this.turn === null ? directionFromAngle(Math.atan2(Input.mouse.y - cy, Input.mouse.x - cx)) : PREVIEW_TURNS[this.turn]; // utils.js
     push();
     translate(cx, cy);
     scale(zoom);
@@ -375,9 +374,11 @@ class CharacterPreview extends UIElement {
     pop();
 
     noStroke();
-    fill(EDITOR_COLOURS.dimText);
+    fill(this.background ? uiLook().dimText : EDITOR_COLOURS.dimText);
     setText(11, BOLD, CENTER, CENTER);
-    caption.forEach((words, i) => text(fitText(words, w - 8), cx, y + h - textH - 6 + (i + 0.5) * lineHeight));
+    // lower with arrows, to fit them in without a smaller picture
+    const captionTop = y + h - textH - (this.turn === null ? 6 : 3);
+    caption.forEach((words, i) => text(fitText(words, w - 8), cx, captionTop + (i + 0.5) * lineHeight));
   }
 }
 
@@ -391,7 +392,7 @@ const INVENTORY_LAYOUT = {
   pad: 16,
   titleHeight: 40,
   labelHeight: 24,
-  hintHeight: 28,
+  hintHeight: 40,
   previewWidth: 112,
   previewGap: 8,
   sectionGap: 33,
@@ -411,27 +412,24 @@ class InventoryPanel extends UIElement {
 
   draw() {
     const { titleHeight, hintHeight } = INVENTORY_LAYOUT;
-    drawPanel(this.x, this.y, this.w, this.h);
+    const c = uiLook(); // uilook.js
+    drawTitledPanel(this.x, this.y, this.w, this.h, titleHeight, [['Equipment', this.equipmentMiddle], ['Inventory', this.bagMiddle]]);
     // the line between what you're wearing and what you're carrying
-    stroke(255, 255, 255, 25);
-    strokeWeight(1);
-    line(this.split, this.y + 14, this.split, this.y + this.h - hintHeight);
-
-    noStroke();
-    fill(255);
-    setText(15);
-    text('Equipment', this.equipmentMiddle, this.y + titleHeight / 2 + 2);
-    text('Inventory', this.bagMiddle, this.y + titleHeight / 2 + 2);
+    drawDivider(this.split, this.y + titleHeight, this.y + this.h - hintHeight);
 
     // above the hotbar row (which is the bottom row)
-    fill(200);
+    noStroke();
+    fill(c.dimText);
     setText(11, BOLD, LEFT, BOTTOM);
     text('Hotbar', this.bagLeft, this.y + this.h - hintHeight - HOTBAR_LAYOUT.slotSize - 4);
 
-    // what's under the mouse, or how it works
-    fill(150);
-    setText(11, NORMAL);
-    text(InventoryScreen.hint(), this.x + this.w / 2, this.y + this.h - hintHeight / 2);
+    // what's under the mouse, or how it works, under a line across the bottom, in the space between
+    // it and the folder style's shaded bottom edge (6 px)
+    const groove = this.y + this.h - hintHeight + 10;
+    drawGroove(this.x + INVENTORY_LAYOUT.pad, groove, this.w - INVENTORY_LAYOUT.pad * 2);
+    fill(c.dimText);
+    setText(11, NORMAL, CENTER, CENTER);
+    text(InventoryScreen.hint(), this.x + this.w / 2, Math.round((groove + 4 + this.y + this.h - 6) / 2));
   }
 }
 
@@ -476,10 +474,11 @@ const InventoryScreen = {
       x: left, y: top, w, h, group: 'inventory', visible: false,
       equipmentMiddle: left + pad + equipmentW / 2, bagMiddle: bagLeft + bagW / 2, split: bagLeft - sectionGap / 2, bagLeft,
     }));
-    UI.add(new CharacterPreview({
-      x: left + pad + size + previewGap, y: contentTop, w: previewWidth, h: contentH, group: 'inventory', visible: false, background: 'characterPreview',
+    const preview = UI.add(new CharacterPreview({
+      x: left + pad + size + previewGap, y: contentTop, w: previewWidth, h: contentH, group: 'inventory', visible: false, background: 'characterPreview', turnable: true,
       look: () => ({ settings: player.settings, worn: player.worn(), caption: [`${Math.ceil(player.health)} / ${player.maxHealth} health`] }),
     }));
+    preview.turnButtons('inventory').forEach((button) => UI.add(button));
 
     const slot = (i, x, y, onClick = null) => UI.add(new ItemSlot({ x, y, w: size, h: size, group: 'inventory', visible: false, inventory, slot: i, onClick }));
     // the bag rows go left to right, and the hotbar goes along the bottom
@@ -824,19 +823,15 @@ class StoragePanel extends UIElement {
   }
 
   draw() {
-    drawPanel(this.x, this.y, this.w, this.h);
-    noStroke();
-    fill(255);
-    setText(15);
-    text(this.label, this.x + this.w / 2, this.y + INVENTORY_LAYOUT.titleHeight / 2 + 2);
+    drawTitledPanel(this.x, this.y, this.w, this.h, INVENTORY_LAYOUT.titleHeight, [[this.label, this.x + this.w / 2]]); // uilook.js
   }
 }
 
 // a panel behind ui (the inventory screen, a chest's box, the pause menu): UI_ART.panel (config.js,
-// art.js) stretched over it, or the drawn box (drawFlatBox() in ui.js)
+// art.js) stretched over it, or the drawn box (drawLookBox() in uilook.js)
 function drawPanel(x, y, w, h) {
   if (drawArtBox(uiArt('panel'), x, y, w, h)) return;
-  drawFlatBox(x, y, w, h);
+  drawLookBox(x, y, w, h);
 }
 
 // objects you keep items in, like chests: object kinds with a storage setting (objects.js). each one

@@ -5,6 +5,8 @@
 //             then captions and mono sound
 //   Screen    screen shake, damage numbers, a colour blind filter (colourblind.js), how bright flashes
 //             get and the crosshair's size
+//   Look      the ui's style and colours (UI_STYLES and UI_COLOURS in config.js, drawn by uilook.js).
+//             the menu's in them too, so it changes as you pick
 //   Assist    pausing when you switch window
 //   Moving, Actions, Hotbar
 //             a button for each key you can change (PAUSE_KEYS). click it, then press the new key
@@ -23,8 +25,9 @@
 
 const PAUSE_STORAGE_KEY = 'sq-settings';
 
-// the GAME_SETTINGS on each tab, as [key, label, tip, field]. field is 'tick', a slider's
-// [min, max, step] in % (the setting is that / 100), or a picker's choices as { value: words }
+// the GAME_SETTINGS on each tab, as [key, label, tip, field, art]. field is 'tick', a slider's
+// [min, max, step] in % (the setting is that / 100), or a picker's choices as { value: words }. art is
+// optional, a picker's (choice, x, y, size) => { ... } little picture of each choice
 const SETTING_ROWS = {
   Sound: [
     ['captions', 'Captions', 'Words in the corner for sounds near you, with an arrow to where each one is', 'tick'],
@@ -38,6 +41,10 @@ const SETTING_ROWS = {
     ['flashes', 'Flashes', "How bright lightning and the red glow when you're hurt get. 0% for none", [0, 100, 5]],
     ['crosshairSize', 'Crosshair', 'How big the dot you aim with is', [100, 300, 25]],
   ],
+  Look: [
+    ['uiStyle', 'Style', 'Folder: tabs on top. Satchel: stitched leather. Crate: bevelled wood with nails', UI_STYLES],
+    ['uiColours', 'Colours', 'The colours of boxes, slots and buttons', Object.fromEntries(Object.entries(UI_COLOURS).map(([name, { label }]) => [name, label])), drawColoursSample],
+  ],
   Assist: [
     ['pauseWhenAway', 'Auto pause', 'Pauses when you switch to another window or tab', 'tick'],
   ],
@@ -45,6 +52,10 @@ const SETTING_ROWS = {
 
 // the settings as they start, for right click on a slider and checking saved ones' types
 const DEFAULT_SETTINGS = { ...GAME_SETTINGS };
+
+// px across the menu's rows, and each field in them (after its label)
+const PAUSE_WIDTH = 460;
+const PAUSE_FIELD_WIDTH = 300;
 
 // the actions whose first key can be changed, by tab, with what to call them. their other keys (the
 // arrows next to WASD, the numpad's numbers) stay as they are. E is both Talk and Inventory on purpose:
@@ -138,7 +149,7 @@ const PauseMenu = {
     this.away = false;
     this.waitingFor = null;
     const slider = (key) => new Slider({
-      w: 180, labelWidth: 0, label: '', min: 0, max: 100, unit: '%', value: Math.round(Sound.volumes[key] * 100), normal: 100,
+      w: PAUSE_FIELD_WIDTH, labelWidth: 0, label: '', min: 0, max: 100, unit: '%', value: Math.round(Sound.volumes[key] * 100), normal: 100,
       onChange: (value) => {
         Sound.volumes[key] = value / 100;
         this.save();
@@ -146,26 +157,26 @@ const PauseMenu = {
     });
     // a field for each SETTING_ROWS row. ticks are checked in onUpdate (a Checkbox has no onChange)
     const ticks = [];
-    const settingRows = (tab) => SETTING_ROWS[tab].map(([key, label, tip, kind]) => {
+    const settingRows = (tab) => SETTING_ROWS[tab].map(([key, label, tip, kind, art]) => {
       let field;
       if (kind === 'tick') {
-        field = new Checkbox({ w: 180, value: GAME_SETTINGS[key], label: 'on' });
+        field = new Checkbox({ w: PAUSE_FIELD_WIDTH, value: GAME_SETTINGS[key], label: 'on' });
         ticks.push([key, field]);
       } else if (Array.isArray(kind)) {
         const [min, max, step] = kind;
         field = new Slider({
-          w: 180, labelWidth: 0, label: '', min, max, step, unit: '%', value: Math.round(GAME_SETTINGS[key] * 100), normal: Math.round(DEFAULT_SETTINGS[key] * 100),
+          w: PAUSE_FIELD_WIDTH, labelWidth: 0, label: '', min, max, step, unit: '%', value: Math.round(GAME_SETTINGS[key] * 100), normal: Math.round(DEFAULT_SETTINGS[key] * 100),
           onChange: (value) => this.change(key, value / 100),
         });
       } else {
-        field = new Picker({ w: 180, choices: Object.keys(kind), value: GAME_SETTINGS[key], label: (choice) => kind[choice], onChange: (choice) => this.change(key, choice) });
+        field = new Picker({ w: PAUSE_FIELD_WIDTH, choices: Object.keys(kind), value: GAME_SETTINGS[key], label: (choice) => kind[choice], art, onChange: (choice) => this.change(key, choice) });
       }
       return { label, field, tip };
     });
     // a button showing the key, which waits for a new one when clicked
     const keyButton = (action) => {
-      const button = new Button({
-        w: 180, label: '', style: 'editor',
+      const button = new LookButton({
+        w: PAUSE_FIELD_WIDTH, label: '',
         onClick: () => {
           this.waitingFor = action;
           Input.captureNextKey((code) => {
@@ -188,8 +199,8 @@ const PauseMenu = {
     }));
     keyTabs[1].rows.push({
       label: '',
-      field: new Button({
-        w: 180, label: 'Reset keys', style: 'editor',
+      field: new LookButton({
+        w: PAUSE_FIELD_WIDTH, label: 'Reset keys',
         onClick: () => {
           for (const [action, codes] of Object.entries(DEFAULT_KEYS)) KEYS[action][0] = codes[0];
           Input.rebuildKeys();
@@ -199,12 +210,16 @@ const PauseMenu = {
       tip: 'Puts every key back to how it started',
     });
 
+    // the style it was built in. the folder style puts the tabs somewhere else, so picking another one
+    // builds it again (onUpdate)
+    const style = uiStyle(); // uilook.js
     FormBox.open({
       title: 'Paused',
       confirmLabel: 'Resume',
       cancelLabel: null,
-      // UI_ART.panel (config.js), like the inventory screen
+      // UI_ART.panel (config.js), like the inventory screen, or the ui's look
       art: 'panel',
+      width: PAUSE_WIDTH,
       // a getter, so it says what the key being looked at is shared with (the form box reads it each
       // frame)
       get hint() {
@@ -224,11 +239,18 @@ const PauseMenu = {
           ],
         },
         { label: 'Screen', rows: settingRows('Screen') },
+        { label: 'Look', rows: settingRows('Look') },
         { label: 'Assist', rows: settingRows('Assist') },
         ...keyTabs,
       ],
       // the buttons show their key as it is now, and ticking a box takes effect straight away
       onUpdate: () => {
+        if (uiStyle() !== style) {
+          // closed without resuming, then open again on the Look tab (FormBox.lastTabs)
+          FormBox.options.onCancel = null;
+          FormBox.close();
+          return this.open();
+        }
         for (const button of keyButtons) button.label = this.waitingFor === button.action ? 'press a key…' : keyName(KEYS[button.action][0]);
         for (const [key, tick] of ticks) {
           if (GAME_SETTINGS[key] !== tick.value) this.change(key, tick.value);

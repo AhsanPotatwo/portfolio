@@ -158,35 +158,49 @@ class DialogueBox extends UIElement {
     const pad = 16;
     const size = DIALOGUE_BOX.portraitSize;
 
-    // UI_ART.dialogue (config.js, art.js), or the drawn box (ui.js)
-    if (!drawArtBox(uiArt('dialogue'), this.x, this.y, this.w, this.h)) drawFlatBox(this.x, this.y, this.w, this.h);
+    const c = uiLook(); // uilook.js
+    // UI_ART.dialogue (config.js, art.js), or the drawn box (uilook.js)
+    const art = drawArtBox(uiArt('dialogue'), this.x, this.y, this.w, this.h);
+    if (!art) drawLookBox(this.x, this.y, this.w, this.h);
 
     // their portrait (playing from when the box opened, if it's a sheet), or a placeholder face in
-    // their colours
+    // their colours, sunk into the box
     const px = this.x + pad;
-    const py = this.y + (this.h - size) / 2;
+    const py = Math.round(this.y + (this.h - size) / 2);
+    if (!art) drawWell(px - UI_PX * 2, py - UI_PX * 2, size + UI_PX * 4, size + UI_PX * 4);
     const portrait = getArt(npc.type.portrait, 'npc', npc.type.name);
     if (!drawArtBox(portrait, px, py, size, size, (millis() - Dialogue.openedAt) / 1000)) this.drawPlaceholderPortrait(npc, px, py, size);
 
-    // their name and the line (wrapped) next to the portrait
-    const textX = px + size + pad;
+    // their name and the line (wrapped) next to the portrait. with the folder style the name's on a
+    // tab sticking up from the box
+    const textX = px + size + pad + 4;
     const textW = this.x + this.w - textX - pad;
     const line = Dialogue.currentLine();
+    const onTab = !art && uiStyle() === 'folder';
     noStroke();
-    fill(npc.type.colour);
-    setText(18, BOLD, LEFT, TOP);
-    text(npc.type.label, textX, this.y + pad);
+    if (onTab) {
+      setText(15);
+      drawFolderTab(textX - 12, this.y, Math.round(textWidth(npc.type.label) / UI_PX) * UI_PX + 28, npc.type.label, true);
+    } else {
+      fill(c.accent);
+      setText(17, BOLD, LEFT, TOP);
+      text(npc.type.label, textX, this.y + pad);
+    }
+    const lineTop = this.y + pad + (onTab ? 4 : 30);
+    fill(c.text);
+    setText(16, NORMAL, LEFT, TOP);
+    text(line.slice(0, Math.floor(Dialogue.shown)), textX, lineTop, textW, this.y + this.h - pad - lineTop);
 
-    fill(240);
-    setText(17, NORMAL, LEFT, TOP);
-    text(line.slice(0, Math.floor(Dialogue.shown)), textX, this.y + pad + 30, textW, this.h - pad * 2 - 30);
-
-    // a hint about which key to press once the line's finished
+    // a hint about which key to press once the line's finished: the key, then next or close
     if (Dialogue.shown >= line.length) {
       const last = Dialogue.line >= npc.type.dialogue.length - 1;
-      fill(255, 255, 255, 150);
-      setText(12, BOLD, RIGHT, BOTTOM);
-      text(last ? 'E  close' : 'E  next', this.x + this.w - pad, this.y + this.h - 10);
+      const words = last ? 'close' : 'next';
+      setText(13, BOLD, LEFT, CENTER);
+      const wordsX = this.x + this.w - pad - 4 - textWidth(words);
+      const middleY = this.y + this.h - 24;
+      fill(c.dimText);
+      text(words, wordsX, middleY);
+      drawKeyCap(wordsX - 30, middleY - 12, 22, keyName(KEYS.interact[0])); // uilook.js, debug.js
     }
   }
 

@@ -23,7 +23,7 @@ const DEATH_SCREEN = { fade: 0.8, wait: 0.6, dim: 150, colour: '#ff6b6b' };
 const DeathScreen = {
   // seconds since the player died, or null while they're alive
   time: null,
-  // the Respawn button (button.js), shown once you can respawn
+  // the Respawn button (LookButton in uilook.js), shown once you can respawn
   button: null,
   // the player it's for (sketch.js's)
   player: null,
@@ -32,7 +32,7 @@ const DeathScreen = {
   init(player) {
     this.player = player;
     // below the middle, where the camera keeps the player, so a death picture or animation there shows
-    this.button = UI.add(new Button({ x: GAME_W / 2 - 80, y: GAME_H / 2 + 60, w: 160, h: 44, label: 'Respawn', style: 'primary', visible: false, onClick: () => this.respawn() }));
+    this.button = UI.add(new LookButton({ x: GAME_W / 2 - 80, y: GAME_H / 2 + 60, w: 160, h: 44, label: 'Respawn', kind: 'primary', textSize: 18, visible: false, onClick: () => this.respawn() })); // uilook.js
   },
 
   // every frame while playing (sketch.js), after everyone's moved. pressed is whether E was pressed

@@ -18,9 +18,12 @@ const TILE = 32;
 // always fill their tile, whatever their size
 const ART_SCALE = 2;
 
-// the font for all the game's words (setText() in utils.js, buttons). a font file of your own: add an
-// @font-face for it in css/squimble-quest.css and put its family name here. the map editor uses it too
-const GAME_FONT = 'Quicksand';
+// the fonts for the game's words (setText() in utils.js, buttons): GAME_FONT for everything the player
+// sees (hud, inventory, talking, menus), EDITOR_FONT while the map editor's open. a font file of your
+// own: add an @font-face for it in css/squimble-quest.css and put its family name here. the page loads
+// these from google fonts (squimble-quest.html)
+const GAME_FONT = 'Pixelify Sans';
+const EDITOR_FONT = 'Quicksand';
 
 // pictures for the game's ui, each a picture setting (art.js) or null for the drawn shapes it has now.
 // boxes stretch to fit with their "edge" kept (a nine slice), so one picture fits any size. the map
@@ -60,20 +63,62 @@ const UI_ART = {
   deathTitle: null,
 };
 
-// how the game's ui is drawn where it has no UI_ART picture: flat dark boxes with stepped corners on a
-// solid edge, the same as the boxes on the page round the game (css/squimble-quest.css). drawFlatBox()
-// in ui.js. fill is the box, edge the strip under it (depth px deep), well the inside of slots, line
-// their outline, step the size of the corner's pixel steps. key is the E over things (npc.js)
-const UI_BOX = {
-  fill:      '#1c2618',
-  edge:      '#0e140c',
-  well:      'rgba(14, 20, 12, 0.82)',
-  line:      '#4a5c40',
-  depth:     5,
-  step:      4,
-  key:       '#fff8e1',
-  keyEdge:   '#b8bd9c',
-  keyText:   '#1c2618',
+// how the game's ui is drawn where it has no UI_ART picture (uilook.js): a style for the shapes and a
+// set of colours, both picked on the pause menu's Look tab (GAME_SETTINGS.uiStyle and uiColours), so
+// any style goes with any colours. the styles, by name with what the menu calls them:
+//   folder   paper folders: headings on tabs sticking up from the top, a darker strip along the bottom
+//   satchel  a stitched bag: a dashed stitch line round the inside of every panel
+//   crate    a wooden crate: bevelled edges, a nail in each corner, and the picked slot lifts up
+const UI_STYLES = {
+  folder:  'Folder',
+  satchel: 'Satchel',
+  crate:   'Crate',
+};
+
+// the colour sets, each with:
+//   label                         what the pause menu calls it
+//   outline                       round every box
+//   face, light, shade            panels and tags, and their lighter and darker edges
+//   detail                        satchel's stitches and crate's nails
+//   tab                           folder tabs that aren't open
+//   well, wellTop, wellOutline    slots, bars and tick boxes, sunk in (wellTop is the shadow along their top)
+//   text, dimText, icon           words, quieter words (hints, slot numbers) and empty slots' wear icons
+//   accent, accentEdge, accentLight, accentText  the picked slot, sliders, buttons and open tabs, their
+//                                 edge, the shine along a button's top, and words on them
+//   key, keyEdge, keyText         the little keys, like the E over things you can use
+//   health, healthLight, healthBack  the health bar, its top row, and its empty part
+//   shadow                        under boxes
+const UI_COLOURS = {
+  leather: {
+    label: 'Leather',
+    outline: '#4a2c17', face: '#7d5634', light: '#906541', shade: '#6a4729', detail: '#e2c48f', tab: '#664429',
+    well: '#5c3d23', wellTop: '#472e19', wellOutline: '#4a2c17',
+    text: '#fbefd6', dimText: '#dcc29a', icon: '#9a7350',
+    accent: '#f7c843', accentEdge: '#c28a22', accentLight: '#ffe48e', accentText: '#4a2a0e',
+    key: '#fbefd6', keyEdge: '#c09a6a', keyText: '#4a2c17',
+    health: '#d9534a', healthLight: '#f08a6a', healthBack: '#3b2516',
+    shadow: 'rgba(10, 6, 3, 0.45)',
+  },
+  paper: {
+    label: 'Paper',
+    outline: '#4b3021', face: '#ecdfc2', light: '#f6eed9', shade: '#d6c29b', detail: '#a88b63', tab: '#cfb98f',
+    well: '#d2bc93', wellTop: '#b8a075', wellOutline: '#a88b63',
+    text: '#3f2a1d', dimText: '#86684f', icon: '#a3865c',
+    accent: '#e8843c', accentEdge: '#b85d22', accentLight: '#f6ac6c', accentText: '#fff6e6',
+    key: '#fff6e6', keyEdge: '#c7a982', keyText: '#3f2a1d',
+    health: '#d4513f', healthLight: '#f08a6a', healthBack: '#6b4c37',
+    shadow: 'rgba(18, 10, 6, 0.45)',
+  },
+  cocoa: {
+    label: 'Cocoa',
+    outline: '#22170f', face: '#3b2b22', light: '#55412f', shade: '#2c2019', detail: '#7a5f49', tab: '#2f231c',
+    well: '#2a1f19', wellTop: '#1e1611', wellOutline: '#22170f',
+    text: '#f4e7cf', dimText: '#b39b80', icon: '#6e5746',
+    accent: '#f0b06a', accentEdge: '#b87a3a', accentLight: '#f8cf98', accentText: '#3b2b22',
+    key: '#f4e7cf', keyEdge: '#a68c70', keyText: '#3b2b22',
+    health: '#e06a50', healthLight: '#f29a78', healthBack: '#1e1611',
+    shadow: 'rgba(0, 0, 0, 0.35)',
+  },
 };
 
 // ---------- hud ----------
@@ -92,15 +137,13 @@ const HUD = {
     show: true,
     anchor: 'bottom left',
     x: 16,
-    y: 15,
-    w: 200,
-    h: 14,
-    // px of frame round the bar
-    frame: 5,
-    colour: '#4ade80',
-    // below this share of max health it turns lowColour
+    y: 16,
+    // the whole thing: the box, the heart and the bar. its colours are the ui's (UI_COLOURS)
+    w: 224,
+    h: 28,
+    // below this share of max health the heart beats, once every beat seconds
     low: 0.3,
-    lowColour: '#e05050',
+    beat: 0.9,
     // the light part showing health just lost, which drains away (COMBAT.healthDrain)
     trailColour: 'rgba(255, 255, 255, 0.75)',
     // "73 / 100" on the bar. textSize 0 for none
@@ -334,13 +377,14 @@ const BUTTON_STYLES = {
     // corner radius, 0 for square corners
     radius:        6,
     textColour:    '#ffffff',
-    font:          GAME_FONT,
+    // null for the game's font, or the editor's while it's open (setText() in utils.js)
+    font:          null,
     textSize:      16,
     // 'normal', 'bold' or 'italic'
     textStyle:     'bold',
     // how far it sinks while held down
     pressOffset:   2,
-    // a colour to make it a key: a face with stepped corners (UI_BOX) on a solid edge this colour,
+    // a colour to make it a key: a face with stepped corners (steppedRect() in ui.js) on a solid edge this colour,
     // edgeDepth px of its height. pressOffset the same so it sinks onto it. null for a plain box
     edge:          null,
     edgeDepth:     0,
@@ -516,6 +560,10 @@ const GAME_SETTINGS = {
   // ---------- assist ----------
   // pauses when you switch window or tab, so nothing gets you while you're away (pausemenu.js)
   pauseWhenAway: true,
+  // ---------- look ----------
+  // the ui's shapes and colours, a UI_STYLES and a UI_COLOURS name (uilook.js)
+  uiStyle: 'folder',
+  uiColours: 'leather',
 };
 
 // browser mouse button numbers to names. I left middle click out because on windows it starts auto

@@ -53,11 +53,13 @@ function directionFromAngle(angle) {
 }
 
 // sets all of p5's text settings in one go. style is NORMAL/BOLD/ITALIC, alignX is LEFT/CENTER/RIGHT
-// and alignY is TOP/CENTER/BOTTOM. the page loads quicksand and courier prime.
-// like setText(14, BOLD, CENTER, BOTTOM) or setText(13, NORMAL, LEFT, TOP, 'Courier Prime')
-function setText(size, style = BOLD, alignX = CENTER, alignY = CENTER, font = GAME_FONT) {
-  textFont(font);
-  textStyle(style);
+// and alignY is TOP/CENTER/BOTTOM. font defaults to GAME_FONT, or EDITOR_FONT while the editor's open
+// (config.js). like setText(14, BOLD, CENTER, BOTTOM) or setText(13, NORMAL, LEFT, TOP, 'Courier Prime').
+// GAME_FONT is never bold: pixelify sans's bold fills in its letters, so 2 reads as 8 and C as O
+function setText(size, style = BOLD, alignX = CENTER, alignY = CENTER, font = null) {
+  const family = font ?? (Editor.active ? EDITOR_FONT : GAME_FONT);
+  textFont(family);
+  textStyle(family === GAME_FONT && style === BOLD ? NORMAL : style);
   textSize(size);
   textAlign(alignX, alignY);
 }

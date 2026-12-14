@@ -15,8 +15,9 @@
 //   4. load it in squimble-quest.html after ui.js
 //   5. UI.add(new Slider({ x: 20, y: 20, w: 200, h: 20 }))
 
-// the corners of a rectangle with a square notch, step px across, cut out of each, going round
-function notchedCorners(x, y, w, h, step = UI_BOX.step) {
+// the corners of a rectangle with a square notch, step px across, cut out of each, going round. the
+// game's own ui is drawn a ui pixel at a time (uilook.js), these are for buttons and the slots' clip
+function notchedCorners(x, y, w, h, step = 4) {
   const s = Math.min(step, w / 4, h / 4);
   return [
     [x, y + s], [x + s, y + s], [x + s, y], [x + w - s, y], [x + w - s, y + s], [x + w, y + s],
@@ -25,32 +26,20 @@ function notchedCorners(x, y, w, h, step = UI_BOX.step) {
 }
 
 // that rectangle, in the fill and stroke already set
-function steppedRect(x, y, w, h, step = UI_BOX.step) {
+function steppedRect(x, y, w, h, step = 4) {
   beginShape();
   for (const [px, py] of notchedCorners(x, y, w, h, step)) vertex(px, py);
   endShape(CLOSE);
 }
 
 // keeps what's drawn until the matching drawingContext.restore() inside that rectangle
-function clipToNotched(x, y, w, h, step = UI_BOX.step) {
+function clipToNotched(x, y, w, h, step = 4) {
   const ctx = drawingContext;
   ctx.save();
   ctx.beginPath();
   notchedCorners(x, y, w, h, step).forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py)));
   ctx.closePath();
   ctx.clip();
-}
-
-// the game's drawn box (UI_BOX in config.js): a stepped face on a solid edge sticking out depth px under
-// it, so the whole thing is h + depth tall
-function drawFlatBox(x, y, w, h, face = UI_BOX.fill, edge = UI_BOX.edge, depth = UI_BOX.depth) {
-  noStroke();
-  if (depth > 0) {
-    fill(edge);
-    steppedRect(x, y + depth, w, h);
-  }
-  fill(face);
-  steppedRect(x, y, w, h);
 }
 
 class UIElement {

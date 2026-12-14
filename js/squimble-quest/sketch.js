@@ -33,6 +33,7 @@
 //   looks.js      what characters look like: parts (body, eyes, shirt...) from parts/, stacked and recoloured
 //   ui.js         UIElement and the UI manager, and windows you can drag around
 //   button.js     buttons (after ui.js)
+//   uilook.js     the ui's look: its styles and colours, picked in the pause menu, drawing panels, slots, keys (after button.js)
 //   textfield.js  text and number boxes (after ui.js)
 //   formbox.js    the editors' ask-for-things box, Picker and Checkbox
 //   hud.js        non-ui overlays (crosshair, messages, panels)
