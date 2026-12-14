@@ -200,17 +200,29 @@ function setup() {
   if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) noLoop();
 }
 
-// makes the canvas draw at the resolution it's shown at: its width on the page times the screen's own
-// pixels per page px (devicePixelRatio, 2 on most high res screens). the game is still GAME_W x GAME_H
-// game px (config.js), so only how sharp it is changes: 960 x 540 full screen on a 1080p monitor draws
-// 1920 x 1080 real pixels, and the page shows it as big as the window allows (squimble-quest.css).
-// capped at 4 (3840 x 2160) so a huge screen doesn't slow it down
+// makes the canvas draw at about the resolution it's shown at: its width on the page times the
+// screen's own pixels per page px (devicePixelRatio, 2 on most high res screens). the game is still
+// GAME_W x GAME_H game px (config.js), so only how sharp it is changes, and the page shows it as big as
+// the window allows (squimble-quest.css).
+// an art px (ART_SCALE game px) is always a whole number of real pixels, so every pixel is the same
+// size: anything in between rounds up to the next half step and the browser shrinks the picture
+// smoothly to fit. 1280 px wide draws 1440 and shrinks it, rather than drawing art px 2 or 3 pixels
+// wide, which makes uneven pixels that shimmer as things move. a screen that fits exactly (1080p is 2,
+// 1440p is 3, 4k is 4) is drawn pixel for pixel and kept crisp. capped at 4 (3840 x 2160) so a huge
+// screen doesn't slow it down
 function fitResolution() {
-  const shown = drawingContext.canvas.getBoundingClientRect().width;
+  const canvas = drawingContext.canvas;
+  const shown = canvas.getBoundingClientRect().width;
   // 0 while it's hidden (phones get a message instead)
   if (!shown) return;
-  const density = Math.min(4, Math.round(shown * window.devicePixelRatio) / GAME_W);
+  const fit = (shown * window.devicePixelRatio) / GAME_W;
+  // a hair over a step (a rounded page width) stays on it, rather than drawing a lot more to shrink
+  const step = 1 / ART_SCALE;
+  const density = Math.min(4, Math.max(step, Math.ceil(fit / step - 0.01) * step));
   if (Math.abs(density - pixelDensity()) > 0.001) pixelDensity(density);
+  // pixel for pixel stays sharp even on a half px position. otherwise smooth, since shrinking or
+  // growing it a pixel at a time is what made the uneven pixels
+  canvas.style.imageRendering = Math.abs(fit - density) < 0.01 ? 'pixelated' : 'auto';
 }
 
 // full screen on and off, from the button under the game and F. the button took the keyboard, so

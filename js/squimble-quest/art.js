@@ -166,28 +166,55 @@ function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle 
   const left = anchor === 'start' ? 0 : anchor === 'end' ? -w : -w / 2;
   const top = anchor === 'bottom' ? -h : -h / 2;
   const flipX = art.mirror && art.directions === 1 && facing?.x < 0;
-  // not turned or flipped (most things, every frame), straight onto the canvas: p5's push(), translate()
-  // and image() cost more than the drawing. the same px, since the moves are whole numbers. tinted or
-  // erasing (the editor's ghosts) goes through p5, which does those
+  const fx = (frame ?? artFrame(art, time)) * fw;
+  const fy = artRow(art, facing) * fh;
+  // turned: round x, y, which can't line up with the real px anyway
+  if (angle) {
+    push();
+    translate(Math.round(x), Math.round(y));
+    rotate(angle);
+    if (flipX || flipY) scale(flipX ? -1 : 1, flipY ? -1 : 1);
+    image(art.img, Math.round(left), Math.round(top), Math.round(w), Math.round(h), fx, fy, fw, fh);
+    pop();
+    return true;
+  }
+  // the box it covers in whole game px (p5's image() takes a size of 0 as the picture's own), with
+  // its edges on whole real px (snapBox()). a game px is 1.5 real px when the canvas is drawn at 1.5
+  // (fitResolution() in sketch.js), and half a real px off splits art px unevenly
+  const dw = Math.round(w) || art.img.width;
+  const dh = Math.round(h) || art.img.height;
+  const flipLeft = flipX ? -Math.round(left) - dw : Math.round(left);
+  const flipTop = flipY ? -Math.round(top) - dh : Math.round(top);
+  const box = snapBox(Math.round(x) + flipLeft, Math.round(y) + flipTop, dw, dh);
+  // not flipped (most things, every frame), straight onto the canvas: p5's push(), translate() and
+  // image() cost more than the drawing. tinted or erasing (the editor's ghosts) goes through p5, which
+  // does those
   const r = typeof p5 !== 'undefined' ? p5.instance?._renderer : null;
-  if (!angle && !flipX && !flipY && r && !r._tint && !r._isErasing && r._imageMode === CORNER && art.img.canvas) {
+  if (!flipX && !flipY && r && !r._tint && !r._isErasing && r._imageMode === CORNER && art.img.canvas) {
     const canvas = art.img.canvas;
     const s = canvas.width / art.img.width;
-    // p5's image() takes a size of 0 as the picture's own
-    const dw = Math.round(w) || art.img.width;
-    const dh = Math.round(h) || art.img.height;
-    const fx = (frame ?? artFrame(art, time)) * fw;
-    const fy = artRow(art, facing) * fh;
-    drawingContext.drawImage(canvas, s * fx, s * fy, s * fw, s * fh, Math.round(x) + Math.round(left), Math.round(y) + Math.round(top), dw, dh);
+    drawingContext.drawImage(canvas, s * fx, s * fy, s * fw, s * fh, box.x, box.y, box.w, box.h);
     return true;
   }
   push();
-  translate(Math.round(x), Math.round(y));
-  if (angle) rotate(angle);
+  translate(box.x + (flipX ? box.w : 0), box.y + (flipY ? box.h : 0));
   if (flipX || flipY) scale(flipX ? -1 : 1, flipY ? -1 : 1);
-  image(art.img, Math.round(left), Math.round(top), Math.round(w), Math.round(h), (frame ?? artFrame(art, time)) * fw, artRow(art, facing) * fh, fw, fh);
+  image(art.img, 0, 0, box.w, box.h, fx, fy, fw, fh);
   pop();
   return true;
+}
+
+// x, y, w, h with its edges moved to the nearest whole real px of what's being drawn into, through
+// the canvas's own transform (the camera, its zoom and pixelDensity() are all in it). left as it is
+// when that's turned, or there's no canvas (the tests)
+function snapBox(x, y, w, h) {
+  const m = typeof drawingContext === 'undefined' ? null : drawingContext.getTransform?.();
+  if (!m || m.b || m.c) return { x, y, w, h };
+  const sx = (v) => (Math.round(v * m.a + m.e) - m.e) / m.a;
+  const sy = (v) => (Math.round(v * m.d + m.f) - m.f) / m.d;
+  const left = sx(x);
+  const top = sy(y);
+  return { x: left, y: top, w: sx(x + w) - left, h: sy(y + h) - top };
 }
 
 // the first frame (facing down) as its own p5 image, for things that show a still: icons, the editor's

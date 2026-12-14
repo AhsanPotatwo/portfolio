@@ -180,6 +180,8 @@ html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; -
   display:block;
   width:100% !important;
   height:100% !important;
+  /* fitResolution() (js/squimble-quest/sketch.js) swaps this for smooth when the drawn size and the
+     shown size don't match */
   image-rendering:pixelated;
 }
 

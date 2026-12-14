@@ -32,3 +32,14 @@ assert.deepStrictEqual([0, 0.35, 0.4, 5].map((t) => artFrame(once, t)), [0, 3, 3
 assert.strictEqual(artFrame(looping, -1), 0, 'before it starts is the first frame');
 assert.strictEqual(artLength(once), 0.4);
 assert.strictEqual(artLength({ frames: 1, fps: 8 }), 0, 'a single picture takes no time');
+
+// snapBox() puts a box's edges on whole real px: at 1.5 real px a game px (fitResolution() in
+// sketch.js), a sprite on an odd game px starts half a real px off, which split its art px unevenly
+const fakeContext = (a, e) => ({ getTransform: () => ({ a, b: 0, c: 0, d: a, e, f: e }) });
+const { snapBox } = load(['art.js'], { drawingContext: fakeContext(1.5, 720) });
+const box = snapBox(17, 17, 32, 32);
+const real = (v) => v * 1.5 + 720;
+for (const edge of [box.x, box.x + box.w, box.y, box.y + box.h]) assert.ok(Math.abs(real(edge) - Math.round(real(edge))) < 1e-9, 'edges on whole real px');
+assert.ok(Math.abs(box.w * 1.5 - 48) < 1e-9, 'a 32 px box stays 48 real px, 3 a picture px');
+const turned = load(['art.js'], { drawingContext: { getTransform: () => ({ a: 1, b: 0.5, c: -0.5, d: 1, e: 0, f: 0 }) } }).snapBox(17, 17, 32, 32);
+assert.deepStrictEqual({ ...turned }, { x: 17, y: 17, w: 32, h: 32 }, 'turned drawing is left as it is');
