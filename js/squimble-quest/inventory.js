@@ -11,7 +11,8 @@
 //   E or I       open or close the inventory screen (if there's an npc in reach E talks to them
 //                instead). drag between slots to move things, or out of the box to drop them
 //   Q            drop the held item. walk away and come back to pick it up again
-//   right click  while dragging ammo over its gun or bow, loads it (ammo in items.js)
+//   ammo         drop it on its gun or bow to load it, and right click a loaded one to take it out
+//                (ammo in items.js). hovering one shows what's in it on its card
 //   E by a chest opens it (or anything with storage, StorageObjects at the bottom). its box goes above
 //                the inventory screen and you drag things between them
 
@@ -19,7 +20,7 @@
 const HOTBAR_SIZE = 6;
 // extra bag slots, only on the inventory screen. it's a multiple of HOTBAR_SIZE so the rows line up
 // with the hotbar
-const BAG_SIZE = 12;
+const BAG_SIZE = 18;
 
 // how much the wheel has to turn to move one slot. one notch is about 100. this stops trackpads, which
 // send lots of tiny amounts, racing through the slots
@@ -277,7 +278,8 @@ class ItemSlot extends Button {
     const item = this.item;
     const equipment = this.inventory.equipmentAt(this.slot);
     const dragged = InventoryScreen.dragging?.item ?? null;
-    const fits = equipment && dragged && this.inventory.fits(this.slot, dragged);
+    // ammo lights up the gun it loads
+    const fits = (equipment && dragged && this.inventory.fits(this.slot, dragged)) || takesAmmo(item, dragged); // items.js
     const c = uiLook(); // uilook.js
 
     push();
@@ -552,7 +554,9 @@ const InventoryScreen = {
     const slot = this.hoveredSlot();
     const item = slot?.item;
     const dragged = this.dragging?.item;
-    if (dragged && gunsFor(dragged.type)) return `Right click the ${gunsFor(dragged.type).toLowerCase()} to load it`; // items.js
+    if (dragged && gunsFor(dragged.type)) return `Drop it on the ${gunsFor(dragged.type).toLowerCase()} to load it`; // items.js
+    const ammo = ITEM_TYPES[item?.type.ammo]?.label.toLowerCase();
+    if (ammo) return item.loaded ? `${item.type.label}: right click to take the ${ammo} out` : `${item.type.label}: drop ${ammo} on it to load it`;
     if (item) return item.type.wear ? `${item.type.label} (${WEAR_PLACES[item.type.wear]})` : item.type.label;
     const equipment = slot?.inventory.equipmentAt(slot.slot);
     if (equipment) return `${equipment.label}: drag something you wear there into it`;
@@ -631,20 +635,19 @@ const InventoryScreen = {
       uiSound('ui-pick'); // sound.js
     }
 
-    // right click while dragging ammo over its gun puts it all in
-    if (this.dragging && hovered && Input.buttonsPressed.has('right')) {
-      const loaded = loadGun(hovered.item, this.dragging.item); // items.js
-      if (loaded) this.dragging.inventory.take(this.dragging.slot);
-      uiSound(loaded ? 'ui-equip' : 'ui-deny');
-    }
+    // right click a loaded gun (yours or a chest's) to take its ammo out, into your bag
+    if (!this.dragging && hovered?.item?.loaded && Input.buttonsPressed.has('right')) this.unload(hovered.item);
 
     // when you let go: over a slot (yours or the chest's) it swaps them, outside the boxes but over the
     // game it drops it, and anywhere else it just goes back
     if (this.dragging && Input.buttonsReleased.has('left')) {
       if (hovered) {
-        // a clink for putting something on, a thud for anywhere else, and a no for what doesn't fit.
-        // let go on its own slot it just stays
-        if (hovered !== this.dragging) {
+        // a clink for putting something on or ammo in, a thud for anywhere else, and a no for what
+        // doesn't fit. let go on its own slot it just stays
+        if (loadGun(hovered.item, this.dragging.item)) { // items.js
+          this.dragging.inventory.take(this.dragging.slot);
+          uiSound('ui-equip');
+        } else if (hovered !== this.dragging) {
           const moved = this.dragging.inventory.swapWith(this.dragging.slot, hovered.inventory, hovered.slot);
           uiSound(!moved ? 'ui-deny' : hovered.inventory.equipmentAt(hovered.slot) ? 'ui-equip' : 'ui-place');
         }
@@ -655,6 +658,17 @@ const InventoryScreen = {
     }
     // like if focus was lost mid drag (so the release never got seen), or Q dropped it
     if (!Input.buttonsHeld.has('left') || !this.dragging?.item) this.dragging = null;
+  },
+
+  // the gun's ammo into your inventory, joining a stack of it there, or a no if there's no room
+  unload(gun) {
+    if (!this.inventory.add(gun.loaded)) {
+      uiSound('ui-deny');
+      showMessage(`No room for the ${gun.loaded.type.label.toLowerCase()}, your inventory is full`); // hud.js
+      return;
+    }
+    gun.loaded = null;
+    uiSound('ui-pick');
   },
 
   // the dragged item under the mouse, or a card about what's under it: the item in a slot, or what an
@@ -696,14 +710,19 @@ const ITEM_CARD = {
 
 // a card beside the mouse at mx, my: its title, then (if it has a kind) a dot of colour (the item's
 // rarity) with its kind, its rows (names on the left, values on the right) and its notes, each with a
-// square in front (itemFacts() in items.js). parts with nothing in them are left out. it flips to the
-// mouse's left near the edge of the screen
-function drawItemCard({ title, kind = null, colour = null, rows = [], notes = [] }, mx, my) {
+// square in front (itemFacts() in items.js). a gun's ammo slot goes along the bottom, like a slot in
+// the inventory, with what's in it and what to do beside it: the ammo it takes is faded in an empty
+// one. parts with nothing in them are left out. it flips to the mouse's left near the edge of the
+// screen
+function drawItemCard({ title, kind = null, colour = null, rows = [], notes = [], ammo = null }, mx, my) {
   const { font, title: titleFont, size, cap, xHeight, line, pad, section, mark, indent, minW, maxW, gap } = ITEM_CARD;
   const c = uiLook(); // uilook.js
   setText(size, NORMAL, LEFT, BASELINE, titleFont);
   const titleW = textWidth(title);
   setText(size, NORMAL, LEFT, BASELINE, font);
+  const slot = HOTBAR_LAYOUT.slotSize;
+  const ammoName = ammo?.type.label.toLowerCase();
+  const ammoWords = !ammo ? [] : ammo.item ? [`${ammo.item.count} ${ammoName}`, 'Right click to take out'] : ['Empty', `Drop ${ammoName} on it to load`];
 
   // as wide as its widest line, then the notes wrapped to fit
   const widest = Math.max(
@@ -711,6 +730,7 @@ function drawItemCard({ title, kind = null, colour = null, rows = [], notes = []
     kind ? indent + textWidth(kind) : 0,
     ...rows.map(([name, value]) => textWidth(name) + pad * 2 + textWidth(value)),
     ...notes.map((note) => indent + textWidth(note)),
+    ...ammoWords.map((words) => slot + pad + textWidth(words)),
   );
   const w = Math.min(maxW, Math.max(minW, widest + pad * 2));
   const lines = notes.map((note) => wrapText(note, w - pad * 2 - indent));
@@ -729,7 +749,14 @@ function drawItemCard({ title, kind = null, colour = null, rows = [], notes = []
   };
   const firstRow = rows.length ? part(rows.length) : 0;
   const firstNote = notes.length ? part(lines.flat().length) : 0;
-  const h = last + pad;
+  // the slot's top, under a line like a part, and its words' first baseline, centred beside it
+  let ammoTop = 0;
+  if (ammo) {
+    grooves.push(last + section);
+    ammoTop = last + section + UI_PX * 2 + section;
+  }
+  const ammoLine = ammoTop + Math.round((slot - line - cap) / 2 / UI_PX) * UI_PX + cap;
+  const h = ammo ? ammoTop + slot + pad : last + pad;
   const x = mx + gap + w <= GAME_W - UI_PX * 2 ? mx + gap : mx - gap - w;
   const y = Math.max(UI_PX * 2, Math.min(my, GAME_H - h - UI_PX * 4));
   const [left, top] = [x, y].map((v) => Math.round(v / UI_PX) * UI_PX);
@@ -764,6 +791,21 @@ function drawItemCard({ title, kind = null, colour = null, rows = [], notes = []
     noteLines.forEach((words, i) => say(words, c.text, left + pad + indent, baseline + i * line));
     baseline += noteLines.length * line;
   }
+
+  if (!ammo) return;
+  const [sx, sy] = [left + pad, top + ammoTop];
+  if (!drawArtBox(uiArt('slot'), sx, sy, slot, slot)) drawSlotBox(sx, sy, slot, slot); // art.js, uilook.js
+  const shown = { type: ammo.type };
+  const icon = slotIconSize(shown);
+  push();
+  if (!ammo.item) drawingContext.globalAlpha *= 0.3;
+  drawItemIcon(shown, sx + (slot - icon) / 2, sy + (slot - icon) / 2, icon);
+  pop();
+  if (ammo.item) drawCount(ammo.item.count, sx + slot - UI_PX * 2, sy + slot - UI_PX * 3);
+  setText(size, NORMAL, LEFT, BASELINE, font);
+  noStroke();
+  say(ammoWords[0], c.text, sx + slot + pad, ammoLine);
+  say(ammoWords[1], c.dimText, sx + slot + pad, ammoLine + line);
 }
 
 // ---------- items on the ground ----------

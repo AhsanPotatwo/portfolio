@@ -3,5 +3,6 @@
   "category": "ammo",
   "amount": 15,
   "rarity": "uncommon",
-  "colour": "#ff6b5e"
+  "colour": "#ff6b5e",
+  "image": "assets/squimble-quest/items/laser-cells.png"
 }

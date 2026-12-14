@@ -3,5 +3,6 @@
   "category": "ammo",
   "amount": 20,
   "colour": "#c8a070",
+  "image": "assets/squimble-quest/items/arrows.png",
   "floats": true
 }

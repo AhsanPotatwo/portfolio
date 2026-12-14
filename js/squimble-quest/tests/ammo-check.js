@@ -1,6 +1,7 @@
 // checks ammo (ammo and amount in items.js): every gun's ammo is a counted item, a new gun comes loaded,
 // ammo only loads into its own gun and joins what's there, each shot uses one up and an empty gun
-// won't fire, and picking up ammo joins a stack you've got. run it with
+// won't fire, picking up ammo joins a stack you've got, taking it out of a gun puts it in your bag
+// (or doesn't, with no room), and a gun's card shows its ammo slot. run it with
 // node js/squimble-quest/tests/ammo-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -13,7 +14,7 @@ const game = loadFighting({
   // a shot, counted in world.arrows (guns.js does the real one)
   fireGun: (owner, hit, world) => world.arrows.push(hit),
 }, ['items.js', 'inventory.js', 'player.js']);
-const { ITEM_TYPES, createItem, loadGun, Player, Inventory } = game;
+const { ITEM_TYPES, createItem, loadGun, Player, Inventory, InventoryScreen, itemFacts } = game;
 for (const [name, settings] of assetFolder('items')) game.defineItem(name, settings);
 
 const guns = Object.values(ITEM_TYPES).filter((type) => type.ammo);
@@ -54,3 +55,20 @@ bag.add(createItem('arrows'));
 bag.add(createItem('bow'));
 assert.strictEqual(bag.slots[0].count, ITEM_TYPES.arrows.amount * 2, 'two lots of arrows make one stack');
 assert.strictEqual(bag.slots[1].type.name, 'bow', 'the bow gets the next slot');
+
+// taking it out: it joins the arrows in the bag and the bow's empty, and its card says so
+InventoryScreen.inventory = bag;
+const loadedBow = bag.slots[1];
+assert.strictEqual(itemFacts(loadedBow.type, loadedBow).ammo.item, loadedBow.loaded, "the bow's card shows its arrows");
+InventoryScreen.unload(loadedBow);
+assert.strictEqual(loadedBow.loaded, null, 'taking them out empties the bow');
+assert.strictEqual(bag.slots[0].count, ITEM_TYPES.arrows.amount * 3, 'and they join the arrows in the bag');
+assert.strictEqual(itemFacts(loadedBow.type, loadedBow).ammo.type.name, 'arrows', "an empty bow's card still says what it takes");
+// with nowhere to put them they stay in
+const full = new Inventory(1);
+const gun = createItem('laser-gun');
+full.slots[0] = gun;
+InventoryScreen.inventory = full;
+InventoryScreen.unload(gun);
+assert(gun.loaded, 'with no room they stay in the gun');
+assert.strictEqual(sounds.at(-1), 'ui-deny', 'with a no');

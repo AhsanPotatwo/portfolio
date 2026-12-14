@@ -150,15 +150,13 @@ function itemRarity(item) {
 // what the item card says about an item type (drawItemCard() in inventory.js): what kind of thing it
 // is, rows of [name, value] and notes, a line each. a weapon's rows and notes are weaponFacts()'s
 // (weapons.js). lights reach in tiles
-// given the item as well, a gun's card says what's in it and ammo's how many there are
+// given the item as well, ammo's card says how many there are, and a gun's shows its ammo slot: ammo
+// is { item, type }, the ammo item in it (or null) and the kind it takes
 function itemFacts(type, item = null) {
   const rarity = RARITIES[type.rarity].label;
-  const count = !item ? [] : type.ammo ? [['Loaded', item.loaded ? `${item.loaded.count} ${item.loaded.type.label.toLowerCase()}` : 'Empty']] : item.count ? [['Count', `${item.count}`]] : [];
-  if (type.weapon) {
-    const facts = weaponFacts(type.weapon);
-    return { kind: `${rarity} ${isRanged(type.weapon) ? 'ranged' : 'melee'} weapon`, ...facts, rows: [...count, ...facts.rows] };
-  }
-  const rows = count;
+  const ammo = item && ITEM_TYPES[type.ammo] ? { item: item.loaded, type: ITEM_TYPES[type.ammo] } : null;
+  if (type.weapon) return { kind: `${rarity} ${isRanged(type.weapon) ? 'ranged' : 'melee'} weapon`, ...weaponFacts(type.weapon), ammo };
+  const rows = item?.count ? [['Count', `${item.count}`]] : [];
   const notes = [];
   if (gunsFor(type)) notes.push(`Loads the ${gunsFor(type)}`);
   // an accessory's kind already says where it goes
@@ -194,9 +192,14 @@ function gunsFor(type) {
   return Object.values(ITEM_TYPES).filter((gun) => gun.ammo === type.name).map((gun) => gun.label).join(' or ');
 }
 
+// is the ammo item what the gun item fires?
+function takesAmmo(gun, ammo) {
+  return Boolean(gun?.type.ammo) && gun.type.ammo === ammo?.type.name;
+}
+
 // puts the ammo item in the gun, joining what's loaded already. false if it isn't the gun's ammo
 function loadGun(gun, ammo) {
-  if (!gun?.type.ammo || gun.type.ammo !== ammo?.type.name) return false;
+  if (!takesAmmo(gun, ammo)) return false;
   if (gun.loaded) gun.loaded.count += ammo.count;
   else gun.loaded = ammo;
   return true;

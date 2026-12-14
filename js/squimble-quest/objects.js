@@ -98,8 +98,8 @@ const STORAGE_DEFAULTS = {
   // the name along the top of its box
   label: 'Storage',
   slots: 10,
-  // slots in each row of its box. its box goes above yours on the inventory screen, so about 4 rows
-  // fit (more slots want more columns, up to about 18)
+  // slots in each row of its box. its box goes above yours on the inventory screen, so 3 rows fit
+  // (more slots want more columns, up to about 18)
   columns: 5,
 };
 

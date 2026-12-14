@@ -148,9 +148,7 @@ const Input = {
       this._clientY = e.clientY;
     });
 
-    // mouse, not pointer, events: a second button pressed while one's held (right click while dragging,
-    // inventory.js) only comes as a pointermove
-    el.addEventListener('mousedown', (e) => {
+    el.addEventListener('pointerdown', (e) => {
       modifiers(e);
       // focus arrives after this event, so the click that starts the game isn't also an attack
       if (!this.focused) return;
@@ -161,7 +159,7 @@ const Input = {
     });
 
     // on window in case it's let go off the canvas
-    window.addEventListener('mouseup', (e) => {
+    window.addEventListener('pointerup', (e) => {
       const button = MOUSE_BUTTONS[e.button];
       // only counts if it went down in the game
       if (!this.buttonsHeld.has(button)) return;

@@ -2,5 +2,6 @@
   "label": "Paintballs",
   "category": "ammo",
   "amount": 30,
-  "colour": "#ee5fae"
+  "colour": "#ee5fae",
+  "image": "assets/squimble-quest/items/paintballs.png"
 }
