@@ -99,9 +99,10 @@ function bitsSize(rows) {
 }
 
 const UI_BITS = {
-  // the health bar's heart, and a bigger one for a beat. o outline, f fill, l its shine
-  heart: ['.oo...oo.', 'offo.offo', 'oflfofffo', 'offfffffo', '.offfffo.', '..offfo..', '...ofo...', '....o....'],
-  heartBeat: ['.ooo...ooo.', 'offfo.offfo', 'oflffoffffo', 'offfffffffo', 'offfffffffo', '.offfffffo.', '..offfffo..', '...offfo...', '....ofo....', '.....o.....'],
+  // the health locket's heart, and one a ui pixel bigger all round for a beat, both odd widths so they
+  // sit in its middle. o outline, f fill, l its shine top left, d its shade down the right
+  heart: ['.ooo...ooo.', 'ollfo.offfo', 'olfffoffffo', 'offffffffdo', '.offffffdo.', '..offffdo..', '...offdo...', '....odo....', '.....o.....'],
+  heartBeat: ['..ooo...ooo..', '.ollfo.offfo.', 'ollfffofffffo', 'olfffffffffdo', 'offffffffffdo', '.offffffffdo.', '..offffffdo..', '...offffdo...', '....offdo....', '.....odo.....', '......o......'],
   // what goes in an empty equipment slot, by wear place (WEAR_PLACES in items.js)
   head: ['....###....', '..##...##..', '.#.......#.', '.#.......#.', '###########'],
   body: ['.###...###.', '#...###...#', '#.........#', '.##.....##.', '..#.....#..', '..#.....#..', '..#.....#..', '..#######..'],
@@ -158,6 +159,7 @@ const UI_LETTERS = {
   Y: ['#.#', '#.#', '.#.', '.#.', '.#.'],
   Z: ['####', '...#', '.##.', '#...', '####'],
   0: ['.#.', '#.#', '#.#', '#.#', '.#.'],
+  '/': ['..#', '..#', '.#.', '#..', '#..'],
   ...Object.fromEntries(UI_DIGITS.map((rows, i) => [i + 1, rows])),
 };
 

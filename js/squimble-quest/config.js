@@ -138,16 +138,20 @@ const HUD = {
     anchor: 'bottom left',
     x: 16,
     y: 16,
-    // the whole thing: the box, the heart and the bar. its colours are the ui's (UI_COLOURS)
+    // the whole thing: the locket with the heart, and the vial of health. the locket is h across, an
+    // odd number of ui pixels (UI_PX) so the heart can sit in its middle. its colours are the ui's
+    // (UI_COLOURS)
     w: 224,
-    h: 28,
+    h: 38,
     // below this share of max health the heart beats, once every beat seconds
     low: 0.3,
     beat: 0.9,
     // the light part showing health just lost, which drains away (COMBAT.healthDrain)
     trailColour: 'rgba(255, 255, 255, 0.75)',
-    // "73 / 100" on the bar. textSize 0 for none
-    textSize: 11,
+    // a notch along the vial every this much health
+    segment: 10,
+    // "73 / 100" on the vial, false for none
+    numbers: true,
   },
 };
 

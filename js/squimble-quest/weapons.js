@@ -247,7 +247,7 @@ function comboHit(weapon, step) {
   return weapon.combo ? { ...weapon, ...weapon.combo[step % weapon.combo.length] } : weapon;
 }
 
-// what the weapon card says about a weapon (drawWeaponCard() in inventory.js): rows of [name, value]
+// what the item card says about a weapon (itemFacts() in items.js, drawItemCard() in inventory.js): rows of [name, value]
 // for its numbers, then notes, a line each, for whatever sets it apart. a combo's hits each count, and
 // reach is in tiles
 function weaponFacts(weapon) {

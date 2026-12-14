@@ -23,14 +23,14 @@ assert.ok(rest.length > 0);
 assert.ok(UI_STYLES[GAME_SETTINGS.uiStyle], 'GAME_SETTINGS.uiStyle is a UI_STYLES name');
 assert.ok(UI_COLOURS[GAME_SETTINGS.uiColours], 'GAME_SETTINGS.uiColours is a UI_COLOURS name');
 
-// every row the same length, and the same backwards (the hearts' shine doesn't count)
+// every row the same length, and the same backwards (the hearts' shine and shade don't count)
 const mirror = (row) => [...row].reverse().join('');
 for (const [name, rows] of Object.entries(UI_BITS)) {
   assert.ok(rows.every((row) => row.length === rows[0].length), `UI_BITS.${name}'s rows aren't all as long`);
 }
 for (const name of ['heart', 'heartBeat', 'head', 'body', 'legs', 'accessory', 'close']) {
   for (const row of UI_BITS[name]) {
-    const plain = row.replace(/l/g, 'f');
+    const plain = row.replace(/[ld]/g, 'f');
     assert.strictEqual(plain, mirror(plain), `UI_BITS.${name} isn't symmetric: ${row}`);
   }
 }

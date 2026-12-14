@@ -27,40 +27,107 @@ function hudBox({ anchor, x, y, w, h }) {
   return { x: Math.round(across), y: Math.round(down), w, h };
 }
 
-// the player's health: a box with a heart and the bar in it, the health just lost draining away
-// (trailHealth, character.js), and the numbers. below piece.low the heart beats. UI_ART's playerHealth,
-// playerHealthBack and playerHealthFill replace the drawn ones
+// the player's health: a gold locket with the heart in it, clasped onto the left end of a corked glass
+// vial of health, marked along its bottom every piece.segment like a measuring glass, the health just
+// lost draining away (trailHealth, character.js), and the numbers in the ui's pixel digits (UI_LETTERS,
+// uilook.js). below piece.low the heart beats. h is odd in ui pixels, so the heart sits in the middle
+// of the locket and the vial has as much room above it as below. UI_ART's playerHealth (the locket, vial
+// and cork), playerHealthBack and playerHealthFill replace the drawn ones
 function drawHealthPiece({ x, y, w, h }, piece, p) {
   const c = uiLook(); // uilook.js
   const u = UI_PX;
-  if (!drawArtBox(uiArt('playerHealth'), x, y, w, h)) drawLookBox(x, y, w, h, false);
-  const bar = { x: x + u * 14, y: y + u * 4, w: w - u * 18, h: h - u * 8 };
+  const snap = (v) => Math.round(v / u) * u;
+  // the vial from under the locket, its narrower neck, and the cork in that, standing out round it
+  const tube = { x: x + u * 8, y: y + u * 4, w: w - u * 16, h: h - u * 8 };
+  const neck = { x: tube.x + tube.w - u, y: tube.y + u * 2, w: u * 4, h: tube.h - u * 4 };
+  const cork = { x: neck.x + neck.w - u * 2, y: y + u * 5, w: u * 7, h: h - u * 10 };
+  const inner = { x: tube.x + u, y: tube.y + u, w: tube.w - u * 2, h: tube.h - u * 2 };
+  // where the health shows from, right of the locket
+  const from = x + h - u;
+  const bar = { x: from, w: inner.x + inner.w - from };
+  const share = (health) => snap(bar.w * Math.max(0, health / p.maxHealth));
+  const deep = (colour, by) => lerpColor(color(colour), color(c.outline), by);
+  const framed = drawArtBox(uiArt('playerHealth'), x, y, w, h);
   noStroke();
-  if (!drawArtBox(uiArt('playerHealthBack'), bar.x, bar.y, bar.w, bar.h)) {
+  if (!framed) {
+    pxBox(neck.x, neck.y, neck.w, neck.h, c.outline, c.healthBack);
+    // the cork: lit on top, a band round it, its far end in shade
+    pxBox(cork.x, cork.y, cork.w, cork.h, c.outline, c.detail);
+    fill(deep(c.detail, 0.3));
+    rect(cork.x + u, cork.y + cork.h - u * 2, cork.w - u * 2, u);
+    rect(cork.x + cork.w - u * 2, cork.y + u, u, cork.h - u * 2);
+    rect(cork.x + u * 3, cork.y + u, u, cork.h - u * 2);
+    pxBox(tube.x, tube.y, tube.w, tube.h, c.outline);
+  }
+  if (!drawArtBox(uiArt('playerHealthBack'), inner.x, inner.y, inner.w, inner.h)) {
     fill(c.healthBack);
-    rect(bar.x, bar.y, bar.w, bar.h);
+    rect(inner.x, inner.y, inner.w, inner.h);
   }
-  const share = (health) => Math.round(bar.w * Math.max(0, health / p.maxHealth));
   fill(piece.trailColour);
-  rect(bar.x, bar.y, share(p.trailHealth), bar.h);
-  const left = share(p.health);
-  if (!drawArtBox(uiArt('playerHealthFill'), bar.x, bar.y, left, bar.h)) {
+  if (p.trailHealth > 0) rect(inner.x, inner.y, from - inner.x + share(p.trailHealth), inner.h);
+  const left = p.health > 0 ? from - inner.x + share(p.health) : 0;
+  if (!drawArtBox(uiArt('playerHealthFill'), inner.x, inner.y, left, inner.h)) {
+    // lit along its top, deeper along its bottom, with a couple of bubbles near its end
     fill(c.health);
-    rect(bar.x, bar.y, left, bar.h);
+    rect(inner.x, inner.y, left, inner.h);
     fill(c.healthLight);
-    rect(bar.x, bar.y, left, u);
+    rect(inner.x, inner.y, left, u);
+    const end = inner.x + left;
+    if (end - from > u * 10) {
+      rect(end - u * 4, inner.y + u * 6, u, u);
+      rect(end - u * 7, inner.y + u * 3, u * 2, u * 2);
+    }
+    fill(deep(c.health, 0.3));
+    rect(inner.x, inner.y + inner.h - u, left, u);
   }
+  // a mark up from the bottom every segment, every fifth one longer, when they're far enough apart to
+  // tell. they stay under the numbers
+  const gap = (bar.w * piece.segment) / p.maxHealth;
+  fill(c.outline);
+  if (gap >= u * 4) {
+    for (let n = 1; n * piece.segment < p.maxHealth; n++) rect(bar.x + snap(gap * n), inner.y + inner.h - u * (n % 5 ? 1 : 2), u, u * (n % 5 ? 1 : 2));
+  }
+  // the glass catching the light near the cork
+  fill(255, 255, 255, 90);
+  rect(inner.x + inner.w - u * 13, inner.y + u, u * 8, u);
+  rect(inner.x + inner.w - u * 4, inner.y + u, u * 2, u);
+
+  if (!framed) drawBits(locketBits(h / u), x, y, { o: c.outline, l: c.accentLight, a: c.accent, e: c.accentEdge, w: c.well });
   // a beat is the bigger heart for a moment, a ui pixel out all round
   const low = p.health > 0 && p.health <= p.maxHealth * piece.low;
   const beat = low && (millis() / 1000) % piece.beat < 0.12;
-  const heart = { o: c.outline, f: c.health, l: c.healthLight };
-  if (beat) drawBits(UI_BITS.heartBeat, x + u * 2, y + u * 2, heart);
-  else drawBits(UI_BITS.heart, x + u * 3, y + u * 3, heart);
-  if (piece.textSize > 0) {
-    fill(c.key);
-    setText(piece.textSize);
-    text(`${Math.ceil(p.health)} / ${p.maxHealth}`, bar.x + bar.w / 2, bar.y + bar.h / 2 + 1);
+  const heart = { o: c.outline, f: c.health, l: c.healthLight, d: deep(c.health, 0.3) };
+  const art = beat ? UI_BITS.heartBeat : UI_BITS.heart;
+  const size = bitsSize(art);
+  drawBits(art, x + snap((h - size.w) / 2), y + snap((h - size.h) / 2), heart);
+
+  if (!piece.numbers) return;
+  // the health out of the most, a ui pixel between letters, in the middle of the vial's height
+  const words = `${Math.ceil(Math.max(0, p.health))}/${p.maxHealth}`;
+  const top = inner.y + snap((inner.h - bitsSize(UI_LETTERS[0]).h) / 2);
+  let at = bar.x + u * 3;
+  for (const letter of words) {
+    drawBits(UI_LETTERS[letter], at, top, c.key);
+    at += bitsSize(UI_LETTERS[letter]).w + u;
   }
+}
+
+// the locket round the heart, a gold ring (the ui's accent) lit from the top left round a dark middle,
+// as drawBits() rows: o outline, l, a and e the ring's shine, face and shaded edge, w the middle. n ui
+// pixels across, made once for each size
+const LOCKETS = {};
+function locketBits(n) {
+  const r = n / 2;
+  return LOCKETS[n] ??= Array.from({ length: n }, (_, j) => Array.from({ length: n }, (_, i) => {
+    const dx = i + 0.5 - r;
+    const dy = j + 0.5 - r;
+    const d = Math.hypot(dx, dy);
+    if (d > r) return '.';
+    if (d > r - 1) return 'o';
+    if (d <= r - 3.2) return 'w';
+    const lit = -(dx + dy) / (d * Math.SQRT2);
+    return lit > 0.55 ? 'l' : lit < -0.35 ? 'e' : 'a';
+  }).join(''));
 }
 
 // how many seconds a showMessage() stays up

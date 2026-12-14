@@ -140,6 +140,25 @@ function itemRarity(item) {
   return RARITIES[item.type.rarity];
 }
 
+// what the item card says about an item type (drawItemCard() in inventory.js): what kind of thing it
+// is, rows of [name, value] and notes, a line each. a weapon's rows and notes are weaponFacts()'s
+// (weapons.js). lights reach in tiles
+function itemFacts(type) {
+  const rarity = RARITIES[type.rarity].label;
+  if (type.weapon) return { kind: `${rarity} ${isRanged(type.weapon) ? 'ranged' : 'melee'} weapon`, ...weaponFacts(type.weapon) };
+  const rows = [];
+  const notes = [];
+  // an accessory's kind already says where it goes
+  if (type.wear && type.wear !== 'accessory') rows.push(['Worn on', WEAR_PLACES[type.wear]]);
+  const light = LIGHT_TYPES[type.light]; // lightkinds.js
+  if (light) {
+    rows.push(['Light', `${+(light.radius / TILE).toFixed(1)} tiles`]);
+    notes.push(light.cone < 360 ? 'A beam that points where you aim' : 'Lights up all round you');
+  }
+  if (type.roll) notes.push(`Dodge roll with ${keyName(KEYS.roll[0])}`); // debug.js
+  return { kind: `${rarity} ${type.category === 'quest' ? 'quest item' : type.category}`, rows, notes };
+}
+
 // makes one item for an inventory. each one is its own object, so later on it could keep its own
 // state (wear, arrows left) without changing every other sword
 function createItem(name) {
