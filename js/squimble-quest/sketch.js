@@ -590,7 +590,7 @@ function draw() {
   push();
   if (Editor.active) drawingContext.globalAlpha = Editor.uiAlpha;
   Debug.draw(player, gameCamera, worldMap, aim);
-  if (!Editor.active && !Dialogue.active && !InventoryScreen.active && !player.dead) Hotbar.drawLabel();
+  if (!Editor.active) Hotbar.draw(!Dialogue.active && !InventoryScreen.active && !player.dead);
   // health and the rest (hud.js). the dialogue box covers the bottom, and the death screen says enough
   if (!Editor.active && !Dialogue.active && !player.dead) drawHud(player);
   // the texture inspector's panel, under windows and menus (inspector.js)

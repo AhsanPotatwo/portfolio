@@ -30,6 +30,8 @@ const HOTBAR_LAYOUT = {
   slotSize: 44,
   gap: 6,
   bottom: 16,
+  // how far the hotbar's tray reaches out round the slots
+  tray: 6,
 };
 
 // the slots for things you wear, after the bag, in the order the inventory screen shows them (the
@@ -136,6 +138,14 @@ function drawItemIcon(item, x, y, size) {
   text(item.type.label[0], x + size / 2, y + size / 2 + 1);
 }
 
+// how many px an item's icon is in a slot: its picture's own size times the biggest whole number that
+// keeps it within 32 px, so every pixel is the same size (10 px icons show at 30, 16 px ones at 32)
+function slotIconSize(item) {
+  const art = getArt(item.type.image, 'item', item.type.name);
+  const own = artLoaded(art) ? frameSize(art).w : 10;
+  return own * Math.max(1, Math.floor(32 / own));
+}
+
 // ---------- the hotbar ----------
 
 const Hotbar = {
@@ -187,18 +197,29 @@ const Hotbar = {
     }
   },
 
+  visible: true,
+
   show(visible) {
+    this.visible = visible;
     UI.showGroup('hotbar', visible);
   },
 
-  // the held item's name on a tag above the hotbar, in screen positions (uilook.js)
-  drawLabel() {
+  // the tray the slots sit in, under them (UI.draw() draws them after), and the held item's name on a
+  // tag above it unless showName is false. in screen positions (uilook.js)
+  draw(showName) {
+    if (!this.visible) return;
+    const { slotSize: size, gap, bottom, tray } = HOTBAR_LAYOUT;
+    const width = HOTBAR_SIZE * size + (HOTBAR_SIZE - 1) * gap + tray * 2;
+    const trayTop = GAME_H - bottom - size - tray;
+    drawLookBox(GAME_W / 2 - width / 2, trayTop, width, size + tray * 2, false);
+    if (!showName) return;
+
     const item = this.inventory.held();
     const words = item ? item.type.label : 'Empty hands';
     setText(14);
     const w = Math.round(textWidth(words) / UI_PX) * UI_PX + 24;
     const h = 22;
-    const top = GAME_H - HOTBAR_LAYOUT.bottom - HOTBAR_LAYOUT.slotSize - 14 - h;
+    const top = trayTop - 8 - h;
     drawLookBox(GAME_W / 2 - w / 2, top, w, h, false);
     fill(uiLook().text);
     text(words, GAME_W / 2, top + h / 2 + 1);
@@ -247,25 +268,20 @@ class ItemSlot extends Button {
       drawWearBits(equipment.wear, this.x + this.w / 2, top + this.h / 2);
     }
 
-    // kept inside the slot so its glow and sparkles don't spill out, and faded while it's being dragged
+    // with its rarity as a strip along the bottom (itemglow.js), kept inside the slot, and faded while
+    // it's being dragged
     if (item) {
-      // 44 - 14 = 30 px, three times the 10 px item icons so their pixels stay even
-      const pad = 7;
       if (InventoryScreen.dragging === this) drawingContext.globalAlpha *= 0.3;
       clipToNotched(this.x + UI_PX, top + UI_PX, this.w - UI_PX * 2, this.h - UI_PX * 2, UI_PX); // ui.js
-      drawGlowingItem(item, this.x + this.w / 2, top + this.h / 2, this.w - pad * 2, this.w / 2);
+      drawGlowingItem(item, this.x + this.w / 2, top + this.h / 2, slotIconSize(item), this.w / 2, undefined, true);
       drawingContext.restore();
     }
 
     if (art && (fits || this.hovered || (selected && !pickedArt))) pxBox(this.x, this.y, this.w, this.h, selected ? c.accent : fits ? INVENTORY_COLOURS.fits : c.text);
     pop();
 
-    // the number in the top left corner
-    if (!onHotbar) return;
-    noStroke();
-    fill(selected ? c.text : c.dimText);
-    setText(10, BOLD, LEFT, TOP);
-    text(this.slot + 1, this.x + UI_PX * 2 + 1, top + UI_PX * 2);
+    // the number in the top left corner, in ui pixels (the pixel font's too small to read there)
+    if (onHotbar) drawBits(UI_DIGITS[this.slot], this.x + UI_PX * 2, top + UI_PX * 2, selected ? c.accent : c.dimText);
   }
 }
 
@@ -586,7 +602,7 @@ const InventoryScreen = {
   // the dragged item under the mouse. drawn after UI.draw() so it's on top
   drawDragged() {
     if (!this.dragging) return;
-    const size = 30;
+    const size = slotIconSize(this.dragging.item);
     drawItemIcon(this.dragging.item, Input.mouse.x - size / 2, Input.mouse.y - size / 2, size);
   },
 };
@@ -595,8 +611,12 @@ const InventoryScreen = {
 
 // how close in px the middle of your feet has to be to pick something up
 const PICKUP_RANGE = 28;
-// how big an item on the ground is drawn, px
-const DROP_SIZE = 20;
+// how big an item on the ground is drawn, px: its picture at ART_SCALE (config.js), so every pixel
+// is the same size as the world's (10 px icons at 20, 16 px ones at 32)
+function dropSize(item) {
+  const art = getArt(item.type.image, 'item', item.type.name);
+  return (artLoaded(art) ? frameSize(art).w : 10) * ART_SCALE;
+}
 // how many px from the middle of your feet a drop gets thrown towards where you're aiming. it's far
 // enough to clear your body when you throw upwards
 const DROP_DISTANCE = 48;
@@ -742,7 +762,7 @@ const Drops = {
   inLiquid(map, x, y, settled) {
     const liquid = map.get(map.colAt(x), map.rowAt(y));
     if (!liquid?.liquid) return { liquid: null };
-    if (!settled) Surface.plop(liquid, x, y, DROP_SIZE * 0.8, map); // surface.js
+    if (!settled) Surface.plop(liquid, x, y, 16, map); // surface.js
     return { liquid, wet: settled ? DROP_LIQUID.bubbleFor : 0, bubbleIn: settled ? DROP_LIQUID.hiddenEvery * Math.random() : DROP_LIQUID.bubbleEvery };
   },
 
@@ -765,7 +785,7 @@ const Drops = {
   // character.js), or sunk, going down and seen through it wobbling (drawWobbling()), hidden in ones
   // you can't see into
   drawInLiquid(drop) {
-    const size = DROP_SIZE;
+    const size = dropSize(drop.item);
     const liquid = drop.liquid;
     const x = Math.round(drop.x);
     const surface = Math.round(drop.y);
@@ -790,7 +810,7 @@ const Drops = {
   // one gets drawn on its own so it can be sorted in front of or behind characters (sketch.js). world
   // positions (inside camera.begin/end). in a liquid it's drawInLiquid()
   draw(drop) {
-    const size = DROP_SIZE;
+    const size = dropSize(drop.item);
     const landed = drop.flight >= 1;
     if (landed && drop.liquid) {
       this.drawInLiquid(drop);

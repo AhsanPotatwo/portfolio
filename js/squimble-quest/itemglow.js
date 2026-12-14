@@ -1,7 +1,8 @@
 // the rarity glow around items: in slots, in the editor palette, on the ground and while being thrown.
 // everything draws items through drawGlowingItem(), so changing how it looks only means changing this
 // file. it's three layers:
-//   halo      a soft pulsing light behind the item (drawGlowHalo())
+//   halo      a soft pulsing light behind the item (drawGlowHalo()), or in a slot a strip of its
+//             colour along the bottom (a soft blur or tint behind pixel art in a slot looks muddy)
 //   icon      the item itself (drawItemIcon() in inventory.js)
 //   sparkles  a few pixel twinkles over it, each fading in and out somewhere new (drawGlowSparkles())
 //
@@ -36,15 +37,21 @@ const GLOW_PIXEL_SIZE = 24;
 
 // draws an item centred on x, y with its glow. iconSize is how many px square the item is, and the
 // glow reaches glowSize px out. seed makes neighbouring items pulse and sparkle out of step with each
-// other. a moving item needs a fixed seed
-function drawGlowingItem(item, x, y, iconSize, glowSize, seed = x + y) {
+// other. a moving item needs a fixed seed. flat is for slots, its middle on the slot's and glowSize half
+// its size: a strip along the bottom instead of the halo (unless the rarity has a picture), and no sparkles
+function drawGlowingItem(item, x, y, iconSize, glowSize, seed = x + y, flat = false) {
   const rarity = itemRarity(item);
   const time = millis() / 1000;
   const pulse = 1 + Math.sin(time * TWO_PI / ITEM_GLOW.pulseTime + seed) * ITEM_GLOW.pulseSize;
   push();
-  drawGlowHalo(rarity, x, y, glowSize * pulse);
+  if (flat && !rarity.image) {
+    const [r, g, b] = rarity.fill.levels;
+    noStroke();
+    fill(r, g, b);
+    rect(x - glowSize, y + glowSize - UI_PX * 2, glowSize * 2, UI_PX);
+  } else drawGlowHalo(rarity, x, y, glowSize * pulse);
   drawItemIcon(item, x - iconSize / 2, y - iconSize / 2, iconSize);
-  drawGlowSparkles(rarity, x, y, glowSize, time, seed);
+  if (!flat) drawGlowSparkles(rarity, x, y, glowSize, time, seed);
   pop();
 }
 

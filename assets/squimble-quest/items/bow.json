@@ -18,7 +18,7 @@
     "attackSound": "arrow-shot",
     "drawSound": "bow-draw"
   },
-  "rarity": "uncommon",
+  "rarity": "common",
   "colour": "#a0703c",
   "floats": true,
   "image": "assets/squimble-quest/items/bow.png"

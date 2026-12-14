@@ -23,8 +23,9 @@ Object.assign(Lighting, {
     }
     for (const d of f.map.drops ?? []) {
       const at = Drops.where(d);
-      const r = DROP_SIZE + GLOW_PIXEL_SIZE * 2;
-      add(at.y, at.x - r, at.y - at.height - DROP_SIZE - r, r * 2, at.height + DROP_SIZE + r * 2, () => Drops.draw(d));
+      const size = dropSize(d.item); // inventory.js
+      const r = size + GLOW_PIXEL_SIZE * 2;
+      add(at.y, at.x - r, at.y - at.height - size - r, r * 2, at.height + size + r * 2, () => Drops.draw(d));
     }
     for (const rm of Remains.list) {
       const size = artDrawnSize(rm.art);

@@ -115,6 +115,19 @@ const UI_BITS = {
   forward: ['##..', '.##.', '..##', '.##.', '##..'],
 };
 
+// 1 to 9 for the hotbar's slots, like UI_BITS
+const UI_DIGITS = [
+  ['.#.', '##.', '.#.', '.#.', '###'],
+  ['##.', '..#', '.#.', '#..', '###'],
+  ['##.', '..#', '.#.', '..#', '##.'],
+  ['#.#', '#.#', '###', '..#', '..#'],
+  ['###', '#..', '##.', '..#', '##.'],
+  ['.##', '#..', '##.', '#.#', '.#.'],
+  ['###', '..#', '.#.', '.#.', '.#.'],
+  ['.#.', '#.#', '.#.', '#.#', '.#.'],
+  ['.#.', '#.#', '.##', '..#', '##.'],
+];
+
 // ---------- boxes ----------
 
 // a box in the look. big ones (panels) get the style's stitches or nails too
@@ -259,25 +272,25 @@ function drawDivider(x, top, bottom) {
 }
 
 // an inventory slot. picked is the held hotbar slot, fits an equipment slot the dragged item can go in
-// (INVENTORY_COLOURS.fits). gives back how many px it lifted up (the crate style's picked slot), so
-// what's in it can go up too
+// (INVENTORY_COLOURS.fits): those get a solid frame two ui pixels thick in place of the outline,
+// reaching one out. hovered lightens the outline (the accent is only for picked). gives back how many
+// px it lifted up (the crate style's picked slot), so what's in it can go up too
 function drawSlotBox(x, y, w, h, { picked = false, fits = false, hovered = false } = {}) {
   const c = uiLook();
   const p = UI_PX;
-  const style = uiStyle();
   [x, y, w, h] = [x, y, w, h].map(Math.round);
-  let outline = hovered ? c.accent : c.wellOutline;
-  let lift = 0;
-  if (picked && style === 'crate') {
-    lift = p * 2;
-    pxBlob(x, y, w, h, c.outline);
-    outline = c.accent;
-  } else if (picked || fits) {
-    const ring = picked ? c.accent : INVENTORY_COLOURS.fits;
-    pxBox(x - p, y - p, w + p * 2, h + p * 2, ring);
-    outline = style === 'folder' ? c.outline : ring;
+  if (!picked && !fits) {
+    drawWell(x, y, w, h, hovered ? c.dimText : c.wellOutline);
+    return 0;
   }
-  drawWell(x, y - lift, w, h, outline);
+  const lift = picked && uiStyle() === 'crate' ? p * 2 : 0;
+  // standing on its darker edge
+  if (lift) pxBlob(x - p, y - p, w + p * 2, h + p * 2, c.accentEdge);
+  const top = y - lift;
+  pxBlob(x - p, top - p, w + p * 2, h + p * 2, picked ? c.accent : INVENTORY_COLOURS.fits);
+  pxBlob(x + p, top + p, w - p * 2, h - p * 2, c.well);
+  fill(c.wellTop);
+  rect(x + p * 2, top + p, w - p * 4, p);
   return lift;
 }
 

@@ -16,7 +16,7 @@
     "hitStop": 0.05,
     "carrySpeed": 0.95
   },
-  "rarity": "uncommon",
+  "rarity": "common",
   "colour": "#8b6b45",
   "image": "assets/squimble-quest/items/spear.png"
 }
