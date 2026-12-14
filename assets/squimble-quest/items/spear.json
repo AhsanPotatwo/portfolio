@@ -3,7 +3,8 @@
   "category": "weapon",
   "weapon": {
     "attack": "jab",
-    "damage": 22,
+    "damage": 20,
+    "tipDamage": 1.5,
     "reach": 110,
     "swingTime": 0.18,
     "cooldown": 0.5,

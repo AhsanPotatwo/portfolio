@@ -4,7 +4,7 @@
   "weapon": {
     "damage": 15,
     "reach": 62,
-    "arc": 130,
+    "arc": 100,
     "swingTime": 0.12,
     "cooldown": 0.24,
     "colour": "#ffffff",

@@ -35,6 +35,7 @@
 // the sliders on the Hit and Feel tabs, one for each setting a combo hit can have its own of
 const HIT_SETTINGS = [
   { key: 'damage', tab: 'Hit', label: 'Damage', min: 0, max: 200, tip: 'Taken off each thing it hits' },
+  { key: 'tipDamage', tab: 'Hit', label: 'Tip damage', min: 0.5, max: 3, step: 0.05, unit: '×', tip: "Jabs only. Damage times this when the point lands near the end of its reach, so it's best kept at arm's length" },
   { key: 'reach', tab: 'Hit', label: 'Reach', min: 8, max: 600, unit: 'px', tip: "How far a swing reaches from your middle, or how far an arrow flies. A tile's 32" },
   { key: 'arc', tab: 'Hit', label: 'Arc', min: 5, max: 360, unit: '°', tip: 'How wide a swing is, 360 all the way round. Swings only, a jab is a straight line' },
   { key: 'windup', tab: 'Hit', label: 'Windup', min: 0, max: 1, step: 0.01, unit: 's', tip: 'A pause with the weapon raised before it swings. Heavy, and shows it coming. Getting hit stops it' },
@@ -43,6 +44,7 @@ const HIT_SETTINGS = [
   { key: 'arrowSpeed', tab: 'Hit', label: 'Arrow speed', min: 50, max: 1500, step: 10, unit: 'px/s', tip: 'How fast its arrows fly. Shooting only' },
   { key: 'knockback', tab: 'Feel', label: 'Knockback', min: 0, max: 1500, step: 10, unit: 'px/s', tip: 'How hard it shoves what it hits. They slide about an eighth of this in px' },
   { key: 'stagger', tab: 'Feel', label: 'Stagger', min: 0, max: 2, step: 0.05, unit: 's', tip: "How long what it hits can't walk or attack" },
+  { key: 'poise', tab: 'Feel', label: 'Poise', min: 0, max: 1, step: 0.05, unit: 's', tip: "While winding up, hits that stagger for this long or less don't stop you, so a heavy swing goes through a crowd's little hits" },
   { key: 'lunge', tab: 'Feel', label: 'Lunge', min: 0, max: 800, step: 10, unit: 'px/s', tip: 'Steps the attacker forwards with each attack, hit or miss' },
   { key: 'recoil', tab: 'Feel', label: 'Recoil', min: 0, max: 800, step: 10, unit: 'px/s', tip: 'Shoves the attacker back when a swing or jab lands' },
   { key: 'shake', tab: 'Feel', label: 'Shake', min: 0, max: 30, step: 0.5, unit: 'px', tip: 'How hard the screen shakes when the player lands it, or gets hit by it' },
@@ -56,6 +58,9 @@ const WEAPON_WIDE_SETTINGS = [
   { key: 'chargeTime', label: 'Charge time', min: 0, max: 3, step: 0.05, unit: 's', tip: 'Shooting only. Seconds holding attack to fully draw, then let go to shoot. 0 shoots on click' },
   { key: 'minPower', label: 'Tap power', min: 0.05, max: 1, step: 0.05, unit: '×', tip: 'How strong a shot let go straight away is. Damage, range, speed and knockback grow to full' },
   { key: 'chargeSlow', label: 'Draw walk', min: 0.1, max: 1, step: 0.05, unit: '×', tip: 'How fast you walk while drawing. 1 is normal speed' },
+  { key: 'pierce', label: 'Pierce', min: 0, max: 5, step: 1, tip: 'Shooting only. How many more things a fully drawn arrow flies on through after the first' },
+  { key: 'holdTime', label: 'Steady hold', min: 0, max: 3, step: 0.05, unit: 's', tip: 'Shooting only. How long a full draw stays steady before the arm tires and the bow shakes' },
+  { key: 'tiredAim', label: 'Tired shake', min: 0, max: 45, step: 1, unit: '°', tip: 'How far off the aim a tired arm shakes the bow, a second past the steady hold. Shots go where it points' },
   { key: 'carrySpeed', label: 'Carry walk', min: 0.3, max: 1.5, step: 0.05, unit: '×', tip: 'How fast you walk while holding it. Below 1 for heavy weapons' },
   // the Sound tab's, under its WEAPON_SOUNDS
   { key: 'soundVolume', tab: 'Sound', label: 'Volume', min: 0, max: 3, step: 0.05, unit: '×', tip: 'How loud all its sounds are. 1 is as loud as the sound itself' },

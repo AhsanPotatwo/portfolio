@@ -22,6 +22,8 @@
 //   attack      how it attacks, a WEAPON_ATTACKS name: "swing" (a MeleeSwing), "jab" (a Jab) or
 //               "shoot" (an Arrow)
 //   damage      damage to each thing it hits
+//   tipDamage   jabs only: damage is multiplied by this when the point lands in the outer JAB.tip of its
+//               reach, so a spear hits hardest kept at arm's length. 1 is the same anywhere
 //   reach       a swing or jab: how many px from the middle of whoever's attacking. an arrow: how many
 //               px it flies before it drops to the ground
 //   arc         how wide the swing is in degrees, 360 is all the way round (swings only)
@@ -36,6 +38,9 @@
 //               slides about knockback / 8 px). it can't walk against it until it's slowed down
 //               (Character.pushedHard())
 //   stagger     seconds whatever it hits can't walk or attack afterwards
+//   poise       while its windup's going, hits that stagger for this many seconds or less don't stagger
+//               the wielder at all, so the windup isn't lost (hitWith()). a heavy axe swings through a
+//               crowd's little hits; something that staggers for longer still stops it
 //   lunge       px/s the attacker steps forwards with each attack, so swings carry you in
 //   recoil      px/s the attacker is shoved back when a swing lands (once per swing, however many it
 //               hits), like the sword's last stab bouncing you off. it takes over walking like
@@ -56,6 +61,12 @@
 //   minPower    how strong a shot let go straight away is, from 0 to 1 of a full draw. damage, reach
 //               (how far it flies), arrowSpeed and knockback all scale with it (chargePower())
 //   chargeSlow  how fast you walk while drawing, 1 is normal speed
+//   pierce      shooting only: how many things a fully drawn arrow flies on through after the first (a
+//               weaker one stops at the first)
+//   holdTime    shooting only: seconds a full draw can be held steady. after that the arm tires and the
+//               bow shakes, so let go while it's still
+//   tiredAim    how many degrees the bow can shake off the aim, reached a second past holdTime. the shot
+//               goes the way it's pointing when it's let go (aimStray()). 0 never shakes
 //   carrySpeed  how fast you walk while holding it, 1 is normal speed (a heavy axe slows you down)
 //   attackSound the sound (a sound file's name, sounds/) when it swings, jabs or shoots, or null for none
 //   drawSound   shooting with a chargeTime only: the sound while it's drawn back, or null. it's cut off
@@ -96,16 +107,19 @@
 //   Character.attack()    (character.js) the next combo hit (comboHit()), a charged shot's power
 //                         (poweredHit()), the wielder's damageScale and attackSpeed (wieldedHit()),
 //                         cooldown, comboWindow, and lunge for shots
-//   Character.updateCharge()  chargeTime and minPower. Character.walk(): carrySpeed and chargeSlow
+//   Character.updateCharge()  chargeTime, minPower, and holdTime and tiredAim (aimStray()).
+//                         Character.walk(): carrySpeed and chargeSlow
 //   MeleeSwing            windup, swingTime, arc and reach (not through walls, clearTo()), lunge when
 //                         the sweep starts, recoil on the first thing it hits, the swinger's hit stop
 //   Jab                   a MeleeSwing whose reach is a straight line that stops at the first hit
-//                         (hitTargets()), and JAB for its point's width and how fast it goes out
-//   Arrow                arrowSpeed, reach (how far it flies, dropping at the end)
+//                         (hitTargets()), tipDamage, and JAB for its point's width, how fast it goes
+//                         out and where its tip starts
+//   Arrow                 arrowSpeed, reach (how far it flies, dropping at the end), pierce
 //   hitWith()             everything that happens to what's hit: knockback (times its knockbackTaken),
-//                         stagger (times its staggerTaken), hit stop, damage, screen shake, and the
-//                         squash, damage number and sound (COMBAT in config.js has their settings)
-//   drawing               MeleeSwing.draw() (bolder the more knockback), drawChargeLine()
+//                         stagger (times its staggerTaken, or none for a windup's poise), hit stop,
+//                         damage, screen shake, and the squash, damage number and sound (COMBAT in
+//                         config.js has their settings)
+//   drawing               MeleeSwing.draw() (bolder the more knockback), drawDrawnBow()
 //
 // ====================================================================================
 
@@ -114,6 +128,7 @@
 const WEAPON_DEFAULTS = {
   attack: 'swing',
   damage: 10,
+  tipDamage: 1,
   reach: 56,
   arc: 120,
   swingTime: 0.15,
@@ -123,6 +138,7 @@ const WEAPON_DEFAULTS = {
   windup: 0,
   knockback: 120,
   stagger: 0.1,
+  poise: 0,
   lunge: 0,
   recoil: 0,
   shake: 3,
@@ -133,6 +149,9 @@ const WEAPON_DEFAULTS = {
   chargeTime: 0,
   minPower: 0.3,
   chargeSlow: 0.5,
+  pierce: 0,
+  holdTime: 0.5,
+  tiredAim: 0,
   carrySpeed: 1,
   attackSound: 'swing',
   drawSound: null,
@@ -152,9 +171,10 @@ const WEAPON_DEFAULTS = {
 //   ranged  it sends something off on its own (an Arrow) rather than reaching from whoever holds it.
 //           enemies stand still to use it and shoot from ENEMY_SHOT_RANGE of its reach (enemies.js),
 //           it can draw back first (chargeTime, chargesUp()), and the editor calls its reach Range
-//   start   (owner, hit, world, power) starts one attack, from Character.attack() (character.js). hit
-//           is this hit's settings (combos, charging and the wielder already worked in), power how far
-//           a shot was drawn (chargePower(), 1 for full). a swing or jab goes in owner.swing, which
+//   start   (owner, hit, world, power, stray) starts one attack, from Character.attack() (character.js).
+//           hit is this hit's settings (combos, charging and the wielder already worked in), power how
+//           far a shot was drawn (chargePower(), 1 for full), stray radians a tired arm pulls a shot
+//           off the aim (aimStray()). a swing or jab goes in owner.swing, which
 //           updates and draws itself until it's finished; anything that outlives the attack (arrows)
 //           goes in world.arrows
 const WEAPON_ATTACKS = {
@@ -178,11 +198,11 @@ const WEAPON_ATTACKS = {
   shoot: {
     label: 'shoot arrows',
     ranged: true,
-    start: (owner, hit, world, power) => {
+    start: (owner, hit, world, power, stray = 0) => {
       owner.pushTowards(owner.aimAngle, hit.lunge);
       // a weaker shot twangs higher
       weaponSound(owner, hit.attackSound, hit, heaviness(hit, power));
-      world.arrows.push(new Arrow(owner, hit, owner.aimAngle));
+      world.arrows.push(new Arrow(owner, hit, owner.aimAngle + stray));
     },
   },
 };
@@ -237,10 +257,32 @@ function chargePower(weapon, seconds) {
   return weapon.minPower + (1 - weapon.minPower) * Math.min(1, seconds / weapon.chargeTime);
 }
 
-// a hit's settings (comboHit()) for a shot at `power` (chargePower())
+// a hit's settings (comboHit()) for a shot at `power` (chargePower()). only a full draw pierces
 function poweredHit(hit, power) {
   if (power >= 1) return hit;
-  return { ...hit, damage: Math.round(hit.damage * power), reach: hit.reach * power, arrowSpeed: hit.arrowSpeed * power, knockback: hit.knockback * power };
+  return { ...hit, damage: Math.round(hit.damage * power), reach: hit.reach * power, arrowSpeed: hit.arrowSpeed * power, knockback: hit.knockback * power, pierce: 0 };
+}
+
+// how tired the arm is after drawing for `seconds`: 0 until a full draw's been held its holdTime, up
+// to 1 a second after that
+function tiredness(weapon, seconds) {
+  return Math.min(1, Math.max(0, seconds - weapon.chargeTime - weapon.holdTime));
+}
+
+// radians a bow drawn for `seconds` is shaking off the aim, up to its tiredAim. a jerky wander rather
+// than a sway: a new lean every AIM_SHAKE.every seconds, eased into. the same for the same seconds, so
+// where the drawn bow points (drawDrawnBow()) is where the shot goes
+const AIM_SHAKE = { every: 0.07 };
+
+function aimStray(weapon, seconds) {
+  const tired = tiredness(weapon, seconds);
+  if (tired <= 0 || weapon.tiredAim <= 0) return 0;
+  const at = seconds / AIM_SHAKE.every;
+  const i = Math.floor(at);
+  const lean = (n) => arrowHash(n, 7) * 2 - 1;
+  const t = at - i;
+  const wander = lean(i) + (lean(i + 1) - lean(i)) * t * t * (3 - 2 * t);
+  return ((weapon.tiredAim * Math.PI) / 180) * tired * wander;
 }
 
 // a hit's settings for whoever's using it: an enemy's damageScale and attackSpeed (enemies.js). the
@@ -251,20 +293,43 @@ function wieldedHit(hit, settings) {
   return damage === 1 && rate === 1 ? hit : { ...hit, damage: hit.damage * damage, cooldown: hit.cooldown / rate };
 }
 
-// a shot being drawn: a line from the shooter along their aim, as far as it'd fly if let go now, in its
-// colour. dotted while drawing, solid once fully drawn. enemies show it too, so you can see an archer
-// getting ready. world positions (inside camera.begin/end)
-function drawChargeLine(owner, weapon, seconds) {
-  const full = seconds >= weapon.chargeTime;
-  const length = weapon.reach * chargePower(weapon, seconds);
-  const lineColour = color(weapon.colour);
-  lineColour.setAlpha(full ? 200 : 110);
-  push();
-  stroke(lineColour);
-  strokeWeight(full ? 2 : 1.5);
-  if (!full) drawingContext.setLineDash([4, 6]);
-  line(owner.x, owner.y, owner.x + Math.cos(owner.aimAngle) * length, owner.y + Math.sin(owner.aimAngle) * length);
-  pop();
+// a bow being drawn, in picture px (art px, ART_SCALE world px each): from the shooter's middle out to
+// its grip, half its length, how far its tips bend back at rest and fully drawn, and how far back from
+// the grip the string comes at full draw. wood and string are its colours (the arrow's head is the
+// weapon's colour)
+const DRAWN_BOW = { grip: 11, half: 7, bend: 1.5, bent: 4, pull: 9, wood: '#a0703c', string: '#e8e0d0' };
+
+// a shot being drawn: the bow in the shooter's hands, a picture px at a time like its arrows. the limbs
+// bend and the string and arrow come back until it's fully drawn, where it holds still, and once the
+// arm tires (holdTime) it shakes off the aim, pointing where the shot would go (aimStray()). enemies
+// show it too, so you can see an archer getting ready. world positions (inside camera.begin/end)
+function drawDrawnBow(owner, weapon, seconds) {
+  const drawn = Math.min(1, seconds / weapon.chargeTime);
+  const angle = owner.aimAngle + aimStray(weapon, seconds);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const { grip, half, bend, bent, pull } = DRAWN_BOW;
+  const tips = grip - (bend + (bent - bend) * drawn);
+  const nock = grip - (bend + (pull - bend) * drawn);
+  // world px of a point u picture px along the aim and v across it
+  const at = (u, v) => [owner.x + (cos * u - sin * v) * ART_SCALE, owner.y + (sin * u + cos * v) * ART_SCALE];
+  // each picture px once, the limbs over the string where they meet
+  const px = new Map();
+  const put = (u, v, colour) => {
+    const [x, y] = at(u, v);
+    px.set(`${Math.round(x / ART_SCALE)},${Math.round(y / ART_SCALE)}`, colour);
+  };
+  for (let s = 0; s <= 1; s += 0.05) {
+    for (const side of [-1, 1]) put(nock + (tips - nock) * s, side * half * s, DRAWN_BOW.string);
+  }
+  for (let v = -half; v <= half; v += 0.25) put(grip - (grip - tips) * (v / half) ** 2, v, DRAWN_BOW.wood);
+  const ctx = drawingContext;
+  for (const [key, colour] of px) {
+    const [ax, ay] = key.split(',');
+    ctx.fillStyle = colour;
+    ctx.fillRect(ax * ART_SCALE, ay * ART_SCALE, ART_SCALE, ART_SCALE);
+  }
+  drawArrowSprite(angle, weapon.colour, ...at(nock + ARROW.length / ART_SCALE, 0));
 }
 
 // everything a hit does, for swings and arrows alike: damage, the target's particles flying the way it
@@ -284,7 +349,9 @@ function hitWith(attacker, target, weapon, angle) {
   // an enemy can take more or less of these (knockbackTaken and staggerTaken, enemies.js). the dummy
   // takes no knockback
   target.pushTowards(angle, weapon.knockback * (target.settings.knockbackTaken ?? 1), true);
-  target.stagger = Math.max(target.stagger, weapon.stagger * (target.settings.staggerTaken ?? 1));
+  // a windup with poise shrugs off hits that stagger for no longer than it (the axe through a crowd)
+  const stagger = weapon.stagger * (target.settings.staggerTaken ?? 1);
+  if (!(target.swing?.windingUp && stagger <= target.swing.weapon.poise)) target.stagger = Math.max(target.stagger, stagger);
   target.freeze(weapon.hitStop);
   // before the damage, so it pops up from where the hit landed whatever dying does
   if (!target.inPreview) DamageNumbers.add(target, weapon.damage, Boolean(target.camera));
@@ -441,10 +508,10 @@ class MeleeSwing {
   //
   // multiplayer: the swinger's freeze here is the hit stop you feel when you hit an enemy, see
   // Character.freeze() (character.js) for why it's awkward with lag
-  strike(target, angle) {
+  strike(target, angle, weapon = this.weapon) {
     this.hit.add(target);
-    hitWith(this.owner, target, this.weapon, angle);
-    this.owner.freeze(target.dead ? Math.max(this.weapon.hitStop, COMBAT.killHitStop) : this.weapon.hitStop);
+    hitWith(this.owner, target, weapon, angle);
+    this.owner.freeze(target.dead ? Math.max(weapon.hitStop, COMBAT.killHitStop) : weapon.hitStop);
     if (this.hit.size === 1) this.owner.pushTowards(angle + Math.PI, this.weapon.recoil, true);
   }
 
@@ -539,8 +606,8 @@ class MeleeSwing {
 // in px unless said: width is how wide a jab's point is (it hits a body this close to its tip), and
 // checkEvery the most the point moves between hit checks (less than a body's width, so it can't skip
 // through someone). extend is the part of its swingTime the point takes to get all the way out, then
-// it's held there for the rest
-const JAB = { width: 10, checkEvery: 6, extend: 0.5 };
+// it's held there for the rest. tip is the outer part of its reach where its tipDamage counts
+const JAB = { width: 10, checkEvery: 6, extend: 0.5, tip: 0.3 };
 
 // one jab from a "jab" weapon, like the spear: its point goes straight out from the owner's middle
 // towards where they aimed, out to its reach, and stops at the first body it touches, hitting whatever's
@@ -577,8 +644,10 @@ class Jab extends MeleeSwing {
       const touching = (b) => x > b.x - r && x < b.x + b.w + r && y > b.y - r && y < b.y + b.h + r;
       const struck = targets.filter((target) => target.hittable() && touching(target.bodyBox()) && this.clearTo(target, map));
       if (struck.length > 0) {
-        // knocked the way it was jabbed
-        for (const target of struck) this.strike(target, this.angle);
+        // knocked the way it was jabbed, harder at the tip (tipDamage)
+        const tipped = next >= this.weapon.reach * (1 - JAB.tip);
+        const weapon = tipped ? { ...this.weapon, damage: this.weapon.damage * this.weapon.tipDamage } : this.weapon;
+        for (const target of struck) this.strike(target, this.angle, weapon);
         return;
       }
     } while (this.tip < out);
@@ -659,7 +728,7 @@ const ARROW = {
 };
 
 // one arrow from a "shoot" weapon. it flies from the owner's middle towards where they were aiming,
-// hits the first target it touches, and stops at walls (tiles that block sight, so it flies over deep water
+// hits the first target it touches (and flies on through its pierce more, if fully drawn), and stops at walls (tiles that block sight, so it flies over deep water
 // like enemies see over it) and solid objects (blocked()). it drops as it nears its reach and lands there. top down like particles
 // (particles.js): x, y is its spot on the floor and height is how far above that it is, so it's drawn
 // height px up the screen with its shadow on the floor. Character.attack() (character.js) makes it,
@@ -678,8 +747,9 @@ class Arrow {
     this.x = owner.x;
     this.y = owner.y + down;
     this.startHeight = down;
-    // px flown so far
+    // px flown so far, and who it's gone through (its weapon's pierce)
     this.travelled = 0;
+    this.pierced = new Set();
     // seconds it's been stuck in something, or null while it's flying
     this.stuck = null;
     // { liquid, time } once it's landed in a liquid and is sinking, or null
@@ -744,14 +814,16 @@ class Arrow {
       // level for most of the way, then down onto the floor right at its reach
       this.height = this.startHeight * (1 - (this.travelled / this.weapon.reach) ** 4);
       this.skimming(tile, step);
-      const target = this.owner.targets(world).find((t) => t.hittable() && this.touches(t));
+      const target = this.owner.targets(world).find((t) => t.hittable() && !this.pierced.has(t) && this.touches(t));
       if (target) {
         // knocked on the way the arrow was going
         hitWith(this.owner, target, this.weapon, this.angle);
         // one that caught fire going through a fire sets them alight (fire.js)
         const fire = this.burning?.effect;
         if (fire) Burning.setAlight(target, fire, fire.alightFor, fire.burnDamage);
-        return false;
+        // a full draw flies on through its pierce more
+        this.pierced.add(target);
+        if (this.pierced.size > this.weapon.pierce) return false;
       }
     }
     if (this.travelled >= this.weapon.reach) this.land(map);

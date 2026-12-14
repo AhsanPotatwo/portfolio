@@ -3,10 +3,11 @@
 // COMBAT.killHitStop, the damage pops up as a number, the health bar's trail drains down after, and
 // each plays its weapon's own sounds (weaponSound()), heard from afar when it's the player's own hit.
 // a bow's drawSound plays while it's drawn and is cut off when it shoots or the shot's lost.
+// then what sets the weapons apart: the bow's pierce and tired shake, and the axe windup's poise.
 // run it with node js/squimble-quest/tests/hit-check.js
 // no output means it all passed
 const assert = require('assert');
-const { loadFighting, FLAT_FLOOR: floor } = require('./load');
+const { loadFighting, FLAT_FLOOR: floor, asset } = require('./load');
 
 const sounds = [];
 const stopped = [];
@@ -88,3 +89,53 @@ archer.stagger = 0.2;
 hold(true, 1);
 assert.strictEqual(stopped.at(-1), sounds.at(-1), 'staggered mid-draw cuts the draw sound');
 assert.strictEqual(archer.charge, null);
+
+// ---------- what makes each weapon its own ----------
+const idle = { move: { x: 0, y: 0 }, aim: { x: 100, y: 0 }, attack: false };
+const fightWorld = { map: floor, characters: [], arrows: [] };
+
+// the bow: a full draw flies on through its pierce more, a weaker shot stops at the first
+const longbow = game.makeWeapon(asset('items/bow.json').weapon, 'bow');
+const pierced = (shot) => {
+  const row = [60, 100, 140, 180].map((x) => body({ ...PLAYER, hitInvincible: 0 }, x));
+  const arrow = new game.Arrow(Object.assign(body(PLAYER), { targets: () => row }), shot, 0);
+  while (arrow.update(1 / 60, fightWorld));
+  return row.filter((t) => t.health < t.maxHealth).length;
+};
+assert(longbow.pierce > 0, 'the bow pierces');
+assert.strictEqual(pierced(longbow), longbow.pierce + 1, 'a full draw goes through its pierce more');
+assert.strictEqual(pierced(game.poweredHit(longbow, 0.9)), 1, 'a weaker shot stops at the first');
+
+// held steady for its holdTime, then the tired arm shakes it, never past tiredAim
+const full = longbow.chargeTime + longbow.holdTime;
+assert.strictEqual(game.aimStray(longbow, full - 0.01), 0, 'steady until the hold runs out');
+const strays = Array.from({ length: 120 }, (_, i) => game.aimStray(longbow, full + 1 + i / 60));
+assert(strays.some((s) => Math.abs(s) > 0.01), 'then it shakes');
+assert(strays.every((s) => Math.abs(s) <= (longbow.tiredAim * Math.PI) / 180 + 1e-9), 'no further than tiredAim');
+// and the shot goes where the shaking bow points
+const tired = Object.assign(body(PLAYER), { currentWeapon: () => longbow, targets: () => [] });
+const arrows = [];
+const held = full + 1.3;
+for (let t = 0; t < held; t += 1 / 60) tired.update({ ...idle, charge: true }, 1 / 60, { ...fightWorld, arrows });
+const drawnFor = tired.charge;
+tired.update({ ...idle, charge: false }, 1 / 60, { ...fightWorld, arrows });
+assert.strictEqual(arrows.length, 1);
+assert(Math.abs(arrows[0].angle - game.aimStray(longbow, drawnFor)) < 1e-9, 'shot along the tired aim');
+
+// the axe: its windup's poise shrugs off a light hit, a heavy one still stops it
+const axe = game.makeWeapon(asset('items/axe.json').weapon, 'axe');
+const gruntClaws = game.makeWeapon(asset('enemies/grunt.json').weapon, 'grunt');
+const windingUp = () => {
+  const c = Object.assign(body(PLAYER), { currentWeapon: () => axe, targets: () => [] });
+  c.update({ ...idle, attack: true }, 1 / 60, fightWorld);
+  assert(c.swing?.windingUp);
+  return c;
+};
+const braced = windingUp();
+hitWith(enemy, braced, gruntClaws, 0);
+for (let i = 0; i < 5; i++) braced.update(idle, 1 / 60, fightWorld);
+assert(braced.stagger === 0 && braced.swing, "a grunt's hit doesn't stop the axe's windup");
+const rocked = windingUp();
+hitWith(enemy, rocked, { ...gruntClaws, stagger: axe.poise + 0.2 }, 0);
+for (let i = 0; i < 5; i++) rocked.update(idle, 1 / 60, fightWorld);
+assert(rocked.swing === null, 'a heavier hit does');

@@ -584,8 +584,8 @@ class Character {
   // swings or shoots towards where it's aiming (its weapon's attack, WEAPON_ATTACKS in weapons.js), if
   // it has a weapon and it's ready. a weapon with a combo does its next hit, or starts over if it
   // waited too long or changed weapon. power is how far drawn a shot was (chargePower() in
-  // weapons.js), 1 for full
-  attack(world, power = 1) {
+  // weapons.js), 1 for full, and stray radians a tired arm pulls it off the aim (aimStray())
+  attack(world, power = 1, stray = 0) {
     const weapon = this.currentWeapon();
     if (!weapon || this.attackCooldown > 0) return;
     if (weapon !== this.comboWeapon || this.comboLeft <= 0) this.comboStep = 0;
@@ -595,13 +595,14 @@ class Character {
     this.comboLeft = hit.cooldown + weapon.comboWindow;
     this.attackCooldown = hit.cooldown;
     this.attackBuffer = 0;
-    WEAPON_ATTACKS[hit.attack].start(this, hit, world, power);
+    WEAPON_ATTACKS[hit.attack].start(this, hit, world, power, stray);
   }
 
   // drawing a weapon that charges up (chargesUp() in weapons.js): it starts drawing once it's ready
   // and attack is held, walks slower while drawing (walk()), and shoots when let go, harder the longer
   // it was drawn. the player holds the mouse (controls.charge); ais leave that out and keep attacking,
-  // so they let go once it's fully drawn. getting staggered or changing weapon loses the shot. its
+  // so they let go once it's fully drawn. held past its holdTime the arm tires and the shot goes where
+  // the shaking bow points (aimStray()). getting staggered or changing weapon loses the shot. its
   // drawSound plays from the start of the draw until it shoots or loses it
   updateCharge(controls, weapon, staggered, dt, world) {
     if (staggered || (this.charge !== null && this.chargeWeapon !== weapon)) {
@@ -616,7 +617,7 @@ class Character {
       this.chargeWeapon = weapon;
       this.drawVoice = weaponSound(this, weapon.drawSound, weapon); // weapons.js
     } else if (!holding && this.charge !== null) {
-      this.attack(world, chargePower(weapon, this.charge));
+      this.attack(world, chargePower(weapon, this.charge), aimStray(weapon, this.charge));
       this.stopDrawing();
     }
   }
@@ -697,13 +698,13 @@ class Character {
     this.drawHeld();
   }
 
-  // the swing and the shot it's drawing (how far it would fly, weapons.js). they go down with the body
-  // in a liquid, so they stay in its hands. only how they look: what they hit doesn't change
+  // the swing and the bow it's drawing (weapons.js). they go down with the body in a liquid, so they
+  // stay in its hands. only how they look: what they hit doesn't change
   drawHeld() {
     push();
     translate(0, this.sunkBy(this.h));
     if (this.swing) this.swing.draw();
-    if (this.charge !== null) drawChargeLine(this, this.chargeWeapon, this.charge);
+    if (this.charge !== null) drawDrawnBow(this, this.chargeWeapon, this.charge);
     pop();
   }
 
@@ -787,11 +788,11 @@ class Character {
   }
 
   // how far from its middle (x, y) drawing it can reach, world px: its picture or body, its swing or
-  // shot being drawn (out to its reach, a bit past at full power), and a tile spare for squashing,
-  // sinking and bobbing. the game draws only the ones this near the screen (sketch.js)
+  // bow being drawn (a tile), and a tile spare for squashing, sinking and bobbing. the game draws only
+  // the ones this near the screen (sketch.js)
   drawnReach() {
     const size = characterDrawnSize(this.settings);
-    const held = Math.max(this.swing?.weapon.reach ?? 0, this.charge !== null ? this.chargeWeapon.reach * 2 : 0);
+    const held = Math.max(this.swing?.weapon.reach ?? 0, this.charge !== null ? TILE : 0);
     return Math.max(this.w, this.h, size?.w ?? 0, size?.h ?? 0) + held + TILE;
   }
 }

@@ -1,5 +1,5 @@
-// checks the spear's jab (Jab in weapons.js): it reaches far, stops at the first body it touches, and
-// only hits what's at its point. run it with
+// checks the spear's jab (Jab in weapons.js): it reaches far, stops at the first body it touches,
+// only hits what's at its point, and hits harder with its tip at arm's length. run it with
 // node js/squimble-quest/tests/jab-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -31,3 +31,16 @@ assert.deepStrictEqual(jab(right, 40, 90), [true, false], 'only the first in lin
 assert.deepStrictEqual(jab(right, 90, { x: 92, y: 4 }), [true, true], 'both, when they stand together at the point');
 assert.deepStrictEqual(jab({ x: 0, y: 100 }, 90), [false], 'has to be aimed, nothing off to the side');
 assert(spear.reach > 62 * 1.5, 'reaches well past the sword');
+
+// the point hits harder near the end of its reach (tipDamage), the shaft up close doesn't
+const hurt = (x) => {
+  const d = Object.assign(new Character(x, 0, PLAYER), { hitParticles: null, die() {} });
+  const jabber = Object.assign(new Character(0, 0, PLAYER), { currentWeapon: () => spear, targets: () => [d] });
+  const world = { map: floor, characters: [jabber, d], arrows: [] };
+  jabber.update({ move: { x: 0, y: 0 }, aim: right, attack: true }, 1 / 60, world);
+  for (let i = 0; i < 60; i++) jabber.update(STAND_STILL, 1 / 60, world);
+  return d.maxHealth - d.health;
+};
+assert(spear.tipDamage > 1, 'the spear has a tip');
+assert.strictEqual(hurt(100), spear.damage * spear.tipDamage, 'at arm\'s length the tip lands');
+assert.strictEqual(hurt(40), spear.damage, 'up close it\'s plain damage');
