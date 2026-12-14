@@ -56,6 +56,8 @@ const DEFAULT_SETTINGS = { ...GAME_SETTINGS };
 // px across the menu's rows, and each field in them (after its label)
 const PAUSE_WIDTH = 460;
 const PAUSE_FIELD_WIDTH = 300;
+// the least ms between a slider's ticks while it's dragged (slid())
+const PAUSE_SLIDER_TICK = 60;
 
 // the actions whose first key can be changed, by tab, with what to call them. their other keys (the
 // arrows next to WASD, the numpad's numbers) stay as they are. E is both Talk and Inventory on purpose:
@@ -145,6 +147,8 @@ const PauseMenu = {
   },
 
   open() {
+    // not when it builds itself again for a new style (onUpdate)
+    if (!this.active) uiSound('ui-pause'); // sound.js
     this.active = true;
     this.away = false;
     this.waitingFor = null;
@@ -153,6 +157,8 @@ const PauseMenu = {
       onChange: (value) => {
         Sound.volumes[key] = value / 100;
         this.save();
+        // through the channel it sets, so you hear how loud it is now
+        this.slid(value / 100, key === 'all' ? undefined : key);
       },
     });
     // a field for each SETTING_ROWS row. ticks are checked in onUpdate (a Checkbox has no onChange)
@@ -166,10 +172,16 @@ const PauseMenu = {
         const [min, max, step] = kind;
         field = new Slider({
           w: PAUSE_FIELD_WIDTH, labelWidth: 0, label: '', min, max, step, unit: '%', value: Math.round(GAME_SETTINGS[key] * 100), normal: Math.round(DEFAULT_SETTINGS[key] * 100),
-          onChange: (value) => this.change(key, value / 100),
+          onChange: (value) => {
+            this.change(key, value / 100);
+            this.slid((value - min) / (max - min));
+          },
         });
       } else {
-        field = new Picker({ w: PAUSE_FIELD_WIDTH, choices: Object.keys(kind), value: GAME_SETTINGS[key], label: (choice) => kind[choice], art, onChange: (choice) => this.change(key, choice) });
+        field = new Picker({ w: PAUSE_FIELD_WIDTH, choices: Object.keys(kind), value: GAME_SETTINGS[key], label: (choice) => kind[choice], art, onChange: (choice) => {
+          this.change(key, choice);
+          uiSound('ui-click');
+        } });
       }
       return { label, field, tip };
     });
@@ -181,7 +193,10 @@ const PauseMenu = {
           this.waitingFor = action;
           Input.captureNextKey((code) => {
             this.waitingFor = null;
-            if (code) this.setKey(action, code);
+            if (code) {
+              this.setKey(action, code);
+              uiSound('ui-click');
+            }
           });
         },
       });
@@ -253,7 +268,10 @@ const PauseMenu = {
         }
         for (const button of keyButtons) button.label = this.waitingFor === button.action ? 'press a key…' : keyName(KEYS[button.action][0]);
         for (const [key, tick] of ticks) {
-          if (GAME_SETTINGS[key] !== tick.value) this.change(key, tick.value);
+          if (GAME_SETTINGS[key] !== tick.value) {
+            this.change(key, tick.value);
+            uiSound('ui-click');
+          }
         }
       },
       onConfirm: () => this.resume(),
@@ -261,7 +279,17 @@ const PauseMenu = {
     });
   },
 
+  // a tick as a slider moves, higher the further along it is (fraction, 0 to 1), at most every
+  // PAUSE_SLIDER_TICK ms so dragging doesn't buzz. channel is Sound.play()'s
+  slid(fraction, channel) {
+    if (millis() - this.slidAt < PAUSE_SLIDER_TICK) return;
+    this.slidAt = millis();
+    uiSound('ui-tick', { rate: 0.8 + fraction * 0.6, vary: 0, channel });
+  },
+  slidAt: 0,
+
   resume() {
+    uiSound('ui-resume');
     this.active = false;
     this.waitingFor = null;
     Input.captureNextKey(null);

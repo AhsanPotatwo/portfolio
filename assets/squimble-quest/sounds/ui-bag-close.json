@@ -1,0 +1,14 @@
+{
+  "wave": "pink",
+  "pitch": 1100,
+  "attack": 10,
+  "sustain": 40,
+  "decay": 90,
+  "crackle": 140,
+  "crackleLength": 6,
+  "crackleDepth": 45,
+  "lowPass": 50,
+  "lowPassSweep": -40,
+  "volume": 143,
+  "doppler": 0
+}

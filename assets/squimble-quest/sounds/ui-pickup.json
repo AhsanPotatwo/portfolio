@@ -1,0 +1,12 @@
+{
+  "wave": "string",
+  "pitch": 880,
+  "attack": 0,
+  "sustain": 0,
+  "decay": 200,
+  "lowPass": 65,
+  "reverb": 12,
+  "reverbSize": 20,
+  "volume": 115,
+  "doppler": 0
+}

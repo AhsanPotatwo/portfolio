@@ -1,0 +1,16 @@
+{
+  "wave": "string",
+  "pitch": 294,
+  "repeatPitch": 5,
+  "lastNote": 4,
+  "attack": 0,
+  "sustain": 0,
+  "decay": 70,
+  "repeats": 2,
+  "gap": 0,
+  "lowPass": 50,
+  "reverb": 18,
+  "reverbSize": 30,
+  "volume": 150,
+  "doppler": 0
+}

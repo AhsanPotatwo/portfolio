@@ -1,0 +1,15 @@
+{
+  "wave": "triangle",
+  "pitch": 262,
+  "attack": 300,
+  "sustain": 250,
+  "decay": 1200,
+  "voices": 4,
+  "detune": 10,
+  "chord": 2,
+  "lowPass": 45,
+  "reverb": 35,
+  "reverbSize": 45,
+  "volume": 40,
+  "doppler": 0
+}

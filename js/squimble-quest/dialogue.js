@@ -128,6 +128,7 @@ const Dialogue = {
 
   // E or a click: finish typing the line, or go to the next line, or close if that was the last
   advance() {
+    uiSound('ui-click', { volume: 0.7 }); // sound.js
     const text = this.currentLine();
     if (this.shown < text.length) {
       this.shown = text.length;

@@ -373,6 +373,13 @@ class LookButton extends Button {
     this.bits = options.bits ?? null;
   }
 
+  // tabs, arrows and plain buttons tick. primary (Resume, Respawn) and close make their own sound where
+  // they lead (pausemenu.js, deathscreen.js)
+  click() {
+    if (this.kind !== 'primary' && this.kind !== 'close') uiSound('ui-click'); // sound.js
+    super.click();
+  }
+
   draw() {
     push();
     if (!this.enabled) drawingContext.globalAlpha *= BUTTON_STYLES.default.disabledAlpha;

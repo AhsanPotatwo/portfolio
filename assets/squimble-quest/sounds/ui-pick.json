@@ -1,0 +1,11 @@
+{
+  "wave": "pink",
+  "pitch": 2500,
+  "attack": 4,
+  "sustain": 0,
+  "decay": 35,
+  "lowPass": 85,
+  "highPass": 50,
+  "volume": 117,
+  "doppler": 0
+}

@@ -9,7 +9,7 @@
 // up and follow the newest, rather than stacking. which words:
 //   SOUND_CAPTIONS by the sound's name, or else its name ("lava-bubbling" says "Lava bubbling"), so a
 //   new sound is captioned without doing anything. '' there leaves a sound out
-// left out: npcs talking (the dialogue box already shows the words), the editors' previews, sounds too
+// left out: npcs talking (the dialogue box already shows the words), menu sounds (uiSound()), the editors' previews, sounds too
 // far away to hear, and your own (right where you are: your steps and swings), which would always be up
 //
 // shortcut: captions are one line each, in a fixed size. a text size setting would scale these, the
@@ -46,7 +46,7 @@ const Captions = {
   // every sound that plays (Sound.onPlay, sound.js)
   heard(sound, voice) {
     if (!GAME_SETTINGS.captions || Editor.active || !sound.name) return;
-    if (voice.channel !== 'world' && voice.channel !== 'effects') return;
+    if ((voice.channel !== 'world' && voice.channel !== 'effects') || voice.key === 'ui') return;
     const words = SOUND_CAPTIONS[sound.name] ?? sayName(sound.name);
     if (!words) return;
     const at = voice.at;

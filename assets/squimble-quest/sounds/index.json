@@ -41,5 +41,20 @@
   "stone-step-2",
   "ship-engine",
   "ship-roar",
-  "ship-swell"
+  "ship-swell",
+  "ui-tick",
+  "ui-click",
+  "ui-pick",
+  "ui-place",
+  "ui-equip",
+  "ui-pickup",
+  "ui-toss",
+  "ui-deny",
+  "ui-bag-open",
+  "ui-bag-close",
+  "ui-pause",
+  "ui-resume",
+  "storage-open",
+  "storage-close",
+  "ui-respawn"
 ]

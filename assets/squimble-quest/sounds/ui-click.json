@@ -1,0 +1,16 @@
+{
+  "wave": "noise",
+  "pitch": 2500,
+  "repeatPitch": 3,
+  "attack": 0,
+  "sustain": 0,
+  "decay": 9,
+  "repeats": 2,
+  "gap": 22,
+  "scatter": 40,
+  "lowPass": 78,
+  "resonance": 55,
+  "highPass": 45,
+  "volume": 72,
+  "doppler": 0
+}

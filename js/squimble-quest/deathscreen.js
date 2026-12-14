@@ -54,6 +54,7 @@ const DeathScreen = {
   },
 
   respawn() {
+    uiSound('ui-respawn'); // sound.js
     this.player.respawn(); // player.js
     this.time = null;
   },

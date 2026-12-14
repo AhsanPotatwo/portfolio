@@ -171,7 +171,8 @@
 //                it is everywhere is SOUND_DOPPLER, and for one sound its Doppler setting
 //   a sound from code   playSound('name', { x, y, map }) for something in the world, or
 //                playSound('name') for full volume, or playSound('name', null, key, { say: 'Hi!' })
-//                to have it talk. it gives back the voice, which Sound.stop() takes
+//                to have it talk. it gives back the voice, which Sound.stop() takes. uiSound('name')
+//                for menus and the inventory
 //
 // ---------- speed ----------
 //
@@ -238,9 +239,9 @@
 // ---------- ideas for later ----------
 //
 //   - sounds for more things that happen (weapons already have theirs, weaponSound() in weapons.js,
-//     and footsteps theirs, a tile's stepSounds and Character.footstep()): doors (a sound on warps),
-//     ui clicks. all of them are just playSound() calls. weaponSound() shows how to give repeats a
-//     little random pitch (play()'s rate option)
+//     footsteps theirs, a tile's stepSounds and Character.footstep(), and the menus and inventory
+//     theirs, uiSound()): doors (a sound on warps). all of them are just playSound() calls.
+//     weaponSound() shows how to give repeats a little random pitch (play()'s rate option)
 //   - an npc's voice could come from where they stand (and bend as they walk), with a place like a
 //     character sound's
 //   - sounds take time to arrive: something far away could be heard a little after it happens
@@ -1270,6 +1271,14 @@ function playSound(sound, at = null, key = null, options = {}) {
   return settings ? Sound.play(settings, at, key, options) : null;
 }
 
+// a menu or inventory sound (the ui-* sounds, played by inventory.js, pausemenu.js, dialogue.js,
+// deathscreen.js and LookButton in uilook.js): full volume, no captions (its key is 'ui', access.js),
+// and a little higher or lower and up to 1.5 db quieter each time (vary is a part of its speed), like
+// real takes, so clicking fast doesn't sound like a machine. options are play()'s
+function uiSound(name, { vary = 0.03, rate = 1, volume = 1, ...options } = {}) {
+  return playSound(name, null, 'ui', { rate: rate * (1 + (Math.random() * 2 - 1) * vary), volume: volume * (1 - Math.random() * 0.16), ...options });
+}
+
 const Sound = {
   // the browser's audio, made the first time something plays (null if the browser can't do audio)
   ctx: null,
@@ -1336,8 +1345,10 @@ const Sound = {
   // change one play without working the sound out again: rate is how fast it plays (2 is an octave up,
   // on top of the doppler effect), volume times how loud, and minVolume the quietest distance can make
   // it (0 to 1), so it's heard from anywhere on the map (weaponSound() in weapons.js uses all three).
-  // range and doppler replace the sound's own (tile sounds, SoundBlocks.updateTiles() in soundblocks.js)
-  play(sound, at, key, { loop = false, pitch = sound.pitch, say = null, rate = 1, volume = 1, minVolume = 0, range = sound.range, doppler = sound.doppler } = {}) {
+  // range and doppler replace the sound's own (tile sounds, SoundBlocks.updateTiles() in soundblocks.js).
+  // channel picks which of volumes it goes by instead of working it out (the pause menu's sliders play
+  // a tick on the one they change)
+  play(sound, at, key, { loop = false, pitch = sound.pitch, say = null, rate = 1, volume = 1, minVolume = 0, range = sound.range, doppler = sound.doppler, channel } = {}) {
     const ctx = this.context();
     if (!ctx) return null;
     const result = this.render(sound, loop, pitch, say);
@@ -1355,7 +1366,7 @@ const Sound = {
     // was is where it was last frame, for the doppler effect (update())
     const voice = { source, out, pan, at, range, doppler, key, loop, ended: false, was: at && { x: at.x, y: at.y, map: at.map }, rate, volume, minVolume };
     // which of the pause menu's volumes it goes by (volumes)
-    voice.channel = key === 'preview' ? null : say !== null ? 'voices' : loop ? 'world' : 'effects';
+    voice.channel = channel ?? (key === 'preview' ? null : say !== null ? 'voices' : loop ? 'world' : 'effects');
     out.gain.value = this.loudness(voice);
     pan.pan.value = this.panAt(at, range);
     source.connect(out).connect(pan).connect(ctx.destination);

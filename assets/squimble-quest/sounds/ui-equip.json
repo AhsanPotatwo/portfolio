@@ -1,0 +1,16 @@
+{
+  "wave": "sine",
+  "pitch": 2350,
+  "pitchScatter": 1.5,
+  "attack": 0,
+  "sustain": 0,
+  "decay": 55,
+  "repeats": 3,
+  "gap": 28,
+  "scatter": 60,
+  "fm": 45,
+  "fmRatio": 2.76,
+  "lowPass": 80,
+  "volume": 63,
+  "doppler": 0
+}

@@ -454,9 +454,13 @@ class InventoryPanel extends UIElement {
 // it with the chest's box above. the game keeps going but the player stands still (sketch.js)
 const InventoryScreen = {
   active: false,
+  // whose it is (init()) and their inventory
+  player: null,
   inventory: null,
   // the ItemSlot being dragged from (yours or a chest's), or null
   dragging: null,
+  // whether it's left its slot yet (update())
+  lifted: false,
   // the chest (or other object with storage) that's open, or null
   storage: null,
   // the top of the box where init() put it, and how many px it's been moved down to make room for a
@@ -468,6 +472,7 @@ const InventoryScreen = {
   // start with
   init(player) {
     const inventory = player.inventory;
+    this.player = player;
     this.inventory = inventory;
     const { slotSize: size, gap } = HOTBAR_LAYOUT;
     const { pad, titleHeight, labelHeight, hintHeight, previewWidth, previewGap, sectionGap } = INVENTORY_LAYOUT;
@@ -536,6 +541,11 @@ const InventoryScreen = {
   // the real hotbar hides while this is open, since its row is in the box anyway. storage is the
   // chest (or other object with storage) to show above it, or null
   show(open, storage = null) {
+    // a chest's lid, or your bag rustling. not when dying closes it (deathscreen.js)
+    if (open !== this.active && !this.player.dead) {
+      const chest = open ? storage : this.storage;
+      uiSound(chest ? (open ? 'storage-open' : 'storage-close') : (open ? 'ui-bag-open' : 'ui-bag-close')); // sound.js
+    }
     this.active = open;
     this.dragging = null;
     this.storage = open ? storage : null;
@@ -582,14 +592,27 @@ const InventoryScreen = {
   update(map, player) {
     const hovered = this.hoveredSlot();
 
-    // press on an item to start dragging it
-    if (Input.buttonsPressed.has('left') && hovered?.item) this.dragging = hovered;
+    // press on an item to start dragging it. it's lifted (with a sound) once it leaves its slot, so
+    // just clicking one (picking a hotbar slot) is quiet
+    if (Input.buttonsPressed.has('left') && hovered?.item) {
+      this.dragging = hovered;
+      this.lifted = false;
+    }
+    if (this.dragging && !this.lifted && hovered !== this.dragging) {
+      this.lifted = true;
+      uiSound('ui-pick'); // sound.js
+    }
 
     // when you let go: over a slot (yours or the chest's) it swaps them, outside the boxes but over the
     // game it drops it, and anywhere else it just goes back
     if (this.dragging && Input.buttonsReleased.has('left')) {
       if (hovered) {
-        this.dragging.inventory.swapWith(this.dragging.slot, hovered.inventory, hovered.slot);
+        // a clink for putting something on, a thud for anywhere else, and a no for what doesn't fit.
+        // let go on its own slot it just stays
+        if (hovered !== this.dragging) {
+          const moved = this.dragging.inventory.swapWith(this.dragging.slot, hovered.inventory, hovered.slot);
+          uiSound(!moved ? 'ui-deny' : hovered.inventory.equipmentAt(hovered.slot) ? 'ui-equip' : 'ui-place');
+        }
       } else if (UI.hovered === null && Input.mouse.inside) {
         Drops.drop(map, player, this.dragging.slot, this.dragging.inventory);
       }
@@ -672,6 +695,7 @@ const Drops = {
   drop(map, player, slot, inventory = player.inventory) {
     const item = inventory.take(slot);
     if (!item) return;
+    uiSound('ui-toss'); // sound.js
     let best = null;
     for (let i = 0; i < 10; i++) {
       const spot = this.throwSpot(map, player);
@@ -750,8 +774,12 @@ const Drops = {
       // the dead don't pick things up (deathscreen.js), but throws still land
       if (!drop.ready || player.dead) return true;
       // picked it up
-      if (player.inventory.add(drop.item)) return false;
+      if (player.inventory.add(drop.item)) {
+        uiSound('ui-pickup'); // sound.js
+        return false;
+      }
       drop.ready = false;
+      uiSound('ui-deny');
       showMessage(`No room for the ${drop.item.type.label.toLowerCase()}, your inventory is full`);
       return true;
     });
@@ -884,7 +912,7 @@ const StorageObjects = {
     for (let i = 0; i < slots.length; i++) slots[i] = ITEM_TYPES[obj.items?.[i]] ? createItem(obj.items[i]) : null;
   },
 
-  // a sound or the lid opening would start here (and closing in InventoryScreen.show())
+  // its lid creaks open and shuts in InventoryScreen.show()
   //
   // multiplayer: two players can have the same chest open, and dragging moves items between the real
   // inventories straight away (InventoryScreen.update()). with a server, each drag would be a "swap
