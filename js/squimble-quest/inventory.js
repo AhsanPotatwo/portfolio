@@ -622,13 +622,105 @@ const InventoryScreen = {
     if (!Input.buttonsHeld.has('left') || !this.dragging?.item) this.dragging = null;
   },
 
-  // the dragged item under the mouse. drawn after UI.draw() so it's on top
+  // the dragged item under the mouse, or a card about the weapon under it. drawn after UI.draw() so
+  // it's on top
   drawDragged() {
+    const item = this.hoveredSlot()?.item;
+    if (!this.dragging && item?.type.weapon) drawWeaponCard(item, Input.mouse.x, Input.mouse.y);
     if (!this.dragging) return;
     const size = slotIconSize(this.dragging.item);
     drawItemIcon(this.dragging.item, Input.mouse.x - size / 2, Input.mouse.y - size / 2, size);
   },
 };
+
+// the weapon card (drawWeaponCard()), all in game px. Ark Pixel 10 (css/squimble-quest.css) is 10 font
+// pixels to an em, so at size 20 each is one ui pixel (UI_PX) and the letters stay sharp: its capitals
+// are cap tall, small letters xHeight, and every letter's width is even. everything else is spaced on
+// that grid. the weapon's name is in title, the game's own font, which is also sharp at 20 with capitals
+// as tall:
+//   line     baseline to baseline inside a part
+//   pad      the box's edge to the words, all the way round (to the top of the capitals and the last
+//            baseline)
+//   section  from a part's last baseline to the line between parts, and from the line to the next
+//            part's capitals
+//   mark     the column the rarity dot and the notes' squares sit in, then indent to their words
+//   minW, maxW  how narrow and wide the card gets. it fits its words, and notes wrap past maxW
+//   gap      how far it sits from the mouse
+const WEAPON_CARD = {
+  font: 'Ark Pixel 10', title: 'Pixelify Sans', size: 20, cap: 14, xHeight: 10,
+  line: 20, pad: 10, section: 8, mark: 10, indent: 16,
+  minW: 200, maxW: 340, gap: 16,
+};
+
+// a card beside the mouse at mx, my about a weapon: its name, then a dot of its rarity's colour with its
+// rarity and kind, its numbers (names on the left, values on the right), and its notes, each with a
+// square in front (weaponFacts() in weapons.js). it flips to the mouse's left near the edge of the screen
+function drawWeaponCard(item, mx, my) {
+  const { font, title, size, cap, xHeight, line, pad, section, mark, indent, minW, maxW, gap } = WEAPON_CARD;
+  const c = uiLook(); // uilook.js
+  const weapon = item.type.weapon;
+  const rarity = itemRarity(item);
+  const kind = `${rarity.label} ${isRanged(weapon) ? 'ranged' : 'melee'} weapon`;
+  const { rows, notes } = weaponFacts(weapon);
+  setText(size, NORMAL, LEFT, BASELINE, title);
+  const nameW = textWidth(item.type.label);
+  setText(size, NORMAL, LEFT, BASELINE, font);
+
+  // as wide as its widest line, then the notes wrapped to fit
+  const widest = Math.max(
+    nameW,
+    indent + textWidth(kind),
+    ...rows.map(([name, value]) => textWidth(name) + pad * 2 + textWidth(value)),
+    ...notes.map((note) => indent + textWidth(note)),
+  );
+  const w = Math.min(maxW, Math.max(minW, widest + pad * 2));
+  const lines = notes.map((note) => wrapText(note, w - pad * 2 - indent));
+
+  // the baselines down the card, from its top
+  const divider = (baseline) => baseline + section;
+  const after = (baseline) => divider(baseline) + UI_PX * 2 + section + cap;
+  const name = pad + cap;
+  const firstRow = after(name + line);
+  const lastRow = firstRow + (rows.length - 1) * line;
+  const firstNote = after(lastRow);
+  const last = notes.length ? firstNote + (lines.flat().length - 1) * line : lastRow;
+  const h = last + pad;
+  const x = mx + gap + w <= GAME_W - UI_PX * 2 ? mx + gap : mx - gap - w;
+  const y = Math.max(UI_PX * 2, Math.min(my, GAME_H - h - UI_PX * 4));
+  const [left, top] = [x, y].map((v) => Math.round(v / UI_PX) * UI_PX);
+  const right = left + w - pad;
+  const say = (words, colour, wx, baseline, align = LEFT) => {
+    fill(colour);
+    textAlign(align, BASELINE);
+    text(words, wx, top + baseline);
+  };
+
+  drawLookBox(left, top, w, h, false);
+  noStroke();
+  textFont(title);
+  say(item.type.label, c.text, left + pad, name);
+  textFont(font);
+  pxBox(left + pad, top + name + line - xHeight, mark, xHeight, c.outline, rarity.colour);
+  say(kind, c.dimText, left + pad + indent, name + line);
+
+  drawGroove(left + pad, top + divider(name + line), w - pad * 2);
+  rows.forEach(([label, value], i) => {
+    say(label, c.dimText, left + pad, firstRow + i * line);
+    say(value, c.text, right, firstRow + i * line, RIGHT);
+  });
+  if (!notes.length) return;
+
+  // each note's square is centred on the small letters, and its wrapped lines line up after it
+  drawGroove(left + pad, top + divider(lastRow), w - pad * 2);
+  const square = UI_PX * 3;
+  let baseline = firstNote;
+  for (const noteLines of lines) {
+    fill(c.accent);
+    rect(left + pad + (mark - square) / 2, top + baseline - (xHeight + square) / 2, square, square);
+    noteLines.forEach((words, i) => say(words, c.text, left + pad + indent, baseline + i * line));
+    baseline += noteLines.length * line;
+  }
+}
 
 // ---------- items on the ground ----------
 

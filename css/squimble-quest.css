@@ -1,3 +1,11 @@
+/* the game's small print (the weapon card, WEAPON_CARD in inventory.js): Ark Pixel by TakWolf, under the
+   SIL Open Font License (assets/squimble-quest/fonts/ark-pixel-OFL.txt) */
+@font-face{
+  font-family:"Ark Pixel 10";
+  src:url("../assets/squimble-quest/fonts/ark-pixel-10px.woff2") format("woff2");
+  font-display:block;
+}
+
 /* squimble quest page, loaded on top of styles.css.
    flat colours like the home page, but this page is the game's world in daylight, seen from above: its
    own grass, sand and water colours, the blue of the player for the things that matter, and dark ink

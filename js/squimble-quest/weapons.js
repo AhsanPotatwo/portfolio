@@ -247,6 +247,42 @@ function comboHit(weapon, step) {
   return weapon.combo ? { ...weapon, ...weapon.combo[step % weapon.combo.length] } : weapon;
 }
 
+// what the weapon card says about a weapon (drawWeaponCard() in inventory.js): rows of [name, value]
+// for its numbers, then notes, a line each, for whatever sets it apart. a combo's hits each count, and
+// reach is in tiles
+function weaponFacts(weapon) {
+  const hits = Array.from({ length: weapon.combo?.length ?? 1 }, (_, i) => comboHit(weapon, i));
+  const most = (key) => Math.max(...hits.map((hit) => hit[key]));
+  const tiles = (px) => +(px / TILE).toFixed(1);
+  const slower = (speed) => `${Math.round((1 - speed) * 100)}% slower`;
+  const ranged = isRanged(weapon);
+  const rows = [];
+  const notes = [];
+
+  const damage = hits.map((hit) => hit.damage);
+  if (chargesUp(weapon)) rows.push(['Damage', `${Math.round(weapon.damage * weapon.minPower)} to ${weapon.damage}`]);
+  else if (weapon.attack === 'jab' && weapon.tipDamage > 1) rows.push(['Damage', `${weapon.damage}, ${Math.round(weapon.damage * weapon.tipDamage)} at the tip`]);
+  else rows.push(['Damage', damage.join(' / ')]);
+  if (chargesUp(weapon)) rows.push(['Draw', `${weapon.chargeTime}s`]);
+  else rows.push(['Speed', `${+(hits.length / hits.reduce((sum, hit) => sum + hit.cooldown, 0)).toFixed(1)} a second`]);
+  const near = Math.min(...hits.map((hit) => tiles(hit.reach)));
+  const far = tiles(most('reach'));
+  rows.push([ranged ? 'Range' : 'Reach', near === far ? `${far} tiles` : `${near} to ${far} tiles`]);
+
+  if (hits.length > 1) notes.push(damage.at(-1) > damage[0] ? `${hits.length} hit combo, last hit hardest` : `${hits.length} hit combo`);
+  if (weapon.attack === 'jab') notes.push('Hits one thing at a time');
+  if (!ranged && most('arc') >= 150) notes.push('Wide swings catch crowds');
+  if (!ranged && most('windup') === 0 && weapon.carrySpeed >= 1) notes.push('No wind-up, full walking speed');
+  if (most('windup') >= 0.1) notes.push('Winds up before it hits');
+  if (weapon.poise > 0) notes.push("Light hits can't interrupt it");
+  if (!ranged && most('lunge') > 0) notes.push('Attacks step you forward');
+  if (ranged && weapon.pierce > 0) notes.push(`A full draw pierces ${weapon.pierce} enemies`);
+  if (chargesUp(weapon) && weapon.tiredAim > 0) notes.push(`Steady for ${weapon.holdTime}s, then shakes`);
+  if (chargesUp(weapon) && weapon.chargeSlow < 1) notes.push(`Walk ${slower(weapon.chargeSlow)} while drawing`);
+  if (weapon.carrySpeed < 1) notes.push(`Walk ${slower(weapon.carrySpeed)} holding it`);
+  return { rows, notes };
+}
+
 // does it draw before shooting (a bow with a chargeTime)?
 function chargesUp(weapon) {
   return isRanged(weapon) && weapon.chargeTime > 0;
