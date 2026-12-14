@@ -27,6 +27,9 @@ const DIALOGUE_BOX = {
   margin: 16,
   height: 130,
   portraitSize: 98,
+  // how much of their height the portrait shows without portrait art, from their head down (0.6 is
+  // the top 60%)
+  bust: 0.6,
 };
 
 const Dialogue = {
@@ -163,13 +166,13 @@ class DialogueBox extends UIElement {
     const art = drawArtBox(uiArt('dialogue'), this.x, this.y, this.w, this.h);
     if (!art) drawLookBox(this.x, this.y, this.w, this.h);
 
-    // their portrait (playing from when the box opened, if it's a sheet), or a placeholder face in
-    // their colours, sunk into the box
+    // their portrait (playing from when the box opened, if it's a sheet), or a bust of their sprite,
+    // sunk into the box
     const px = this.x + pad;
     const py = Math.round(this.y + (this.h - size) / 2);
     if (!art) drawWell(px - UI_PX * 2, py - UI_PX * 2, size + UI_PX * 4, size + UI_PX * 4);
     const portrait = getArt(npc.type.portrait, 'npc', npc.type.name);
-    if (!drawArtBox(portrait, px, py, size, size, (millis() - Dialogue.openedAt) / 1000)) this.drawPlaceholderPortrait(npc, px, py, size);
+    if (!drawArtBox(portrait, px, py, size, size, (millis() - Dialogue.openedAt) / 1000)) this.drawBust(npc, px, py, size);
 
     // their name and the line (wrapped) next to the portrait. with the folder style the name's on a
     // tab sticking up from the box
@@ -204,20 +207,24 @@ class DialogueBox extends UIElement {
     }
   }
 
-  // a square in their colour with a simple face, until there's proper art
-  drawPlaceholderPortrait(npc, x, y, size) {
-    stroke(npc.type.outline);
-    strokeWeight(3);
-    fill(npc.type.colour);
-    rect(x, y, size, size, 8);
-
-    noStroke();
-    fill(npc.type.outline);
-    circle(x + size * 0.35, y + size * 0.42, size * 0.1);
-    circle(x + size * 0.65, y + size * 0.42, size * 0.1);
-    noFill();
-    stroke(npc.type.outline);
-    strokeWeight(3);
-    arc(x + size / 2, y + size * 0.58, size * 0.36, size * 0.2, 0, PI);
+  // without portrait art, a bust of them: their own picture (look, clothes and idle animation, or the
+  // placeholder body) facing you, zoomed in whole steps so the top of them fills the square, cut off
+  // at its edges
+  drawBust(npc, x, y, size) {
+    const settings = npc.settings;
+    const drawn = characterDrawnSize(settings); // character.js
+    const tall = Math.max(settings.height, drawn?.h ?? 0);
+    const wide = Math.max(settings.width, drawn?.w ?? 0);
+    const zoom = Math.max(1, Math.floor(Math.min(size / (tall * DIALOGUE_BOX.bust), size / wide)));
+    push();
+    // push() saves the canvas, so pop() takes the clip off
+    drawingContext.beginPath();
+    drawingContext.rect(x, y, size, size);
+    drawingContext.clip();
+    // their top a little below the square's, so there's room over their head
+    translate(Math.round(x + size / 2), y + 6);
+    scale(zoom);
+    drawCharacter(settings, 0, tall - settings.height / 2, { worn: npc.worn(), time: (millis() - Dialogue.openedAt) / 1000 });
+    pop();
   }
 }
