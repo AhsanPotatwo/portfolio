@@ -12,12 +12,14 @@
 //     a bit of shore at a time, so it never reads as an outline
 //   - glints: a short light dash here and there where a wavelet catches the light, gone in a moment.
 //     fewer where it's dim, none in the dark
-//   - reflections: lamps, fires and neon mirrored in it, below where they hang, as a wobbling column
-//     of dashes that come and go (a glitter path), in their own colour. gone by day, outshone
+//   - reflections: what glows mirrored in it in its own shape and colours: a sign's or lamp's glowing
+//     paint upside down under its feet like mirroring below, each px drawn out into a broken streak
+//     (a glitter path) the brighter it is, and lights with no paint (fires, sparks, torches) as a dot
+//     as high as they hang. gone by day, outshone, and faint in liquids that mirror little (lava)
 //   - mirroring: whoever and whatever stands at the water's edge or in it (people, lamp posts, trees)
-//     upside down under their feet, drawn by their own code (mirror()). not a true mirror: squashed
-//     shorter, every row sliding sideways with the waves, fading into the water further down and
-//     breaking into bands that roll away, like the lights' reflections. under everything else on it
+//     upside down under their feet, drawn by their own code (mirror()). not a true mirror: every row
+//     sliding sideways with the waves, fading into the water further down and breaking into bands
+//     that roll away, like the lights' reflections. under everything else on it
 //   - wakes (wakes.js) and ripples (floor particles with onLiquid and the ripple shape, particles.js)
 //   - splashes where particles land in it (ParticleSystem.fallIn(), particles.js): a little ring
 //     that opens and breaks up, and for ones that spread through it (blood) a cloud of their colour
@@ -72,16 +74,18 @@ const SURFACE = {
 const SURFACE_LIGHT = {
   // glints start showing at the first light and are all there by the second
   glints: [0.3, 0.9],
-  // reflections: the most at once, the closest first. a light's is brightness times (night - day times
-  // the daylight there), so a lamp's shows at night, faintly at dusk and not at all by day. tall is
-  // picture px down from the mirrored light, from a light on the ground to one high (px up) or
-  // higher, and a part of that above. it's streaks across where wave fronts face you, about crests px
-  // apart, rolling down roll crests a second, each wide picture px either side (plus half a bar) at
-  // most, wobbling up to wobble px at speed, changing flicker times a second, and longer ones broken
-  // into dashes about dash px long. light is how much light
-  // each streak adds to the light map, and tint how much of the light's colour it's painted in, from
-  // the middle (over the surface's whitest) to the ends
-  reflect: { most: 24, night: 1.25, day: 0.85, tall: [4, 14], high: 90, above: 0.3, crests: 2.2, roll: 0.8, wide: 2.5, wobble: 1.2, speed: 2.2, flicker: 4, dash: 5, light: 1.4, tint: [0.45, 0.85] },
+  // reflections: the most at once, the closest first. one's strength is its brightness times (night -
+  // day times the daylight there), so a lamp's shows at night, faintly at dusk and not at all by day,
+  // times the liquid's Shine and its Mirrors over clear (all of it from clear up: lava's is faint).
+  // px fainter than faintest don't show. a picture's rows are broken (0 to 1) right under its feet,
+  // more down to SURFACE_MIRROR's gaps at its far end, into dashes about dash px long. a shape's
+  // streak runs up to tail px down (above of that up) at full strength, less the weaker it is,
+  // spreading up to spread px either side, broken where wave fronts face you, about crests px
+  // apart, rolling down roll crests a second, sparkling flicker times a second. rows wobble up to
+  // wobble px at speed. a light with no glowing paint is a dot, 3 x 2 px from a radius of big. light
+  // is how much light each px adds to the light map, and tint how much of its colour it's painted in, from
+  // the picture (over the surface's whitest) to a streak's end
+  reflect: { most: 32, night: 1.25, day: 0.85, clear: 0.6, faintest: 0.12, tail: 14, above: 0.3, broken: 0.4, dash: 4, spread: 2, crests: 2.2, roll: 0.8, wobble: 1.2, speed: 2.2, flicker: 4, big: 100, light: 1.4, tint: [0.85, 0.95] },
   // how much of the sky's light it gives back, and of the sun's or moon's on top
   sky: 0.35,
   sun: 0.4,
@@ -96,9 +100,11 @@ const SURFACE_MIRROR = {
   // how much of the thing shows right under its feet (0 to 1, times the tile's reflects), fading to
   // nothing at the far end
   strength: 0.6,
-  // how tall the reflection is next to the thing (rows are left out to squash it), and at most how
-  // many picture px
-  squash: 0.7,
+  // how tall the reflection is next to the thing (below 1 rows are left out to squash it), and at most
+  // how many picture px. at 1 something's mirrored as far under its feet as it stands above them, as
+  // the view's angle has it, so lamps across a road still show in a canal (glowing paint isn't cut
+  // short by longest)
+  squash: 1,
   longest: 48,
   // picture px each row slides sideways at most, more further down, and how quickly the waves go
   wobble: 1.3,
@@ -162,7 +168,7 @@ const Surface = {
         if (type?.liquid) this.glint(col, row, now, type);
       }
     }
-    this.reflections(now);
+    this.reflections(map, now);
     for (const s of this.splashes) if (s.cloud) this.cloud(s, now - s.born);
     for (const s of this.splashes) {
       this.ring(s, now - s.born);
@@ -438,54 +444,177 @@ const Surface = {
     return Math.max(0, Math.min(1, (top + (bottom - top) * fy - from) / (to - from)));
   },
 
-  // reflections (the top of the file) of the last light map's lights. a light hanging z px up is
-  // mirrored z px below its spot. each dash is kept (mirrored) for lightUp() to light
-  reflections(now) {
+  // reflections (the top of the file) of what glows on map, the closest to the middle first. each px
+  // is kept (mirrored) for lightUp() to light
+  reflections(map, now) {
     this.mirrored = [];
+    this.gleamOn = null;
     const f = this.frame;
     if (!f) return;
     const R = SURFACE_LIGHT.reflect;
     const washed = R.night - R.day * this.daylight;
     if (washed <= 0) return;
-    let shown = 0;
+    const middle = { x: this.ox + this.w / 2, y: this.oy + this.h / 2 };
+    const sources = this.glowing(map, f);
+    sources.sort((p, q) => Math.hypot(p.ax - middle.x, p.ay - middle.y) - Math.hypot(q.ax - middle.x, q.ay - middle.y));
+    for (const s of sources.slice(0, R.most)) this.reflect(s, s.level * washed, now);
+  },
+
+  // what's mirrored (reflections()), each { ax, ay (its feet, picture px), level (how bright), pic
+  // (paintOf()) }: every glowing object's glowing paint (glowImage) as bright as its light is now,
+  // and every other light of the frame f as a dot its colour, wider for a bar, bigger for a big light,
+  // as high up as it hangs. only ones whose reflection could reach the layer
+  glowing(map, f) {
+    const R = SURFACE_LIGHT.reflect;
+    const list = [];
+    const near = (ax, ay, half, up) => ax + half >= this.ox && ax - half < this.ox + this.w && ay < this.oy + this.h && ay + up + R.tail >= this.oy;
+    const first = new Map();
+    for (const l of f.lights) if (l.owner && !first.has(l.owner)) first.set(l.owner, l);
+    const pictured = new Set();
+    const time = millis() / 1000;
+    for (const obj of map.standingObjects?.() ?? []) {
+      const type = OBJECT_TYPES[obj.type]; // objects.js
+      const art = type?.glowImage ? getArt(type.glowImage, 'object', type.name) : null; // art.js
+      if (!artLoaded(art)) continue;
+      pictured.add(obj);
+      const ax = Math.round(((obj.col + type.width / 2) * TILE) / ART_SCALE);
+      const ay = Math.round(((obj.row + type.height) * TILE) / ART_SCALE);
+      const pic = this.paintOf(art, objectTurn(obj)?.frame ?? artFrame(art, time)); // lightkinds.js
+      if (pic && near(ax, ay, pic.w / 2, pic.h)) list.push({ ax, ay, level: first.get(obj)?.flicker ?? 1, pic });
+    }
     for (const l of f.lights) {
-      if (shown >= R.most) break;
-      if (l.you) continue;
-      const cx = Math.round(l.x / ART_SCALE);
-      const cy = Math.round((l.y + l.z) / ART_SCALE);
-      const lx = cx - this.ox;
-      const ly = cy - this.oy;
-      if (lx < 0 || ly < 0 || lx >= this.w || ly >= this.h) continue;
-      const type = this.liquidAt(lx, ly);
-      const strength = Math.min(1, Math.max(...l.rgb) * washed * (type?.shine ?? 1));
-      if (!type || strength < 0.08) continue;
-      shown++;
-      const seed = (Math.round(l.x) * 7 + Math.round(l.y) * 13) & 0xffff;
-      const tall = (R.tall[0] + (R.tall[1] - R.tall[0]) * Math.min(1, l.z / R.high)) * (0.5 + strength / 2);
-      const up = Math.ceil(tall * R.above);
-      const wide = R.wide + (l.length / 2 / ART_SCALE) * Math.abs(Math.cos(l.angle));
-      const flick = Math.floor(now * R.flicker + (seed % 7) / 7);
-      const hue = l.rgb.map((c) => (c / Math.max(...l.rgb)) * 255);
-      for (let dy = -up; dy <= Math.ceil(tall); dy++) {
-        // 0 at the mirrored light, 1 at either end
-        const along = dy < 0 ? -dy / (up + 1) : dy / (tall + 1);
-        // wave fronts facing you catch it, so streaks across with gaps between, rolling towards you
-        if (Math.sin(((cy + dy) / R.crests - now * R.roll) * Math.PI * 2 + seed) < 0) continue;
-        if (surfaceHash(cy + dy, flick, seed) > 1 - along * 0.5) continue;
-        const half = Math.round(wide * (1 - along * 0.5) * (0.4 + surfaceHash(dy, flick, seed + 1) * 0.8));
-        const off = Math.round(Math.sin(now * R.speed + (cy + dy) * 0.9 + seed) * R.wobble * (0.4 + along));
-        // the surface's whitest in the light's own colour, more of it towards the ends
-        const colour = packColour(mixRgb(this.palette(type).rgb.foam, hue, R.tint[0] + (R.tint[1] - R.tint[0]) * along));
-        const rgb = hue.map((c) => (c / 255) * strength * (1 - along * 0.6) * R.light);
-        // a long one (a bar's) breaks into dashes, more gaps towards its ends
-        for (let from = -half; from <= half; from += R.dash) {
-          if (half > R.dash && surfaceHash(Math.floor((from + half) / R.dash), cy + dy, seed + flick) < 0.2 + along * 0.4) continue;
-          const length = Math.min(R.dash, half + 1 - from);
-          for (let dx = from; dx < from + length; dx++) this.put(cx + off + dx, cy + dy, colour);
-          this.mirrored.push({ ax: cx + off + from, ay: cy + dy, length, rgb });
-        }
+      if (l.you || l.window || pictured.has(l.owner)) continue;
+      const level = Math.max(...l.rgb);
+      const ax = Math.round(l.x / ART_SCALE);
+      const ay = Math.round(l.y / ART_SCALE);
+      const up = Math.round(l.z / ART_SCALE);
+      const big = l.radius >= R.big ? 1 : 0;
+      const half = l.length ? Math.round((l.length / 2 / ART_SCALE) * Math.abs(Math.cos(l.angle))) : big;
+      if (level <= 0 || !near(ax, ay, half, up)) continue;
+      const rgb = l.rgb.map((c) => (c / level) * 255);
+      const rows = [];
+      for (let k = 0; k <= big; k++) {
+        rows[up + k] = [];
+        for (let x = -half; x <= half; x++) rows[up + k].push({ x, rgb, lum: 1, top: k === big });
+      }
+      list.push({ ax, ay, level, pic: { w: half * 2 + 1, h: up + big + 1, rows } });
+    }
+    return list;
+  },
+
+  // the glowing px of a frame of a picture (art.js) on the art grid, { w, h, rows }, rows[up] the px
+  // up from its bottom row, each { x (from its middle), rgb, lum (how bright, 0 to 1), top (none
+  // glows above it) }. read once a picture and frame
+  paintOf(art, frame) {
+    this.glowPics ??= new WeakMap();
+    let frames = this.glowPics.get(art);
+    if (!frames) this.glowPics.set(art, (frames = []));
+    if (frames[frame]) return frames[frame];
+    const source = art.img.canvas;
+    if (!source) return null;
+    const { w: fw, h: fh } = frameSize(art);
+    const w = Math.max(1, Math.round((fw * art.scale) / ART_SCALE));
+    const h = Math.max(1, Math.round((fh * art.scale) / ART_SCALE));
+    const s = source.width / art.img.width;
+    this.reader ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+    const c = this.reader;
+    c.canvas.width = w;
+    c.canvas.height = h;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(source, s * frame * fw, 0, s * fw, s * fh, 0, 0, w, h);
+    const data = c.getImageData(0, 0, w, h).data;
+    const rows = [];
+    const glows = (x, y) => y >= 0 && data[(y * w + x) * 4 + 3] >= 128;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (!glows(x, y)) continue;
+        const i = (y * w + x) * 4;
+        const rgb = [data[i], data[i + 1], data[i + 2]];
+        (rows[h - 1 - y] ??= []).push({ x: x - Math.floor(w / 2), rgb, lum: Math.max(...rgb) / 255, top: !glows(x, y - 1) });
       }
     }
+    return (frames[frame] = { w, h, rows });
+  },
+
+  // one source's reflection (glowing()), strength as bright as it shows: its picture upside down under
+  // its feet (SURFACE_MIRROR's squash), every row sliding with the waves and broken into dashes, more
+  // of them further down, so a big lit window shimmers rather than showing as a block. under each
+  // shape (its top, mirrored) a streak runs on down, longer the brighter it is, broken where wave
+  // fronts face you: a lamp's glitter path. streaks first, so the picture's shape stays on top
+  reflect(s, strength, now) {
+    const R = SURFACE_LIGHT.reflect;
+    const M = SURFACE_MIRROR;
+    const seed = (s.ax * 7 + s.ay * 13) & 0xffff;
+    const flick = Math.floor(now * R.flicker + (seed % 7) / 7);
+    const long = Math.ceil(s.pic.h * M.squash) + R.tail + 1;
+    // each row down from its feet: how far down (0 to 1), how far it's slid, and its wave front
+    const slide = [];
+    const front = [];
+    for (let dy = 0; dy <= long; dy++) {
+      const y = s.ay + dy;
+      slide.push(Math.round(Math.sin(now * R.speed + y * 0.9 + seed) * R.wobble * (0.4 + dy / long)));
+      front.push(Math.sin((y / R.crests - now * R.roll) * Math.PI * 2 + seed));
+    }
+    // each px where it's mirrored, and how strongly by the liquid there (Shine, Mirrors). only the
+    // rows mirrored onto the layer
+    const shown = [];
+    const lowest = Math.max(0, Math.floor((this.oy - s.ay) / M.squash));
+    const highest = Math.min(s.pic.rows.length - 1, Math.ceil((this.oy + this.h - s.ay) / M.squash));
+    for (let up = lowest; up <= highest; up++) {
+      const dy = Math.round(up * M.squash);
+      const ly = s.ay + dy - this.oy;
+      if (ly < 0 || ly >= this.h) continue;
+      for (const p of s.pic.rows[up] ?? []) {
+        const lx = s.ax + p.x - this.ox;
+        if (lx < 0 || lx >= this.w) continue;
+        const type = this.liquidAt(lx, ly);
+        if (!type) continue;
+        const str = Math.min(1, strength * p.lum * (type.shine ?? 1) * Math.min(1, (type.reflects ?? 0) / R.clear));
+        if (str >= R.faintest) shown.push({ p, dy, str });
+      }
+    }
+    for (const { p, dy, str } of shown) {
+      // weak ones barely streak, so sparks and embers are a px or two
+      const tail = p.top ? Math.round(R.tail * str * str) : 0;
+      for (let k = -Math.round(tail * R.above); k <= tail; k++) {
+        const at = dy + k;
+        if (!k || at < 0) continue;
+        const along = Math.abs(k) / (tail + 1);
+        if (front[at] < -0.3 || surfaceHash(s.ay + at, flick, seed + p.x) > 1 - along * 0.6) continue;
+        // a bright one's glitter spreads a px or two either side
+        const spread = Math.round(R.spread * str * (1 - along) * surfaceHash(p.x, s.ay + at, seed + flick + 1));
+        const tint = R.tint[0] + (R.tint[1] - R.tint[0]) * along;
+        for (let dx = -spread; dx <= spread; dx++) this.gleam(s.ax + p.x + slide[at] + dx, s.ay + at, p.rgb, str * (1 - along * 0.6), tint);
+      }
+    }
+    for (const { p, dy, str } of shown) {
+      // the part of it that's gaps here
+      const far = dy / long;
+      const gaps = R.broken + (1 - R.broken) * M.gaps * far;
+      const x = s.ax + p.x + slide[dy];
+      if (front[dy] < -1 + gaps || surfaceHash(Math.floor((x + (seed % R.dash)) / R.dash), s.ay + dy, seed + flick) < gaps) continue;
+      this.gleam(x, s.ay + dy, p.rgb, str * (1 - far * 0.5), R.tint[0]);
+    }
+  },
+
+  // a reflection's px at ax, ay (picture px) if the liquid shows there: its colour rgb (0 to 255) over
+  // the liquid's whitest by tint, a little of the liquid's light tone in it when it's weak (strength)
+  gleam(ax, ay, rgb, strength, tint) {
+    const lx = ax - this.ox;
+    const ly = ay - this.oy;
+    if (lx < 0 || ly < 0 || lx >= this.w || ly >= this.h || !this.water[ly * this.w + lx]) return;
+    // the liquid's tones, kept while it's the same liquid (reflections() forgets them each frame)
+    const type = this.liquidAt(lx, ly);
+    if (type !== this.gleamOn) {
+      this.gleamOn = type;
+      this.gleamTones = this.palette(type).rgb;
+    }
+    const { light, foam } = this.gleamTones;
+    const k = Math.min(1, 0.4 + strength);
+    const tone = (i) => light[i] + (foam[i] + (rgb[i] - foam[i]) * tint - light[i]) * k;
+    this.pixels[ly * this.w + lx] = packColour([tone(0), tone(1), tone(2)]);
+    const lit = (strength * SURFACE_LIGHT.reflect.light) / 255;
+    this.mirrored.push({ ax, ay, length: 1, rgb: [rgb[0] * lit, rgb[1] * lit, rgb[2] * lit] });
   },
 
   // step 1 of the light map (Lighting.build() in lighting.js, its ctx in world positions): the light
