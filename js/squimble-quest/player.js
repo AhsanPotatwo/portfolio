@@ -33,6 +33,26 @@ class Player extends Character {
     return item?.type.weapon ?? null;
   }
 
+  // the held gun or bow needs a shot loaded (ammo in items.js). Character.attack() asks
+  loaded() {
+    const item = this.inventory.held();
+    return !item?.type.ammo || item.loaded?.count > 0;
+  }
+
+  spendShot() {
+    const item = this.inventory.held();
+    if (!item?.type.ammo) return;
+    item.loaded.count--;
+    if (item.loaded.count <= 0) item.loaded = null;
+  }
+
+  // a click and a reminder of how to load it
+  outOfAmmo() {
+    const item = this.inventory.held();
+    uiSound('ui-click'); // sound.js
+    showMessage(`The ${item.type.label.toLowerCase()} is empty. Drag ${ITEM_TYPES[item.type.ammo]?.label.toLowerCase()} over it in the inventory and right click`); // hud.js
+  }
+
   targets(world) {
     return world.enemies;
   }

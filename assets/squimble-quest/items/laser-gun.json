@@ -17,6 +17,7 @@
     "hitSound": "laser-hit",
     "soundWobble": 0.04
   },
+  "ammo": "laser-cells",
   "rarity": "rare",
   "colour": "#e7ebf0",
   "image": "assets/squimble-quest/items/laser-gun.png"

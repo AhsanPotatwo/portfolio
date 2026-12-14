@@ -5,20 +5,21 @@
 // slots of the player's inventory (player.inventory) are the hotbar, which are the only ones you can
 // pick. then comes the bag, and then what you're wearing (EQUIPMENT_SLOTS), which you only see on the
 // inventory screen, next to a picture of you wearing it:
-//   1 - 5        pick a slot
+//   1 - 6        pick a slot
 //   mouse wheel  go through the slots (in the editor it zooms instead)
 //   click        pick a slot
 //   E or I       open or close the inventory screen (if there's an npc in reach E talks to them
 //                instead). drag between slots to move things, or out of the box to drop them
 //   Q            drop the held item. walk away and come back to pick it up again
+//   right click  while dragging ammo over its gun or bow, loads it (ammo in items.js)
 //   E by a chest opens it (or anything with storage, StorageObjects at the bottom). its box goes above
 //                the inventory screen and you drag things between them
 
 // how many hotbar slots there are. they're the first ones in the inventory
-const HOTBAR_SIZE = 5;
+const HOTBAR_SIZE = 6;
 // extra bag slots, only on the inventory screen. it's a multiple of HOTBAR_SIZE so the rows line up
 // with the hotbar
-const BAG_SIZE = 10;
+const BAG_SIZE = 12;
 
 // how much the wheel has to turn to move one slot. one notch is about 100. this stops trackpads, which
 // send lots of tiny amounts, racing through the slots
@@ -95,8 +96,14 @@ class Inventory {
     this.selected = (this.selected + step + count) % count;
   }
 
-  // puts it in the first empty carrying slot (never straight onto you). gives true if there was room
+  // puts it in the first empty carrying slot (never straight onto you), or a counted thing (amount in
+  // items.js) onto one of its kind. gives true if there was room
   add(item) {
+    const same = item?.count && this.slots.find((had, i) => had?.type === item.type && i < this.carrying);
+    if (same) {
+      same.count += item.count;
+      return true;
+    }
     const slot = this.slots.findIndex((had, i) => had === null && i < this.carrying);
     if (!item || slot === -1) return false;
     this.slots[slot] = item;
@@ -136,6 +143,23 @@ function drawItemIcon(item, x, y, size) {
   fill(20);
   setText(Math.round(size * 0.57));
   text(item.type.label[0], x + size / 2, y + size / 2 + 1);
+}
+
+// a number in pixel digits (UI_LETTERS in uilook.js) on a shadow, with its bottom right at x, y. for
+// how many of something there are
+function drawCount(n, x, y) {
+  const c = uiLook();
+  const digits = String(n);
+  const left = x - (digits.length * 4 - 1) * UI_PX;
+  for (const [colour, by] of [[c.outline, UI_PX], [c.text, 0]]) {
+    [...digits].forEach((d, i) => drawBits(UI_LETTERS[d], left + i * 4 * UI_PX + by, y - 5 * UI_PX + by, colour));
+  }
+}
+
+// how many of an item a slot shows: a counted thing's count, the shots in a gun (0 when it's empty), or
+// undefined for anything else
+function slotCount(item) {
+  return item.type.ammo ? item.loaded?.count ?? 0 : item.count;
 }
 
 // how many px an item's icon is in a slot: its picture's own size times the biggest whole number that
@@ -215,7 +239,7 @@ const Hotbar = {
     if (!showName) return;
 
     const item = this.inventory.held();
-    const words = item ? item.type.label : 'Empty hands';
+    const words = item ? itemName(item) : 'Empty hands'; // items.js
     setText(14);
     const w = Math.round(textWidth(words) / UI_PX) * UI_PX + 24;
     const h = 22;
@@ -275,6 +299,8 @@ class ItemSlot extends Button {
       clipToNotched(this.x + UI_PX, top + UI_PX, this.w - UI_PX * 2, this.h - UI_PX * 2, UI_PX); // ui.js
       drawGlowingItem(item, this.x + this.w / 2, top + this.h / 2, slotIconSize(item), this.w / 2, undefined, true);
       drawingContext.restore();
+      // above the rarity strip
+      if (slotCount(item) !== undefined) drawCount(slotCount(item), this.x + this.w - UI_PX * 2, top + this.h - UI_PX * 3);
     }
 
     if (art && (fits || this.hovered || (selected && !pickedArt))) pxBox(this.x, this.y, this.w, this.h, selected ? c.accent : fits ? INVENTORY_COLOURS.fits : c.text);
@@ -525,6 +551,8 @@ const InventoryScreen = {
   hint() {
     const slot = this.hoveredSlot();
     const item = slot?.item;
+    const dragged = this.dragging?.item;
+    if (dragged && gunsFor(dragged.type)) return `Right click the ${gunsFor(dragged.type).toLowerCase()} to load it`; // items.js
     if (item) return item.type.wear ? `${item.type.label} (${WEAR_PLACES[item.type.wear]})` : item.type.label;
     const equipment = slot?.inventory.equipmentAt(slot.slot);
     if (equipment) return `${equipment.label}: drag something you wear there into it`;
@@ -603,6 +631,13 @@ const InventoryScreen = {
       uiSound('ui-pick'); // sound.js
     }
 
+    // right click while dragging ammo over its gun puts it all in
+    if (this.dragging && hovered && Input.buttonsPressed.has('right')) {
+      const loaded = loadGun(hovered.item, this.dragging.item); // items.js
+      if (loaded) this.dragging.inventory.take(this.dragging.slot);
+      uiSound(loaded ? 'ui-equip' : 'ui-deny');
+    }
+
     // when you let go: over a slot (yours or the chest's) it swaps them, outside the boxes but over the
     // game it drops it, and anywhere else it just goes back
     if (this.dragging && Input.buttonsReleased.has('left')) {
@@ -629,12 +664,14 @@ const InventoryScreen = {
     if (!this.dragging && slot) {
       const item = slot.item;
       const equipment = slot.inventory.equipmentAt(slot.slot);
-      if (item) drawItemCard({ title: item.type.label, colour: itemRarity(item).colour, ...itemFacts(item.type) }, Input.mouse.x, Input.mouse.y); // items.js
+      if (item) drawItemCard({ title: item.type.label, colour: itemRarity(item).colour, ...itemFacts(item.type, item) }, Input.mouse.x, Input.mouse.y); // items.js
       else if (equipment) drawItemCard({ title: equipment.label, notes: ['Nothing worn here yet'] }, Input.mouse.x, Input.mouse.y);
     }
     if (!this.dragging) return;
     const size = slotIconSize(this.dragging.item);
     drawItemIcon(this.dragging.item, Input.mouse.x - size / 2, Input.mouse.y - size / 2, size);
+    const count = slotCount(this.dragging.item);
+    if (count !== undefined) drawCount(count, Input.mouse.x + size / 2, Input.mouse.y + size / 2);
   },
 };
 

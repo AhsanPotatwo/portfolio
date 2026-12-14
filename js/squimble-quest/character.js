@@ -590,6 +590,13 @@ class Character {
   attack(world, power = 1, stray = 0) {
     const weapon = this.currentWeapon();
     if (!weapon || this.attackCooldown > 0) return;
+    // a click on an empty gun clicks once and is used up
+    if (!this.loaded()) {
+      this.attackBuffer = 0;
+      this.outOfAmmo();
+      return;
+    }
+    this.spendShot();
     if (weapon !== this.comboWeapon || this.comboLeft <= 0) this.comboStep = 0;
     const hit = wieldedHit(poweredHit(comboHit(weapon, this.comboStep), power), this.settings); // weapons.js
     this.comboWeapon = weapon;
@@ -614,6 +621,9 @@ class Character {
     const holding = controls.charge ?? (controls.attack && (this.charge ?? 0) < weapon.chargeTime);
     if (holding && this.charge !== null) {
       this.charge += dt;
+    } else if (holding && this.attackCooldown === 0 && !this.loaded()) {
+      // an empty bow can't be drawn. once a click, not every frame it's held
+      if (controls.attack) this.outOfAmmo();
     } else if (holding && this.attackCooldown === 0) {
       this.charge = 0;
       this.chargeWeapon = weapon;
@@ -623,6 +633,18 @@ class Character {
       this.stopDrawing();
     }
   }
+
+  // has its weapon got a shot in it? only the player's guns and bows need loading (ammo in items.js,
+  // player.js). everyone else's never run out
+  loaded() {
+    return true;
+  }
+
+  // uses up the shot it's firing (loaded())
+  spendShot() {}
+
+  // what happens when it tries to fire an empty weapon
+  outOfAmmo() {}
 
   // not drawing a shot any more (charge), and its drawSound is cut off
   stopDrawing() {

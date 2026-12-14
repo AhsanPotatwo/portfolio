@@ -65,7 +65,7 @@ const PAUSE_SLIDER_TICK = 60;
 const PAUSE_KEYS = [
   ['Moving', [['up', 'Walk up'], ['down', 'Walk down'], ['left', 'Walk left'], ['right', 'Walk right'], ['roll', 'Dodge roll']]],
   ['Actions', [['interact', 'Talk, use'], ['inventory', 'Inventory'], ['drop', 'Drop'], ['fullscreen', 'Full screen']]],
-  ['Hotbar', [1, 2, 3, 4, 5].map((n) => [`slot${n}`, `Slot ${n}`])],
+  ['Hotbar', [1, 2, 3, 4, 5, 6].map((n) => [`slot${n}`, `Slot ${n}`])],
 ];
 
 // each of those actions' keys as they start, for Reset keys

@@ -21,6 +21,7 @@
     "attackSound": "arrow-shot",
     "drawSound": "bow-draw"
   },
+  "ammo": "arrows",
   "rarity": "common",
   "colour": "#a0703c",
   "floats": true,

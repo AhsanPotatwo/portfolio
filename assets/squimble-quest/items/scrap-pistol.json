@@ -18,6 +18,7 @@
     "hitSound": "bullet-hit",
     "soundWobble": 0.1
   },
+  "ammo": "scrap-bullets",
   "rarity": "common",
   "colour": "#8d939b",
   "image": "assets/squimble-quest/items/scrap-pistol.png"

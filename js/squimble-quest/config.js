@@ -322,7 +322,7 @@ const PLAYER = {
   maxHealth: 100,
   // what's in the inventory at the start, filling from hotbar slot 1 (names are item files, items/). you
   // attack with the item in the picked slot, and empty hands can't attack
-  startingItems: ['sword', 'axe', 'bow', 'spear', 'laser-gun', 'scrap-pistol', 'paintball-gun'],
+  startingItems: ['sword', 'axe', 'bow', 'spear', 'laser-gun', 'scrap-pistol', 'paintball-gun', 'arrows', 'laser-cells', 'scrap-bullets', 'paintballs'],
   colour: '#4a7bd8',
   outline: '#23407a',
   // quick flash when hurt
@@ -468,6 +468,7 @@ const KEYS = {
   slot3: ['Digit3', 'Numpad3'],
   slot4: ['Digit4', 'Numpad4'],
   slot5: ['Digit5', 'Numpad5'],
+  slot6: ['Digit6', 'Numpad6'],
 
   // talk to a nearby npc, and move the conversation on (dialogue.js)
   interact: ['KeyE'],

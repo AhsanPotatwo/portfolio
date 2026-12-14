@@ -22,6 +22,11 @@
 //   label     the name the player sees
 //   category  an ITEM_CATEGORIES key, which decides its editor palette tab
 //   weapon    its weapon's settings (weapons.js) if holding it lets you attack, otherwise null
+//   ammo      the ammo item it fires, like "arrows" for the bow, or null if it never runs out. each
+//             one holds a single stack of it (item.loaded), and can't fire once that's used up. drag
+//             the ammo over it on the inventory screen and right click to load it (inventory.js)
+//   amount    how many of it come in one, like 20 arrows, for things that are counted (ammo). 0 for
+//             things that aren't. counted things of the same kind join up when you pick them up
 //   wear      where it's worn, a WEAR_PLACES key like "feet", or null if it can't be. it fits the
 //             inventory screen's slots for that place (EQUIPMENT_SLOTS in inventory.js), shows on
 //             whoever wears it, and enemies can be given it in the editor. on its own it doesn't do
@@ -96,6 +101,8 @@ const ITEM_DEFAULTS = {
   label: '?',
   category: 'item',
   weapon: null,
+  ammo: null,
+  amount: 0,
   wear: null,
   roll: false,
   rarity: 'common',
@@ -143,11 +150,17 @@ function itemRarity(item) {
 // what the item card says about an item type (drawItemCard() in inventory.js): what kind of thing it
 // is, rows of [name, value] and notes, a line each. a weapon's rows and notes are weaponFacts()'s
 // (weapons.js). lights reach in tiles
-function itemFacts(type) {
+// given the item as well, a gun's card says what's in it and ammo's how many there are
+function itemFacts(type, item = null) {
   const rarity = RARITIES[type.rarity].label;
-  if (type.weapon) return { kind: `${rarity} ${isRanged(type.weapon) ? 'ranged' : 'melee'} weapon`, ...weaponFacts(type.weapon) };
-  const rows = [];
+  const count = !item ? [] : type.ammo ? [['Loaded', item.loaded ? `${item.loaded.count} ${item.loaded.type.label.toLowerCase()}` : 'Empty']] : item.count ? [['Count', `${item.count}`]] : [];
+  if (type.weapon) {
+    const facts = weaponFacts(type.weapon);
+    return { kind: `${rarity} ${isRanged(type.weapon) ? 'ranged' : 'melee'} weapon`, ...facts, rows: [...count, ...facts.rows] };
+  }
+  const rows = count;
   const notes = [];
+  if (gunsFor(type)) notes.push(`Loads the ${gunsFor(type)}`);
   // an accessory's kind already says where it goes
   if (type.wear && type.wear !== 'accessory') rows.push(['Worn on', WEAR_PLACES[type.wear]]);
   const light = LIGHT_TYPES[type.light]; // lightkinds.js
@@ -159,8 +172,9 @@ function itemFacts(type) {
   return { kind: `${rarity} ${type.category === 'quest' ? 'quest item' : type.category}`, rows, notes };
 }
 
-// makes one item for an inventory. each one is its own object, so later on it could keep its own
-// state (wear, arrows left) without changing every other sword
+// makes one item for an inventory. each one is its own object, so it keeps its own state: count, how
+// many of a counted thing it is (amount), and loaded, the ammo item in a gun (ammo). a new gun comes
+// loaded with one of its ammo, so one found in a chest works straight away
 function createItem(name) {
   if (!ITEM_TYPES[name]) {
     console.warn(`There's no item called "${name}", add its file to ${DATA_FOLDER}${DATA_KINDS.item}`);
@@ -168,7 +182,30 @@ function createItem(name) {
   }
   // multiplayer: an item is only told apart from another sword by being a different object. sending
   // "pick up that one" or "swap these" between computers would need each to have an id
-  return { type: ITEM_TYPES[name] };
+  const type = ITEM_TYPES[name];
+  const item = { type };
+  if (type.amount) item.count = type.amount;
+  if (type.ammo) item.loaded = createItem(type.ammo);
+  return item;
+}
+
+// the guns that fire this ammo, like "Bow", or '' if it isn't any's
+function gunsFor(type) {
+  return Object.values(ITEM_TYPES).filter((gun) => gun.ammo === type.name).map((gun) => gun.label).join(' or ');
+}
+
+// puts the ammo item in the gun, joining what's loaded already. false if it isn't the gun's ammo
+function loadGun(gun, ammo) {
+  if (!gun?.type.ammo || gun.type.ammo !== ammo?.type.name) return false;
+  if (gun.loaded) gun.loaded.count += ammo.count;
+  else gun.loaded = ammo;
+  return true;
+}
+
+// what an item's called with its count, like "Bow (12)" or "Arrows (20)", for the hotbar's tag
+function itemName(item) {
+  if (item.type.ammo) return `${item.type.label} (${item.loaded?.count ?? 'empty'})`;
+  return item.count ? `${item.type.label} (${item.count})` : item.type.label;
 }
 
 // ---------- the item files ----------

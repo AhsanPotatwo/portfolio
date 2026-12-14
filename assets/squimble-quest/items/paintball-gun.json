@@ -18,6 +18,7 @@
     "hitSound": "paint-splat",
     "soundWobble": 0.08
   },
+  "ammo": "paintballs",
   "rarity": "uncommon",
   "colour": "#3f7fd9",
   "image": "assets/squimble-quest/items/paintball-gun.png"
