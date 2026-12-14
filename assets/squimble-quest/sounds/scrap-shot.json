@@ -1,0 +1,21 @@
+{
+  "wave": "noise",
+  "pitch": 900,
+  "drop": 20,
+  "dropTime": 25,
+  "attack": 0,
+  "sustain": 15,
+  "punch": 90,
+  "decay": 230,
+  "crackle": 30,
+  "crackleLength": 25,
+  "crackleDepth": 30,
+  "lowPass": 75,
+  "lowPassSweep": -60,
+  "reverb": 25,
+  "reverbSize": 30,
+  "crush": 35,
+  "volume": 120,
+  "range": 18,
+  "doppler": 0
+}

@@ -46,7 +46,7 @@ const HIT_SETTINGS = [
   { key: 'stagger', tab: 'Feel', label: 'Stagger', min: 0, max: 2, step: 0.05, unit: 's', tip: "How long what it hits can't walk or attack" },
   { key: 'poise', tab: 'Feel', label: 'Poise', min: 0, max: 1, step: 0.05, unit: 's', tip: "While winding up, hits that stagger for this long or less don't stop you, so a heavy swing goes through a crowd's little hits" },
   { key: 'lunge', tab: 'Feel', label: 'Lunge', min: 0, max: 800, step: 10, unit: 'px/s', tip: 'Steps the attacker forwards with each attack, hit or miss' },
-  { key: 'recoil', tab: 'Feel', label: 'Recoil', min: 0, max: 800, step: 10, unit: 'px/s', tip: 'Shoves the attacker back when a swing or jab lands' },
+  { key: 'recoil', tab: 'Feel', label: 'Recoil', min: 0, max: 800, step: 10, unit: 'px/s', tip: 'Shoves the attacker back when a swing or jab lands, or a gun goes off' },
   { key: 'shake', tab: 'Feel', label: 'Shake', min: 0, max: 30, step: 0.5, unit: 'px', tip: 'How hard the screen shakes when the player lands it, or gets hit by it' },
   { key: 'shakeTime', tab: 'Feel', label: 'Shake time', min: 0.05, max: 1.5, step: 0.05, unit: 's', tip: 'How long the shake takes to settle' },
   { key: 'hitStop', tab: 'Feel', label: 'Hit stop', min: 0, max: 0.3, step: 0.01, unit: 's', tip: 'How long both sides freeze when it lands. Makes it feel heavy' },
@@ -58,6 +58,7 @@ const WEAPON_WIDE_SETTINGS = [
   { key: 'chargeTime', label: 'Charge time', min: 0, max: 3, step: 0.05, unit: 's', tip: 'Shooting only. Seconds holding attack to fully draw, then let go to shoot. 0 shoots on click' },
   { key: 'minPower', label: 'Tap power', min: 0.05, max: 1, step: 0.05, unit: '×', tip: 'How strong a shot let go straight away is. Damage, range, speed and knockback grow to full' },
   { key: 'chargeSlow', label: 'Draw walk', min: 0.1, max: 1, step: 0.05, unit: '×', tip: 'How fast you walk while drawing. 1 is normal speed' },
+  { key: 'spread', label: 'Spread', min: 0, max: 30, step: 0.5, unit: '°', tip: 'Guns only. Each shot goes up to this far either side of the aim, at random' },
   { key: 'pierce', label: 'Pierce', min: 0, max: 5, step: 1, tip: 'Shooting only. How many more things a fully drawn arrow flies on through after the first' },
   { key: 'holdTime', label: 'Steady hold', min: 0, max: 3, step: 0.05, unit: 's', tip: 'Shooting only. How long a full draw stays steady before the arm tires and the bow shakes' },
   { key: 'tiredAim', label: 'Tired shake', min: 0, max: 45, step: 1, unit: '°', tip: 'How far off the aim a tired arm shakes the bow, a second past the steady hold. Shots go where it points' },
@@ -129,7 +130,7 @@ function weaponForm(weapon, { attacker, target }) {
     {
       label: 'Weapon',
       rows: [
-        { label: 'Attack', field: attackPicker, tip: 'Swing it in an arc, jab straight out at one thing like a spear, or shoot arrows like a bow' },
+        { label: 'Attack', field: attackPicker, tip: 'Swing it in an arc, jab straight out at one thing like a spear, shoot arrows like a bow, or fire a gun (a laser, bullets or paintballs), whose shots mark what they hit' },
         { label: 'Combo', field: comboPicker, tip: 'How many hits before it starts over. Each gets its own numbers on Hit and Feel' },
         ...WEAPON_WIDE_SETTINGS.filter((line) => !line.tab).map(wideRow),
         { label: 'Colour', field: colourField, tip: "The swoosh, or the arrows' heads" },
@@ -304,8 +305,8 @@ class WeaponPreview extends UIElement {
       c.stopDrawing();
     }
     this.attacker.x = 0;
-    // a jab starts near the end of its reach, to show it off
-    const gap = { shoot: WEAPON_PREVIEW.shootGap, jab: this.weapon.reach * 0.8 }[this.weapon.attack] ?? WEAPON_PREVIEW.gap;
+    // a jab starts near the end of its reach, to show it off, and bows and guns further off
+    const gap = isRanged(this.weapon) ? WEAPON_PREVIEW.shootGap : this.weapon.attack === 'jab' ? this.weapon.reach * 0.8 : WEAPON_PREVIEW.gap;
     this.target.x = gap + this.target.w / 2;
     this.world.arrows = [];
     // seconds it's been waiting since the combo finished

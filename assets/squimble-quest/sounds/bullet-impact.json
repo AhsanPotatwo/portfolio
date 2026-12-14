@@ -1,0 +1,14 @@
+{
+  "wave": "noise",
+  "pitch": 1500,
+  "drop": 10,
+  "attack": 0,
+  "sustain": 8,
+  "punch": 80,
+  "decay": 90,
+  "highPass": 25,
+  "crush": 20,
+  "volume": 75,
+  "range": 10,
+  "doppler": 0
+}

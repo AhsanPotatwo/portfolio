@@ -1,0 +1,23 @@
+{
+  "label": "Laser Gun",
+  "category": "weapon",
+  "weapon": {
+    "attack": "laser",
+    "damage": 12,
+    "reach": 520,
+    "cooldown": 0.3,
+    "arrowSpeed": 900,
+    "colour": "#ff4b3e",
+    "knockback": 0,
+    "stagger": 0.08,
+    "shake": 1.5,
+    "shakeTime": 0.15,
+    "hitStop": 0.01,
+    "attackSound": "laser-shot",
+    "hitSound": "laser-hit",
+    "soundWobble": 0.04
+  },
+  "rarity": "rare",
+  "colour": "#e7ebf0",
+  "image": "assets/squimble-quest/items/laser-gun.png"
+}

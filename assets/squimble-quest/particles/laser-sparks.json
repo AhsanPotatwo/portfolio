@@ -1,0 +1,19 @@
+{
+  "count": 6,
+  "countRandom": 2,
+  "speed": 140,
+  "spread": 120,
+  "jumpHeight": 14,
+  "gravity": 700,
+  "bounce": 30,
+  "shape": "streak",
+  "size": 2,
+  "endSize": 0,
+  "colour": "#ffe2a0",
+  "colour2": "#ff5a2e",
+  "lifetime": 0.35,
+  "lifetimeRandom": 40,
+  "fadeTime": 0.2,
+  "glow": true,
+  "shadow": false
+}

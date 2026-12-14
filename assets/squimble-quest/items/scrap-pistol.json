@@ -1,0 +1,24 @@
+{
+  "label": "Scrap Pistol",
+  "category": "weapon",
+  "weapon": {
+    "attack": "gun",
+    "damage": 20,
+    "reach": 380,
+    "cooldown": 0.42,
+    "arrowSpeed": 1100,
+    "colour": "#fff0c0",
+    "knockback": 170,
+    "stagger": 0.2,
+    "spread": 7,
+    "recoil": 90,
+    "shake": 3,
+    "hitStop": 0.04,
+    "attackSound": "scrap-shot",
+    "hitSound": "bullet-hit",
+    "soundWobble": 0.1
+  },
+  "rarity": "common",
+  "colour": "#8d939b",
+  "image": "assets/squimble-quest/items/scrap-pistol.png"
+}

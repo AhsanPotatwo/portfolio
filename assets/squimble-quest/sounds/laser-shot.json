@@ -1,0 +1,19 @@
+{
+  "pitch": 700,
+  "slide": -40,
+  "drop": 20,
+  "dropTime": 110,
+  "attack": 0,
+  "sustain": 40,
+  "punch": 40,
+  "decay": 170,
+  "pulseWidth": 30,
+  "fm": 30,
+  "fmRatio": 1.41,
+  "highPass": 12,
+  "flanger": 3,
+  "flangerSweep": -8,
+  "volume": 45,
+  "range": 14,
+  "doppler": 0
+}

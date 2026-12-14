@@ -21,6 +21,7 @@
 //   wakes.js      the V behind whoever wades through a liquid
 //   surface.js    liquids' surfaces a picture px at a time: foam at the shore, glints, wakes and ripples
 //   fire.js       fire: one sheet of it over the map, a cell a picture px, rising and spreading like a sand game
+//   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
 //   items.js      item kinds and their weapons, from items/
 //   tilemap.js    a tile map: storing, drawing, resizing, collision
 //   maps.js       start map, visited maps

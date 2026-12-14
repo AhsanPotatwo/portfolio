@@ -43,5 +43,13 @@
   "drips",
   "cave-drip",
   "cave-spores",
-  "heat-embers"
+  "heat-embers",
+  "laser-flash",
+  "laser-sparks",
+  "laser-glow",
+  "muzzle-flash",
+  "shell-casing",
+  "bullet-chips",
+  "paint-puff",
+  "paint-splash"
 ]

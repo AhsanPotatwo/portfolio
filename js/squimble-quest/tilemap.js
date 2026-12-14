@@ -679,8 +679,9 @@ class TileMap {
 
   // one object, unless it's off screen (view, camera.view()). its picture (art.js; its openImage while
   // it's the open chest, InventoryScreen.storage) goes at its own size with its bottom middle on the
-  // middle of its base, so a tree can be taller than its tiles. without one it's a placeholder box
-  drawObject(obj, view) {
+  // middle of its base, so a tree can be taller than its tiles. without one it's a placeholder box.
+  // then the marks shots have left on it (guns.js), unless marks is false
+  drawObject(obj, view, marks = true) {
     const type = OBJECT_TYPES[obj.type];
     const x = obj.col * TILE;
     const y = obj.row * TILE;
@@ -707,6 +708,7 @@ class TileMap {
       rect(x + 3, y + 3, w - 6, h - 6, 5);
       noStroke();
     }
+    if (marks && obj.marks) drawObjectMarks(obj);
   }
 
   // does object obj's picture (art, its type's by default) show in view? a picture can reach up past
@@ -894,6 +896,7 @@ class TileMap {
   drawWallRects(walls) {
     const drawn = TileCache.drawn;
     if (drawn?.map !== this || !walls.length) return;
+    const world = drawingContext.getTransform();
     const n = TileCache.size * TILE;
     const chunks = drawn.chunks.filter((c) => walls.some((w) => w.x0 < (c.col * TILE) + n && w.x1 > c.col * TILE && w.y0 < (c.row * TILE) + n && w.y1 > c.row * TILE));
     const ctx = drawingContext;
@@ -910,6 +913,9 @@ class TileMap {
     // shortcut: animated tiles and liquids' surfaces (drawTiles()) aren't drawn again, no wall has them
     TileCache.drawLayer(chunks, 'base', drawn.sx, drawn.sy);
     TileCache.drawLayer(chunks, 'pieces', drawn.sx, drawn.sy);
+    // and the marks on them (Fires.drawScorch() in fire.js), in world positions again
+    ctx.setTransform(world);
+    for (const w of walls) Fires.drawScorchIn(this, w.x0, w.y0, w.x1, w.y1);
     ctx.restore();
     pop();
   }

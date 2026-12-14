@@ -1,0 +1,13 @@
+{
+  "wave": "sine",
+  "pitch": 2600,
+  "slide": -18,
+  "wander": 1.5,
+  "wanderSpeed": 30,
+  "attack": 0,
+  "sustain": 60,
+  "decay": 260,
+  "hiss": 15,
+  "volume": 32,
+  "range": 12
+}

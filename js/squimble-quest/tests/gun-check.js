@@ -1,0 +1,105 @@
+// checks guns (guns.js): each gun file makes a gun, a laser bolt flies level and fizzles out at its reach
+// leaving nothing, a paintball drops all the way and splats on the floor, a shot into a wall stops at it
+// and marks only the wall, one into water marks nothing, and what each does to whoever it hits (a
+// laser never bleeds or knocks back, paint sticks to them, a bullet bleeds). a splat on someone is
+// never a little plus (it reads as a sparkle). run it with node js/squimble-quest/tests/gun-check.js
+// no output means it all passed
+const assert = require('assert');
+const { loadFighting, asset } = require('./load');
+
+// what the shots paint (the scorch picture, fire.js) and burst (particles.js)
+const painted = [];
+const bursts = [];
+const plops = [];
+const water = { speed: 1, liquid: true, sink: 0.4 };
+const game = loadFighting({
+  ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {}, OBJECT_TYPES: {},
+  TILE_TYPES: { floor: { speed: 1 }, wall: { solid: true }, water },
+  tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
+  constrain: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), radians: (d) => (d * Math.PI) / 180,
+  millis: () => 0, hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+  Particles: { burst: (effect) => bursts.push(effect) },
+  Surface: { plop: (tile, x, y) => plops.push({ x, y }), ringAt: () => {} },
+  Fires: { scorchLayer: () => ({ ctx: { fillRect: (x, y) => painted.push([x, y]) } }) },
+}, ['tilemap.js', 'guns.js']);
+const { Bullet, Character, PLAYER, TileMap, TILE, ART_SCALE, GUNS, makeWeapon, isGun, weaponFacts, splatPixels } = game;
+const guns = Object.fromEntries(['laser-gun', 'scrap-pistol', 'paintball-gun'].map((name) => [name, makeWeapon(asset(`items/${name}.json`).weapon, name)]));
+for (const [name, weapon] of Object.entries(guns)) {
+  assert(isGun(weapon) && GUNS[weapon.attack], `${name} is a gun`);
+  assert(weaponFacts(weapon).notes.length > 0, `${name}'s card says what it does`);
+}
+
+// 20 x 4: floor, a wall down column 12, water from column 14
+const map = new TileMap(0, 0, 20, 4, 'floor');
+for (let row = 0; row < 4; row++) {
+  map.tiles[map.index(12, row)] = 'wall';
+  for (let col = 14; col < 20; col++) map.tiles[map.index(col, row)] = 'water';
+}
+const shooter = (x) => Object.assign(new Character(x, 2 * TILE, PLAYER), { targets: () => [] });
+const world = { map, characters: [], arrows: [] };
+// flies it till it's gone, the heights it flew at, and how many frames that took
+const fly = (shot) => {
+  const heights = [];
+  let frames = 0;
+  while (shot.update(1 / 60, world) && frames < 1000) {
+    heights.push(shot.height);
+    frames++;
+  }
+  return { heights, frames };
+};
+
+// a bolt flies level the whole way, and at its reach it's gone with nothing left on the floor
+painted.length = 0;
+const bolt = new Bullet(shooter(TILE), { ...guns['laser-gun'], reach: 200 }, 0, 'laser');
+const flat = fly(bolt);
+assert(flat.heights.every((h) => h === bolt.startHeight), 'a bolt of light never drops');
+assert(Math.abs(bolt.travelled - 200) < 1, 'and goes out at its reach');
+assert.strictEqual(painted.length, 0, 'leaving no mark on the floor');
+
+// a paintball falls the whole way and splats where it comes down
+const ball = new Bullet(shooter(TILE), { ...guns['paintball-gun'], reach: 200 }, 0, 'paintball');
+const lob = fly(ball);
+assert(lob.heights.every((h, i) => i === 0 || h <= lob.heights[i - 1]), 'a paintball only ever drops');
+assert(lob.heights[Math.floor(lob.heights.length / 2)] < ball.startHeight * 0.9, 'falling from the start, not just at the end');
+assert(painted.length > 5, 'its paint lands on the floor');
+assert(painted.every(([x]) => x * ART_SCALE < 12 * TILE), 'not on the wall');
+
+// into the wall: stopped right at it and gone, its mark only on the wall
+painted.length = 0;
+const bullet = new Bullet(shooter(8 * TILE), guns['scrap-pistol'], 0, 'gun');
+fly(bullet);
+assert(bullet.done && Math.abs(bullet.x - 12 * TILE) <= ART_SCALE, `it stops at the wall (${bullet.x})`);
+assert(painted.length > 0 && painted.every(([x]) => x * ART_SCALE >= 12 * TILE && x * ART_SCALE < 13 * TILE), 'its hole is on the wall');
+
+// over the wall's far side, into the water: a splash and nothing painted
+painted.length = 0;
+plops.length = 0;
+const wet = new Bullet(shooter(14 * TILE), { ...guns['paintball-gun'], reach: 100 }, 0, 'paintball');
+fly(wet);
+assert.strictEqual(plops.length, 1, 'it splashes into water');
+assert.strictEqual(painted.length, 0, 'and paints nothing there');
+
+// what each does to whoever it hits
+const struck = (name, kind) => {
+  const target = Object.assign(new Character(4 * TILE, 2 * TILE, PLAYER), { hitParticles: 'blood' });
+  const from = shooter(TILE);
+  from.targets = () => [target];
+  bursts.length = 0;
+  fly(new Bullet(from, guns[name], 0, kind));
+  return target;
+};
+const lasered = struck('laser-gun', 'laser');
+assert(lasered.health < lasered.maxHealth, 'a bolt hurts');
+assert(!bursts.includes('blood'), 'but burns the wound shut');
+assert.strictEqual(Math.hypot(lasered.pushVelocity.x, lasered.pushVelocity.y), 0, 'and light has nothing to knock you back with');
+const painted1 = struck('paintball-gun', 'paintball');
+assert.strictEqual(painted1.paint?.length, 1, 'paint sticks to them');
+assert(!bursts.includes('blood'), "and paint isn't blood");
+struck('scrap-pistol', 'gun');
+assert(bursts.includes('blood'), 'a bullet draws blood');
+
+// every splat on someone is at least the 3 x 3 round its middle
+for (let seed = 0; seed < 500; seed++) {
+  const px = new Set(splatPixels(seed).map(([x, y]) => `${x},${y}`));
+  for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) assert(px.has(`${dx},${dy}`), `splat ${seed} is never a plus`);
+}

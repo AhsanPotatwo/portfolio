@@ -1,0 +1,609 @@
+// guns: the laser gun, the scrap pistol and the paintball gun (items/). a gun is a weapon whose attack
+// is one of GUNS' names (WEAPON_ATTACKS in weapons.js). each click fires one Bullet, which flies like
+// an arrow (Arrow in weapons.js: walls, solid objects, liquids, who it hits) but leaves a mark on the
+// solid thing that stops it (Marks): a laser burns, a bullet leaves a hole, a paintball splats, so a
+// paintball arena ends up covered. the marks stay till the map's reloaded, like scorched ground.
+//
+// the numbers (damage, reach, arrowSpeed, spread, recoil, knockback...) are the weapon's like any other
+// weapon's. its words in the editor and on the item card are its WEAPON_ATTACKS line. what makes each
+// kind itself is its GUNS line:
+//   look      its picture in the hand, in GUN_LOOKS
+//   bleeds    false: what it hits doesn't burst its hitParticles (blood). a laser burns the wound shut
+//   fall      how high a shot still is t of the way to its reach (0 to 1), 1 at the start. a bolt of
+//             light never drops, a bullet drops right at the end, a paintball's lobbed so it falls all
+//             the way (a ball thrown flat falls t², like anything dropped)
+//   kick      px the screen jolts as it fires, and px the gun jumps back in the hand
+//   climb     degrees the muzzle jumps up as it fires
+//   muzzle    particles out of the muzzle as it fires, casing the ones thrown out of its side
+//   hits      particles on whoever it hits, impact the ones off a wall or object (one or a list),
+//             fizzle where it runs out of reach (particles.js)
+//   mark      what it leaves (MARKS), surfaceSound the sound hitting a wall or object, ricochet a sound
+//             that plays instead some of the time (ricochets)
+const GUNS = {
+  laser: {
+    look: 'laser',
+    bleeds: false, fall: () => 1, kick: 1, climb: 0,
+    muzzle: 'laser-flash', casing: null, hits: 'burn-smoke', impact: ['laser-sparks', 'laser-glow'], fizzle: 'laser-sparks',
+    mark: 'burn', surfaceSound: 'laser-hit', ricochet: null,
+  },
+  gun: {
+    look: 'scrap',
+    bleeds: true, fall: (t) => 1 - t ** 8, kick: 3, climb: 14,
+    muzzle: 'muzzle-flash', casing: 'shell-casing', hits: null, impact: ['bullet-chips', 'dust'], fizzle: 'dust',
+    mark: 'hole', surfaceSound: 'bullet-impact', ricochet: 'ricochet',
+  },
+  paintball: {
+    look: 'paintball',
+    bleeds: false, fall: (t) => 1 - t * t, kick: 0.5, climb: 4,
+    muzzle: 'paint-puff', casing: null, hits: 'paint-splash', impact: 'paint-splash', fizzle: 'paint-splash',
+    mark: 'paint', surfaceSound: 'paint-splat', ricochet: null,
+  },
+};
+
+// in px unless said: hold is how far from the holder's middle the grip is, kickTime the seconds the
+// gun takes to settle after firing. ricochets is how often a bullet whines off a wall instead
+// (0 to 1), and paintEach how many splats someone can wear before the oldest go
+const GUN = { hold: 10, kickTime: 0.12, ricochets: 0.3, paintEach: 10, turns: 64 };
+
+// paint, bright and a bit chalky, one picked at random for each paintball
+const PAINT_COLOURS = ['#e8453c', '#f39a2b', '#f5d63d', '#62c94e', '#2fb3e0', '#8a5ce6', '#ee5fae', '#f4f1e8'];
+
+// is it a gun (an attack in GUNS)?
+function isGun(weapon) {
+  return Boolean(weapon && GUNS[weapon.attack]);
+}
+
+// one shot from a gun, by WEAPON_ATTACKS (weapons.js): off the aim by up to its spread, kicking the
+// shooter back (recoil), the screen jolting, flash and casing out of the gun
+function fireGun(owner, hit, world, stray, kind) {
+  const gun = GUNS[kind];
+  const angle = owner.aimAngle + stray + radians(randomBetween(-hit.spread, hit.spread));
+  owner.pushTowards(angle + Math.PI, hit.recoil);
+  owner.camera?.shake(gun.kick, GUN.kickTime);
+  owner.shotAt = millis();
+  weaponSound(owner, hit.attackSound, hit, heaviness(hit));
+  const { x, y, side } = gunMuzzle(owner, hit);
+  // the weapon editor's preview isn't on the map
+  if (owner.inPreview) return world.arrows.push(new Bullet(owner, hit, angle, kind));
+  if (gun.muzzle) Particles.burst(gun.muzzle, x, y + feetBelowCentre(owner.settings), { height: feetBelowCentre(owner.settings), angle }); // particles.js
+  // out of the top side, and a little back
+  if (gun.casing) Particles.burst(gun.casing, owner.x, owner.y + feetBelowCentre(owner.settings), { height: feetBelowCentre(owner.settings), angle: angle - side * Math.PI * 0.6 });
+  world.arrows.push(new Bullet(owner, hit, angle, kind));
+}
+
+// ---------- the shot ----------
+
+// one shot from a gun: an Arrow that flies its own way (its GUNS line's fall), looks like a bolt, a
+// bullet or a paintball, and instead of sticking in what stops it leaves a mark there and is gone.
+// it doesn't catch fire going through one (fireproof, fire.js)
+class Bullet extends Arrow {
+  constructor(owner, weapon, angle, kind) {
+    super(owner, weapon, angle);
+    this.kind = kind;
+    this.gun = GUNS[kind];
+    this.colour = kind === 'paintball' ? PAINT_COLOURS[Math.floor(Math.random() * PAINT_COLOURS.length)] : weapon.colour;
+    this.fireproof = true;
+    this.done = false;
+  }
+
+  // its sounds play from where it is, heard like its shooter's (weaponSound() in weapons.js)
+  get inPreview() {
+    return this.owner.inPreview;
+  }
+
+  get audible() {
+    return this.owner.audible;
+  }
+
+  update(dt, world) {
+    if (this.done) return false;
+    const alive = super.update(dt, world);
+    return alive && !this.done;
+  }
+
+  fall(t) {
+    return this.gun.fall(t);
+  }
+
+  // a laser lights up round it while it flies (lightkinds.js)
+  glows() {
+    return this.kind === 'laser' && !this.done;
+  }
+
+  // what it hits takes the hit (without bleeding, for a laser or paint), then wears its paint or smokes
+  strike(target) {
+    const weapon = this.gun.bleeds ? this.weapon : { ...this.weapon, bleeds: false };
+    hitWith(this.owner, target, weapon, this.angle);
+    const tipY = this.y - this.height;
+    const down = feetBelowCentre(target.settings);
+    const rgb = hexToRgb(this.colour);
+    if (this.gun.hits && !this.inPreview) Particles.burst(this.gun.hits, this.x, target.y + down, { height: target.y + down - tipY, angle: this.angle, rgb });
+    // on the side it came from, but in from the very edge, or the splat's mostly off them
+    const dx = Math.max(-target.w * 0.3, Math.min(target.w * 0.3, this.x - target.x));
+    if (this.kind === 'paintball' && !target.dead) paintOn(target, dx, tipY - target.y, rgb);
+  }
+
+  // stopped by a wall or a solid object (Arrow.update()): its mark goes where its tip is
+  stick(map) {
+    this.done = true;
+    const cos = Math.cos(this.angle);
+    const sin = Math.sin(this.angle);
+    // a px on, inside what stopped it
+    const tip = { x: this.x + cos * ART_SCALE, y: this.y - this.height + sin * ART_SCALE };
+    const obj = solidObjectAt(map, this.x + cos * ART_SCALE, this.y + sin * ART_SCALE);
+    // the colour of what it hit, for the chips knocked off it (a kind's fill is a p5 colour)
+    const fill = (obj ? OBJECT_TYPES[obj.type] : map.get(map.colAt(tip.x), map.rowAt(tip.y)))?.fill;
+    const rgb = fill?.levels?.slice(0, 3) ?? [128, 128, 128];
+    leaveMark(map, this.gun.mark, tip.x, tip.y, this.angle, { obj, rgb: hexToRgb(this.colour) });
+    // paint splashes back onto the floor at its foot too
+    if (this.kind === 'paintball') leaveMark(map, 'spatter', this.x - Math.cos(this.angle) * 6, this.y - Math.sin(this.angle) * 6, this.angle + Math.PI, { floor: true, rgb: hexToRgb(this.colour) });
+    for (const effect of [this.gun.impact].flat()) Particles.burst(effect, tip.x, this.y, { height: this.height, angle: this.angle + Math.PI, rgb: this.kind === 'gun' ? rgb : hexToRgb(this.colour) });
+    const ricochet = this.gun.ricochet && Math.random() < GUN.ricochets;
+    weaponSound(this, ricochet ? this.gun.ricochet : this.gun.surfaceSound, this.weapon, 1, this.owner.camera ? this.weapon.hitHeard : 0);
+  }
+
+  // came down at the end of its reach: into a liquid with a splash (paint clouding it, a bolt
+  // hissing), or on the floor, where a paintball splats and the rest just stop
+  land(map) {
+    this.done = true;
+    if (this.inPreview) return;
+    const tile = map.get(map.colAt(this.x), map.rowAt(this.y));
+    const rgb = hexToRgb(this.colour);
+    if (tile?.liquid) {
+      if (typeof Surface !== 'undefined') Surface.plop(tile, this.x, this.y, ART_SCALE * 3, map); // surface.js
+      if (this.kind === 'paintball') Particles.burst('paint-splash', this.x, this.y, { rgb });
+      if (this.kind === 'laser') Particles.burst('sizzle-steam', this.x, this.y);
+      return;
+    }
+    Particles.burst(this.gun.fizzle, this.x, this.y, { height: this.height, angle: this.angle, rgb });
+    if (this.kind === 'paintball') {
+      leaveMark(map, 'paint', this.x, this.y, this.angle, { floor: true, rgb });
+      weaponSound(this, this.gun.surfaceSound, this.weapon, 1.15);
+    }
+  }
+
+  // the shot isn't drawn till it's past the gun's muzzle, so it comes out of the barrel
+  draw() {
+    if (this.done || this.travelled < gunLength(this.weapon) + GUN.hold) return;
+    const ctx = drawingContext;
+    const tipX = this.x;
+    const tipY = this.y - this.height;
+    const cos = Math.cos(this.angle);
+    const sin = Math.sin(this.angle);
+    // a dot of shadow on the floor under a falling shot, so you can see it drop
+    if (this.kind !== 'laser' && this.height > 1 && !this.over) {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      ctx.fillRect(Math.round(this.x / ART_SCALE) * ART_SCALE, Math.round(this.y / ART_SCALE) * ART_SCALE, ART_SCALE * (this.kind === 'paintball' ? 2 : 1), ART_SCALE);
+    }
+    if (this.kind === 'laser') {
+      // a soft glow round it, then the bolt a picture px at a time: white hot down the middle
+      const length = 18;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = this.colour;
+      for (const [width, alpha] of [[12, 0.18], [6, 0.45], [3, 0.9]]) {
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(tipX - cos * length, tipY - sin * length);
+        ctx.lineTo(tipX, tipY);
+        ctx.stroke();
+      }
+      ctx.restore();
+      const core = mixCss(this.colour, '#ffffff', 0.88);
+      pixelLine(tipX - cos * length, tipY - sin * length, tipX, tipY, (i, n) => (i > 0 && i < n - 1 ? core : this.colour));
+    } else if (this.kind === 'gun') {
+      // a short streak, bright at the front and fading behind, which is all you see of a bullet
+      pixelLine(tipX - cos * 10, tipY - sin * 10, tipX, tipY, (i, n) => `rgba(255, 240, 200, ${((i + 1) / n) ** 2})`);
+    } else {
+      // a ball of paint, its top left lit
+      const ax = Math.round(tipX / ART_SCALE) - 1;
+      const ay = Math.round(tipY / ART_SCALE) - 1;
+      ctx.fillStyle = this.colour;
+      ctx.fillRect(ax * ART_SCALE, ay * ART_SCALE, ART_SCALE * 2, ART_SCALE * 2);
+      ctx.fillStyle = mixCss(this.colour, '#ffffff', 0.5);
+      ctx.fillRect(ax * ART_SCALE, ay * ART_SCALE, ART_SCALE, ART_SCALE);
+    }
+  }
+}
+
+// the solid object (objects.js) whose tiles cover world x, y on map, or null
+function solidObjectAt(map, x, y) {
+  if (!map.solidCells?.has(map.index(map.colAt(x), map.rowAt(y)))) return null;
+  const col = map.colAt(x);
+  const row = map.rowAt(y);
+  return map.objects.find((o) => {
+    const type = OBJECT_TYPES[o.type];
+    return type.solid && col >= o.col && col < o.col + type.width && row >= o.row && row < o.row + type.height;
+  }) ?? null;
+}
+
+// fills the art px along a line from x0, y0 to x1, y1 (world px), each colour(i, n) for px i of n
+function pixelLine(x0, y0, x1, y1, colour) {
+  const ctx = drawingContext;
+  const ax0 = Math.round(x0 / ART_SCALE);
+  const ay0 = Math.round(y0 / ART_SCALE);
+  const ax1 = Math.round(x1 / ART_SCALE);
+  const ay1 = Math.round(y1 / ART_SCALE);
+  const n = Math.max(Math.abs(ax1 - ax0), Math.abs(ay1 - ay0)) + 1;
+  for (let i = 0; i < n; i++) {
+    const t = n === 1 ? 1 : i / (n - 1);
+    ctx.fillStyle = colour(i, n);
+    ctx.fillRect(Math.round(ax0 + (ax1 - ax0) * t) * ART_SCALE, Math.round(ay0 + (ay1 - ay0) * t) * ART_SCALE, ART_SCALE, ART_SCALE);
+  }
+}
+
+// css colour a mixed t of the way to b, both "#rrggbb"
+function mixCss(a, b, t) {
+  const [r1, g1, b1] = hexToRgb(a);
+  const [r2, g2, b2] = hexToRgb(b);
+  return `rgb(${Math.round(r1 + (r2 - r1) * t)}, ${Math.round(g1 + (g2 - g1) * t)}, ${Math.round(b1 + (b2 - b1) * t)})`;
+}
+
+// ---------- marks ----------
+
+// what each kind of shot leaves, as art px round where it hit: [dx, dy, css] each. rnd() is a
+// random number from 0 to 1, dir the way it was flying ({ x, y }, flattened on a wall face, since it
+// went into it), rgb the paint's colour, wall true on a wall or object, where paint runs down
+const MARKS = {
+  // a round charred middle, singed round it, a little longer the way the bolt was going
+  burn: (rnd, dir) => {
+    const px = [];
+    for (let dy = -6; dy <= 6; dy++) {
+      for (let dx = -6; dx <= 6; dx++) {
+        const along = dx * dir.x + dy * dir.y;
+        const across = -dx * dir.y + dy * dir.x;
+        const d = Math.hypot(along / 1.3, across);
+        if (d <= 1.6) px.push([dx, dy, d <= 0.6 ? '#0e0907' : '#1d130e']);
+        else if (d <= 3) px.push([dx, dy, `rgba(26, 16, 10, ${0.7 + rnd() * 0.2})`]);
+        else if (d <= 4.2) px.push([dx, dy, `rgba(26, 16, 10, ${0.3 + rnd() * 0.15})`]);
+        else if (d <= 5 && rnd() < 0.4) px.push([dx, dy, 'rgba(26, 16, 10, 0.15)']);
+      }
+    }
+    return px;
+  },
+  // a dark hole, the chipped edge round it catching the light, and a crack or two
+  hole: (rnd) => {
+    const px = [[0, 0, '#0c0b0b']];
+    const sides = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+    px.push([...sides[Math.floor(rnd() * 4)], '#1e1b1a']);
+    for (const [dx, dy] of [[1, -1], [-1, -1], [-1, 1], [1, 1], [2, 0], [-2, 0], [0, -2]]) if (rnd() < 0.4) px.push([dx, dy, 'rgba(255, 255, 255, 0.22)']);
+    for (let k = Math.floor(rnd() * 3); k > 0; k--) {
+      const a = rnd() * Math.PI * 2;
+      for (let r = 2; r <= 3; r++) px.push([Math.round(Math.cos(a) * r), Math.round(Math.sin(a) * r), 'rgba(0, 0, 0, 0.3)']);
+    }
+    return px;
+  },
+  // drops of paint splashed back off a wall onto the floor, the way dir goes
+  spatter: (rnd, dir, rgb) => {
+    const px = [];
+    for (let k = 2 + Math.floor(rnd() * 4); k > 0; k--) {
+      const a = Math.atan2(dir.y, dir.x) + (rnd() - 0.5) * 2;
+      const out = 1 + rnd() * 5;
+      px.push([Math.round(Math.cos(a) * out), Math.round(Math.sin(a) * out), `rgb(${rgb.map((v) => Math.round(v * (rnd() < 0.3 ? 0.86 : 1))).join(', ')})`]);
+    }
+    return px;
+  },
+  // a lumpy blob, drops flung on the way it was going, and on a wall runs dripping down it
+  paint: (rnd, dir, rgb, wall) => {
+    const px = [];
+    const css = ([r, g, b], k = 1) => `rgb(${Math.round(r * k)}, ${Math.round(g * k)}, ${Math.round(b * k)})`;
+    const light = css(rgb.map((v) => v + (255 - v) * 0.35));
+    const lumps = Array.from({ length: 8 }, () => 0.7 + rnd() * 0.6);
+    const size = 2.4 + rnd() * 1.4;
+    let bottom = 0;
+    for (let dy = -6; dy <= 6; dy++) {
+      for (let dx = -6; dx <= 6; dx++) {
+        const along = dx * dir.x + dy * dir.y;
+        const across = -dx * dir.y + dy * dir.x;
+        // round the blob the lumps ease into each other
+        const at = ((Math.atan2(across, along) / (Math.PI * 2)) * 8 + 8) % 8;
+        const i = Math.floor(at);
+        const f = at - i;
+        const r = size * (lumps[i] + (lumps[(i + 1) % 8] - lumps[i]) * f) * (along > 0 ? 1.25 : 1);
+        const d = Math.hypot(along, across);
+        if (d > r) continue;
+        px.push([dx, dy, d > r - 1 ? css(rgb, 0.86) : dx + dy <= -2 && d < r - 1.5 ? light : css(rgb)]);
+        if (dx === 0 || Math.abs(dx) === 1) bottom = Math.max(bottom, dy);
+      }
+    }
+    // flung on ahead
+    for (let k = 3 + Math.floor(rnd() * 4); k > 0; k--) {
+      const a = Math.atan2(dir.y, dir.x) + (rnd() - 0.5) * 1.4;
+      const out = size + 2 + rnd() * 5;
+      const x = Math.round(Math.cos(a) * out);
+      const y = Math.round(Math.sin(a) * out * (wall ? 0.5 : 1));
+      px.push([x, y, css(rgb)]);
+      if (rnd() < 0.3) px.push([x + 1, y, css(rgb, 0.86)]);
+    }
+    // running down the wall, a bead at the end
+    if (wall) {
+      for (let k = 1 + Math.floor(rnd() * 3); k > 0; k--) {
+        const x = Math.round((rnd() - 0.5) * size * 1.4);
+        const run = 2 + Math.floor(rnd() * 6);
+        for (let y = 1; y <= run; y++) px.push([x, bottom - 1 + y, css(rgb, y === run ? 0.86 : 1)]);
+        px.push([x, bottom + run, css(rgb, 0.7)]);
+      }
+    }
+    return px;
+  },
+};
+
+// leaves a mark (a MARKS name) where a shot stopped, at world x, y (its tip, or its spot on the floor
+// with floor). on a solid object (obj) it's painted onto that object's picture, only where the
+// picture is; on a wall, only on wall; on the floor, not on walls or liquids. it's on the map's
+// scorch picture with burnt ground (Fires.drawScorch(), fire.js), so fire burns paint away
+function leaveMark(map, mark, x, y, angle, { obj = null, floor = false, rgb = [255, 255, 255] } = {}) {
+  const seed = Math.floor(Math.random() * 1e6);
+  let n = 0;
+  const rnd = () => arrowHash(n++, seed); // weapons.js
+  const dir = { x: Math.cos(angle), y: Math.sin(angle) * (floor ? 1 : 0.35) };
+  const len = Math.hypot(dir.x, dir.y) || 1;
+  const px = MARKS[mark](rnd, { x: dir.x / len, y: dir.y / len }, rgb, !floor);
+  const ax = Math.round(x / ART_SCALE);
+  const ay = Math.round(y / ART_SCALE);
+  const world = (dx, dy) => [(ax + dx + 0.5) * ART_SCALE, (ay + dy + 0.5) * ART_SCALE];
+  if (obj) {
+    paintObject(map, obj, px.map(([dx, dy, css]) => [ax + dx, ay + dy, css]));
+    return;
+  }
+  const onWall = (dx, dy) => Arrow.prototype.wall(map, ...world(dx, dy));
+  const kept = px.filter(([dx, dy]) => (floor ? !onWall(dx, dy) && !map.get(map.colAt(world(dx, dy)[0]), map.rowAt(world(dx, dy)[1]))?.liquid : onWall(dx, dy)));
+  Marks.paint(map, kept.map(([dx, dy, css]) => [ax + dx, ay + dy, css]));
+}
+
+const Marks = {
+  // art px ([ax, ay, css], from the world's 0, 0) painted onto the map's scorch picture (fire.js)
+  paint(map, px) {
+    // the weapon editor's preview floor has no picture
+    if (typeof Fires === 'undefined' || !px.length || !map.cols) return;
+    const layer = Fires.scorchLayer(map);
+    const n = TILE / ART_SCALE;
+    for (const [ax, ay, css] of px) {
+      layer.ctx.fillStyle = css;
+      layer.ctx.fillRect(ax - map.left * n, ay - map.top * n, 1, 1);
+    }
+    layer.any = true;
+  },
+};
+
+// art px ([ax, ay, css]) painted onto object obj's own marks picture (obj.marks), kept only where its
+// picture is, which TileMap.drawObject() draws over it. it's art px over the box its picture covers
+// (objectBox()), from its tile, so it moves with it
+function paintObject(map, obj, px) {
+  if (typeof createGraphics === 'undefined') return;
+  const box = map.objectBox(obj);
+  const n = TILE / ART_SCALE;
+  const x0 = Math.floor(box.x0 / ART_SCALE);
+  const y0 = Math.floor(box.y0 / ART_SCALE);
+  const w = Math.ceil(box.x1 / ART_SCALE) - x0;
+  const h = Math.ceil(box.y1 / ART_SCALE) - y0;
+  if (!obj.marks || obj.marks.w !== w || obj.marks.h !== h) {
+    obj.marks?.g.remove();
+    const g = createGraphics(w, h);
+    g.pixelDensity(1);
+    obj.marks = { g, w, h, dx: x0 - obj.col * n, dy: y0 - obj.row * n };
+  }
+  const { g } = obj.marks;
+  const ctx = g.drawingContext;
+  for (const [ax, ay, css] of px) {
+    ctx.fillStyle = css;
+    ctx.fillRect(ax - x0, ay - y0, 1, 1);
+  }
+  // only where the picture is: drawn over it keeping what's under its px
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  ctx.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -x0, -y0);
+  const everywhere = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
+  drawingInto(g, () => map.drawObject(obj, everywhere, false)); // lighting.js
+  ctx.restore();
+}
+
+// object obj's marks (paintObject()) over its picture, world positions
+function drawObjectMarks(obj) {
+  const { g, w, h, dx, dy } = obj.marks;
+  const n = TILE / ART_SCALE;
+  const ctx = drawingContext;
+  const smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(g.elt ?? g.canvas, ((obj.col * n) + dx) * ART_SCALE, ((obj.row * n) + dy) * ART_SCALE, w * ART_SCALE, h * ART_SCALE);
+  ctx.imageSmoothingEnabled = smooth;
+}
+
+// ---------- paint on people ----------
+
+// a paintball's splat on someone, dx, dy world px from the middle of its body. they wear it till they
+// die or wade into a liquid (Character.update()), the oldest going once there's GUN.paintEach
+function paintOn(target, dx, dy, rgb) {
+  target.paint ??= [];
+  target.paint.push({ dx, dy, rgb, seed: Math.floor(Math.random() * 1e6) });
+  if (target.paint.length > GUN.paintEach) target.paint.shift();
+}
+
+// a splat's art px from its middle, the same each time for the same seed
+function splatPixels(seed) {
+  let n = 0;
+  const rnd = () => arrowHash(n++, seed);
+  const px = [];
+  // at least 3 px across, so it's never a little plus
+  const size = 1.5 + rnd();
+  for (let dy = -3; dy <= 3; dy++) {
+    for (let dx = -3; dx <= 3; dx++) {
+      const d = Math.hypot(dx, dy);
+      if (d <= Math.max(size, 1.5) || (d <= size + 1.2 && rnd() < 0.35)) px.push([dx, dy, d > size - 0.5]);
+    }
+  }
+  // a drip or two running down them
+  for (let k = Math.floor(rnd() * 2); k >= 0; k--) {
+    const x = Math.round((rnd() - 0.5) * 2);
+    for (let y = 1; y <= 2 + Math.floor(rnd() * 3); y++) px.push([x, Math.ceil(size) + y - 1, true]);
+  }
+  return px;
+}
+
+// a character drawn by draw() with its paint (paintOn()) on, only where it's drawn: it's drawn into
+// a spare picture the size it is on the canvas, the paint goes on over its px only, and that goes on
+// the canvas. world positions, not turned
+let PAINT_SCRATCH = null;
+
+function drawPainted(c, draw) {
+  const ctx = drawingContext;
+  const m = ctx.getTransform();
+  if (m.b || m.c || typeof createGraphics === 'undefined') return draw();
+  const reach = Math.max(c.w, c.h, characterDrawnSize(c.settings)?.w ?? 0, characterDrawnSize(c.settings)?.h ?? 0) + TILE;
+  const x0 = Math.floor(m.a * (c.x - reach) + m.e);
+  const y0 = Math.floor(m.d * (c.y - reach) + m.f);
+  const size = Math.ceil(Math.abs(m.a) * reach * 2) + 2;
+  if (!PAINT_SCRATCH || PAINT_SCRATCH.width < size) {
+    PAINT_SCRATCH?.remove();
+    PAINT_SCRATCH = createGraphics(size, size);
+    PAINT_SCRATCH.pixelDensity(1);
+  }
+  const g = PAINT_SCRATCH;
+  const gc = g.drawingContext;
+  gc.setTransform(1, 0, 0, 1, 0, 0);
+  gc.clearRect(0, 0, size, size);
+  gc.setTransform(m.a, 0, 0, m.d, m.e - x0, m.f - y0);
+  drawingInto(g, draw); // lighting.js
+  gc.save();
+  gc.globalCompositeOperation = 'source-atop';
+  const cx = Math.round(c.x / ART_SCALE);
+  const cy = Math.round(c.y / ART_SCALE);
+  for (const splat of c.paint) {
+    const ax = cx + Math.round(splat.dx / ART_SCALE);
+    const ay = cy + Math.round(splat.dy / ART_SCALE);
+    const [r, gr, b] = splat.rgb;
+    for (const [dx, dy, edge] of splatPixels(splat.seed)) {
+      const k = edge ? 0.86 : 1;
+      gc.fillStyle = `rgb(${Math.round(r * k)}, ${Math.round(gr * k)}, ${Math.round(b * k)})`;
+      gc.fillRect((ax + dx) * ART_SCALE, (ay + dy) * ART_SCALE, ART_SCALE, ART_SCALE);
+    }
+  }
+  gc.restore();
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(g.elt ?? g.canvas, 0, 0, size, size, x0, y0, size, size);
+  ctx.restore();
+}
+
+// ---------- the gun in the hand ----------
+
+// each gun's picture, pointing right with its grip px (grip: [col, row]) in the hand: a letter a px,
+// '.' for none, coloured by its colours. muzzle is the col its barrel ends at. drawn a picture px at
+// a time and turned to the aim, flipped so it's never upside down (drawGun())
+const GUN_LOOKS = {
+  laser: {
+    rows: [
+      '..hhhh.......',
+      '.hwwwwhhhhh..',
+      'hwwrrwwwwwwwe',
+      'swwwssssssssE',
+      '.sssdgs......',
+      '...ddg.......',
+      '...ddg.......',
+      '....d........',
+    ],
+    colours: { h: '#f8fafc', w: '#d9dee6', s: '#98a2b1', r: '#ff4b3e', e: '#ff8a7a', E: '#e0301f', d: '#3e4452', g: '#5a6272' },
+    grip: [4, 5],
+  },
+  scrap: {
+    rows: [
+      '..o........',
+      '.ommmmmmmmm',
+      '.oooMMtMMMp',
+      '.nnnnnnnnnn',
+      '.bbBnn.....',
+      '.bbB.n.....',
+      '.bbBnn.....',
+      '..bB.......',
+    ],
+    colours: { o: '#a3582c', m: '#b8bec6', M: '#8d939b', t: '#d6c497', p: '#2a2c30', n: '#575c64', b: '#8a5a33', B: '#5e3c22' },
+    grip: [2, 5],
+  },
+  paintball: {
+    rows: [
+      '....hhhh......',
+      '...hpqgyh.....',
+      '...Hhhhhh.....',
+      '.....kk.......',
+      'TTaaaaaaaaaKKK',
+      'tTaAAAAAAAa...',
+      '..AkkkA.......',
+      '...kk.........',
+      '...kk.........',
+    ],
+    colours: { h: '#ece8dc', H: '#c9c4b5', p: '#ee5fae', q: '#f5d63d', g: '#62c94e', y: '#2fb3e0', k: '#2c3039', K: '#454b57', T: '#d7dbe2', t: '#a9afb9', a: '#4b8fe6', A: '#2f63b0' },
+    grip: [3, 7],
+  },
+};
+
+// how many picture px from its grip to its muzzle, in world px
+function gunLength(weapon) {
+  const look = GUN_LOOKS[GUNS[weapon.attack]?.look];
+  return look ? (look.rows[0].length - look.grip[0]) * ART_SCALE : 0;
+}
+
+// where a gun's muzzle is now (world px), and which way's up for it (side: -1 aiming right, 1 left)
+function gunMuzzle(owner, weapon) {
+  const angle = owner.aimAngle;
+  const reach = GUN.hold + gunLength(weapon);
+  return { x: owner.x + Math.cos(angle) * reach, y: owner.y + Math.sin(angle) * reach, side: Math.cos(angle) < 0 ? 1 : -1 };
+}
+
+// a gun's picture turned to angle (one of GUN.turns), flipped or not: a little canvas made once,
+// with where its grip px lands on it
+const GUN_SPRITES = new Map();
+
+function gunSprite(look, angle, flip) {
+  const turn = ((Math.round((angle / (Math.PI * 2)) * GUN.turns) % GUN.turns) + GUN.turns) % GUN.turns;
+  const key = `${look}${turn}${flip}`;
+  let sprite = GUN_SPRITES.get(key);
+  if (sprite) return sprite;
+  const { rows, colours, grip } = GUN_LOOKS[look];
+  const a = (turn / GUN.turns) * Math.PI * 2;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const reach = Math.ceil(Math.hypot(rows[0].length, rows.length)) + 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = reach * 2 + 1;
+  const ctx = canvas.getContext('2d');
+  // each px of the canvas takes the picture px turned back onto it
+  for (let y = -reach; y <= reach; y++) {
+    for (let x = -reach; x <= reach; x++) {
+      const u = Math.round(x * cos + y * sin);
+      const v = Math.round((-x * sin + y * cos) * (flip ? -1 : 1));
+      const letter = rows[v + grip[1]]?.[u + grip[0]];
+      if (!letter || letter === '.') continue;
+      ctx.fillStyle = colours[letter];
+      ctx.fillRect(x + reach, y + reach, 1, 1);
+    }
+  }
+  sprite = { canvas, reach };
+  GUN_SPRITES.set(key, sprite);
+  return sprite;
+}
+
+// is the gun behind them, aiming up the screen? drawn before the body then (Character.drawBody())
+function gunBehind(owner) {
+  return Math.sin(owner.aimAngle) < -0.4;
+}
+
+// the gun in owner's hand pointing where they aim, jumping back and up as it fires and settling
+// (its GUNS kick and climb). world positions
+function drawGun(owner, weapon) {
+  const gun = GUNS[weapon.attack];
+  const since = owner.shotAt === undefined ? Infinity : (millis() - owner.shotAt) / 1000;
+  const k = Math.max(0, 1 - since / GUN.kickTime) ** 2;
+  const flip = Math.cos(owner.aimAngle) < 0;
+  const angle = owner.aimAngle + radians(gun.climb) * k * (flip ? 1 : -1);
+  const out = GUN.hold - gun.kick * 2 * k;
+  const { canvas, reach } = gunSprite(gun.look, angle, flip);
+  const gx = Math.round((owner.x + Math.cos(angle) * out) / ART_SCALE);
+  const gy = Math.round((owner.y + Math.sin(angle) * out) / ART_SCALE);
+  const ctx = drawingContext;
+  const smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(canvas, (gx - reach) * ART_SCALE, (gy - reach) * ART_SCALE, canvas.width * ART_SCALE, canvas.height * ART_SCALE);
+  ctx.imageSmoothingEnabled = smooth;
+}

@@ -213,6 +213,8 @@ class Character {
     }
 
     this.checkTile(world.map, dt);
+    // wading into a liquid washes paintballs' paint off (guns.js)
+    if (this.paint && this.sink > 0.25) this.paint = null;
     // the trail waits for the hurt flash, then drains down. healing tops it straight up
     if (this.hurtTimer === 0) this.trailHealth = Math.max(this.health, this.trailHealth - this.maxHealth * COMBAT.healthDrain * dt);
     this.trailHealth = Math.max(this.trailHealth, this.health);
@@ -706,6 +708,22 @@ class Character {
     if (this.swing) this.swing.draw();
     if (this.charge !== null) drawDrawnBow(this, this.chargeWeapon, this.charge);
     pop();
+    const gun = this.heldGun();
+    if (gun && !gunBehind(this)) this.drawGunHeld(gun);
+  }
+
+  // the gun it's holding (isGun() in guns.js), always drawn in its hands, or null. not once it's dead
+  heldGun() {
+    const weapon = this.dead ? null : this.currentWeapon();
+    return typeof isGun !== 'undefined' && isGun(weapon) ? weapon : null;
+  }
+
+  // the gun in its hands, going down with it in a liquid like a swing
+  drawGunHeld(gun) {
+    push();
+    translate(0, this.sunkBy(this.h));
+    drawGun(this, gun); // guns.js
+    pop();
   }
 
   // px it's drawn lower than where it stands, sunk into a liquid and bobbing (drawInLiquid()), with
@@ -764,9 +782,14 @@ class Character {
     if (state === 'death' && !characterArt(this.settings, 'death')) return;
     const blinking = Math.max(this.invincible, this.safe);
     const bottom = body.y + body.h;
-    const draw = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), state, time });
+    const plain = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), state, time });
+    // with the paint paintballs have left on it (guns.js)
+    const draw = this.paint ? () => drawPainted(this, plain) : plain;
     push();
     if (blinking > 0 && Math.floor(blinking * 12) % 2 === 0) drawingContext.globalAlpha *= 0.35;
+    // a gun aimed up the screen is behind them (drawHeld() draws it in front otherwise)
+    const gun = this.heldGun();
+    if (gun && gunBehind(this)) this.drawGunHeld(gun);
     // worldMap is the game's (sketch.js), fine for drawing since that's only ever this computer's
     const down = this.sunkBy(h);
     if (down) drawInLiquid(this.liquid, this.x, bottom, w, this.sink * h, down, draw, worldMap);
@@ -792,7 +815,7 @@ class Character {
   // the ones this near the screen (sketch.js)
   drawnReach() {
     const size = characterDrawnSize(this.settings);
-    const held = Math.max(this.swing?.weapon.reach ?? 0, this.charge !== null ? TILE : 0);
+    const held = Math.max(this.swing?.weapon.reach ?? 0, this.charge !== null || this.heldGun() ? TILE : 0);
     return Math.max(this.w, this.h, size?.w ?? 0, size?.h ?? 0) + held + TILE;
   }
 }

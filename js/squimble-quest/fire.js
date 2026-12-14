@@ -662,6 +662,7 @@ const Fires = {
       if (a.burning) this.feedArrow(field, a);
       else if (a.stuck === null && !a.sinking) {
         // flying through fire anywhere along where it's been since the last step, it catches
+        if (a.fireproof) continue;
         const was = a.fireWas ?? { x: a.x, y: a.y - a.height };
         const n = Math.max(1, Math.ceil(Math.hypot(a.x - was.x, a.y - a.height - was.y) / ART_SCALE));
         for (let k = 1; k <= n && !a.burning; k++) {
@@ -1127,14 +1128,15 @@ const Fires = {
 
   // burnt ground, on the tiles under everything else (sketch.js): px of char and ash. it's one
   // picture over the whole map at the art's size (scorchLayer()), where only the px that changed are
-  // drawn, and the part on screen goes down in one go
+  // drawn, and the part on screen goes down in one go. the marks shots leave are painted on it too
+  // (Marks in guns.js), so burning ground burns paint away
   drawScorch(view, map) {
     const g = this.ground.get(map);
-    if (!g) return;
+    if (!g && !this.layers?.has(map)) return;
     const layer = this.scorchLayer(map);
     const n = TILE / ART_SCALE;
     const lc = layer.ctx;
-    const paint = g.paint;
+    const paint = g?.paint ?? [];
     for (let i = 0; i < paint.length; i += 3) {
       const x = paint[i] - map.left * n;
       const y = paint[i + 1] - map.top * n;
@@ -1146,12 +1148,20 @@ const Fires = {
       layer.any = true;
     }
     paint.length = 0;
-    if (!layer.any) return;
     // the part on screen, a tile over each way
-    const c0 = Math.max(map.left, map.colAt(view.left) - 1);
-    const r0 = Math.max(map.top, map.rowAt(view.top) - 1);
-    const c1 = Math.min(map.left + map.cols, map.colAt(view.right) + 2);
-    const r1 = Math.min(map.top + map.rows, map.rowAt(view.bottom) + 2);
+    this.drawScorchIn(map, view.left - TILE, view.top - TILE, view.right + TILE * 2, view.bottom + TILE * 2);
+  },
+
+  // the scorch picture inside world px x0, y0 to x1, y1 (whole tiles round it), world positions. walls
+  // drawn again over what's behind them draw theirs again too (TileMap.drawWallRects())
+  drawScorchIn(map, x0, y0, x1, y1) {
+    const layer = this.layers?.get(map);
+    if (!layer?.any) return;
+    const n = TILE / ART_SCALE;
+    const c0 = Math.max(map.left, map.colAt(x0));
+    const r0 = Math.max(map.top, map.rowAt(y0));
+    const c1 = Math.min(map.left + map.cols, map.colAt(x1 - 1) + 1);
+    const r1 = Math.min(map.top + map.rows, map.rowAt(y1 - 1) + 1);
     if (c1 <= c0 || r1 <= r0) return;
     const ctx = drawingContext;
     const smooth = ctx.imageSmoothingEnabled;

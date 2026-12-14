@@ -1,0 +1,17 @@
+{
+  "count": 5,
+  "countRandom": 2,
+  "speed": 100,
+  "spread": 100,
+  "jumpHeight": 18,
+  "gravity": 800,
+  "bounce": 20,
+  "size": 2,
+  "colourMode": "parent",
+  "colour": "#9a948c",
+  "colour2": "#6f6a64",
+  "lifetime": 1.2,
+  "lifetimeRandom": 40,
+  "fadeTime": 0.6,
+  "fadeStyle": "crumbles"
+}

@@ -1,0 +1,21 @@
+{
+  "count": 7,
+  "countRandom": 3,
+  "speed": 110,
+  "spread": 120,
+  "jumpHeight": 14,
+  "gravity": 800,
+  "bounce": 0,
+  "size": 2,
+  "sizeRandom": 50,
+  "colourMode": "parent",
+  "colour": "#ee5fae",
+  "colour2": "#ee5fae",
+  "lifetime": 2.5,
+  "lifetimeRandom": 40,
+  "fadeTime": 1,
+  "fadeStyle": "crumbles",
+  "inLiquid": "dissolves",
+  "cloudSize": 8,
+  "shadow": true
+}

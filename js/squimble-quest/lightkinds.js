@@ -412,8 +412,9 @@ const LIGHT_SOURCES = {
       return lightFrom(light, c.x + Math.cos(c.aimAngle) * ahead, feet + Math.sin(c.aimAngle) * ahead, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });
     }));
   }),
-  // people and arrows on fire (fire.js), flickering in their fire's bright band. people's cast
-  // shadows (not their own: it's their light), arrows' are too small to
+  // people and arrows on fire (fire.js), flickering in their fire's bright band, and laser bolts
+  // (guns.js) in their colour. people's cast shadows (not their own: it's their light), arrows' are
+  // too small to
   burning: () => {
     const light = (x, y, z, e, { radius, strength }, owner, seed, shadows = false) => {
       const level = strength * LIGHT_FLICKERS.fire(Lighting.time, seed, 0.3);
@@ -421,7 +422,8 @@ const LIGHT_SOURCES = {
     };
     const people = [player, ...enemies, ...npcs].filter((c) => c.burning).map((c, i) => light(c.x, c.y + c.h / 2 - LIGHTING.thickness / 2, LIGHTING.burning.height, c.burning.effect, { ...LIGHTING.burning, strength: LIGHTING.burning.strength * Math.min(1, c.burning.left) }, c, i * 7.3, true));
     const shots = arrows.filter((a) => a.burning && (a.stuck === null || a.stuck < ARROW.stickTime)).map((a, i) => light(a.x, a.y, a.height + 4, a.burning.effect, LIGHTING.burningArrow, null, i * 3.1 + 50));
-    return [...people, ...shots];
+    const bolts = arrows.filter((a) => a.glows?.()).map((a) => ({ x: a.x, y: a.y, z: a.height, rgb: hexToRgb(a.colour).map((c) => (c / 255) * LIGHTING.laserBolt.strength), flicker: 1, radius: LIGHTING.laserBolt.radius, length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 }));
+    return [...people, ...shots, ...bolts];
   },
   // in the dark only, like night lights
   drops: (map) => map.drops.map((drop) => {

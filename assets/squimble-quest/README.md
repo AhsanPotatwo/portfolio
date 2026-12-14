@@ -6,7 +6,7 @@ Everything the game is made of lives here, one JSON file per thing named after i
 |---|---|---|
 | `tiles/` | kind of ground (pictures in `normal/` and `dual-grid/`) | [tiles README](tiles/README.md) |
 | `sounds/`, `voices/` | sound, or NPC voice (audio files in `sounds/files/`) | [sounds README](sounds/README.md) |
-| `items/` | item, with its weapon inside | top of `items.js`, `weapons.js` |
+| `items/` | item, with its weapon inside | top of `items.js`, `weapons.js`, `guns.js` |
 | `objects/` | kind of object (tables, chests, buildings...) | top of `objects.js`, editor object box (Objects tab New/Edit) |
 | `enemies/` | kind of enemy, with its own weapon | top of `enemies.js` |
 | `npcs/` | kind of NPC and what they say | top of `npcs.js` |

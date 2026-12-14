@@ -1,0 +1,24 @@
+{
+  "label": "Paintball Gun",
+  "category": "weapon",
+  "weapon": {
+    "attack": "paintball",
+    "damage": 5,
+    "reach": 300,
+    "cooldown": 0.16,
+    "arrowSpeed": 480,
+    "colour": "#ee5fae",
+    "knockback": 40,
+    "stagger": 0.05,
+    "spread": 3,
+    "shake": 1,
+    "shakeTime": 0.15,
+    "hitStop": 0.01,
+    "attackSound": "paint-shot",
+    "hitSound": "paint-splat",
+    "soundWobble": 0.08
+  },
+  "rarity": "uncommon",
+  "colour": "#3f7fd9",
+  "image": "assets/squimble-quest/items/paintball-gun.png"
+}

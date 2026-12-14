@@ -1,0 +1,21 @@
+{
+  "count": 1,
+  "countRandom": 0,
+  "area": 0,
+  "speed": 0,
+  "jumpHeight": 0,
+  "gravity": 0,
+  "hitsWalls": false,
+  "size": 4,
+  "sizeRandom": 20,
+  "endSize": 40,
+  "colour": "#ffc070",
+  "colour2": "#ff6a2e",
+  "endColour": "#a02010",
+  "colourChange": 80,
+  "lifetime": 0.9,
+  "lifetimeRandom": 20,
+  "fadeTime": 0.7,
+  "glow": true,
+  "shadow": false
+}

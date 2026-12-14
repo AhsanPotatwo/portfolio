@@ -1,0 +1,15 @@
+{
+  "wave": "pink",
+  "pitch": 500,
+  "drop": 12,
+  "dropTime": 30,
+  "attack": 0,
+  "sustain": 20,
+  "punch": 60,
+  "decay": 150,
+  "hiss": 20,
+  "lowPass": 45,
+  "volume": 85,
+  "range": 10,
+  "doppler": 0
+}

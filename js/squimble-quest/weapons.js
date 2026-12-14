@@ -10,6 +10,9 @@
 // an item's for its Weapon, Hit, Feel and Sound tabs, or click an enemy's own (the ones with a badge). the
 // inspector's Export downloads the changed item and enemy files.
 //
+// a gun is "attack": "laser", "gun" or "paintball" (guns.js), one shot a click:
+//   "weapon": { "attack": "gun", "damage": 20, "reach": 380, "arrowSpeed": 1100, "spread": 7, "recoil": 90 }
+//
 // a bow is the same with "attack": "shoot", and its reach is how far the arrow flies. with a
 // chargeTime you hold attack to draw it and let go to shoot, harder the longer it's drawn:
 //   "weapon": { "attack": "shoot", "damage": 25, "reach": 420, "arrowSpeed": 620, "chargeTime": 0.8 }
@@ -43,8 +46,8 @@
 //               crowd's little hits; something that staggers for longer still stops it
 //   lunge       px/s the attacker steps forwards with each attack, so swings carry you in
 //   recoil      px/s the attacker is shoved back when a swing lands (once per swing, however many it
-//               hits), like the sword's last stab bouncing you off. it takes over walking like
-//               knockback does
+//               hits), like the sword's last stab bouncing you off, or each time a gun goes off. it
+//               takes over walking like knockback does
 //   shake       px the screen shakes when the player lands a hit or gets hit with it. so an enemy's
 //               weapon sets how hard you get shaken
 //   shakeTime   seconds the shake takes to settle
@@ -63,6 +66,7 @@
 //   chargeSlow  how fast you walk while drawing, 1 is normal speed
 //   pierce      shooting only: how many things a fully drawn arrow flies on through after the first (a
 //               weaker one stops at the first)
+//   spread      guns only: degrees either side of the aim each shot can go at random
 //   holdTime    shooting only: seconds a full draw can be held steady. after that the arm tires and the
 //               bow shakes, so let go while it's still
 //   tiredAim    how many degrees the bow can shake off the aim, reached a second past holdTime. the shot
@@ -150,6 +154,7 @@ const WEAPON_DEFAULTS = {
   minPower: 0.3,
   chargeSlow: 0.5,
   pierce: 0,
+  spread: 0,
   holdTime: 0.5,
   tiredAim: 0,
   carrySpeed: 1,
@@ -205,6 +210,13 @@ const WEAPON_ATTACKS = {
       world.arrows.push(new Arrow(owner, hit, owner.aimAngle + stray));
     },
   },
+  // guns (GUNS in guns.js): a click fires one shot, off the aim by up to its spread, that leaves a mark
+  // on what stops it. note is a line on the item card
+  ...Object.fromEntries([
+    ['laser', 'fire laser bolts', 'Burns marks, never knocks back'],
+    ['gun', 'fire bullets', 'Leaves bullet holes'],
+    ['paintball', 'fire paintballs', 'Splats paint on everything'],
+  ].map(([kind, label, note]) => [kind, { label, note, ranged: true, start: (owner, hit, world, power, stray = 0) => fireGun(owner, hit, world, stray, kind) }])),
 };
 
 // does it send something flying (ranged in WEAPON_ATTACKS), like a bow? false for no weapon
@@ -276,6 +288,8 @@ function weaponFacts(weapon) {
   if (most('windup') >= 0.1) notes.push('Winds up before it hits');
   if (weapon.poise > 0) notes.push("Light hits can't interrupt it");
   if (!ranged && most('lunge') > 0) notes.push('Attacks step you forward');
+  if (WEAPON_ATTACKS[weapon.attack].note) notes.push(WEAPON_ATTACKS[weapon.attack].note);
+  if (weapon.spread > 0) notes.push(`Shots stray up to ${weapon.spread}°`);
   if (ranged && weapon.pierce > 0) notes.push(`A full draw pierces ${weapon.pierce} enemies`);
   if (chargesUp(weapon) && weapon.tiredAim > 0) notes.push(`Steady for ${weapon.holdTime}s, then shakes`);
   if (chargesUp(weapon) && weapon.chargeSlow < 1) notes.push(`Walk ${slower(weapon.chargeSlow)} while drawing`);
@@ -381,7 +395,8 @@ function drawDrawnBow(owner, weapon, seconds) {
 // "x hit y" to everyone, whose computers would do only the show. so a split into two functions here,
 // with the show half reading target.camera like it already does to tell if the hit was on you
 function hitWith(attacker, target, weapon, angle) {
-  target.burstParticles(target.hitParticles, angle); // particles.js
+  // a laser burns the wound shut and paint isn't blood (guns.js)
+  if (weapon.bleeds !== false) target.burstParticles(target.hitParticles, angle); // particles.js
   // an enemy can take more or less of these (knockbackTaken and staggerTaken, enemies.js). the dummy
   // takes no knockback
   target.pushTowards(angle, weapon.knockback * (target.settings.knockbackTaken ?? 1), true);
@@ -840,23 +855,18 @@ class Arrow {
         this.x += cos * near;
         this.y += sin * near;
         this.travelled += near;
-        this.stuck = 0;
+        this.stick(map);
         return true;
       }
       this.over = overAt(y) && this.ground(map, x, y);
       this.x = x;
       this.y = y;
       this.travelled += step;
-      // level for most of the way, then down onto the floor right at its reach
-      this.height = this.startHeight * (1 - (this.travelled / this.weapon.reach) ** 4);
+      this.height = this.startHeight * this.fall(this.travelled / this.weapon.reach);
       this.skimming(tile, step);
       const target = this.owner.targets(world).find((t) => t.hittable() && !this.pierced.has(t) && this.touches(t));
       if (target) {
-        // knocked on the way the arrow was going
-        hitWith(this.owner, target, this.weapon, this.angle);
-        // one that caught fire going through a fire sets them alight (fire.js)
-        const fire = this.burning?.effect;
-        if (fire) Burning.setAlight(target, fire, fire.alightFor, fire.burnDamage);
+        this.strike(target);
         // a full draw flies on through its pierce more
         this.pierced.add(target);
         if (this.pierced.size > this.weapon.pierce) return false;
@@ -864,6 +874,25 @@ class Arrow {
     }
     if (this.travelled >= this.weapon.reach) this.land(map);
     return true;
+  }
+
+  // how high it still is t of the way to its reach (0 to 1), from 1 at the start: level for most of the
+  // way, then down onto the floor right at its reach. a gun's shots fall their own way (guns.js)
+  fall(t) {
+    return 1 - t ** 4;
+  }
+
+  // hits target, knocked on the way the arrow was going. one that caught fire going through a fire
+  // sets them alight (fire.js)
+  strike(target) {
+    hitWith(this.owner, target, this.weapon, this.angle);
+    const fire = this.burning?.effect;
+    if (fire) Burning.setAlight(target, fire, fire.alightFor, fire.burnDamage);
+  }
+
+  // stopped by a wall or a solid object (blocked()), it sticks in it
+  stick() {
+    this.stuck = 0;
   }
 
   // does something stop it with its spot at world x, y? solid objects (buildings, lamp posts, stalls),
