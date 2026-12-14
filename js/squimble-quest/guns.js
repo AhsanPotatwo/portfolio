@@ -387,6 +387,9 @@ function paintObject(map, obj, px) {
   }
   const { g } = obj.marks;
   const ctx = g.drawingContext;
+  // drawn sharp like the game canvas, or the mask's edges go soft
+  g.noSmooth();
+  ctx.imageSmoothingEnabled = false;
   for (const [ax, ay, css] of px) {
     ctx.fillStyle = css;
     ctx.fillRect(ax - x0, ay - y0, 1, 1);
@@ -465,6 +468,9 @@ function drawPainted(c, draw) {
   gc.setTransform(1, 0, 0, 1, 0, 0);
   gc.clearRect(0, 0, size, size);
   gc.setTransform(m.a, 0, 0, m.d, m.e - x0, m.f - y0);
+  // sharp like the game canvas: a new canvas smooths pictures it scales, which blurred sprites
+  g.noSmooth();
+  gc.imageSmoothingEnabled = false;
   drawingInto(g, draw); // lighting.js
   gc.save();
   gc.globalCompositeOperation = 'source-atop';
