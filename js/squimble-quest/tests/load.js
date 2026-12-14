@@ -89,4 +89,7 @@ function readPng(path) {
   return { w, h, alpha };
 }
 
-module.exports = { load, loadFighting, FLAT_FLOOR, asset, assetFolder, ASSETS, readPng };
+// lighting.js and the files that add to it, in page order
+const LIGHTING_FILES = ['lighting.js', 'lightkinds.js', 'lightshadows.js', 'lightwindows.js', 'lightgl.js', 'lightlamps.js', 'lightthings.js', 'lighteditor.js', 'objecteditor.js'];
+
+module.exports = { load, LIGHTING_FILES, loadFighting, FLAT_FLOOR, asset, assetFolder, ASSETS, readPng };

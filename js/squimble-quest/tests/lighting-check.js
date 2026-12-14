@@ -5,10 +5,10 @@
 // run it with node js/squimble-quest/tests/lighting-check.js
 // no output means it all passed
 const assert = require('assert');
-const { load, asset, assetFolder } = require('./load');
+const { load, LIGHTING_FILES, asset, assetFolder } = require('./load');
 
 const warnings = [];
-const game = load(['utils.js', 'tiles.js', 'lighting.js', 'worlds.js'], {
+const game = load(['utils.js', 'tiles.js', ...LIGHTING_FILES, 'worlds.js'], {
   console: { warn: (w) => warnings.push(w) },
   DataFiles: { register: () => {} },
   hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),

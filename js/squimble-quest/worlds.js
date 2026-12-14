@@ -17,7 +17,7 @@
 // New world… asks a few questions and makes one (WorldMaker, bottom of this file): what kind of world
 // (WORLD_KINDS), its day and night, what it has (outside, inside, underground) and its weather
 // (WEATHER_KINDS). it gets a copy of its kind's looks to make its own.
-// a window (a light with Window ticked, lighting.js) shows its world's sky, or its own glass picture.
+// a window (a light with Window ticked, lightwindows.js) shows its world's sky, or its own glass picture.
 // paintView() paints what it sees.
 //
 // adding a setting: a line in WORLD_SETTINGS (its row on the Time or Weather tab), then read it with
@@ -186,7 +186,7 @@ function paintView(ctx, w, h, world, hour, { horizon, ground, light, seed = 0, t
   }
   if (!world.stars || sky.night < 0.05) return;
   // a pixel each, never touching another, so none clump into a sparkle
-  const star = (i, j) => i >= 0 && j >= 0 && lightHash(i * 31 + j * 7, seed) >= 0.965; // lighting.js
+  const star = (i, j) => i >= 0 && j >= 0 && lightHash(i * 31 + j * 7, seed) >= 0.965; // lightkinds.js
   for (let j = 0; j < from - 1; j++) {
     for (let i = 0; i < w; i++) {
       if (!star(i, j) || star(i - 1, j) || star(i, j - 1) || star(i - 1, j - 1) || star(i + 1, j - 1)) continue;

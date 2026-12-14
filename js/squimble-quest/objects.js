@@ -51,7 +51,7 @@
 //                   inventory (StorageObjects in inventory.js)
 //
 // the editor's Objects tab picks it up by itself. its New, Edit and right click open the object box
-// (ObjectEditor in lighting.js), which makes and changes them, pictures and lights too, and its Export
+// (ObjectEditor in objecteditor.js), which makes and changes them, pictures and lights too, and its Export
 // downloads their files.
 //
 // ====================================================================================
@@ -76,17 +76,17 @@ const OBJECT_DEFAULTS = {
   fireX: 0,
   fireY: 0,
   storage: null,
-  // light and shadow (lighting.js explains them): the light it gives off, its shadow ("sprite",
+  // light and shadow (lightshadows.js explains them): the light it gives off, its shadow ("sprite",
   // "box", a list of boxes or "none"; null is sprite for standing ones), how tall it is for a box
   // shadow, and a picture of just its parts that glow in the dark, matching image
   light: null,
   shadow: null,
   shadowHeight: null,
   // how deep its base is, px: the bottom px of its picture that are its base seen from above (a
-  // boulder's top), for its shadow (shadowDepth in lighting.js). 0 for flat upright things
+  // boulder's top), for its shadow (shadowDepth in lightshadows.js). 0 for flat upright things
   shadowDepth: 0,
   // how far a box's front rises to a point in its middle above shadowHeight, px: a gable end facing
-  // us, so the roof either side of it is lit as roof (gable in lighting.js). 0 for a flat top
+  // us, so the roof either side of it is lit as roof (gable in lightshadows.js). 0 for a flat top
   gable: 0,
   glowImage: null,
 };
@@ -120,7 +120,7 @@ DataFiles.register('object', {
   define: defineObject,
   // colours and pictures (utils.js)
   loaded: () => prepareArt(OBJECT_TYPES, 'object'),
-  // for the editor's object box (ObjectEditor in lighting.js) to export them. lights on their own
+  // for the editor's object box (ObjectEditor in objecteditor.js) to export them. lights on their own
   // (light-<name>) aren't files
   names: () => Object.keys(OBJECT_TYPES).filter((name) => !OBJECT_TYPES[name].lightMarker),
   toData: (name) => typeToData(OBJECT_TYPES[name], OBJECT_DEFAULTS), // utils.js

@@ -156,7 +156,7 @@ function onArtGrid(v) {
 //   angle   radians to turn it by, round x, y
 //   sx, sy  stretch, 1 is its own size (a hit squashes a character, Character.drawBody())
 //   flipY   drawn upside down, for backhand swings
-//   frame   this frame instead of time's (a turning object's, objectTurn() in lighting.js)
+//   frame   this frame instead of time's (a turning object's, objectTurn() in lightkinds.js)
 function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle = 0, sx = 1, sy = 1, flipY = false, frame = null } = {}) {
   if (!art?.img) return false;
   if (!artLoaded(art)) return true;

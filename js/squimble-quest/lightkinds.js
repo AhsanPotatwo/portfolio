@@ -1,0 +1,457 @@
+// light kinds: what a light is and where lights come from (lighting.js has the overview)
+//
+// ---------- where light comes from ----------
+// lights are kinds, like particle effects: a file each in assets/squimble-quest/lights/ with the
+// settings in LIGHT_DEFAULTS. a light is round, or a bar (its length), and can be a beam. the map
+// editor changes them while the map shows it (LightEditor, lighteditor.js): the Lights tab's Edit and
+// New (or Map > Lights) for a kind, and right clicking one on the map for just that one, which the map
+// file keeps as the object's own "light" (placedLight()). an object's own lights, picture and shadow
+// are the object box's (ObjectEditor, for putting your own buildings in). the boxes have a preview, a
+// little world lit by the real thing (LightPreview), and Help > Lights and buildings explains it all.
+// anything that gives off light names one:
+//   objects   "light": "street-lamp" on its file (objects/), from the middle of its base. or a list,
+//             each with its own spot: [{ "light": "window", "x": -20, "y": 0, "height": 50 }], x and y
+//             in world px from the middle of its base. a spot can have any light setting of its own
+//             too, over its kind's: "length": 48 for a wide window, "colour", "aim"... the editor's
+//             object box (ObjectEditor, right click an object or Edit on the Objects tab) sets them
+//   on its own  every light kind can be placed by itself from the editor's Lights tab, as a light-<name>
+//             object (made here, lightMarker()) that's only seen in the editor (drawLightMark())
+//   tiles     "light": "lava-glow". every tile of that kind glows (soft, no shadows, one pass for all)
+//   items     "light": "torch" lights whoever holds it, or wears it. a beam (a flashlight) points
+//             where they aim
+//   particles every particle effect that glows (its Glow setting) lights up round itself
+//   drops     items on the ground glow faintly in their rarity's colour, so they're findable in the dark
+//   the player  a faint light round them (Light > Your light) so you never lose yourself in the dark
+//
+//
+// ---------- adding things ----------
+//   a light kind      Map > Lights in the editor, or a file in lights/ and its name in lights/index.json
+//   a light setting   a line in LIGHT_DEFAULTS and LIGHT_SETTINGS (its row in the Lights boxes)
+//   a flicker         a function in LIGHT_FLICKERS, given seconds and a random 0 to 1 per light
+//   a light source    a function in LIGHT_SOURCES, giving back lights (see lightFrom())
+//   a look setting    Light tab settings are lines in ATMOSPHERE_SETTINGS (atmosphere.js), read here
+
+// what a light kind's file can say (assets/squimble-quest/lights/). LIGHT_SETTINGS (lighteditor.js)
+// is each one's row in the Lights box
+const LIGHT_DEFAULTS = {
+  colour: '#ffd7a0',
+  // px it reaches along the ground
+  radius: 160,
+  // how bright in the middle. above 1 makes the bright middle bigger and whiter
+  strength: 1,
+  // px above the ground it hangs (a campfire's flames are low, a street lamp's high up). shadows get
+  // shorter under a high light, and its halo is drawn up there
+  height: 24,
+  // degrees wide, 360 all round. less is a beam (flashlights, headlights), pointing at aim
+  cone: 360,
+  // degrees it points, for beams on objects: 0 right, 90 down, 180 left, 270 up. held ones point where
+  // their holder aims
+  aim: 90,
+  // degrees a second it turns, for a lighthouse or a police light
+  spin: 0,
+  // px long, for bars of light: a neon tube, a strip light, a row of windows. 0 is a point
+  length: 0,
+  // degrees a bar lies at: 0 across, 90 up and down the screen
+  angle: 0,
+  shadows: true,
+  // only on when it's dark (street lamps, windows, neon), fading in at dusk and out at dawn
+  night: false,
+  // a LIGHT_FLICKERS name, how much it dims at most (0 to 1), and how fast (1 is normal)
+  flicker: 'none',
+  flickerAmount: 0.2,
+  flickerSpeed: 1,
+  // the halo round it (drawGlow()): how bright, 0 to 1 or more, and how big, px
+  glow: 0.35,
+  glowSize: 12,
+  // a window to outside (drawWindows()): `length` px wide, lying at `angle`, shining into the room the
+  // way it points (aim), its spot the foot of the wall. its light is the sky's now, tinted by colour
+  // (white is clear glass): the sky's soft light spilling in as its beam, and the sun, moon or
+  // lightning coming straight through as a patch the glass's shape on the floor, which moves round
+  // and changes colour with the time of day. things in the room cast shadows in it if shadows is on
+  window: false,
+  // px up the wall the glass starts. it goes up to height
+  sill: 24,
+  // the glass: panes across and down with a frame (art px) between, or a picture (glass, a png) with
+  // each pixel the colour of the glass there and see-through for the frame, like stained glass. a
+  // spotlight's glass is the picture its pool throws (a gobo): leaves, a star, a mirror ball's specks
+  panes: 2,
+  paneRows: 2,
+  frame: 1,
+  glass: '',
+  // what a window's glass shows (drawWindowView()): 'outside', its world's sky at this hour with the
+  // ground below the horizon (worlds.js), or 'glass', its object's glow picture (stained or frosted
+  // glass). horizon is how far up the glass the ground comes, %, 0 for only sky (a high window), and
+  // ground the tile it looks out on, '' for its world's
+  view: 'outside',
+  horizon: 30,
+  ground: '',
+  // a spotlight (drawPool()): throws a pool `pool` px across, `throw` px away the way it points, from
+  // up at height, so the pool stretches when it comes in low. follow swings it onto the player when
+  // they're in reach (radius), like someone working it
+  pool: 0,
+  throw: 0,
+  follow: false,
+  // how much a window's or spotlight's beam shows in the air, like a dusty or hazy room (0 to 1), and
+  // how many specks of dust drift in it, catching the light now and then (drawShafts())
+  shaft: 0,
+  dust: 0,
+  // px a flame's light moves about with it, so the shadows it casts sway
+  wander: 0,
+};
+
+// how a light's brightness wavers, from 0 (out) to 1 (full), given seconds, a random 0 to 1 for this
+// light (so no two flicker together), and how much (flickerAmount). each one copies a real reason, not
+// a wave: flames are restless noise, neon tubes stutter now and then, a failing lamp drops out
+const LIGHT_FLICKERS = {
+  none: () => 1,
+  fire: (t, seed, amount) => 1 - amount * (0.6 * lightNoise(t * 7, seed) + 0.4 * lightNoise(t * 19, seed + 3)),
+  candle: (t, seed, amount) => 1 - amount * (0.75 * lightNoise(t * 3, seed) + 0.25 * lightNoise(t * 13, seed + 5)),
+  // a tube on a tired transformer: steady with a faint buzz most of the time, then now and then (every
+  // few seconds, never on a beat) a stutter of uneven blinks, each dimming it by a different amount,
+  // thinning out as the tube catches again
+  neon: (t, seed, amount) => {
+    const buzz = 1 - amount * 0.04 * lightNoise(t * 23, seed + 7);
+    const window = Math.floor(t / 3.1);
+    if (lightHash(window, seed) > 0.5) return buzz;
+    const start = window * 3.1 + lightHash(window, seed + 1) * 2.2;
+    const into = (t - start) / (0.25 + lightHash(window, seed + 2) * 0.6);
+    if (into < 0 || into > 1) return buzz;
+    // blinks of uneven length: the count goes up at a wobbling speed
+    const blink = Math.floor((t - start) * 16 + lightNoise((t - start) * 5, seed + 3) * 3);
+    if (lightHash(blink, seed + 4) >= 0.75 - into * 0.6) return buzz;
+    return 1 - amount * (0.55 + 0.45 * lightHash(blink, seed + 5));
+  },
+  // goes out for a while now and then, crackling as it goes and comes back
+  failing: (t, seed, amount) => {
+    const window = Math.floor(t / 3.4);
+    if (lightHash(window, seed) > 0.45) return 1;
+    const start = window * 3.4 + lightHash(window, seed + 1) * 1.4;
+    const length = 0.3 + lightHash(window, seed + 2) * 1.6;
+    if (t < start || t > start + length) return 1;
+    const edge = Math.min(t - start, start + length - t) < 0.12;
+    return edge && lightHash(Math.floor(t / 0.03), seed + 3) < 0.5 ? 1 : 1 - amount;
+  },
+  // a lit dance floor panel: on the beat (two a second) it's on or off at random, each panel its own
+  // way, switching over a moment rather than snapping
+  panels: (t, seed, amount) => {
+    const beat = Math.floor(t * 2);
+    const on = (b) => (lightHash(b, seed) < 0.55 ? 1 : 0);
+    const level = on(beat - 1) + (on(beat) - on(beat - 1)) * Math.min(1, (t * 2 - beat) / 0.12);
+    return 1 - amount * (1 - level);
+  },
+};
+
+// a random 0 to 1 for whole number i, the same every time
+function lightHash(i, seed) {
+  const s = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+// smooth random 0 to 1 along t
+function lightNoise(t, seed) {
+  const i = Math.floor(t);
+  const f = t - i;
+  const a = lightHash(i, seed);
+  return a + (lightHash(i + 1, seed) - a) * f * f * (3 - 2 * f);
+}
+
+// how bright a light is t of the way out to its radius (0 to 1). a bright middle that falls away
+// softly and reaches nothing at its edge, so there's no line where it stops
+function lightFade(t) {
+  return t >= 1 ? 0 : (1 - t * t) ** 2;
+}
+
+// how bright light that's added up to `light` (0 up to LIGHTING.headroom) looks: as it is up to the
+// knee, then rolling off towards full white without ever hitting it hard
+function lightTone(light) {
+  const knee = LIGHTING.knee;
+  if (light <= knee) return light;
+  return knee + (1 - knee) * (1 - Math.exp(-(light - knee) / (1 - knee)));
+}
+
+// the sky through the day: at each hour, the light everywhere (sky) and the sun's colour, 0 to 1. in
+// between they blend
+const LIGHT_SKY = [
+  { hour: 0, sky: [0.08, 0.1, 0.2], sun: [1, 0.55, 0.35] },
+  { hour: 5, sky: [0.12, 0.12, 0.25], sun: [1, 0.55, 0.35] },
+  { hour: 6.2, sky: [0.42, 0.32, 0.38], sun: [1, 0.58, 0.36] },
+  { hour: 7.5, sky: [0.46, 0.46, 0.53], sun: [1, 0.84, 0.64] },
+  { hour: 12, sky: [0.48, 0.52, 0.6], sun: [1, 0.96, 0.88] },
+  { hour: 16.5, sky: [0.46, 0.44, 0.5], sun: [1, 0.84, 0.6] },
+  { hour: 17.8, sky: [0.4, 0.28, 0.36], sun: [1, 0.5, 0.3] },
+  { hour: 19.3, sky: [0.12, 0.12, 0.27], sun: [1, 0.5, 0.3] },
+  { hour: 24, sky: [0.08, 0.1, 0.2], sun: [1, 0.55, 0.35] },
+];
+const MOON_COLOUR = [0.32, 0.4, 0.58];
+
+// filled in from the light files
+const LIGHT_TYPES = {};
+
+function defineLight(name, settings) {
+  defineType(LIGHT_TYPES, LIGHT_DEFAULTS, 'light', name, settings); // utils.js
+  checkLight(LIGHT_TYPES[name]);
+}
+
+// a flicker that isn't one goes back to none, and works out its colour as numbers
+function checkLight(type) {
+  if (!LIGHT_FLICKERS[type.flicker]) {
+    console.warn(`The light "${type.name}" has a flicker "${type.flicker}" that isn't one of ${Object.keys(LIGHT_FLICKERS).join(', ')} (lighting.js), so it's none`);
+    type.flicker = 'none';
+  }
+  type.rgb = hexToRgb(type.colour).map((c) => c / 255); // particles.js
+}
+
+DataFiles.register('light', {
+  define: defineLight,
+  // every light kind can be placed on its own (lightMarkers()). it has to be before the maps load,
+  // since they drop objects that don't exist (mapfile.js), and lights load before maps
+  loaded: () => Object.keys(LIGHT_TYPES).forEach(lightMarker),
+  names: () => Object.keys(LIGHT_TYPES),
+  toData: (name) => typeToData(LIGHT_TYPES[name], LIGHT_DEFAULTS), // utils.js
+});
+
+// ---------- lights on their own ----------
+// so any light kind can be put anywhere without an object file for it, each one has an object
+// "light-<name>" made here: a tile's worth of its colour in the editor, nothing in the game
+// (TileMap.drawObject()), lighting from the middle of its tile. they're placed, moved and erased like
+// any object and saved in maps the same way. they aren't object files, so objects can't be exported
+// with them in (objects don't export anyway)
+
+function lightMarker(name) {
+  const key = `light-${name}`;
+  // a real object file with that name wins
+  if (OBJECT_TYPES[key] && !OBJECT_TYPES[key].lightMarker) return;
+  OBJECT_TYPES[key] = { ...OBJECT_DEFAULTS, name: key, colour: LIGHT_TYPES[name].colour, fill: LIGHT_TYPES[name].colour, light: name, lightMarker: true };
+}
+
+// the editor's Lights tab (editor.js): every object that gives off light, own ones first. the tab's
+// list is kept in place since the editor holds on to it (EDITOR_CATALOGUES)
+function fillLightsTab() {
+  const tab = EDITOR_TABS.find(({ kind }) => kind === 'light'); // editor.js
+  if (!tab) return;
+  tab.place ??= (map, name, col, row) => Editor.placeObject(map, name, col, row);
+  const lit = Object.entries(OBJECT_TYPES).filter(([, type]) => type.light).sort(([, a], [, b]) => Boolean(b.lightMarker) - Boolean(a.lightMarker));
+  const names = lit.map(([name]) => name);
+  if (Object.keys(tab.types).join() === names.join()) return;
+  for (const name of Object.keys(tab.types)) delete tab.types[name];
+  for (const [name, type] of lit) tab.types[name] = type;
+}
+
+// a placed light's own settings over its kind's, as a kind of its own. own is a map object's "light"
+// (mapfile.js): any LIGHT_DEFAULTS setting, plus x and y (px it's moved from its usual spot, used by
+// LIGHT_SOURCES.objects). anything it can't use is left out, so a map file can't break a light
+function placedLight(type, own) {
+  if (!own) return type;
+  const light = { ...type };
+  for (const [key, normal] of Object.entries(LIGHT_DEFAULTS)) {
+    const value = own[key];
+    if (typeof value !== typeof normal || (typeof value === 'number' && !Number.isFinite(value))) continue;
+    if ((key === 'colour' && !HEX_COLOUR.test(value)) || (key === 'flicker' && !LIGHT_FLICKERS[value])) continue; // textfield.js
+    light[key] = value;
+  }
+  if (light.colour !== type.colour) light.rgb = hexToRgb(light.colour).map((c) => c / 255); // particles.js
+  return light;
+}
+
+// the settings of draft that differ from base (both kinds with x and y), for a map object's "light",
+// or undefined if none do
+function placedDiff(base, draft) {
+  const own = {};
+  for (const key of [...Object.keys(LIGHT_DEFAULTS), 'x', 'y']) if (draft[key] !== (base[key] ?? 0)) own[key] = draft[key];
+  return Object.keys(own).length > 0 ? own : undefined;
+}
+
+// a number from a placed light's own settings, or normal
+function placedNumber(own, key, normal) {
+  return Number.isFinite(own?.[key]) ? own[key] : normal;
+}
+
+// an object's, tile's or item's "light" setting as a list of { light, x, y, height, aim }, or none
+function lightSpots(setting) {
+  if (!setting) return [];
+  const list = Array.isArray(setting) ? setting : [setting];
+  return list.map((spot) => (typeof spot === 'string' ? { light: spot } : spot)).filter((spot) => LIGHT_TYPES[spot.light]);
+}
+
+// a turning object's (objects.js "turns") frame of its sheet now and the way that frame points
+// (radians): the frame nearest where its first light pointed when last lit, or where it's set to point
+// before then. null for one that doesn't turn, or whose sheet hasn't loaded
+function objectTurn(obj) {
+  const type = OBJECT_TYPES[obj.type];
+  const art = type?.turns ? getArt(type.image, 'object', type.name) : null;
+  if (!artLoaded(art)) return null;
+  let aim = Lighting.turned.get(obj);
+  if (aim === undefined) {
+    const spot = lightSpots(type.light)[0];
+    aim = spot ? radians(placedLight(placedLight(LIGHT_TYPES[spot.light], spot), obj.light).aim) : 0;
+  }
+  const step = (Math.PI * 2) / art.frames;
+  const frame = ((Math.round(aim / step) % art.frames) + art.frames) % art.frames;
+  return { frame, angle: frame * step };
+}
+
+// where an object's light spot is from the middle of its base. a turning object's spots are where they
+// are when it points right, and turn with it, so the light stays on its lens
+function spotAt(obj, spot) {
+  const x = spot.x ?? 0;
+  const y = spot.y ?? 0;
+  const turn = objectTurn(obj);
+  if (!turn) return { x, y };
+  const cos = Math.cos(turn.angle);
+  const sin = Math.sin(turn.angle);
+  return { x: x * cos - y * sin, y: x * sin + y * cos };
+}
+
+// a light to draw this frame, from kind `type` (or settings like it) at ground spot x, y. options:
+// height, aim (radians), owner (the thing it's on, which doesn't block it or shadow it), shadows,
+// seed, time (seconds, for flickers and spin). brightness has its flicker in
+function lightFrom(type, x, y, { height = type.height, aim = radians(type.aim), owner = null, shadows = type.shadows, seed = null, time = Lighting.time } = {}) {
+  const random = seed ?? lightHash(Math.round(x) * 0.37 + Math.round(y) * 0.11, 9);
+  const flicker = LIGHT_FLICKERS[type.flicker](time * type.flickerSpeed, random * 100, type.flickerAmount);
+  const on = flicker * (type.night ? Lighting.darkness : 1);
+  const level = type.strength * on;
+  // a flame licks about, and its light with it
+  if (type.wander > 0) {
+    x += (lightNoise(time * 2.3, random * 100 + 11) - 0.5) * 2 * type.wander;
+    y += (lightNoise(time * 2.9, random * 100 + 17) - 0.5) * type.wander;
+    height += (lightNoise(time * 3.7, random * 100 + 23) - 0.5) * type.wander;
+  }
+  const l = {
+    x, y, z: height,
+    rgb: type.rgb.map((c) => c * level),
+    flicker: on,
+    radius: type.radius,
+    length: type.length,
+    angle: radians(type.angle),
+    cone: type.cone >= 360 ? null : radians(type.cone),
+    aim: aim + radians(type.spin * time),
+    shadows,
+    owner,
+    glow: type.glow * on,
+    glowSize: type.glowSize,
+    kind: type,
+  };
+  if (type.window) windowFrom(l, type, on);
+  if (type.pool > 0) poolFrom(l, type, random);
+  return l;
+}
+
+// a window's light is the sky outside's (Lighting.outside): its beam the sky spilling in, l.sun what
+// comes straight through (or null), and its glass glows as bright as the sky is. its Shadows are for
+// the patch (drawWindows()) and the spill, softer (LIGHTING.windowSoftness), so a crate by the glass
+// stands in its light
+function windowFrom(l, type, on) {
+  const o = Lighting.outside;
+  const level = type.strength * on;
+  l.flicker = on * Math.min(1, Math.max(...o.sky) / LIGHTING.windowFull);
+  l.rgb = type.rgb.map((c, i) => c * o.sky[i] * level * LIGHTING.windowSpill);
+  l.sun = o.sun ? type.rgb.map((c, i) => c * o.sun[i] * level) : null;
+  l.window = { sill: Math.min(type.sill, l.z - 2), shadows: l.shadows };
+  l.glow = 0;
+}
+
+// a spotlight's pool: where it lands (followed onto the player if it follows), and the light pointed
+// at it, its reach out past it
+function poolFrom(l, type, random) {
+  let tx = l.x + Math.cos(l.aim) * type.throw;
+  let ty = l.y + Math.sin(l.aim) * type.throw;
+  if (type.follow) ({ x: tx, y: ty } = Lighting.followed(random, l, tx, ty));
+  const dx = tx - l.x;
+  const dy = ty - l.y;
+  const along = Math.hypot(dx, dy);
+  if (along > 1) l.aim = Math.atan2(dy, dx);
+  const stretch = Math.min(LIGHTING.poolStretch, Math.hypot(l.z, along) / Math.max(1, l.z));
+  l.pool = { x: tx, y: ty, r: type.pool / 2, stretch };
+  l.radius = Math.max(type.radius, along + (type.pool / 2) * stretch + 8);
+  l.cone = null;
+  l.length = 0;
+}
+
+// where lights come from, each giving back a list of lightFrom()s on the map in the view (its world
+// box, with margin). sketch.js's globals are fine here since it's only for show
+const LIGHT_SOURCES = {
+  // the map's objects and what its moving sound blocks carry (soundblocks.js)
+  objects: (map) => map.objects.concat(map.sounds ? SoundBlocks.carried(map) : []).flatMap((obj) => {
+    const type = OBJECT_TYPES[obj.type];
+    const spots = lightSpots(type?.light);
+    if (spots.length === 0) return [];
+    // a light on its own shines from the middle of its tile, and one changed in the editor (its own
+    // "light") from wherever it was moved to
+    const own = obj.light;
+    const x = (obj.col + type.width / 2) * TILE + placedNumber(own, 'x', 0);
+    const y = (obj.row + type.height) * TILE - (type.lightMarker ? TILE / 2 : 0) + placedNumber(own, 'y', 0);
+    // each spot's own settings over its kind's, then the placed one's over those
+    // its fire's lights flare and lean with the flames (fire.js)
+    const fire = type.fire ? Fires.lightOf(obj) : null;
+    return spots.map((spot, i) => {
+      const light = placedLight(placedLight(LIGHT_TYPES[spot.light], spot), own);
+      const at = spotAt(obj, spot);
+      const l = lightFrom(light, x + at.x, y + at.y, { owner: obj, seed: lightHash(obj.col * 7 + obj.row * 13 + i * 5 + (spot.x ?? 0), 4) });
+      // a turning one turns to where its first light points now, swinging after you or spinning
+      if (type.turns && i === 0) Lighting.turned.set(obj, l.aim);
+      if (fire && light.flicker === 'fire') {
+        l.rgb = l.rgb.map((c) => c * fire.glow);
+        l.glow *= fire.glow;
+        l.x += fire.x;
+      }
+      return l;
+    });
+  }),
+  // what characters hold and wear, from their feet line (as far back as the middle of their shadow's
+  // thickness, so two people side by side throw each other's straight along the ground). a beam points
+  // where they aim, starting a little in front, never inside a wall or a solid thing (a light in one
+  // isn't shadowed by it, nearBoxes(): facing down a one-row lane, it shone through the wall below)
+  held: (map) => [player, ...enemies, ...npcs].flatMap((c) => {
+    if (c.dead) return [];
+    const items = [c.heldItem(), ...c.worn()].filter(Boolean);
+    return items.flatMap((item) => lightSpots(item.light).map((spot) => {
+      const light = placedLight(LIGHT_TYPES[spot.light], spot);
+      const feet = c.y + c.h / 2 - LIGHTING.thickness / 2;
+      let ahead = light.cone < 360 ? 10 : 0;
+      while (ahead > 0 && map.isSolid(map.colAt(c.x + Math.cos(c.aimAngle) * ahead), map.rowAt(feet + Math.sin(c.aimAngle) * ahead))) ahead -= 2;
+      return lightFrom(light, c.x + Math.cos(c.aimAngle) * ahead, feet + Math.sin(c.aimAngle) * ahead, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });
+    }));
+  }),
+  // people and arrows on fire (fire.js), flickering in their fire's bright band. people's cast
+  // shadows (not their own: it's their light), arrows' are too small to
+  burning: () => {
+    const light = (x, y, z, e, { radius, strength }, owner, seed, shadows = false) => {
+      const level = strength * LIGHT_FLICKERS.fire(Lighting.time, seed, 0.3);
+      return { x, y, z, rgb: hexToRgb(e.colour3).map((c) => (c / 255) * level), flicker: 1, radius, length: 0, angle: 0, cone: null, aim: 0, shadows, owner, glow: 0, glowSize: 0 }; // particles.js
+    };
+    const people = [player, ...enemies, ...npcs].filter((c) => c.burning).map((c, i) => light(c.x, c.y + c.h / 2 - LIGHTING.thickness / 2, LIGHTING.burning.height, c.burning.effect, { ...LIGHTING.burning, strength: LIGHTING.burning.strength * Math.min(1, c.burning.left) }, c, i * 7.3, true));
+    const shots = arrows.filter((a) => a.burning && (a.stuck === null || a.stuck < ARROW.stickTime)).map((a, i) => light(a.x, a.y, a.height + 4, a.burning.effect, LIGHTING.burningArrow, null, i * 3.1 + 50));
+    return [...people, ...shots];
+  },
+  // in the dark only, like night lights
+  drops: (map) => map.drops.map((drop) => {
+    const spot = Drops.where(drop); // inventory.js
+    const colour = hexToRgb(RARITIES[drop.item.type.rarity]?.colour ?? '#ffffff').map((c) => c / 255); // items.js
+    return { ...lightFrom({ ...LIGHT_DEFAULTS, ...LIGHTING.drop, rgb: colour, shadows: false, glow: 0, night: true }, spot.x, spot.y), z: spot.height + LIGHTING.drop.height };
+  }),
+  particles: (map, view) => {
+    const middle = { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
+    const on = (p) => p.effect.glow && p.x > view.left && p.x < view.right && p.y > view.top && p.y < view.bottom;
+    const glowing = Particles.list.filter((p) => on(p) && p.effect.shape !== 'fire');
+    if (glowing.length > LIGHTING.maxParticleLights) {
+      glowing.sort((a, b) => Math.hypot(a.x - middle.x, a.y - middle.y) - Math.hypot(b.x - middle.x, b.y - middle.y));
+      glowing.length = LIGHTING.maxParticleLights;
+    }
+    const lights = glowing.map((p) => {
+      // fades as it dies, like the particle does
+      const left = 1 - p.age / p.life;
+      const rgb = particleRgb(p).map((c) => (c / 255) * left); // particles.js
+      return { x: p.x, y: p.y, z: p.z, rgb, flicker: 1, radius: Math.max(16, p.size * LIGHTING.particleRadius), length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 };
+    });
+    // the map's fire (fire.js) lights in its bright band, further, flickering. what burns close
+    // together shares one light (LIGHTING.fireGroup px squares), as bright as all of it and reaching
+    // a bit further, so a burning field isn't hundreds of lights. the brightest cast shadows
+    const fires = Fires.lights(view).filter((g) => g.effect).sort((p, q) => q.heat - p.heat);
+    fires.forEach((g, i) => {
+      const level = Math.min(LIGHTING.fireMost, g.heat) * LIGHT_FLICKERS.fire(Lighting.time, Math.floor(g.x / LIGHTING.fireGroup) * 3.7 + Math.floor(g.y / LIGHTING.fireGroup), 0.25);
+      const size = 18;
+      lights.push({ x: g.x, y: g.y, z: size / 2, rgb: hexToRgb(g.effect.colour3).map((c) => (c / 255) * level), flicker: 1, radius: size * LIGHTING.particleRadius * LIGHTING.fireRadius * (0.6 + 0.4 * Math.sqrt(g.reach)), length: 0, angle: 0, cone: null, aim: 0, shadows: i < LIGHTING.fireShadowed, owner: null, glow: 0, glowSize: 0 }); // particles.js
+    });
+    return lights;
+  },
+};

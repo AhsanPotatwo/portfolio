@@ -697,7 +697,7 @@ const Fires = {
   // second. on the map's sheet what they fed a step ago stayed there as it rose, so moving left a
   // trail the shape of their body. here it's shifted back a bit of the way they've moved across each
   // step instead, so the longer a bit's been rising the further behind it is and the flames stream
-  // back from them. they light by their own light (LIGHT_SOURCES.burning in lighting.js), not the
+  // back from them. they light by their own light (LIGHT_SOURCES.burning in lightkinds.js), not the
   // sheet's
   stepPerson(c) {
     const b = c.burning;
@@ -825,7 +825,7 @@ const Fires = {
     return { x: (obj.col + type.width / 2) * TILE + type.fireX, y: (obj.row + type.height) * TILE + type.fireY };
   },
 
-  // how an object's fire changes its light now (LIGHT_SOURCES.objects in lighting.js): brighter by
+  // how an object's fire changes its light now (LIGHT_SOURCES.objects in lightkinds.js): brighter by
   // glow times, and moved x world px
   lightOf(obj) {
     const s = this.placed.get(obj);

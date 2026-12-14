@@ -6,7 +6,7 @@
 // node js/squimble-quest/tests/surface-check.js
 // no output means it all passed
 const assert = require('assert');
-const { load } = require('./load');
+const { load, LIGHTING_FILES } = require('./load');
 
 let drawnImage = 0;
 let now = 0;
@@ -80,7 +80,7 @@ assert.strictEqual(drawnImage, 0, 'mud you sink into is not a liquid, no layer')
 
 // ---------- light ----------
 let lightDrawn = 0;
-const lit = load(['config.js', 'lighting.js', 'surface.js'], {
+const lit = load(['config.js', ...LIGHTING_FILES, 'surface.js'], {
   millis: () => now,
   hexToRgb: game.hexToRgb,
   radians: (d) => (d * Math.PI) / 180,

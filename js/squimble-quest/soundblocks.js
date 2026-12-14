@@ -205,7 +205,7 @@ const SoundBlocks = {
   },
 
   // the objects moving blocks carry (carries), block => { type, col, row, carried, frame }. kept per
-  // block so each is the same thing every frame (lighting.js keeps things by who they are)
+  // block so each is the same thing every frame (lightthings.js keeps things by who they are)
   carrying: new WeakMap(),
 
   // the objects map's moving blocks carry now, where they are this frame (TileMap.standingObjects())

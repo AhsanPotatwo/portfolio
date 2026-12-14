@@ -215,7 +215,7 @@ class TileMap {
 
   // type is a name from objects.js, with its top left on col, row. items is what starts in it if it has
   // storage, a name or null per slot, id is for takeId(), and light is a light's own settings
-  // (placedLight() in lighting.js). gives back the object, or undefined if there's no such kind
+  // (placedLight() in lightkinds.js). gives back the object, or undefined if there's no such kind
   addObject(type, col, row, items, id, light) {
     if (!OBJECT_TYPES[type]) {
       console.warn(`There's no object called "${type}", add its file to ${DATA_FOLDER}${DATA_KINDS.object}`);
@@ -688,7 +688,7 @@ class TileMap {
     const h = type.height * TILE;
     const open = InventoryScreen.storage === obj && type.openImage; // inventory.js
     const art = getArt(open ? type.openImage : type.image, 'object', type.name);
-    // a light on its own (lighting.js) is only seen in the editor, as a mark where it shines from
+    // a light on its own (drawLightMark(), lighteditor.js) is only seen in the editor, as a mark where it shines from
     if (type.lightMarker) {
       if (Editor.active) drawLightMark(obj, x, y, w, h);
       return;
@@ -696,7 +696,7 @@ class TileMap {
     if (!this.objectOnScreen(obj, view, art)) return;
     // a lid opening plays from when it opened (StorageObjects.openedAt), anything else from page load
     const time = (millis() - (open ? StorageObjects.openedAt : 0)) / 1000;
-    // a turning one (a follow spot) shows the frame pointing where its light does (lighting.js)
+    // a turning one (a follow spot) shows the frame pointing where its light does (objectTurn(), lightkinds.js)
     // on the art grid (onArtGrid() in art.js): one on its tiles already is, a carried one may not be
     if (!drawArt(art, onArtGrid(x + w / 2), onArtGrid(y + h), { time, frame: objectTurn(obj)?.frame })) {
       // placeholder: a rounded box a bit smaller than its tiles, so it looks like it's sitting on the
@@ -772,7 +772,7 @@ class TileMap {
   // a wall up to the ceiling standing on its own in a room, built like a raised one: one row of tops
   // over as many rows of faces as it's tiles tall, floor behind it and at both ends of its top (a
   // pillar). it's walked behind like a raised wall (raisedWall() gives the same), only for
-  // openGround(): the light already has it standing on its foot (shadowBoxes() in lighting.js). a
+  // openGround(): the light already has it standing on its foot (shadowBoxes() in lightshadows.js). a
   // room's back wall runs into its side walls, and rock or a default wall isn't built so, they stay solid
   freeStanding(col, row) {
     let top = row;
@@ -835,7 +835,7 @@ class TileMap {
     }
     while (wallFace(this.get(col, below + 1))) below++;
     // its faces go on down to the floor behind a raised wall's top drawn over them (a divider meeting
-    // a back wall), as the light has them (shadowBoxes() in lighting.js)
+    // a back wall), as the light has them (shadowBoxes() in lightshadows.js)
     const behind = wallFace(this.get(col, below)) ? this.raisedWall(col, below + 1) : null;
     if (behind && behind.top === below + 1) below = Math.min(below + behind.up, behind.foot - 1);
     return (below + 1) * TILE;

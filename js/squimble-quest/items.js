@@ -102,7 +102,7 @@ const ITEM_DEFAULTS = {
   colour: '#ff00ff',
   image: null,
   wornImage: null,
-  // the light it gives whoever holds or wears it, a lights/ name (lighting.js)
+  // the light it gives whoever holds or wears it, a lights/ name (lightkinds.js)
   light: null,
   // dropped in a liquid it floats (wood), rather than sinking to the bottom (Drops in inventory.js)
   floats: false,

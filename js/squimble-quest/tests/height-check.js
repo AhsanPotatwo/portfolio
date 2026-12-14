@@ -3,13 +3,13 @@
 // in tilemap.js), something on a wall is part of it, a wall's top and faces block light as one block
 // from its foot, its faces lit as the floor there is, and a light only just above a low wall (a
 // flashlight) doesn't shine over it, and shadows reaching a face climb it (shadowBoxes(), fillBoxShadows(),
-// boxShadow(), boxOnFace(), layWallShadow() in lighting.js), and objects' fronts the same (climbs()). run it with
+// boxShadow(), boxOnFace(), layWallShadow() in lightshadows.js), and objects' fronts the same (climbs()). run it with
 // node js/squimble-quest/tests/height-check.js
 // no output means it all passed
 const assert = require('assert');
-const { load } = require('./load');
+const { load, LIGHTING_FILES } = require('./load');
 
-const game = load(['utils.js', 'tiles.js', 'tilemap.js', 'lighting.js'], {
+const game = load(['utils.js', 'tiles.js', 'tilemap.js', ...LIGHTING_FILES], {
   DataFiles: { register: () => {} },
   ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {}, SoundBlocks: { carried: () => [] },
   hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),

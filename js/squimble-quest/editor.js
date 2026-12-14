@@ -50,7 +50,7 @@
 //     copy and paste, and Pick (or Alt + click). Ctrl + Z undoes anything on the map (edithistory.js)
 //   - right click: the settings for a warp, a sound block (its sound, and how it moves), an enemy (its
 //     weapon, armour, ai, sound and particles, next to a picture of it), an npc (its voice and sound), a
-//     chest (what starts in it, storageeditor.js) or a light (just that one, lighting.js) on the map, or a tile, item, sound, voice, particle effect or light in the palette. resting the mouse on a row says what it does
+//     chest (what starts in it, storageeditor.js) or a light (just that one, lighteditor.js) on the map, or a tile, item, sound, voice, particle effect or light in the palette. resting the mouse on a row says what it does
 //   - opening it shows every enemy at its spawn, even defeated ones, so you see the whole design.
 //     closing it puts everyone back at their spawns on full health (outside the editor, maps remember
 //     their characters, loadMap() in sketch.js)
@@ -182,7 +182,7 @@ const EDITOR_TABS = [
   // to), paintParticles()): bursts as if hit from the left (so you can see the spread), and fire
   // (fire.js) like a sandbox game, where holding still builds it up
   { kind: 'particle', label: 'Particles', types: PARTICLE_EFFECTS, paint: (map, name, from, to) => paintParticles(name, from, to) },
-  // lights on their own and objects that give off light, filled in by lighting.js (fillLightsTab()),
+  // lights on their own and objects that give off light, filled in by lightkinds.js (fillLightsTab()),
   // which also gives it its place(). empty, it says "Nothing here yet". if there are too many tabs to
   // fit, the rail's squares get shorter (CategoryRail)
   { kind: 'light', label: 'Lights', types: {} },
@@ -319,7 +319,7 @@ const Editor = {
       if (this.selected.kind === 'tile') TileEditor.open(TILE_TYPES[this.selected.name]);
       else if (isSoundKind(this.selected.kind)) SoundEditor.open(this.selected.name);
       else if (this.selected.kind === 'particle') ParticleEditor.open(this.selected.name);
-      // an object's look, shadow and lights, or a light on its own's kind (lighting.js)
+      // an object's look, shadow and lights, or a light on its own's kind (objecteditor.js, lighteditor.js)
       else if (this.selected.kind === 'object' || this.selected.kind === 'light') ObjectEditor.open(this.selected.name);
       else this.editItem(this.selected.name);
     });
@@ -721,9 +721,9 @@ const Editor = {
       else if (enemy) this.editEnemy(enemy);
       else if (npc) this.editNpc(npc);
       else if (chest) StorageEditor.open(chest); // storageeditor.js
-      else if (lit) LightEditor.openPlaced(lit); // lighting.js
+      else if (lit) LightEditor.openPlaced(lit); // lighteditor.js
       else if (AtmosphereAreas.at(map, over.col, over.row)) AtmosphereAreas.edit(map, AtmosphereAreas.at(map, over.col, over.row));
-      else if (object) ObjectEditor.open(object.type); // lighting.js
+      else if (object) ObjectEditor.open(object.type); // objecteditor.js
     }
 
     // undo notices changes once nothing's held: straight after a click, key or box, otherwise now and
@@ -1765,7 +1765,7 @@ function inspectorInfo(selected) {
       note: 'Click an NPC to give them this voice',
     };
   }
-  if (kind === 'light') return lightInspector(name); // lighting.js
+  if (kind === 'light') return lightInspector(name); // lighteditor.js
   if (kind === 'particle') {
     return {
       title: name,
@@ -2110,7 +2110,7 @@ class PaletteGrid extends UIElement {
     if (isItemKind(tab) && Input.buttonsPressed.has('right')) Editor.editItem(this.hoveredName);
     if (isSoundKind(tab) && Input.buttonsPressed.has('right')) SoundEditor.open(this.hoveredName);
     if (tab === 'particle' && Input.buttonsPressed.has('right')) ParticleEditor.open(this.hoveredName);
-    if ((tab === 'object' || tab === 'light') && Input.buttonsPressed.has('right')) ObjectEditor.open(this.hoveredName); // lighting.js
+    if ((tab === 'object' || tab === 'light') && Input.buttonsPressed.has('right')) ObjectEditor.open(this.hoveredName); // objecteditor.js
   }
 
   draw() {

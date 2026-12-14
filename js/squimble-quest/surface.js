@@ -278,7 +278,7 @@ const Surface = {
   // the things by or in the liquid mirrored upside down under their feet (the top of the file) on
   // this.mirrorCanvas, a picture px a pixel like the layer, then kept only where the liquid shows, as
   // much as its tile mirrors (reflects). each is drawn into an atlas by its own code first (like
-  // lighting.js's silhouettes), then copied back a row at a time. false if nothing's mirrored
+  // lightthings.js's silhouettes), then copied back a row at a time. false if nothing's mirrored
   mirror(map, now) {
     const M = SURFACE_MIRROR;
     const { w, h } = this;

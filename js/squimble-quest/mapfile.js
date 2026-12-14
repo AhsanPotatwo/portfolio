@@ -28,7 +28,7 @@
 //                                           only if anything does (StorageObjects.fill() in inventory.js)
 //       { "type": "light-red", "col": 4, "row": 2, "light": { "colour": "#ff8800", "length": 64, "x": 8 }, "id": "k3s0ab" }
 //                                           a light changed in the editor: its own light settings
-//                                           (placedLight() in lighting.js), only ones that differ
+//                                           (placedLight() in lightkinds.js), only ones that differ
 //     ],
 //     "items": [                            items lying on the ground (Drops.restock() in inventory.js),
 //       { "type": "sword", "col": 4, "row": -9, "id": "c81nzr" }    only if there are any

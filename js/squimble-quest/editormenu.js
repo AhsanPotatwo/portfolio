@@ -35,7 +35,7 @@ const EDITOR_COMMANDS = {
   enemyPaths: { label: 'Enemy AI routes', devKey: 'enemyPaths', run: () => Debug.flip('paths'), ticked: () => Debug.show.paths },
   minimap: { label: 'Minimap', run: () => Debug.flip('minimap'), ticked: () => Debug.show.minimap },
   textures: { label: 'Texture inspector', devKey: 'textureInspector', run: () => Debug.flip('textures'), ticked: () => Debug.show.textures },
-  // what each tile is to the light (lighting.js)
+  // what each tile is to the light (lighteditor.js)
   heights: { label: 'Tile heights', run: () => Debug.flip('heights'), ticked: () => Debug.show.heights },
   zoomIn: { label: 'Zoom in', devKey: 'zoomIn', run: () => gameCamera.zoomTo(gameCamera.targetZoom * 1.25) },
   zoomOut: { label: 'Zoom out', devKey: 'zoomOut', run: () => gameCamera.zoomTo(gameCamera.targetZoom / 1.25) },
@@ -52,7 +52,7 @@ const EDITOR_COMMANDS = {
   world: { label: 'Time of day…', run: () => AtmosphereEditor.open(worldMap, { tab: 'Time' }) },
   // a few questions, then a world with its looks (worlds.js)
   newWorld: { label: 'New world…', run: () => WorldMaker.open(() => AtmosphereEditor.open()) },
-  // light kinds' colour, reach, beam and flicker (lighting.js)
+  // light kinds' colour, reach, beam and flicker (lighteditor.js)
   lights: { label: 'Lights…', run: () => LightEditor.open() },
   worldMap: { label: 'World map', run: () => WarpGraph.openWorld(worldMap.name) },
   findUses: { label: 'Find uses of what\'s picked', run: () => FindUses.open(Editor.selected) },
@@ -69,7 +69,7 @@ const EDITOR_COMMANDS = {
 
   shortcuts: { label: 'Keys and mouse', run: () => openShortcuts() },
   tileGuide: { label: 'Making tiles', run: () => openTileGuide() },
-  lightGuide: { label: 'Lights and buildings', run: () => openLightGuide() }, // lighting.js
+  lightGuide: { label: 'Lights and buildings', run: () => openLightGuide() }, // lighteditor.js
   artGuide: { label: 'Art guide', run: () => openArtGuide() }, // artguide.js
   play: { label: 'Play', run: () => Editor.close(player, gameCamera) },
   playHere: { label: 'Play here', key: 'editorPlayHere', run: () => Editor.startPlayHere() },

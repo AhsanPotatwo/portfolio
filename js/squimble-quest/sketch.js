@@ -53,6 +53,14 @@
 //   particleeditor.js the particle editor box and its preview (after tileeditor.js)
 //   atmosphere.js a map's fog, colour, weather and background sound, and its editor box (after particleeditor.js)
 //   lighting.js   light and shadow: lamps, fires, neon, the sun and moon, shadows off walls, buildings and sprites
+//   lightkinds.js light kinds and where lights come from
+//   lightshadows.js what blocks light: walls, buildings and standing things' shadows
+//   lightwindows.js light indoors: windows, spotlight pools, beams in the air
+//   lightgl.js    lighting's WebGL helpers
+//   lightlamps.js lights that cast shadows, each on its own slot
+//   lightthings.js standing things' silhouettes and their own light
+//   lighteditor.js the Lights boxes and their preview, View > Tile heights
+//   objecteditor.js the object box: picture, shadow and lights of an object
 //   worlds.js     worlds: maps sharing a clock and what their windows see outside, and the World box
 //   weaponeditor.js the weapon editor tabs, enemy weapons in the palette, and the combo preview (after editor.js)
 //   storageeditor.js the box for what starts in a chest, opened by right clicking one in the editor

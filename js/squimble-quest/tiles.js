@@ -189,7 +189,7 @@ const TILE_DEFAULTS = {
 // its top and upper faces are drawn over open floor you can walk behind it on. so is a pillar up to
 // the ceiling (TileMap.freeStanding()).
 // TileMap.wallsInFront() works that out for the drawing (sketch.js) and the light (lighting.js), and
-// lighting.js blocks light with a wall's top and faces together, from its foot
+// lightshadows.js blocks light with a wall's top and faces together, from its foot
 
 // how tall a solid tile that blocks sight is with no shadowHeight of its own, px. under it is a low
 // wall: lamps hang above it and light its top

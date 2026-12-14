@@ -172,7 +172,7 @@ function particleField(line, value) {
 // from above like on the map. it has its own ParticleSystem, with no walls on the plain floor. in a
 // scene with a liquid (ParticlePreviewState.scene) it has its own little TileMap too, drawn by the
 // game's own tile and surface code (tilemap.js, surface.js) into a picture of its own like the light
-// preview (lighting.js), so splashes, clouds and floating bits look just like on a map. the body
+// preview (lighteditor.js), so splashes, clouds and floating bits look just like on a map. the body
 // shoves floating bits like anyone wading (waders() in surface.js), and the one wading through makes
 // a wake (wakes.js). click it for another burst.
 //   effect  the settings to show (the editor's draft, which changes as you drag)
@@ -328,7 +328,7 @@ class ParticlePreview extends UIElement {
     // the body (or the tile) a third of the way across and two thirds down, like the plain floor, and
     // in the middle for the one wading back and forth
     const across = scene.body === 'walks' && !this.keepGoing() ? 0.5 : 0.3;
-    const camera = new PreviewCamera(origin.x + ((0.5 - across) * w) / zoom, origin.y + ((0.5 - 0.65) * h) / zoom, zoom, w, h); // lighting.js
+    const camera = new PreviewCamera(origin.x + ((0.5 - across) * w) / zoom, origin.y + ((0.5 - 0.65) * h) / zoom, zoom, w, h); // lighteditor.js
     if (this.g?.width !== w || this.g?.height !== h) {
       this.g?.remove();
       this.g = lightGraphics(w, h);

@@ -449,7 +449,7 @@ function drawPieceRules(x, y) {
 }
 
 // Walls: real walls from the maps, each tile coloured down the side by what it is to the light, in
-// View > Tile heights' colours (HEIGHT_KEY in lighting.js)
+// View > Tile heights' colours (HEIGHT_KEY in lighteditor.js)
 const GUIDE_WALLS = [
   { title: 'Castle', note: 'top: normal', legend: { w: 'wall', t: 'castle-wall-top', f: 'castle-wall', b: 'castle-wall-base', s: 'flagstones' }, rows: ['www', 'www', 'ttt', 'fff', 'fff', 'bbb', 'sss', 'sss'] },
   { title: 'Cave', note: 'top: 96 px', legend: { r: 'cave-rock', t: 'cave-wall-top', f: 'cave-wall', o: 'cave-wall-ore', b: 'cave-wall-base', s: 'cave-floor' }, rows: ['rrr', 'rrr', 'rrr', 'ttt', 'fof', 'bbb', 'sss', 'sss'] },

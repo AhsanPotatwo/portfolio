@@ -1233,7 +1233,7 @@ function drawAtmosphereChoice(name, x, y, size) {
 }
 
 // the atmosphere box's preview (and New world's): a little scene of its own far off the map, drawn
-// and lit by the game's own code every frame, like the light preview (lighting.js), with everything
+// and lit by the game's own code every frame, like the light preview (lighteditor.js), with everything
 // the box sets on it: the world's hour and sky, its weather falling outside, lightning, the look's
 // light, air, fog and colour. it's outside, inside (a room with windows and a lamp) or underground (a
 // stone passage lit by sconces), the map's place unless the picker under it says another. you can play
@@ -1440,7 +1440,7 @@ class AtmospherePreview extends UIElement {
   // the camera on the scene, w x h px
   cameraFor(w, h) {
     const mid = this.middle();
-    return new PreviewCamera(mid.x, mid.y, ATMOSPHERE_PREVIEW.zoom, w, h); // lighting.js
+    return new PreviewCamera(mid.x, mid.y, ATMOSPHERE_PREVIEW.zoom, w, h); // lighteditor.js
   }
 
   update(hovered) {
