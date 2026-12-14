@@ -12,8 +12,11 @@ const painted = [];
 const bursts = [];
 const plops = [];
 const water = { speed: 1, liquid: true, sink: 0.4 };
+// cars driving round the map (SoundBlocks.carried(), soundblocks.js)
+const cars = [];
+const OBJECT_TYPES = { car: { solid: true, width: 2, height: 1 } };
 const game = loadFighting({
-  ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {}, OBJECT_TYPES: {},
+  ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {}, OBJECT_TYPES, SoundBlocks: { carried: () => cars },
   TILE_TYPES: { floor: { speed: 1 }, wall: { solid: true }, water },
   tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
   constrain: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), radians: (d) => (d * Math.PI) / 180,
@@ -70,6 +73,14 @@ const bullet = new Bullet(shooter(8 * TILE), guns['scrap-pistol'], 0, 'gun');
 fly(bullet);
 assert(bullet.done && Math.abs(bullet.x - 12 * TILE) <= ART_SCALE, `it stops at the wall (${bullet.x})`);
 assert(painted.length > 0 && painted.every(([x]) => x * ART_SCALE >= 12 * TILE && x * ART_SCALE < 13 * TILE), 'its hole is on the wall');
+
+// into a car driving across the floor between tiles: stopped at it, and it's the car that's hit
+cars.push({ type: 'car', col: 6.3, row: 2.3 });
+const atCar = new Bullet(shooter(TILE), guns['scrap-pistol'], 0, 'gun');
+fly(atCar);
+assert(atCar.done && Math.abs(atCar.x - 6.3 * TILE) <= ART_SCALE, `it stops at the car (${atCar.x})`);
+assert.strictEqual(game.solidObjectAt(map, atCar.x + ART_SCALE, atCar.y), cars[0], 'its hole goes on the car');
+cars.length = 0;
 
 // over the wall's far side, into the water: a splash and nothing painted
 painted.length = 0;

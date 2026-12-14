@@ -123,6 +123,11 @@ class Bullet extends Arrow {
     if (this.kind === 'paintball' && !target.dead) paintOn(target, dx, tipY - target.y, rgb);
   }
 
+  // stopped by what stops an arrow, and by a solid object driving round the map (a car)
+  blocked(map, x, y, over = false) {
+    return super.blocked(map, x, y, over) || !!movingSolidAt(map, x, y);
+  }
+
   // stopped by a wall or a solid object (Arrow.update()): its mark goes where its tip is
   stick(map) {
     this.done = true;
@@ -208,14 +213,27 @@ class Bullet extends Arrow {
   }
 }
 
-// the solid object (objects.js) whose tiles cover world x, y on map, or null
+// the solid object (objects.js) whose tiles cover world x, y on map, or null. a car driving over
+// them comes first
 function solidObjectAt(map, x, y) {
+  const car = movingSolidAt(map, x, y);
+  if (car) return car;
   if (!map.solidCells?.has(map.index(map.colAt(x), map.rowAt(y)))) return null;
   const col = map.colAt(x);
   const row = map.rowAt(y);
   return map.objects.find((o) => {
     const type = OBJECT_TYPES[o.type];
     return type.solid && col >= o.col && col < o.col + type.width && row >= o.row && row < o.row + type.height;
+  }) ?? null;
+}
+
+// the solid object a moving sound block carries (SoundBlocks.carried(), soundblocks.js) covering world
+// x, y on map now, or null
+function movingSolidAt(map, x, y) {
+  if (typeof SoundBlocks === 'undefined' || !map.sounds) return null;
+  return SoundBlocks.carried(map).find((o) => {
+    const type = OBJECT_TYPES[o.type];
+    return type.solid && x >= o.col * TILE && x < (o.col + type.width) * TILE && y >= o.row * TILE && y < (o.row + type.height) * TILE;
   }) ?? null;
 }
 
@@ -370,21 +388,26 @@ const Marks = {
 
 // art px ([ax, ay, css]) painted onto object obj's own marks picture (obj.marks), kept only where its
 // picture is, which TileMap.drawObject() draws over it. it's art px over the box its picture covers
-// (objectBox()), from its tile, so it moves with it
+// (objectBox()), from where its picture's drawn (objectArtSpot()), so it moves with it, like a car
+// driving off with its bullet holes
 function paintObject(map, obj, px) {
   if (typeof createGraphics === 'undefined') return;
   const box = map.objectBox(obj);
-  const n = TILE / ART_SCALE;
-  const x0 = Math.floor(box.x0 / ART_SCALE);
-  const y0 = Math.floor(box.y0 / ART_SCALE);
-  const w = Math.ceil(box.x1 / ART_SCALE) - x0;
-  const h = Math.ceil(box.y1 / ART_SCALE) - y0;
+  // a px spare round it, so its size is the same wherever between art px a car is
+  const x0 = Math.floor(box.x0 / ART_SCALE) - 1;
+  const y0 = Math.floor(box.y0 / ART_SCALE) - 1;
+  const w = Math.ceil((box.x1 - box.x0) / ART_SCALE) + 2;
+  const h = Math.ceil((box.y1 - box.y0) / ART_SCALE) + 2;
+  const spot = objectArtSpot(obj);
   if (!obj.marks || obj.marks.w !== w || obj.marks.h !== h) {
     obj.marks?.g.remove();
     const g = createGraphics(w, h);
     g.pixelDensity(1);
-    obj.marks = { g, w, h, dx: x0 - obj.col * n, dy: y0 - obj.row * n };
+    obj.marks = { g, w, h, dx: x0 - spot.x, dy: y0 - spot.y };
   }
+  // a car's moved on since its first mark: its picture's box is the same size, from the same spot on it
+  const left = spot.x + obj.marks.dx;
+  const top = spot.y + obj.marks.dy;
   const { g } = obj.marks;
   const ctx = g.drawingContext;
   // drawn sharp like the game canvas, or the mask's edges go soft
@@ -392,25 +415,32 @@ function paintObject(map, obj, px) {
   ctx.imageSmoothingEnabled = false;
   for (const [ax, ay, css] of px) {
     ctx.fillStyle = css;
-    ctx.fillRect(ax - x0, ay - y0, 1, 1);
+    ctx.fillRect(ax - left, ay - top, 1, 1);
   }
   // only where the picture is: drawn over it keeping what's under its px
   ctx.save();
   ctx.globalCompositeOperation = 'destination-in';
-  ctx.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -x0, -y0);
+  ctx.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -left, -top);
   const everywhere = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
   drawingInto(g, () => map.drawObject(obj, everywhere, false)); // lighting.js
   ctx.restore();
 }
 
+// the art px object obj's picture is drawn from (its bottom middle on the art grid, TileMap.drawObject()),
+// from the world's 0, 0. one driving between tiles is drawn snapped to the grid, and so are its marks
+function objectArtSpot(obj) {
+  const type = OBJECT_TYPES[obj.type];
+  return { x: Math.round(((obj.col + type.width / 2) * TILE) / ART_SCALE), y: Math.round(((obj.row + type.height) * TILE) / ART_SCALE) };
+}
+
 // object obj's marks (paintObject()) over its picture, world positions
 function drawObjectMarks(obj) {
   const { g, w, h, dx, dy } = obj.marks;
-  const n = TILE / ART_SCALE;
+  const spot = objectArtSpot(obj);
   const ctx = drawingContext;
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(g.elt ?? g.canvas, ((obj.col * n) + dx) * ART_SCALE, ((obj.row * n) + dy) * ART_SCALE, w * ART_SCALE, h * ART_SCALE);
+  ctx.drawImage(g.elt ?? g.canvas, (spot.x + dx) * ART_SCALE, (spot.y + dy) * ART_SCALE, w * ART_SCALE, h * ART_SCALE);
   ctx.imageSmoothingEnabled = smooth;
 }
 
