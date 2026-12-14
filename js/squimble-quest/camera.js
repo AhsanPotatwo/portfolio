@@ -38,6 +38,22 @@ class Camera {
     this.shaking = 0;
     this.shakeX = 0;
     this.shakeY = 0;
+    // a kick's push (kick()), springing back to nothing, added to the jolt
+    this.kickX = 0;
+    this.kickY = 0;
+  }
+
+  // jolts the view px one way (angle, radians), then it springs back (CAMERA.kickTime). a gun kicks it
+  // back away from its shot (fireGun() in guns.js). it adds up, to CAMERA.kickMost, so a fast gun
+  // shoves harder the longer it fires
+  kick(angle, px) {
+    if (!GAME_SETTINGS.screenShake) return;
+    this.kickX += Math.cos(angle) * px;
+    this.kickY += Math.sin(angle) * px;
+    const size = Math.hypot(this.kickX, this.kickY);
+    if (size <= CAMERA.kickMost) return;
+    this.kickX *= CAMERA.kickMost / size;
+    this.kickY *= CAMERA.kickMost / size;
   }
 
   // shakes the screen by px, settling to nothing over `time` seconds, quickly at first. a bigger shake
@@ -141,9 +157,12 @@ class Camera {
     this.shakeLeft = Math.max(0, this.shakeLeft - dt);
     this.shaking = this.shakeLeft > 0 ? this.shakeSize * (this.shakeLeft / this.shakeTime) ** 2 : 0;
     const jolt = () => (Math.random() * 2 - 1) * this.shaking;
-    this.shakeX = jolt();
-    this.shakeY = jolt();
-    if (!this.bounds || !this.shaking) return;
+    const settle = Math.abs(this.kickX) + Math.abs(this.kickY) < 0.05 ? 0 : Math.exp(-dt / CAMERA.kickTime);
+    this.kickX *= settle;
+    this.kickY *= settle;
+    this.shakeX = jolt() + this.kickX;
+    this.shakeY = jolt() + this.kickY;
+    if (!this.bounds || (!this.shaking && !settle)) return;
     const half = this.halfView();
     this.shakeX = this.clampAxis(this.x + this.shakeX, half.w, this.bounds.left, this.bounds.right) - this.x;
     this.shakeY = this.clampAxis(this.y + this.shakeY, half.h, this.bounds.top, this.bounds.bottom) - this.y;

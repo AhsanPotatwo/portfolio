@@ -187,6 +187,13 @@ function createItem(name) {
   return item;
 }
 
+// n of a counted item taken off it as an item of its own (the inventory screen's split stacks).
+// fewer than it has, or the whole stack should just move
+function splitItem(item, n) {
+  item.count -= n;
+  return { ...item, count: n };
+}
+
 // the guns that fire this ammo, like "Bow", or '' if it isn't any's
 function gunsFor(type) {
   return Object.values(ITEM_TYPES).filter((gun) => gun.ammo === type.name).map((gun) => gun.label).join(' or ');

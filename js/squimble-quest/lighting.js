@@ -227,6 +227,8 @@ const LIGHTING = {
   burningArrow: { radius: 60, strength: 0.6 },
   // a laser bolt (guns.js) lights round it this far, this brightly
   laserBolt: { radius: 56, strength: 0.7 },
+  // a gun's muzzle flash (guns.js) lights round it this far, this brightly, for its moment
+  muzzleFlash: { radius: 110, strength: 1.1 },
   // the faint light round the player, its colour and brightness (its size is Light > Your light)
   you: { colour: [1, 0.95, 0.86], strength: 0.4, height: 30 },
   // windows: how much of the sky spills in as their soft beam, how bright the sky is for their glass

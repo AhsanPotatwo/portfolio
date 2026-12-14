@@ -2,7 +2,8 @@
 // leaving nothing, a paintball drops all the way and splats on the floor, a shot into a wall stops at it
 // and marks only the wall, one into water marks nothing, and what each does to whoever it hits (a
 // laser never bleeds or knocks back, paint sticks to them, a bullet bleeds). a splat on someone is
-// never a little plus (it reads as a sparkle). run it with node js/squimble-quest/tests/gun-check.js
+// never a little plus (it reads as a sparkle). a shot leaves from the muzzle, and muzzle flashes are
+// even round their middle. run it with node js/squimble-quest/tests/gun-check.js
 // no output means it all passed
 const assert = require('assert');
 const { loadFighting, asset } = require('./load');
@@ -113,4 +114,26 @@ assert(bursts.includes('blood'), 'a bullet draws blood');
 for (let seed = 0; seed < 500; seed++) {
   const px = new Set(splatPixels(seed).map(([x, y]) => `${x},${y}`));
   for (const dx of [-1, 0, 1]) for (const dy of [-1, 0, 1]) assert(px.has(`${dx},${dy}`), `splat ${seed} is never a plus`);
+}
+
+// a shot leaves from the muzzle the frame it's fired, and a wall the barrel's poking into stops it
+const { fireGun, gunLength, GUN, MUZZLE_FLASHES, GUN_LOOKS } = game;
+const fired = { map, characters: [], arrows: [] };
+const level = { ...guns['scrap-pistol'], spread: 0 };
+fireGun(Object.assign(shooter(TILE), { aimAngle: 0 }), level, fired, 0, 'gun');
+assert.strictEqual(fired.arrows.length, 1, 'firing makes a shot');
+assert(Math.abs(fired.arrows[0].travelled - (GUN.hold + gunLength(level))) < 0.01, `out at the muzzle straight away (${fired.arrows[0].travelled})`);
+fired.arrows.length = 0;
+fireGun(Object.assign(shooter(11.6 * TILE), { aimAngle: 0 }), level, fired, 0, 'gun');
+assert(fired.arrows.every((shot) => shot.done && shot.x <= 12 * TILE + ART_SCALE), 'a wall right in front stops it');
+
+// every gun's flash is two pictures, the same either side of its middle row, which its bore's on
+for (const gun of Object.values(GUNS)) {
+  if (!gun.flash) continue;
+  assert(GUN_LOOKS[gun.look].bore, `${gun.look} says where its barrel ends`);
+  for (const name of gun.flash) {
+    const { rows, grip } = MUZZLE_FLASHES[name];
+    assert.strictEqual(grip[1], (rows.length - 1) / 2, `${name} comes out of its middle row`);
+    rows.forEach((row, i) => assert.strictEqual(row, rows[rows.length - 1 - i], `${name} is even round the middle (row ${i})`));
+  }
 }

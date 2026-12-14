@@ -1,15 +1,19 @@
 // checks ammo (ammo and amount in items.js): every gun's ammo is a counted item, a new gun comes loaded,
 // ammo only loads into its own gun and joins what's there, each shot uses one up and an empty gun
 // won't fire, picking up ammo joins a stack you've got, taking it out of a gun puts it in your bag
-// (or doesn't, with no room), and a gun's card shows its ammo slot. run it with
+// (or doesn't, with no room), a gun's card shows its ammo slot, stacks split and join on the
+// inventory screen, and dev mode's Infinite ammo never runs out. run it with
 // node js/squimble-quest/tests/ammo-check.js
 // no output means it all passed
 const assert = require('assert');
 const { loadFighting, assetFolder, FLAT_FLOOR } = require('./load');
 
 const sounds = [];
+// dev mode's cheats that are ticked (debug.js)
+const cheats = new Set();
 const game = loadFighting({
   UIElement: class {}, Button: class {}, DataFiles: { register: () => {} }, PLAYER_ROLE: 'player', ROLES: {},
+  Debug: { cheating: (name) => cheats.has(name) },
   uiSound: (name) => sounds.push(name), showMessage: () => {}, radians: (d) => (d * Math.PI) / 180,
   // a shot, counted in world.arrows (guns.js does the real one)
   fireGun: (owner, hit, world) => world.arrows.push(hit),
@@ -72,3 +76,51 @@ InventoryScreen.inventory = full;
 InventoryScreen.unload(gun);
 assert(gun.loaded, 'with no room they stay in the gun');
 assert.strictEqual(sounds.at(-1), 'ui-deny', 'with a no');
+
+// splitting stacks on the inventory screen: what's dragged is all of a stack, half (right) or one
+// (Shift), and the wheel changes how many. a part goes in an empty slot or joins its own kind, never
+// swaps, and a whole stack dropped on its own kind joins it
+const stacks = new Inventory(4);
+const slotOf = (i) => ({ inventory: stacks, slot: i, get item() { return stacks.slots[i]; } });
+const drag = (i, amount) => Object.assign(InventoryScreen, { dragging: slotOf(i), amount });
+stacks.slots[0] = Object.assign(createItem('arrows'), { count: 9 });
+drag(0, 5);
+assert.strictEqual(InventoryScreen.leftBehind(), 4, 'dragging 5 of 9 leaves 4');
+InventoryScreen.putIn(slotOf(1));
+assert.strictEqual(stacks.slots.slice(0, 2).map((item) => item.count).join(), '4,5', 'a part goes into an empty slot');
+assert.notStrictEqual(stacks.slots[0], stacks.slots[1], 'as an item of its own');
+drag(1, 2);
+InventoryScreen.putIn(slotOf(0));
+assert.strictEqual(stacks.slots.slice(0, 2).map((item) => item.count).join(), '6,3', 'and joins its own kind');
+stacks.slots[2] = createItem('bow');
+const bowBefore = stacks.slots[2].loaded.count;
+drag(1, 1);
+InventoryScreen.putIn(slotOf(2));
+assert.strictEqual(stacks.slots[2].loaded.count, bowBefore + 1, 'one arrow loads into the bow');
+assert.strictEqual(stacks.slots[1].count, 2, 'leaving the rest');
+stacks.slots[3] = createItem('sword');
+drag(1, 1);
+InventoryScreen.putIn(slotOf(3));
+assert.strictEqual(stacks.slots[3].type.name, 'sword', "a part doesn't swap with something else");
+assert.strictEqual(sounds.at(-1), 'ui-deny', 'it says no');
+drag(1, 2);
+InventoryScreen.putIn(slotOf(0));
+assert.strictEqual(stacks.slots[1], null, 'a whole stack dropped on its own kind joins it');
+assert.strictEqual(stacks.slots[0].count, 8, 'every arrow still there');
+InventoryScreen.dragging = null;
+
+// dev mode's Infinite ammo: an empty gun still fires and nothing gets used up
+cheats.add('infiniteAmmo');
+const endless = createItem('laser-gun');
+endless.loaded = null;
+player.inventory.slots[0] = endless;
+world.arrows.length = 0;
+player.attackCooldown = 0;
+player.attack(world);
+assert.strictEqual(world.arrows.length, 1, 'with infinite ammo an empty gun fires');
+player.inventory.slots[0] = createItem('laser-gun');
+const cells = player.inventory.slots[0].loaded.count;
+player.attackCooldown = 0;
+player.attack(world);
+assert.strictEqual(player.inventory.slots[0].loaded.count, cells, "and a loaded one doesn't use any up");
+cheats.clear();

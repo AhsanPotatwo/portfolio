@@ -22,6 +22,7 @@
 //     Debug.shows('its name') wherever it gets drawn
 //   - a tool: a key in KEYS (config.js), a check in update() after "if (!this.enabled) return", and a
 //     line in DEV_TOOLS so the menu lists it
+//   - a cheat that's on or off: a line in DEV_CHEATS, and Debug.cheating('its name') where it works
 
 // how fast it zooms while a zoom key is held
 const DEV_KEY_ZOOM_RATE = 1;
@@ -117,6 +118,12 @@ const DEV_OVERLAYS = [
   { name: 'atmosphere', label: 'Atmosphere', note: 'fog, colour, weather', on: true },
 ];
 
+// rules the menu can bend while testing, ticked on and off like the overlays
+const DEV_CHEATS = [
+  // guns and bows fire without using up their ammo, even empty (Player.loaded() in player.js)
+  { name: 'infiniteAmmo', label: 'Infinite ammo', note: 'guns and bows', on: false },
+];
+
 // the menu's tools. keys are the KEYS actions that do it, and run is what clicking it does (none for
 // teleport, since the mouse is on the menu). player and gameCamera are the game's (sketch.js)
 const DEV_TOOLS = [
@@ -167,7 +174,7 @@ const Debug = {
 
   // called once from setup(), before Editor.init() so the editor's ui goes on top
   init() {
-    for (const option of [...DEV_INFO, ...DEV_OVERLAYS]) this.show[option.name] = option.on;
+    for (const option of [...DEV_INFO, ...DEV_OVERLAYS, ...DEV_CHEATS]) this.show[option.name] = option.on;
     // storage might be blocked, in which case dev mode just starts off with the defaults
     // player is the game's (sketch.js), made before this
     try {
@@ -185,6 +192,11 @@ const Debug = {
   // whether `name` (DEV_INFO or DEV_OVERLAYS) is ticked and can show. sketch.js reads this
   shows(name) {
     return this.showing() && this.show[name];
+  },
+
+  // whether a DEV_CHEATS one is ticked, only ever in dev mode
+  cheating(name) {
+    return this.enabled && this.show[name];
   },
 
   flip(name) {
@@ -375,6 +387,7 @@ class DevMenu extends UIElement {
     const left = column(this.x + M.padding, [
       ['Info panel', DEV_INFO.map(tick)],
       ['On the map', DEV_OVERLAYS.map(tick)],
+      ['Cheats', DEV_CHEATS.map(tick)],
     ]);
     const right = column(this.x + M.padding * 2 + M.columnWidth, [
       ['Tools', DEV_TOOLS.map((tool) => ({ kind: 'tool', tool, click: tool.run }))],

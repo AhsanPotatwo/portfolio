@@ -33,15 +33,25 @@ class Player extends Character {
     return item?.type.weapon ?? null;
   }
 
-  // the held gun or bow needs a shot loaded (ammo in items.js). Character.attack() asks
+  // the held gun or bow needs a shot loaded (ammo in items.js). Character.attack() asks. dev mode's
+  // Infinite ammo (debug.js) never runs out
   loaded() {
     const item = this.inventory.held();
-    return !item?.type.ammo || item.loaded?.count > 0;
+    return !item?.type.ammo || item.loaded?.count > 0 || this.endlessAmmo();
+  }
+
+  endlessAmmo() {
+    return typeof Debug !== 'undefined' && Debug.cheating('infiniteAmmo');
+  }
+
+  // a gun fires again as soon as it can while the mouse is held (sketch.js), as long as it's got a shot
+  firesHeld() {
+    return Boolean(this.heldGun()) && this.loaded();
   }
 
   spendShot() {
     const item = this.inventory.held();
-    if (!item?.type.ammo) return;
+    if (!item?.type.ammo || this.endlessAmmo()) return;
     item.loaded.count--;
     if (item.loaded.count <= 0) item.loaded = null;
   }
@@ -50,7 +60,7 @@ class Player extends Character {
   outOfAmmo() {
     const item = this.inventory.held();
     uiSound('ui-click'); // sound.js
-    showMessage(`The ${item.type.label.toLowerCase()} is empty. Drag ${ITEM_TYPES[item.type.ammo]?.label.toLowerCase()} over it in the inventory and right click`); // hud.js
+    showMessage(`The ${item.type.label.toLowerCase()} is empty. Drop ${ITEM_TYPES[item.type.ammo]?.label.toLowerCase()} on it in the inventory`); // hud.js
   }
 
   targets(world) {

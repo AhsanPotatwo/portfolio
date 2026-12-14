@@ -13,6 +13,9 @@
 //   Q            drop the held item. walk away and come back to pick it up again
 //   ammo         drop it on its gun or bow to load it, and right click a loaded one to take it out
 //                (ammo in items.js). hovering one shows what's in it on its card
+//   stacks       left drag takes all of a stack, right drag half, Shift drag one. turn the wheel while
+//                dragging for one more or fewer. a part goes in an empty slot or joins its own kind,
+//                and dropping a stack on its own kind joins them
 //   E by a chest opens it (or anything with storage, StorageObjects at the bottom). its box goes above
 //                the inventory screen and you drag things between them
 
@@ -211,6 +214,8 @@ const Hotbar = {
       if (Input.wasPressed(`slot${i + 1}`)) this.inventory.select(i);
     }
 
+    // dragging a stack on the inventory screen, the wheel picks how many go instead
+    if (InventoryScreen.dragging) return;
     // down goes to the next slot and up goes back. changing direction starts the count again
     if (Input.wheel !== 0 && Math.sign(Input.wheel) !== Math.sign(this.scrolled)) this.scrolled = 0;
     this.scrolled += Input.wheel;
@@ -295,14 +300,16 @@ class ItemSlot extends Button {
     }
 
     // with its rarity as a strip along the bottom (itemglow.js), kept inside the slot, and faded while
-    // it's being dragged
+    // it's being dragged. part of a stack being dragged leaves the rest, counted
     if (item) {
-      if (InventoryScreen.dragging === this) drawingContext.globalAlpha *= 0.3;
+      const left = InventoryScreen.dragging === this ? InventoryScreen.leftBehind() : null;
+      if (left === 0) drawingContext.globalAlpha *= 0.3;
       clipToNotched(this.x + UI_PX, top + UI_PX, this.w - UI_PX * 2, this.h - UI_PX * 2, UI_PX); // ui.js
       drawGlowingItem(item, this.x + this.w / 2, top + this.h / 2, slotIconSize(item), this.w / 2, undefined, true);
       drawingContext.restore();
       // above the rarity strip
-      if (slotCount(item) !== undefined) drawCount(slotCount(item), this.x + this.w - UI_PX * 2, top + this.h - UI_PX * 3);
+      const count = left || slotCount(item);
+      if (count !== undefined) drawCount(count, this.x + this.w - UI_PX * 2, top + this.h - UI_PX * 3);
     }
 
     if (art && (fits || this.hovered || (selected && !pickedArt))) pxBox(this.x, this.y, this.w, this.h, selected ? c.accent : fits ? INVENTORY_COLOURS.fits : c.text);
@@ -489,6 +496,11 @@ const InventoryScreen = {
   dragging: null,
   // whether it's left its slot yet (update())
   lifted: false,
+  // the mouse button dragging it, how many of a counted stack go with it (0 for things that aren't
+  // counted), and how far the wheel has turned towards one more or fewer (HOTBAR_SCROLL_STEP)
+  button: 'left',
+  amount: 0,
+  scrolled: 0,
   // the chest (or other object with storage) that's open, or null
   storage: null,
   // the top of the box where init() put it, and how many px it's been moved down to make room for a
@@ -554,9 +566,12 @@ const InventoryScreen = {
     const slot = this.hoveredSlot();
     const item = slot?.item;
     const dragged = this.dragging?.item;
-    if (dragged && gunsFor(dragged.type)) return `Drop it on the ${gunsFor(dragged.type).toLowerCase()} to load it`; // items.js
+    const load = dragged && gunsFor(dragged.type) ? `drop on the ${gunsFor(dragged.type).toLowerCase()} to load` : ''; // items.js
+    if (dragged?.count > 1) return `${this.amount} of ${dragged.count}, wheel for more or fewer${load ? `, ${load}` : ''}`;
+    if (load) return `Drop it on the ${gunsFor(dragged.type).toLowerCase()} to load it`;
     const ammo = ITEM_TYPES[item?.type.ammo]?.label.toLowerCase();
     if (ammo) return item.loaded ? `${item.type.label}: right click to take the ${ammo} out` : `${item.type.label}: drop ${ammo} on it to load it`;
+    if (item?.count > 1) return `${item.type.label}: right drag for half, Shift drag for one`;
     if (item) return item.type.wear ? `${item.type.label} (${WEAR_PLACES[item.type.wear]})` : item.type.label;
     const equipment = slot?.inventory.equipmentAt(slot.slot);
     if (equipment) return `${equipment.label}: drag something you wear there into it`;
@@ -624,40 +639,87 @@ const InventoryScreen = {
   update(map, player) {
     const hovered = this.hoveredSlot();
 
-    // press on an item to start dragging it. it's lifted (with a sound) once it leaves its slot, so
-    // just clicking one (picking a hotbar slot) is quiet
-    if (Input.buttonsPressed.has('left') && hovered?.item) {
-      this.dragging = hovered;
-      this.lifted = false;
+    const item = hovered?.item;
+
+    // right click a loaded gun (yours or a chest's) to take its ammo out, into your bag
+    if (!this.dragging && item?.loaded && Input.buttonsPressed.has('right')) this.unload(item);
+    // press on an item to start dragging it: left takes all of it, right half a stack (anything else
+    // right click does nothing), Shift one of a stack. it's lifted (with a sound) once it leaves its
+    // slot, so just clicking one (picking a hotbar slot) is quiet
+    else if (!this.dragging && item) {
+      const button = ['left', 'right'].find((b) => Input.buttonsPressed.has(b) && (b === 'left' || item.count));
+      if (button) {
+        this.dragging = hovered;
+        this.button = button;
+        this.lifted = false;
+        this.scrolled = 0;
+        this.amount = !item.count ? 0 : Input.shift ? 1 : button === 'right' ? Math.ceil(item.count / 2) : item.count;
+      }
     }
     if (this.dragging && !this.lifted && hovered !== this.dragging) {
       this.lifted = true;
       uiSound('ui-pick'); // sound.js
     }
+    if (this.dragging?.item?.count) this.wheelAmount(this.dragging.item);
 
-    // right click a loaded gun (yours or a chest's) to take its ammo out, into your bag
-    if (!this.dragging && hovered?.item?.loaded && Input.buttonsPressed.has('right')) this.unload(hovered.item);
-
-    // when you let go: over a slot (yours or the chest's) it swaps them, outside the boxes but over the
-    // game it drops it, and anywhere else it just goes back
-    if (this.dragging && Input.buttonsReleased.has('left')) {
-      if (hovered) {
-        // a clink for putting something on or ammo in, a thud for anywhere else, and a no for what
-        // doesn't fit. let go on its own slot it just stays
-        if (loadGun(hovered.item, this.dragging.item)) { // items.js
-          this.dragging.inventory.take(this.dragging.slot);
-          uiSound('ui-equip');
-        } else if (hovered !== this.dragging) {
-          const moved = this.dragging.inventory.swapWith(this.dragging.slot, hovered.inventory, hovered.slot);
-          uiSound(!moved ? 'ui-deny' : hovered.inventory.equipmentAt(hovered.slot) ? 'ui-equip' : 'ui-place');
-        }
-      } else if (UI.hovered === null && Input.mouse.inside) {
-        Drops.drop(map, player, this.dragging.slot, this.dragging.inventory);
-      }
+    // when you let go: over a slot (yours or the chest's) it goes in, outside the boxes but over the
+    // game it drops, and anywhere else it just goes back
+    if (this.dragging && Input.buttonsReleased.has(this.button)) {
+      if (hovered) this.putIn(hovered);
+      else if (UI.hovered === null && Input.mouse.inside) Drops.toss(map, player, this.lift());
       this.dragging = null;
     }
     // like if focus was lost mid drag (so the release never got seen), or Q dropped it
-    if (!Input.buttonsHeld.has('left') || !this.dragging?.item) this.dragging = null;
+    if (!Input.buttonsHeld.has(this.button) || !this.dragging?.item) this.dragging = null;
+  },
+
+  // the wheel turned while dragging a stack: up for one more of it, down for one fewer
+  wheelAmount(item) {
+    if (Input.wheel !== 0 && Math.sign(Input.wheel) !== Math.sign(this.scrolled)) this.scrolled = 0;
+    this.scrolled += Input.wheel;
+    if (Math.abs(this.scrolled) < HOTBAR_SCROLL_STEP) return;
+    const amount = Math.max(1, Math.min(item.count, this.amount - Math.sign(this.scrolled)));
+    this.scrolled = 0;
+    if (amount === this.amount) return;
+    this.amount = amount;
+    uiSound('ui-tick');
+  },
+
+  // how many of the dragged stack stay in its slot, 0 when it's all going (or isn't counted)
+  leftBehind() {
+    const count = this.dragging?.item?.count;
+    return count ? count - Math.min(this.amount, count) : 0;
+  },
+
+  // what's being dragged, out of its slot: the part of a stack split off it, or the whole thing
+  lift() {
+    const { inventory, slot, item } = this.dragging;
+    return this.leftBehind() ? splitItem(item, this.amount) : inventory.take(slot); // items.js
+  },
+
+  // let go over a slot (yours or the chest's): ammo loads the gun there, a stack joins its own kind,
+  // and anything else swaps with what's there. a part of a stack only goes in an empty slot. a clink
+  // for putting something on or ammo in, a thud for anywhere else, and a no for what doesn't fit.
+  // let go on its own slot it just stays
+  putIn(slot) {
+    const from = this.dragging;
+    const item = from.item;
+    const there = slot.item;
+    if (slot === from) return;
+    if (takesAmmo(there, item)) { // items.js
+      loadGun(there, this.lift());
+      uiSound('ui-equip');
+    } else if (item.count && there?.type === item.type) {
+      there.count += this.lift().count;
+      uiSound('ui-place');
+    } else if (this.leftBehind()) {
+      const fits = !there && slot.inventory.fits(slot.slot, item);
+      if (fits) slot.inventory.slots[slot.slot] = this.lift();
+      uiSound(fits ? 'ui-place' : 'ui-deny');
+    } else {
+      const moved = from.inventory.swapWith(from.slot, slot.inventory, slot.slot);
+      uiSound(!moved ? 'ui-deny' : slot.inventory.equipmentAt(slot.slot) ? 'ui-equip' : 'ui-place');
+    }
   },
 
   // the gun's ammo into your inventory, joining a stack of it there, or a no if there's no room
@@ -684,7 +746,7 @@ const InventoryScreen = {
     if (!this.dragging) return;
     const size = slotIconSize(this.dragging.item);
     drawItemIcon(this.dragging.item, Input.mouse.x - size / 2, Input.mouse.y - size / 2, size);
-    const count = slotCount(this.dragging.item);
+    const count = this.amount || slotCount(this.dragging.item);
     if (count !== undefined) drawCount(count, Input.mouse.x + size / 2, Input.mouse.y + size / 2);
   },
 };
@@ -871,7 +933,11 @@ const Drops = {
   // spots and keeps the first one that's DROP_GAP away from other drops (or the clearest one if it's
   // crowded)
   drop(map, player, slot, inventory = player.inventory) {
-    const item = inventory.take(slot);
+    this.toss(map, player, inventory.take(slot));
+  },
+
+  // the same with an item that's already out of its slot, like part of a stack
+  toss(map, player, item) {
     if (!item) return;
     uiSound('ui-toss'); // sound.js
     let best = null;

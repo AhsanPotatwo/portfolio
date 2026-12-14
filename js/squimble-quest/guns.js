@@ -13,7 +13,11 @@
 //             light never drops, a bullet drops right at the end, a paintball's lobbed so it falls all
 //             the way (a ball thrown flat falls t², like anything dropped)
 //   kick      px the screen jolts as it fires, and px the gun jumps back in the hand
+//   punch     px the view's shoved back the other way from the shot as it fires, springing back
+//             (Camera.kick()). it adds up, so a fast gun held down shoves harder
 //   climb     degrees the muzzle jumps up as it fires
+//   flash     its two MUZZLE_FLASHES pictures, the first frames after it fires (GUN.flashTime), and
+//             flashLight the colour it lights up round it then. null for none: a paintball gun's air
 //   muzzle    particles out of the muzzle as it fires, casing the ones thrown out of its side
 //   hits      particles on whoever it hits, impact the ones off a wall or object (one or a list),
 //             fizzle where it runs out of reach (particles.js)
@@ -22,28 +26,32 @@
 const GUNS = {
   laser: {
     look: 'laser',
-    bleeds: false, fall: () => 1, kick: 1, climb: 0,
+    bleeds: false, fall: () => 1, kick: 1, punch: 2, climb: 0,
+    flash: ['laser-1', 'laser-2'], flashLight: '#ff6a5a',
     muzzle: 'laser-flash', casing: null, hits: 'burn-smoke', impact: ['laser-sparks', 'laser-glow'], fizzle: 'laser-sparks',
     mark: 'burn', surfaceSound: 'laser-hit', ricochet: null,
   },
   gun: {
     look: 'scrap',
-    bleeds: true, fall: (t) => 1 - t ** 8, kick: 3, climb: 14,
+    bleeds: true, fall: (t) => 1 - t ** 8, kick: 3, punch: 6, climb: 14,
+    flash: ['powder-1', 'powder-2'], flashLight: '#ffb347',
     muzzle: 'muzzle-flash', casing: 'shell-casing', hits: null, impact: ['bullet-chips', 'dust'], fizzle: 'dust',
     mark: 'hole', surfaceSound: 'bullet-impact', ricochet: 'ricochet',
   },
   paintball: {
     look: 'paintball',
-    bleeds: false, fall: (t) => 1 - t * t, kick: 0.5, climb: 4,
+    bleeds: false, fall: (t) => 1 - t * t, kick: 0.5, punch: 1.5, climb: 4,
+    flash: null, flashLight: null,
     muzzle: 'paint-puff', casing: null, hits: 'paint-splash', impact: 'paint-splash', fizzle: 'paint-splash',
     mark: 'paint', surfaceSound: 'paint-splat', ricochet: null,
   },
 };
 
 // in px unless said: hold is how far from the holder's middle the grip is, kickTime the seconds the
-// gun takes to settle after firing. ricochets is how often a bullet whines off a wall instead
-// (0 to 1), and paintEach how many splats someone can wear before the oldest go
-const GUN = { hold: 10, kickTime: 0.12, ricochets: 0.3, paintEach: 10, turns: 64 };
+// gun takes to settle after firing, flashTime the seconds its muzzle flash shows (half each picture).
+// ricochets is how often a bullet whines off a wall instead (0 to 1), and paintEach how many splats
+// someone can wear before the oldest go
+const GUN = { hold: 10, kickTime: 0.12, flashTime: 0.07, ricochets: 0.3, paintEach: 10, turns: 64 };
 
 // paint, bright and a bit chalky, one picked at random for each paintball
 const PAINT_COLOURS = ['#e8453c', '#f39a2b', '#f5d63d', '#62c94e', '#2fb3e0', '#8a5ce6', '#ee5fae', '#f4f1e8'];
@@ -54,21 +62,26 @@ function isGun(weapon) {
 }
 
 // one shot from a gun, by WEAPON_ATTACKS (weapons.js): off the aim by up to its spread, kicking the
-// shooter back (recoil), the screen jolting, flash and casing out of the gun
+// shooter back (recoil), the screen jolting and shoved back (punch), flash and casing out of the gun
 function fireGun(owner, hit, world, stray, kind) {
   const gun = GUNS[kind];
   const angle = owner.aimAngle + stray + radians(randomBetween(-hit.spread, hit.spread));
   owner.pushTowards(angle + Math.PI, hit.recoil);
   owner.camera?.shake(gun.kick, GUN.kickTime);
+  owner.camera?.kick(angle + Math.PI, gun.punch);
   owner.shotAt = millis();
   weaponSound(owner, hit.attackSound, hit, heaviness(hit));
   const { x, y, side } = gunMuzzle(owner, hit);
+  const bullet = new Bullet(owner, hit, angle, kind);
   // the weapon editor's preview isn't on the map
-  if (owner.inPreview) return world.arrows.push(new Bullet(owner, hit, angle, kind));
+  if (owner.inPreview) return world.arrows.push(bullet);
   if (gun.muzzle) Particles.burst(gun.muzzle, x, y + feetBelowCentre(owner.settings), { height: feetBelowCentre(owner.settings), angle }); // particles.js
   // out of the top side, and a little back
   if (gun.casing) Particles.burst(gun.casing, owner.x, owner.y + feetBelowCentre(owner.settings), { height: feetBelowCentre(owner.settings), angle: angle - side * Math.PI * 0.6 });
-  world.arrows.push(new Bullet(owner, hit, angle, kind));
+  // out of the muzzle the moment it fires, rather than a few frames later from inside the shooter: it
+  // flies the gun's length now, so a wall the barrel's poking into still stops it and someone right
+  // up against the barrel still gets hit
+  if (bullet.update((GUN.hold + gunLength(hit)) / hit.arrowSpeed, world)) world.arrows.push(bullet);
 }
 
 // ---------- the shot ----------
@@ -199,8 +212,9 @@ class Bullet extends Arrow {
       const core = mixCss(this.colour, '#ffffff', 0.88);
       pixelLine(tipX - cos * length, tipY - sin * length, tipX, tipY, (i, n) => (i > 0 && i < n - 1 ? core : this.colour));
     } else if (this.kind === 'gun') {
-      // a short streak, bright at the front and fading behind, which is all you see of a bullet
-      pixelLine(tipX - cos * 10, tipY - sin * 10, tipX, tipY, (i, n) => `rgba(255, 240, 200, ${((i + 1) / n) ** 2})`);
+      // a streak about as long as it flies in a frame, so it reads as one line, bright at the front and
+      // fading behind, which is all you see of a bullet
+      pixelLine(tipX - cos * 16, tipY - sin * 16, tipX, tipY, (i, n) => (i === n - 1 ? '#ffffff' : `rgba(255, 240, 200, ${((i + 1) / n) ** 2})`));
     } else {
       // a ball of paint, its top left lit
       const ax = Math.round(tipX / ART_SCALE) - 1;
@@ -526,8 +540,9 @@ function drawPainted(c, draw) {
 // ---------- the gun in the hand ----------
 
 // each gun's picture, pointing right with its grip px (grip: [col, row]) in the hand: a letter a px,
-// '.' for none, coloured by its colours. muzzle is the col its barrel ends at. drawn a picture px at
-// a time and turned to the aim, flipped so it's never upside down (drawGun())
+// '.' for none, coloured by its colours. bore is the px just past the end of its barrel, where its
+// muzzle flash comes out (a half row between two). drawn a picture px at a time and turned to the
+// aim, flipped so it's never upside down (drawGun())
 const GUN_LOOKS = {
   laser: {
     rows: [
@@ -542,6 +557,7 @@ const GUN_LOOKS = {
     ],
     colours: { h: '#f8fafc', w: '#d9dee6', s: '#98a2b1', r: '#ff4b3e', e: '#ff8a7a', E: '#e0301f', d: '#3e4452', g: '#5a6272' },
     grip: [4, 5],
+    bore: [13, 2.5],
   },
   scrap: {
     rows: [
@@ -556,6 +572,7 @@ const GUN_LOOKS = {
     ],
     colours: { o: '#a3582c', m: '#b8bec6', M: '#8d939b', t: '#d6c497', p: '#2a2c30', n: '#575c64', b: '#8a5a33', B: '#5e3c22' },
     grip: [2, 5],
+    bore: [11, 2],
   },
   paintball: {
     rows: [
@@ -571,6 +588,57 @@ const GUN_LOOKS = {
     ],
     colours: { h: '#ece8dc', H: '#c9c4b5', p: '#ee5fae', q: '#f5d63d', g: '#62c94e', y: '#2fb3e0', k: '#2c3039', K: '#454b57', T: '#d7dbe2', t: '#a9afb9', a: '#4b8fe6', A: '#2f63b0' },
     grip: [3, 7],
+    bore: [14, 4],
+  },
+};
+
+// muzzle flashes (GUNS' flash), pointing right from the bore, the grip px: two pictures each, the
+// first the moment it fires and the second as it dies down. the same both sides of the middle row,
+// since what comes out of a barrel goes out evenly round it.
+//   powder  burning powder: a white-hot ball at the bore, flame out ahead and two little side jets
+//   laser   the emitter flaring, a short beam of it ahead
+const FLASH_POWDER = { w: '#fffbe8', y: '#ffd75a', o: '#ff8a2a' };
+const FLASH_LASER = { w: '#fff0ee', e: '#ff9a8a', r: '#ff4b3e' };
+const MUZZLE_FLASHES = {
+  'powder-1': {
+    rows: [
+      '...o......',
+      '..oyo..o..',
+      '.oywyooy..',
+      'owwwwyyyoo',
+      '.oywyooy..',
+      '..oyo..o..',
+      '...o......',
+    ],
+    colours: FLASH_POWDER, grip: [0, 3],
+  },
+  'powder-2': {
+    rows: [
+      '..o....',
+      '.oyo...',
+      'oyyyooo',
+      '.oyo...',
+      '..o....',
+    ],
+    colours: FLASH_POWDER, grip: [0, 2],
+  },
+  'laser-1': {
+    rows: [
+      '.rr.....',
+      'rewr....',
+      'ewwweerr',
+      'rewr....',
+      '.rr.....',
+    ],
+    colours: FLASH_LASER, grip: [0, 2],
+  },
+  'laser-2': {
+    rows: [
+      '.r...',
+      'rwerr',
+      '.r...',
+    ],
+    colours: FLASH_LASER, grip: [0, 1],
   },
 };
 
@@ -587,8 +655,8 @@ function gunMuzzle(owner, weapon) {
   return { x: owner.x + Math.cos(angle) * reach, y: owner.y + Math.sin(angle) * reach, side: Math.cos(angle) < 0 ? 1 : -1 };
 }
 
-// a gun's picture turned to angle (one of GUN.turns), flipped or not: a little canvas made once,
-// with where its grip px lands on it
+// a gun's picture (or a muzzle flash's) turned to angle (one of GUN.turns), flipped or not: a little
+// canvas made once, with where its grip px lands on it
 const GUN_SPRITES = new Map();
 
 function gunSprite(look, angle, flip) {
@@ -596,7 +664,7 @@ function gunSprite(look, angle, flip) {
   const key = `${look}${turn}${flip}`;
   let sprite = GUN_SPRITES.get(key);
   if (sprite) return sprite;
-  const { rows, colours, grip } = GUN_LOOKS[look];
+  const { rows, colours, grip } = GUN_LOOKS[look] ?? MUZZLE_FLASHES[look];
   const a = (turn / GUN.turns) * Math.PI * 2;
   const cos = Math.cos(a);
   const sin = Math.sin(a);
@@ -626,7 +694,7 @@ function gunBehind(owner) {
 }
 
 // the gun in owner's hand pointing where they aim, jumping back and up as it fires and settling
-// (its GUNS kick and climb). world positions
+// (its GUNS kick and climb), its muzzle flash out of the end for the first moment. world positions
 function drawGun(owner, weapon) {
   const gun = GUNS[weapon.attack];
   const since = owner.shotAt === undefined ? Infinity : (millis() - owner.shotAt) / 1000;
@@ -634,12 +702,25 @@ function drawGun(owner, weapon) {
   const flip = Math.cos(owner.aimAngle) < 0;
   const angle = owner.aimAngle + radians(gun.climb) * k * (flip ? 1 : -1);
   const out = GUN.hold - gun.kick * 2 * k;
-  const { canvas, reach } = gunSprite(gun.look, angle, flip);
   const gx = Math.round((owner.x + Math.cos(angle) * out) / ART_SCALE);
   const gy = Math.round((owner.y + Math.sin(angle) * out) / ART_SCALE);
+  drawGunSprite(gunSprite(gun.look, angle, flip), gx, gy);
+  if (!gun.flash || since >= GUN.flashTime) return;
+  // the bore turned with the gun (gunSprite() turns each px back the same way). the flash goes along
+  // the aim, where the shot went, not up with the barrel's jump
+  const { grip, bore } = GUN_LOOKS[gun.look];
+  const u = bore[0] - grip[0];
+  const v = (bore[1] - grip[1]) * (flip ? -1 : 1);
+  const fx = Math.round(gx + u * Math.cos(angle) - v * Math.sin(angle));
+  const fy = Math.round(gy + u * Math.sin(angle) + v * Math.cos(angle));
+  drawGunSprite(gunSprite(gun.flash[since < GUN.flashTime / 2 ? 0 : 1], owner.aimAngle, false), fx, fy);
+}
+
+// a gunSprite() with its grip px on art px ax, ay
+function drawGunSprite({ canvas, reach }, ax, ay) {
   const ctx = drawingContext;
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(canvas, (gx - reach) * ART_SCALE, (gy - reach) * ART_SCALE, canvas.width * ART_SCALE, canvas.height * ART_SCALE);
+  ctx.drawImage(canvas, (ax - reach) * ART_SCALE, (ay - reach) * ART_SCALE, canvas.width * ART_SCALE, canvas.height * ART_SCALE);
   ctx.imageSmoothingEnabled = smooth;
 }

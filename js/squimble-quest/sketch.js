@@ -383,7 +383,8 @@ function updatePlaying(dt, aim) {
     player.update(InventoryScreen.active ? STAND_STILL : {
       move: Input.direction(),
       aim,
-      attack: !Dialogue.active && Input.mousePressed('left'),
+      // a gun keeps firing while it's held (Player.firesHeld())
+      attack: !Dialogue.active && (Input.mousePressed('left') || (Input.mouseHeld('left') && player.firesHeld())),
       // held, for drawing a bow. pressed counts too, so a click that's let go within a frame still
       // shoots
       charge: !Dialogue.active && (Input.mouseHeld('left') || Input.mousePressed('left')),
