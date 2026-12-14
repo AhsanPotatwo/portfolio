@@ -931,9 +931,9 @@ class Arrow {
     if (typeof Surface !== 'undefined') Surface.plop(liquid, this.x, this.y, ARROW.length / 2, map); // surface.js
   }
 
-  // low over a liquid (tile, under it now), a ring every so often as it touches, step px further on
+  // low over a liquid (tile, under it now; null off the map), a ring every so often as it touches, step px further on
   skimming(tile, step) {
-    if (!tile.liquid || this.height > ARROW.skim || typeof Surface === 'undefined') return;
+    if (!tile?.liquid || this.height > ARROW.skim || typeof Surface === 'undefined') return;
     this.skimAt -= step;
     if (this.skimAt > 0) return;
     this.skimAt = ARROW.skimEvery;
