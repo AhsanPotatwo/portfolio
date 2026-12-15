@@ -37,7 +37,7 @@ assert(Math.abs(deg(rested, 0) - half) < 1, 'and settles on the end of it');
 // the next one starts there and comes back
 c.step(true);
 assert(c.swing.backhand, 'the next one goes back the other way');
-assert.strictEqual(c.swing.from, rested, 'from where the last one stopped');
+assert(Math.abs(angleDifference(c.swing.from, rested)) < 1e-6, 'from where the last one stopped');
 c.swing.time = 0;
 assert(Math.abs(deg(swingPose(c.swing).angle, rested)) < 1e-6, 'without jumping');
 
@@ -51,7 +51,8 @@ assert.strictEqual(out(c), null, 'put away');
 
 // hits land as the blade gets there: the near side of the arc first, everything in it by the end, even
 // in one slow frame
-const inArc = () => [-40, 0, 40].map((a) => Object.assign(new Character(50 * Math.cos((a * Math.PI) / 180), 50 * Math.sin((a * Math.PI) / 180), PLAYER), { hitParticles: null, die() {}, bodyBox() { return { x: this.x, y: this.y, w: 1, h: 1 }; } }));
+const at = (x, y) => Object.assign(new Character(x, y, PLAYER), { hitParticles: null, die() {}, bodyBox() { return { x: this.x, y: this.y, w: 1, h: 1 }; } });
+const inArc = () => [-25, 0, 25].map((a) => at(50 * Math.cos((a * Math.PI) / 180), 50 * Math.sin((a * Math.PI) / 180)));
 for (const backhand of [false, true]) {
   const row = inArc();
   const swing = new game.MeleeSwing(fighter(sword), sword, 0, backhand);
@@ -64,6 +65,13 @@ for (const backhand of [false, true]) {
   slow.update(1, row, floor);
   assert.strictEqual(slow.hit.size, 3, 'all of them on a slow frame');
 }
+
+// a sweep's a circle on the floor, so it reaches less far up and down the screen than across it
+const reaches = (angle, x, y) => new game.MeleeSwing(fighter(sword), sword, angle, false).reaches(at(x, y));
+const far = sword.reach - 3;
+assert(reaches(0, far, 0) && reaches(Math.PI, -far, 0), 'its whole reach to the sides');
+assert(!reaches(Math.PI / 2, 0, far) && !reaches(-Math.PI / 2, 0, -far), 'less up and down');
+assert(reaches(Math.PI / 2, 0, far * game.SWING.flat) && reaches(-Math.PI / 2, 0, -far * game.SWING.flat), 'as far as the oval you see');
 
 // a fresh swing the wrong side of where the weapon was left still sweeps its own way
 const turned = fighter(sword);

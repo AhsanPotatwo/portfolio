@@ -733,9 +733,15 @@ class Character {
     this.drawHeld();
   }
 
-  // what's in its hands that the body's in front of, before drawBody(): a weapon swung up the screen
+  // the swing it's doing, or the last one while its weapon's still out (swings.js), or null
+  swinging() {
+    return this.swing ?? this.follow;
+  }
+
+  // what's in its hands that the body's in front of, before drawBody(): a weapon swung up the screen, and
+  // the far side of a slash
   drawBehind() {
-    const swing = this.swing ?? this.follow;
+    const swing = this.swinging();
     if (!swing) return;
     push();
     translate(0, this.sunkBy(this.h));
@@ -748,7 +754,7 @@ class Character {
   drawHeld() {
     push();
     translate(0, this.sunkBy(this.h));
-    (this.swing ?? this.follow)?.draw();
+    this.swinging()?.draw();
     if (this.charge !== null) drawDrawnBow(this, this.chargeWeapon, this.charge);
     pop();
     const gun = this.heldGun();
@@ -858,7 +864,7 @@ class Character {
   // the ones this near the screen (sketch.js)
   drawnReach() {
     const size = characterDrawnSize(this.settings);
-    const held = Math.max((this.swing ?? this.follow)?.weapon.reach ?? 0, this.charge !== null || this.heldGun() ? TILE : 0);
+    const held = Math.max(this.swinging()?.weapon.reach ?? 0, this.charge !== null || this.heldGun() ? TILE : 0);
     return Math.max(this.w, this.h, size?.w ?? 0, size?.h ?? 0) + held + TILE;
   }
 }

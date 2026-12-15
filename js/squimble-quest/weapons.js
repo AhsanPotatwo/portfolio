@@ -29,8 +29,9 @@
 //   tipDamage   jabs only: damage is multiplied by this when the point lands in the outer JAB.tip of its
 //               reach, so a spear hits hardest kept at arm's length. 1 is the same anywhere
 //   reach       a swing or jab: how many px from the middle of whoever's attacking. an arrow: how many
-//               px it flies before it drops to the ground
-//   arc         how wide the swing is in degrees, 360 is all the way round (swings only)
+//               px it flies before it drops to the ground. a swing goes round level with the floor, so on
+//               the screen it's shorter up and down (SWING.flat in swings.js)
+//   arc         how wide the swing is in degrees on the floor, 360 is all the way round (swings only)
 //   swingTime   how many seconds the swing lasts. anything in the arc gets hit once, as the blade reaches
 //               it. a jab's point gets all the way out in the first JAB.extend of it and is held there
 //               for the rest
@@ -526,7 +527,7 @@ class MeleeSwing {
     // for how it moves (swings.js): the item it's swung with, or null for claws and the like, and how far
     // round from angle the last attack left the weapon, or null if it wasn't out
     this.item = owner.heldItem();
-    this.from = owner.follow ? angleDifference(swingPose(owner.follow).angle, angle) : null;
+    this.from = swingFrom(this, owner.follow);
   }
 
   get finished() {
@@ -584,7 +585,8 @@ class MeleeSwing {
     // the closest point of their body. if that's out of reach then all of it is
     const nearX = constrain(ox, body.x, body.x + body.w);
     const nearY = constrain(oy, body.y, body.y + body.h);
-    const distance = Math.hypot(nearX - ox, nearY - oy);
+    // on the floor, where a swing's a circle. it's an oval on the screen (SWING.flat in swings.js)
+    const distance = Math.hypot(nearX - ox, (nearY - oy) / SWING.flat);
     if (distance > this.weapon.reach) return false;
     // right on top of the owner always hits
     if (distance < 1) return true;
@@ -599,8 +601,7 @@ class MeleeSwing {
   swept(target) {
     const way = swingWay(this); // swings.js
     const half = radians(this.weapon.arc) / 2;
-    const at = way * angleDifference(Math.atan2(target.y - this.owner.y, target.x - this.owner.x), this.angle);
-    return way * (swingPose(this).angle - this.angle) >= Math.min(at, half) - 0.1;
+    return way * swingPose(this).off >= Math.min(way * this.round(target.x, target.y), half) - 0.1;
   }
 
   // no wall between the owner's feet and the target's: the same walls that stop arrows (clearLine() in
@@ -611,9 +612,12 @@ class MeleeSwing {
   }
 
   inArc(x, y) {
-    const toPoint = Math.atan2(y - this.owner.y, x - this.owner.x);
-    const halfArc = radians(this.weapon.arc) / 2;
-    return Math.abs(angleDifference(toPoint, this.angle)) <= halfArc;
+    return Math.abs(this.round(x, y)) <= radians(this.weapon.arc) / 2;
+  }
+
+  // how far round from the aim a point on the screen is, radians on the floor (toFloor() in swings.js)
+  round(x, y) {
+    return angleDifference(toFloor(Math.atan2(y - this.owner.y, x - this.owner.x)), toFloor(this.angle));
   }
 
   // the weapon and its slash (swings.js). behind draws only a weapon that's behind its owner

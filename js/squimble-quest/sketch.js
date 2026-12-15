@@ -533,9 +533,11 @@ function draw() {
         if (!c.dead) c.drawBehind();
         c.drawBody();
         worldMap.drawWallsOver({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: feet + 4 }, feet);
-        if (!c.dead) c.drawHeld();
+        if (!c.dead && !c.swinging()) c.drawHeld();
       } };
     };
+    // the near side of a swing goes over whoever's stood inside it, so it's drawn where it gets to
+    const swing = (c) => ({ y: c.y + c.h / 2 + swingDepth(c.swinging()), draw: () => c.drawHeld() }); // swings.js
     const object = (o) => {
       const y = (o.row + OBJECT_TYPES[o.type].height) * TILE;
       return { y, draw: () => {
@@ -545,6 +547,7 @@ function draw() {
     };
     const things = [
       ...characters.map(character),
+      ...characters.filter((c) => !c.dead && c.swinging()).map(swing),
       ...worldMap.standingObjects().filter((o) => worldMap.objectOnScreen(o, view)).map(object),
       // the dead and dropped things behind a wall are hidden by it too
       ...Remains.list.filter((r) => near(r.x, r.bottom, across(r.art))).map((r) => ({ y: r.bottom, draw: () => {

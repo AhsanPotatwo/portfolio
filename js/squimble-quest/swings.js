@@ -16,9 +16,20 @@
 //             carry on, so the next swing starts from where this one stopped
 //   put away  back in to the body and gone (SWING.away)
 // and the slash comes out from under the blade, its tail catching its head up.
+//
+// a sweep goes round its owner level with the floor, at the height of their hands, and the game's seen
+// from in front and a bit above. so it's a circle on the floor and an oval on the screen (SWING.flat),
+// the far side of it behind their body and the near side in front, and a blade looks shorter pointing
+// away or towards you. everything about a sweep (its arc, where its blade is, who it reaches) is worked
+// out on the floor, and only flattened, and leant a bit (SWING.lean), to be drawn (seen()). a jab goes straight at the mouse, on the screen.
 
 // in px, seconds or parts unless said
 const SWING = {
+  // how tall a sweep's circle on the floor looks next to how wide
+  flat: 0.7,
+  // how far it leans, swung towards or away from you: px up at the side it starts from and down at the
+  // other for each px out, so it cuts down across them and the next one comes back up. none to the sides
+  lean: 0.25,
   // how far from the middle the hands are, the most further they reach mid swing to get the weapon out to
   // its reach, and the furthest they go out in a jab
   hold: 11,
@@ -69,10 +80,47 @@ function whip(t, carry) {
   return 1 + (carry + 1) * left ** 3 + carry * left ** 2;
 }
 
+// ---------- the floor and the screen ----------
+
+// a direction on the screen as the one it is on the floor (radians)
+function toFloor(angle) {
+  return Math.atan2(Math.sin(angle) / SWING.flat, Math.cos(angle));
+}
+
+// how far sweep s leans: px up the screen for each px right
+function swingLean(s) {
+  return SWING.lean * Math.sin(s.angle);
+}
+
+// where a px along angle (radians, on the floor for a sweep) from swing s's owner is on the screen,
+// { x, y }
+function seen(s, angle) {
+  const x = Math.cos(angle);
+  const y = Math.sin(angle);
+  return s instanceof Jab ? { x, y } : { x, y: y * SWING.flat - x * swingLean(s) };
+}
+
+// how far round from swing s's aim the last one (its owner's follow) left the weapon, or null if it
+// wasn't out
+function swingFrom(s, last) {
+  if (!last) return null;
+  const { angle } = swingPose(last);
+  if (!(s instanceof Jab)) return angleDifference(last instanceof Jab ? toFloor(angle) : angle, toFloor(s.angle));
+  const at = seen(last, angle);
+  return angleDifference(Math.atan2(at.y, at.x), s.angle);
+}
+
+// px down the screen from its owner's feet that swing s gets: what's nearer than that is behind it
+// (sketch.js), so you see it go through whoever it hits
+function swingDepth(s) {
+  return s instanceof Jab ? Math.max(0, Math.sin(s.angle)) * s.weapon.reach : s.weapon.reach * SWING.flat;
+}
+
 // ---------- where the weapon is ----------
 
-// where swing s has the weapon now: angle the way it points (radians), hand the way out to the hands
-// and hold how far (px), and alpha. length is how long the weapon is, px
+// where swing s has the weapon now: angle the way it points (radians, on the floor for a sweep), hand the
+// way out to the hands and hold how far (px), and alpha. a sweep's off is how far round from its aim the
+// blade is. length is how long the weapon is, px
 function swingPose(s, length = 0) {
   const pose = s instanceof Jab ? jabPose(s, length) : sweepPose(s, length);
   // put away: dropping and coming in, gone by the end
@@ -90,6 +138,7 @@ function swingWay(s) {
 
 function sweepPose(s, length) {
   const { weapon, time } = s;
+  const aim = toFloor(s.angle);
   const way = swingWay(s);
   const half = radians(weapon.arc) / 2;
   const raised = -way * (half + radians(SWING.raise));
@@ -99,13 +148,14 @@ function sweepPose(s, length) {
   if (s.windingUp) {
     const t = easeOut(1 + time / weapon.windup);
     const from = s.from ?? -way * half;
-    return { angle: s.angle + from + (raised - from) * t, hand: s.angle + (from + (raised - from) * t) * SWING.wrist, hold: SWING.hold - 3 * t };
+    const off = from + (raised - from) * t;
+    return { off, angle: aim + off, hand: aim + off * SWING.wrist, hold: SWING.hold - 3 * t };
   }
   const start = weapon.windup > 0 ? raised : -way * (last > half * 0.6 ? Math.min(last, half + 1) : cocked);
   const off = start + (way * half - start) * whip(time / (weapon.swingTime * SWING.settle), SWING.carry + SWING.carryHeavy * heavy(weapon));
   const stretch = constrain(weapon.reach - length - SWING.hold, 0, SWING.stretch);
   const out = Math.sin(Math.PI * constrain(time / weapon.swingTime, 0, 1));
-  return { angle: s.angle + off, hand: s.angle + off * SWING.wrist, hold: SWING.hold + stretch * out };
+  return { off, angle: aim + off, hand: aim + off * SWING.wrist, hold: SWING.hold + stretch * out };
 }
 
 function jabPose(s, length) {
@@ -142,35 +192,36 @@ function followThrough(s, dt) {
 // ---------- drawing ----------
 
 // a swing or jab: its slash and the weapon over it. behind is what goes before the body
-// (Character.drawBehind()): a weapon pointing up the screen, with a jab's slash under it. otherwise it's
-// everything else. world positions (inside camera.begin/end)
+// (Character.drawBehind()): a weapon pointing up the screen, the far side of a sweep's slash, and a
+// jab's slash if it's going that way. otherwise it's everything else. world positions (inside camera.begin/end)
 function drawSwing(s, behind = false) {
   const { owner } = s;
   const picture = heldPicture(s.item);
   const pose = swingPose(s, picture?.length);
   const isBehind = Math.sin(pose.angle) < -0.4;
-  if (behind && !isBehind) return;
   // whole real px (art.js), and everything on art px from there, so it moves with its owner
   const at = snapBox(owner.x, owner.y, 0, 0);
   push();
   translate(at.x, at.y);
-  if (behind === (isBehind && s instanceof Jab)) drawSlash(s, picture);
+  if (!(s instanceof Jab) || isBehind === behind) drawSlash(s, picture, behind);
   if (picture && isBehind === behind) {
     drawingContext.globalAlpha *= pose.alpha;
-    const x = Math.round((Math.cos(pose.hand) * pose.hold) / ART_SCALE);
-    const y = Math.round((Math.sin(pose.hand) * pose.hold) / ART_SCALE);
-    drawGunSprite(turnedPicture(picture, pose.angle, s.backhand), x, y); // guns.js
+    const hand = seen(s, pose.hand);
+    const point = seen(s, pose.angle);
+    const turned = turnedPicture(picture, Math.atan2(point.y, point.x), s.backhand, Math.hypot(point.x, point.y));
+    drawGunSprite(turned, Math.round((hand.x * pose.hold) / ART_SCALE), Math.round((hand.y * pose.hold) / ART_SCALE)); // guns.js
   }
   pop();
 }
 
 // the slash, from its owner's middle at 0, 0: its swingImage (art.js), or a curved stroke out at the
 // swing's reach, or a pointed one along a jab. hard along the outside in the weapon's colour, soft
-// inside. winding up with nothing to hold, a sliver of it shows what's coming
-function drawSlash(s, picture) {
+// inside. winding up with nothing to hold, a sliver of it shows what's coming. behind is which side of its
+// owner of a sweep's to draw
+function drawSlash(s, picture, behind) {
   const { weapon, time, angle } = s;
   const jab = s instanceof Jab;
-  if (!s.windingUp && time < weapon.swingTime && drawArt(getArt(weapon.swingImage, 'weapon', 'swingImage'), 0, 0, { anchor: 'start', angle, time, flipY: s.backhand && !jab })) return;
+  if (!s.windingUp && time < weapon.swingTime && !(behind && !jab) && drawArt(getArt(weapon.swingImage, 'weapon', 'swingImage'), 0, 0, { anchor: 'start', angle, time, flipY: s.backhand && !jab })) return;
   if (weapon.swingImage && !s.windingUp) return;
   const thick = jab ? SLASH.thrust : (weapon.reach * SLASH.thick) / ART_SCALE + SLASH.thickHeavy * heavy(weapon);
   const life = weapon.swingTime * SLASH.life + SLASH.linger;
@@ -178,7 +229,7 @@ function drawSlash(s, picture) {
     if (picture) return;
     const raised = 1 + time / weapon.windup;
     if (jab) drawThrust(angle, 0, weapon.reach * 0.35, thick * raised, weapon.colour);
-    else drawCrescent(angle, swingWay(s), -radians(weapon.arc) / 2 - radians(SWING.raise) * raised, -radians(weapon.arc) / 2, weapon.reach, thick * 0.6 * raised, weapon.colour);
+    else drawCrescent(behind, swingLean(s), toFloor(angle), swingWay(s), -radians(weapon.arc) / 2 - radians(SWING.raise) * raised, -radians(weapon.arc) / 2, weapon.reach, thick * 0.6 * raised, weapon.colour);
     return;
   }
   if (time >= life) return;
@@ -197,27 +248,36 @@ function drawSlash(s, picture) {
   const long = picture?.length ?? weapon.reach;
   const tipX = Math.cos(pose.hand) * pose.hold + Math.cos(pose.angle) * long;
   const tipY = Math.sin(pose.hand) * pose.hold + Math.sin(pose.angle) * long;
-  const head = Math.min(half, way * angleDifference(Math.atan2(tipY, tipX), angle));
-  drawCrescent(angle, way, -half + 2 * half * tail, head, weapon.reach, thick * left, weapon.colour, left);
+  const aim = toFloor(angle);
+  const head = Math.min(half, way * angleDifference(Math.atan2(tipY, tipX), aim));
+  drawCrescent(behind, swingLean(s), aim, way, -half + 2 * half * tail, head, weapon.reach, thick * left, weapon.colour, left);
 }
 
-// a curved stroke round 0, 0 from tail to head (radians from angle, going way), its outside edge at
+// a curved stroke on the floor round 0, 0, leaning by lean (swingLean()), the far half of it (behind) or
+// the near half, from tail to head (radians from angle, going way), its outside edge at
 // reach px, up to thick art px, coming to a point at its tail. blunt is how wide its head is (0 to 1):
 // as wide as the blade dragging it while that's moving, then closing to a point as it dies down
-function drawCrescent(angle, way, tail, head, reach, thick, colour, blunt = 0) {
+function drawCrescent(behind, lean, angle, way, tail, head, reach, thick, colour, blunt = 0) {
   const long = head - tail;
   const r = reach / ART_SCALE - 0.5;
   // too small to be anything but a speck
   if (long * r < 9 || thick < 1) return;
   // how thick it is u of the way along
   const shape = (u) => (u < 0.75 ? Math.sin((Math.PI / 2) * (u / 0.75)) : 1 - (1 - 0.7 * blunt) * ((u - 0.75) / 0.25) ** 2);
-  fillStroke([-r, -r, r, r], colour, (x, y) => {
-    const out = Math.hypot(x, y);
+  const tall = r * Math.hypot(SWING.flat, lean);
+  fillStroke([-r, -tall, r, tall], colour, (x, y) => {
+    // where this px is on the floor (seen() backwards)
+    const down = (y + x * lean) / SWING.flat;
+    if (down < 0 !== behind) return 0;
+    const out = Math.hypot(x, down);
     const deep = r - out;
-    if (deep < 0 || deep > thick) return 0;
+    if (deep < 0 || deep > thick * 2) return 0;
     // the whole way round can be past half a turn from the middle
-    const u = (way * angleDifference(Math.atan2(y, x), angle) - tail) / long;
-    return strokeTone(u, deep, thick * shape(u));
+    const u = (way * angleDifference(Math.atan2(down, x), angle) - tail) / long;
+    // how much floor a px covers going in from the edge here, more in front and behind than at the sides.
+    // thinner than that there'd be gaps, and it's kept a bit thicker there, since a blade isn't flat
+    const px = Math.hypot(x + (down * lean) / SWING.flat, down / SWING.flat) / out;
+    return strokeTone(u, deep, Math.max(px, thick * shape(u) * px), px);
   });
 }
 
@@ -237,13 +297,13 @@ function drawThrust(angle, tail, head, thick, colour) {
 }
 
 // 0 for nothing, 1 for a stroke's hard edge and 2 for its soft inside, u along it (0 the tail, 1 the
-// head) and deep art px in from the edge, where it's here art px thick
-function strokeTone(u, deep, here) {
+// head) and deep art px in from the edge, where it's here art px thick. px is the thinnest its edge can be
+function strokeTone(u, deep, here, px = 1) {
   if (u < 0 || u > 1) return 0;
   const strokes = SLASH.strokes;
-  if (u < strokes[Math.min(strokes.length - 1, Math.floor(deep))]) return 0;
+  if (u < strokes[Math.min(strokes.length - 1, Math.floor(deep / px))]) return 0;
   if (deep > here) return 0;
-  return deep < Math.max(1, here * 0.35) ? 1 : 2;
+  return deep < Math.max(px, here * 0.35) ? 1 : 2;
 }
 
 // fills the art px in a box (left, top, right, bottom) by toneAt(x, y) (strokeTone()), a run along each
@@ -298,18 +358,20 @@ function heldPicture(type) {
   return picture;
 }
 
-// a heldPicture() turned to angle (one of SWING.turns), flipped over or not, as { canvas, reach } with
+// a heldPicture() turned to angle on the screen (one of SWING.turns), flipped over or not and long times
+// its own length (less than 1 pointing away or towards you, seen()), as { canvas, reach } with
 // the hands on its middle px. each px is whatever most of it lands on, so thin blades stay whole at any
 // angle. made once each
-function turnedPicture(picture, angle, flip) {
+function turnedPicture(picture, angle, flip, long) {
+  long = Math.round(long * 16) / 16;
   const turn = ((Math.round((angle / TWO_PI) * SWING.turns) % SWING.turns) + SWING.turns) % SWING.turns;
-  const key = flip ? -1 - turn : turn;
+  const key = `${turn} ${flip} ${long}`;
   const made = picture.turned.get(key);
   if (made) return made;
   const { px, w, h, gripX, gripY, lean, length } = picture;
   const a = (turn / SWING.turns) * TWO_PI;
   const [cos, sin, leanCos, leanSin] = [Math.cos(a), Math.sin(a), Math.cos(lean), Math.sin(lean)];
-  const reach = Math.ceil(length / ART_SCALE) + h;
+  const reach = Math.ceil((length * long) / ART_SCALE) + h;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = reach * 2 + 1;
   const ctx = canvas.getContext('2d');
@@ -325,7 +387,7 @@ function turnedPicture(picture, angle, flip) {
         const sx = x + (i % 3) / 3 - 1 / 3;
         const sy = y + Math.floor(i / 3) / 3 - 1 / 3;
         // along the weapon and across it, then where that is in its picture
-        const u = sx * cos + sy * sin;
+        const u = (sx * cos + sy * sin) / long;
         const v = (sy * cos - sx * sin) * (flip ? -1 : 1);
         const col = Math.floor(gripX + u * leanCos - v * leanSin);
         const row = Math.floor(gripY + u * leanSin + v * leanCos);
