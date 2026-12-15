@@ -212,7 +212,7 @@ const WEAPON_ATTACKS = {
       // a weaker shot twangs higher
       weaponSound(owner, hit.attackSound, hit, heaviness(hit, power));
       world.arrows.push(new Arrow(owner, hit, owner.aimAngle + stray));
-      // for how it's held just after (bowOut() in poses.js)
+      // for how it's held just after (bowOut() in poses.js). EXPERIMENT(attack-poses): take it out
       owner.shotAt = millis();
     },
   },
@@ -396,9 +396,12 @@ function drawDrawnBow(owner, weapon, seconds, empty = false) {
 
 // a bow drawn for `seconds`: the angle it points, and how far from its owner's middle its grip, its tips
 // and the string's middle (nock) are, and how far up it's held (lift), in art px
+// EXPERIMENT(attack-poses): take out flat, high, belly and the empty bow after a shot, here and in
+// drawDrawnBow() and DRAWN_BOW
 function drawnBowAt(owner, weapon, seconds) {
   const drawn = Math.min(1, seconds / weapon.chargeTime);
-  const { grip, bend, bent, pull, flat, high, belly } = DRAWN_BOW;
+  const { grip, bend, bent, pull } = DRAWN_BOW;
+  const { flat, high, belly } = ATTACK_POSES ? DRAWN_BOW : { flat: 1, high: 0, belly: 0 };
   const angle = owner.aimAngle + aimStray(weapon, seconds);
   // closer to them pointed down the screen, across their front, and held up over their head pointed up it
   const down = Math.sin(angle);

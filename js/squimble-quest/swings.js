@@ -61,6 +61,7 @@ const SWING = {
   turn: 14,
   away: 0.1,
   drop: 40,
+  // EXPERIMENT(attack-poses): take out chest to side
   // someone with arms (poses.js): how much of the way up their paws go, raised in front of them, px they
   // hold it out side on, and px out to their side a spear's held
   chest: 0.3,
@@ -236,6 +237,7 @@ function heldPose(s, length) {
   pose.flat = 1;
   pose.down = 0;
   pose.behind = Math.sin(pose.angle) < -0.4;
+  // EXPERIMENT(attack-poses): take out the next line
   // with arms, it's round in front of them however far round they swing with their back to you
   if (!(s instanceof Jab) && s.owner.facing.x === 0 && s.owner.facing.y < 0 && hasPaws(s.owner)) pose.behind = true;
   if (!swingRoom(s)) return pose;
@@ -262,6 +264,7 @@ function heldPose(s, length) {
     turn = turns.find(fits);
   }
   pose.angle += turn ?? 0;
+  // EXPERIMENT(attack-poses): take out the next line
   // tipped right up it goes behind their head, not across their face
   if (hasPaws(s.owner) && (pose.flat < 0.7 || pulledThrough(s, pose))) pose.behind = true;
   // the floor under its point, px down the screen from its owner's feet
@@ -387,6 +390,7 @@ function drawSwing(s, behind = false) {
     drawSlash(s, picture, behind, pose);
     pop();
   }
+  // EXPERIMENT(attack-poses): take out tucked
   // a spear pointed at you goes back past their side, so that end of it's behind them, and pointed away
   // from you the end by their paw's in front
   const tucked = picture ? tuckedAbove(s, picture, pose) : null;
@@ -416,6 +420,7 @@ function weaponAt(s, picture, pose = heldPose(s, picture.length)) {
   // pointing nearly straight at you there'd be nothing to see
   if (Math.hypot(along.x, along.y) < 0.5) along.y = (along.y > 0 ? 1 : -1) * Math.sqrt(0.25 - along.x ** 2);
   const at = { x: hand.x * pose.hold, y: hand.y * pose.hold - (s instanceof Jab ? 0 : handsUp(pose.flat)) };
+  // EXPERIMENT(attack-poses): take out this whole if
   if (hasPaws(s.owner)) {
     // raised, it's still held in front of their chest and not their face
     if (!(s instanceof Jab) && pose.flat === 1) {
@@ -461,6 +466,8 @@ function weaponAt(s, picture, pose = heldPose(s, picture.length)) {
   return { pose, along, hand: { x: Math.round(at.x / ART_SCALE), y: Math.round(at.y / ART_SCALE) } };
 }
 
+// EXPERIMENT(attack-poses): everything from here down to tuckedAbove() is only for arms, so take it all out
+//
 // a weapon's angle up from the way its owner's facing (radians, side on), kept from behind their head. in
 // one paw it stays up in front of their nose. in both it goes back over their shoulder, quickly past
 // SWING.over

@@ -18,7 +18,8 @@
 //             do in the picture (recolourSwaps() below): a shading that's warmer and darker than the
 //             skin stays warmer and darker on any skin. any colour not listed is left alone, so eye
 //             whites or a gold buckle never change. leave it out and the part never changes colour
-//   armless   optional, for a body: what it needs to hold things in its paws (poses.js):
+//   armless   EXPERIMENT(attack-poses): take it out, here and in the functions below.
+//             optional, for a body: what it needs to hold things in its paws (poses.js):
 //               { "image": the same sheet with its arms taken off, "frames": how many across (the image's
 //                 own, then one more stood with its feet apart),
 //                 "shoulders": [[-6, 6], ...] for each direction, how far right of its middle the shoulder of
@@ -95,7 +96,7 @@ const PART_DEFAULTS = {
   frames: 1,
   directions: 1,
   recolour: null,
-  armless: null,
+  armless: null, // EXPERIMENT(attack-poses): take it out
   // null means its slot
   colours: null,
 };
@@ -274,6 +275,7 @@ function recolouredImage(part, picked, armless = false) {
 // picture couldn't load is left out. armless is the same with its body's arms taken off (a part's armless),
 // or null if it can't be, with what poses.js needs: part (the armless settings), px (its colours, a number
 // each), fw and fh (a frame's size), colours (what to draw its arms in) and poses (made ones)
+// EXPERIMENT(attack-poses): take out armless and posed, here and in recolouredImage()
 function lookSheet(look, armless = false) {
   const parts = LOOK_SLOTS.map((slot) => PART_TYPES[look.parts?.[slot]]).filter((part) => part?.img);
   // loadImage() gives back a 1 x 1 picture until it's loaded
@@ -354,6 +356,7 @@ DataFiles.register('part', {
         artProblem('part', part.name, part.image, "couldn't load, so it's left out"); // utils.js
         part.img = null;
       }) : null;
+      // EXPERIMENT(attack-poses): take it out
       part.armlessImg = part.armless ? loadImage(part.armless.image, undefined, () => {
         artProblem('part', part.name, part.armless.image, "couldn't load, so its arms hang by its sides"); // utils.js
         part.armlessImg = null;

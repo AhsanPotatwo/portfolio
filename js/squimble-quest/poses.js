@@ -1,3 +1,10 @@
+// EXPERIMENT(attack-poses): a first go at attack animations that might be replaced. ATTACK_POSES in
+// config.js turns it all off. to take it out for good, delete this file, its <script> in squimble-quest.html,
+// tests/poses-check.js and parts/squimble-final-armless.png, then search for EXPERIMENT(attack-poses): each
+// one says what to do there. json can't have comments, so also "armless" in parts/squimble-final-body.json,
+// and "hands" in items/axe.json and items/spear.json. to only change how it looks, it's all in here (POSE,
+// and a function for each way of attacking) apart from where weapons are held, weaponAt() in swings.js
+//
 // how a character with arms holds and uses what's in its hands: its paws on the weapon, its body leaning
 // into the blow, its feet apart. swings.js moves the weapon itself (and drawDrawnBow() in weapons.js and
 // drawGun() in guns.js), and this works everything else out from where that is, on the same clock, so the
@@ -31,6 +38,9 @@ const POSE = {
   wrist: 1.8,
   paw: 2.5,
   bone: 5.2,
+  // how wide the shading down its body side is, and on the far arm side on, which is darker
+  shade: 1.3,
+  shadeFar: 2.6,
   // how far up from the feet the body starts leaning, and where it's leant all the way (its head)
   hips: 8,
   head: 19,
@@ -53,7 +63,7 @@ const POSE = {
 
 // the bits of a character's sheet for this, or null if it hasn't got arms to pose
 function armlessSheet(c) {
-  return c.settings.hasLook && typeof lookSheet !== 'undefined' ? lookSheet(c.settings.look, true) : null; // looks.js
+  return ATTACK_POSES && c.settings.hasLook && typeof lookSheet !== 'undefined' ? lookSheet(c.settings.look, true) : null; // looks.js
 }
 
 // the bow c is drawing, or still holding out after a shot: { weapon, seconds (drawn for), since (the
@@ -201,7 +211,9 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
     // holding something in front of them with their back to you, only their elbows show. a bow pointed at you
     // has them out the same way
     const joint = paw && ((facingUp && behind) || (row === 0 && pose.bow)) ? { x: shoulder.x + Math.sign(x) * 2, y: shoulder.y + 4.5 } : null;
-    return { shoulder, hand, behind, elbow, joint, hanging: !paw, pawOver: pose.bow };
+    // the side of it that's in shade, as the sheet's own arms are: the one by its body, or its front side on
+    const inward = sideOn ? (row === 2 ? 1 : -1) : -Math.sign(x);
+    return { shoulder, hand, behind, dark: sideOn && behind, elbow, joint, inward, hanging: !paw, pawOver: pose.bow };
   });
   const whole = (v) => Math.round(v * 2) / 2;
   const key = [row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.hand.r, a.behind])].join();
@@ -263,7 +275,7 @@ function poseCanvas(px, w, h) {
 
 // an arm (posedPicture()) onto px `on`, joined onto the body (under, its px, or null for one behind it).
 // pawOnly leaves out the rest of it
-function drawArm({ shoulder, hand, elbow, joint, hanging }, on, under, { skin, shading, outline }, pawOnly = false) {
+function drawArm({ shoulder, hand, elbow, joint, inward, dark, hanging }, on, under, { skin, shading, outline }, pawOnly = false) {
   const { w, h, feet, bone } = POSE;
   const [sx, sy, hx, hy] = [shoulder.x + w / 2, shoulder.y + feet, hand.x + w / 2, hand.y + feet];
   const long = Math.hypot(hx - sx, hy - sy) || 0.01;
@@ -285,6 +297,20 @@ function drawArm({ shoulder, hand, elbow, joint, hanging }, on, under, { skin, s
   };
   const inPaw = (x, y) => hand.r - Math.hypot(x - hx, y - hy);
   const inside = (x, y) => Math.max(along(x, y, sx, sy, ex, ey, POSE.shoulder, POSE.elbow), along(x, y, ex, ey, hx, hy, POSE.elbow, POSE.wrist), inPaw(x, y)) >= 0;
+  // the way each half's shaded side faces, as far as its shading's wide: whichever of its sides is more
+  // underneath, or towards the body for one hanging down
+  const shadeOf = (ax, ay, bx, by) => {
+    const l = Math.hypot(bx - ax, by - ay) || 1;
+    const [nx, ny] = [(ay - by) / l, (bx - ax) / l];
+    const k = (nx * inward * 0.6 + ny >= 0 ? 1 : -1) * (dark ? POSE.shadeFar : POSE.shade);
+    return [nx * k, ny * k];
+  };
+  const upper = shadeOf(sx, sy, ex, ey);
+  const fore = shadeOf(ex, ey, hx, hy);
+  const shaded = (x, y) => {
+    const [dx, dy] = along(x, y, sx, sy, ex, ey, 0, 0) > along(x, y, ex, ey, hx, hy, 0, 0) ? upper : fore;
+    return !inside(x + dx, y + dy);
+  };
   const x0 = Math.max(1, Math.floor(Math.min(sx, ex, hx) - 5));
   const x1 = Math.min(w - 2, Math.ceil(Math.max(sx, ex, hx) + 5));
   const y0 = Math.max(1, Math.floor(Math.min(sy, ey, hy) - 5));
@@ -297,8 +323,7 @@ function drawArm({ shoulder, hand, elbow, joint, hanging }, on, under, { skin, s
       const i = y * w + x;
       if (pawOnly && inPaw(x + 0.5, y + 0.5) < -1) continue;
       if (mask[i]) {
-        // its underside's in shade, but not the paw
-        on[i] = !mask[i + w] && inPaw(x + 0.5, y + 0.5) < 0 && !joins(x, y, 2.5) ? shading : skin;
+        on[i] = shaded(x + 0.5, y + 0.5) && !joins(x, y, 1.6) ? shading : skin;
         continue;
       }
       if (!(mask[i - 1] || mask[i + 1] || mask[i - w] || mask[i + w])) continue;

@@ -854,7 +854,7 @@ const Water = {
 // each gun's picture, pointing right with its grip px (grip: [col, row]) in the hand: a letter a px,
 // '.' for none, coloured by its colours. bore is the px just past the end of its barrel, where its
 // muzzle flash comes out (a half row between two). fore is where the other paw holds one that takes
-// both, art px from the grip (poses.js). drawn a picture px at a time and turned to the
+// both, art px from the grip (poses.js. EXPERIMENT(attack-poses): take out the fores). drawn a picture px at a time and turned to the
 // aim, flipped so it's never upside down (drawGun())
 const GUN_LOOKS = {
   laser: {
@@ -988,7 +988,9 @@ function gunHold(owner, weapon) {
 }
 
 // the same with no walls about, pointed along angle (radians)
+// EXPERIMENT(attack-poses): take out all but GUN.hold, and GUN's out and up
 function gunOut(angle) {
+  if (!ATTACK_POSES) return GUN.hold;
   return GUN.hold + GUN.out * Math.min(1, Math.abs(Math.cos(angle)) * 1.4) + GUN.up * Math.max(0, -Math.sin(angle));
 }
 
@@ -1065,7 +1067,7 @@ function drawGun(owner, weapon) {
 
 // where a gun in owner's hand is now: its grip in whole art px from their middle, the angle it's at,
 // whether it's flipped over, the seconds since it fired, and its fore (GUN_LOOKS). the paws holding it go
-// by this too (poses.js)
+// by this too (poses.js. EXPERIMENT(attack-poses): it can stay without its fore)
 function gunAt(owner, weapon) {
   const gun = GUNS[weapon.attack];
   const since = owner.shotAt === undefined ? Infinity : (millis() - owner.shotAt) / 1000;

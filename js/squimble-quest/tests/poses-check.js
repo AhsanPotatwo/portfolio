@@ -26,6 +26,8 @@ const game = load(['config.js', 'utils.js', 'art.js', 'weapons.js', 'swings.js',
   lookSheet: () => ({ frames: part.frames, part }), Particles: { burst: () => {} }, Fires: {}, OBJECT_TYPES: {},
 });
 game.now = 0;
+// turned off (config.js), so there's nothing to check
+if (!game.ATTACK_POSES) return;
 const { Character, PLAYER, POSE, STAND_STILL, bodyPose, weaponAt } = game;
 // as long as the real ones, art px
 const LONG = { sword: 21, axe: 26, spear: 42 };

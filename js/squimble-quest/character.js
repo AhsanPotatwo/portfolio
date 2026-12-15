@@ -583,6 +583,7 @@ class Character {
   // apart from the player, who stays facing the last way they went (standingFacesAim, player.js). with a gun
   // in its paws (poses.js) it always faces where that points, or it'd be holding it out behind its back
   turn(move) {
+    // EXPERIMENT(attack-poses): take out the hasPaws() bit
     const fighting = (hasPaws(this) && this.heldGun()) || this.swing || this.charge !== null || this.attackBuffer > 0 || this.comboLeft > 0;
     if (!fighting && (move.x || move.y)) this.facing = directionFromAngle(Math.atan2(move.y, move.x));
     else if (!fighting && !this.standingFacesAim) this.facing = this.shownFacing;
@@ -770,13 +771,14 @@ class Character {
 
   // the bow in its hands (bowOut() in poses.js), or null, and the same only when it's aimed up the screen,
   // behind them like a gun is
+  // EXPERIMENT(attack-poses): take out the bowOut() line, and bowBehind() and what uses it
   bowHeld() {
     if (typeof bowOut !== 'undefined') return bowOut(this);
     return this.charge === null ? null : { weapon: this.chargeWeapon, seconds: this.charge, since: null };
   }
 
   bowBehind() {
-    return Math.sin(this.aimAngle) < -0.4 ? this.bowHeld() : null;
+    return ATTACK_POSES && Math.sin(this.aimAngle) < -0.4 ? this.bowHeld() : null;
   }
 
   drawBowHeld({ weapon, seconds, since }) {
@@ -789,6 +791,7 @@ class Character {
 
   // its paws and arms again, over what they're holding (poses.js). drawBody() draws them too, so they're lit
   // and shadowed with the rest of it
+  // EXPERIMENT(attack-poses): take it out, and its call in drawHeld()
   drawPawsOver() {
     const { w, h, bottom, sx, sy } = this.bodyShape();
     const posed = typeof posedPicture !== 'undefined' ? posedPicture(this, { sx, sy }) : null;
@@ -827,12 +830,13 @@ class Character {
   // animation: dead, rolling, hurt, attacking (swinging, or drawing a bow), walking or standing.
   // another swing starts the attack over. only for drawing, so it goes by the page's clock
   artState() {
+    // EXPERIMENT(attack-poses): take out walkedFrom and walkedFor(), and time is always now - this.shown.since
     // how long it's walked for, whatever else it does on the way, so its legs don't miss a step
     if (!this.walking || this.walkedFrom === undefined) this.walkedFrom = millis();
     const state = this.dead ? 'death' : this.roll ? 'roll' : this.hurtTimer > 0 ? 'hurt' : this.swing || this.charge !== null ? 'attack' : this.walking ? 'walk' : 'idle';
     const now = millis() / 1000;
     if (state !== this.shown?.state || (state === 'attack' && this.swing !== this.shown.swing)) this.shown = { state, swing: this.swing, since: now };
-    return { state, time: state === 'walk' ? this.walkedFor() : now - this.shown.since };
+    return { state, time: ATTACK_POSES && state === 'walk' ? this.walkedFor() : now - this.shown.since };
   }
 
   // seconds it's been walking
@@ -874,7 +878,7 @@ class Character {
     const { state, time } = this.artState();
     // dead with no deathImage, it's gone (drawCharacter()), and so's its ring in a liquid
     if (state === 'death' && !characterArt(this.settings, 'death')) return;
-    // with its paws on what it's holding
+    // with its paws on what it's holding. EXPERIMENT(attack-poses): take it out, and posed below
     const posed = typeof posedPicture !== 'undefined' ? posedPicture(this, { sx, sy }) : null;
     const plain = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), state, time, posed: posed?.body });
     // with the paint paintballs have left on it (guns.js)
@@ -1000,6 +1004,7 @@ function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, 
   const art = characterArt(settings, state);
   if (state === 'death' && !art) return;
 
+  // EXPERIMENT(attack-poses): take out posed, so it's always drawArt()
   const pictured = posed ? drawPose(posed, x, bottom, stretch) : drawArt(art, x, bottom, { time, facing, ...stretch }); // poses.js, art.js
   if (!pictured) {
     stroke(settings.outline);

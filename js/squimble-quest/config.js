@@ -12,6 +12,14 @@ const GAME_H = 540;
 // matter
 const TILE = 32;
 
+// ---------- experiments ----------
+// things being tried out that might go or change. each has a switch here, and its name in an
+// EXPERIMENT(...) comment everywhere it touches the rest of the game, so searching for that finds it all
+
+// EXPERIMENT(attack-poses): characters hold and swing weapons with their own arms, leaning into it. false is
+// how it was before. poses.js says how to take it out for good
+const ATTACK_POSES = true;
+
 // ---------- art ----------
 // how the game's pictures work is in art.js. the art is drawn at 16 px a tile, so each picture px is
 // drawn as a 2 x 2 block of game px. a picture's own "scale" setting overrides it. tile textures

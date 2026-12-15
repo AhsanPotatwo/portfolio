@@ -21,6 +21,7 @@ Object.assign(Lighting, {
       if (c.dead || (!swing && !bow)) continue;
       // the shot's line goes out to its reach, a bit past at full power, and sinking lowers it a body
       const r = Math.max(swing?.weapon.reach ?? 0, bow ? bow.weapon.reach * 2 : 0) + 8;
+      // EXPERIMENT(attack-poses): take out bowBehind()
       // the far side of a swing's behind its body, the near side in front of who's in it (swings.js). a bow
       // aimed up the screen's behind it too
       if (swing || c.bowBehind()) add(c.y + c.h / 2 - 1, c.x - r, c.y - r, r * 2, r * 2 + c.h, () => c.drawBehind());

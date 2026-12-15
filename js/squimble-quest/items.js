@@ -40,7 +40,7 @@
 //   heldImage a swing or jab weapon in the hands while it attacks (swings.js), drawn pointing right with
 //             the hands on its left end and its edge, if it's only got one, down. without one it's the
 //             icon, turned
-//   hands     how many paws hold it while it's swung or jabbed, 1 or 2 (poses.js)
+//   hands     how many paws hold it while it's swung or jabbed, 1 or 2 (poses.js. EXPERIMENT(attack-poses): take it out)
 //   wornImage what it looks like on whoever wears it, drawn over their picture with its bottom middle
 //             on their feet, in the same frame and direction as their body, so draw it as a sheet
 //             matching the body's (a paper doll). without one it's a band on placeholder bodies
@@ -113,7 +113,7 @@ const ITEM_DEFAULTS = {
   colour: '#ff00ff',
   image: null,
   heldImage: null,
-  hands: 1,
+  hands: 1, // EXPERIMENT(attack-poses): take it out
   wornImage: null,
   // the light it gives whoever holds or wears it, a lights/ name (lightkinds.js)
   light: null,
