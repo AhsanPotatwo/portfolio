@@ -22,6 +22,11 @@
 // the far side of it behind their body and the near side in front, and a blade looks shorter pointing
 // away or towards you. everything about a sweep (its arc, where its blade is, who it reaches) is worked
 // out on the floor, and only flattened, and leant a bit (SWING.lean), to be drawn (seen()). a jab goes straight at the mouse, on the screen.
+//
+// nothing goes into a wall. swingRoom() is how much floor there is all round the owner before one, and
+// near one the weapon's held closer, turned along it or tipped up in front of it (heldPose()), and the
+// slash goes up with it. a wall they're stood behind hides it like it hides them (hideBehindWalls()).
+// that's only how it looks: who it hits through what is MeleeSwing.clearTo() (weapons.js)
 
 // in px, seconds or parts unless said
 const SWING = {
@@ -55,7 +60,19 @@ const SWING = {
   drop: 40,
   // how many angles a weapon's picture is turned to
   turns: 128,
+  // near a wall: the closest to the middle the hands pull a sweep in, the most degrees it's turned to lie
+  // along the wall before it's tipped up, and the px the hands go up as it is, so it goes over their head
+  tuck: 4,
+  along: 45,
+  lift: 20,
 };
+
+// how much room there is to swing (swingRoom()): looked at in this many directions, every step px out,
+// stopping gap px short of a wall, or bladeGap for the weapon, which has some width. it opens back up
+// past a wall's end by at most ease of itself a radian, so the blade and slash swing out round a corner
+// rather than jumping. with a wall as close as tight[0] the slash goes up in front of it with the weapon,
+// from tight[1] it stays level and only flattens along it
+const ROOM = { turns: 128, step: 1, gap: 1, bladeGap: 3, ease: 1.5, tight: [16, 30] };
 
 // the slash: how thick it is in parts of the weapon's reach, art px thicker for a hit as hard as heavy() 1,
 // how many swingTimes it lasts plus seconds, how much of the way to its head its tail gets by then, how see-through its soft inside is (0 to 1), and how far
@@ -111,16 +128,160 @@ function swingFrom(s, last) {
 }
 
 // px down the screen from its owner's feet that swing s gets: what's nearer than that is behind it
-// (sketch.js), so you see it go through whoever it hits
+// (sketch.js), so you see it go through whoever it hits. no further than what stops it, which is in front
 function swingDepth(s) {
-  return s instanceof Jab ? Math.max(0, Math.sin(s.angle)) * s.weapon.reach : s.weapon.reach * SWING.flat;
+  if (s instanceof Jab) return Math.max(0, Math.sin(s.angle)) * Math.min(s.weapon.reach, roomAt(s, s.angle));
+  const room = swingRoom(s);
+  const down = room ? Math.max(...room.map((r, i) => r * Math.sin((i / ROOM.turns) * TWO_PI))) : s.weapon.reach;
+  return down * SWING.flat;
+}
+
+// ---------- walls ----------
+
+// how far out from swing s's owner the floor goes before a wall, up to its reach, in ROOM.turns
+// directions (from the right, clockwise, on the floor for a sweep), or null with nothing in the way.
+// kept till they move
+function swingRoom(s) {
+  const { owner, weapon } = s;
+  if (s.room?.x !== owner.x || s.room.y !== owner.y) s.room = { x: owner.x, y: owner.y, far: findRoom(owner, weapon.reach, s instanceof Jab ? 1 : SWING.flat) };
+  return s.room.far;
+}
+
+function findRoom(owner, reach, flat) {
+  const far = clearFloor(owner, reach, flat, Array.from({ length: ROOM.turns }, (_, i) => (i / ROOM.turns) * TWO_PI));
+  if (far.every((out) => out === reach)) return null;
+  // twice round each way, so it doesn't matter where it starts
+  const grow = Math.exp((ROOM.ease * TWO_PI) / ROOM.turns);
+  for (const way of [1, -1]) {
+    for (let n = 0; n < ROOM.turns * 2; n++) {
+      const i = (((n * way) % ROOM.turns) + ROOM.turns) % ROOM.turns;
+      far[i] = Math.min(far[i], far[(i - way + ROOM.turns) % ROOM.turns] * grow);
+    }
+  }
+  return far;
+}
+
+// px of floor from owner's feet before a wall along each of angles (radians), up to reach
+function clearFloor(owner, reach, flat, angles) {
+  const { map, x } = owner;
+  if (!map) return angles.map(() => reach);
+  const y = owner.y + feetBelowCentre(owner.settings); // character.js
+  const solid = tallThings(map, x, y, reach);
+  const stops = (px, py) => Arrow.prototype.ground(map, px, py) || solid.some((b) => px >= b.x0 && px < b.x1 && py >= b.y0 && py < b.y1);
+  // mostly there's nothing near, so look at each tile round them first
+  let near = solid.length > 0;
+  for (let py = y - reach; !near && py < y + reach + TILE; py += TILE) {
+    for (let px = x - reach; !near && px < x + reach + TILE; px += TILE) near = stops(px, py);
+  }
+  if (!near) return angles.map(() => reach);
+  return angles.map((a) => {
+    let out = 0;
+    while (out < reach && !stops(x + Math.cos(a) * (out + ROOM.step), y + Math.sin(a) * flat * (out + ROOM.step))) out += ROOM.step;
+    return out < reach ? Math.max(ROOM.step, out - ROOM.gap) : reach;
+  });
+}
+
+// the tiles of the solid objects within reach px of world x, y that stand taller than the hands
+// (buildings, crates, not a table), as boxes. not posts (a hitbox, objects.js), thinner than their tile
+function tallThings(map, x, y, reach) {
+  return (map.objects ?? []).filter((obj) => {
+    const type = OBJECT_TYPES[obj.type];
+    if (!type?.solid || type.hitbox) return false;
+    if (obj.col * TILE > x + reach || (obj.col + type.width) * TILE < x - reach || obj.row * TILE > y + reach || (obj.row + type.height) * TILE < y - reach) return false;
+    const tall = artDrawnSize(getArt(type.image, 'object', type.name))?.h ?? 0;
+    return tall - (type.shadowDepth || type.height * TILE) > feetBelowCentre(PLAYER);
+  }).map((obj) => {
+    const type = OBJECT_TYPES[obj.type];
+    return { x0: obj.col * TILE, y0: obj.row * TILE, x1: (obj.col + type.width) * TILE, y1: (obj.row + type.height) * TILE };
+  });
+}
+
+// swingRoom() along angle (radians), px, or no limit
+function roomAt(s, angle) {
+  const room = swingRoom(s);
+  if (!room) return Infinity;
+  const at = (((angle / TWO_PI) % 1) + 1) * ROOM.turns;
+  const i = Math.floor(at);
+  return lerp(room[i % ROOM.turns], room[(i + 1) % ROOM.turns], at - i);
+}
+
+// how far up the screen a weapon's point goes past the hands, in parts of its length, with only flat (0
+// to 1) of it along the floor. eased, so it starts to tip gently
+function tippedUp(flat) {
+  return (1 - flat ** 2) * Math.sqrt(1 - SWING.flat ** 2);
+}
+
+// and px the hands go up with it
+function handsUp(flat) {
+  return SWING.lift * (1 - flat ** 2);
+}
+
+// swingPose() with the weapon, length px long, kept out of walls: its hands come in, then it's turned to
+// lie along the wall, then tipped up. flat is how much of its length is still along the floor, 1 not
+// tipped at all, and behind whether it goes behind the body
+function heldPose(s, length) {
+  const pose = swingPose(s, length);
+  pose.flat = 1;
+  pose.down = 0;
+  pose.behind = Math.sin(pose.angle) < -0.4;
+  if (!swingRoom(s)) return pose;
+  const jab = s instanceof Jab;
+  // a jab with no room to go out still draws back and taps the wall
+  const gap = ROOM.bladeGap + (jab ? (SWING.pull / 2) * (1 - pose.out) : 0);
+  const most = (angle) => roomAt(s, angle) - gap;
+  // a jab's goes back through the hands, but not into a wall behind, nor so far down past the feet
+  // going up the screen: it's held upright there
+  const back = length * (1 - 0.65 * Math.max(0, -Math.sin(pose.hand)));
+  const least = jab ? -Math.min(back, Math.max(0, most(pose.hand + Math.PI))) : SWING.tuck;
+  const fits = (turn = 0) => {
+    const x = Math.cos(pose.hand) * pose.hold + Math.cos(pose.angle + turn) * length * pose.flat;
+    const y = Math.sin(pose.hand) * pose.hold + Math.sin(pose.angle + turn) * length * pose.flat;
+    return Math.hypot(x, y) <= most(Math.atan2(y, x));
+  };
+  if (jab) pose.hold = Math.max(pose.hold, least);
+  while (pose.hold > least && !fits()) pose.hold = Math.max(least, pose.hold - 1);
+  const turns = [0];
+  if (!jab) for (let deg = 5; deg <= SWING.along; deg += 5) turns.push(radians(deg), -radians(deg));
+  let turn = turns.find(fits);
+  while (turn === undefined && pose.flat > 0) {
+    pose.flat -= 1 / 16;
+    turn = turns.find(fits);
+  }
+  pose.angle += turn ?? 0;
+  // the floor under its point, px down the screen from its owner's feet
+  pose.down = (Math.sin(pose.hand) * pose.hold + Math.sin(pose.angle) * length * pose.flat) * (jab ? 1 : SWING.flat);
+  return pose;
+}
+
+// the walls' fronts (TileMap.wallsInFront()) within r px of owner that hide what stands down px down the
+// screen from their feet
+function wallsHiding(owner, r, down) {
+  const { map, x, y } = owner;
+  return map?.wallsInFront?.({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }, y + feetBelowCentre(owner.settings) + down) ?? [];
+}
+
+// from here to pop(), nothing's drawn where a wall's in front of it, for what's in owner's hands, r px
+// round them: a wall they're stood behind, or down px from their feet if that's further back. it's up at
+// hand height, so it shows over a wall's front from that far up its foot
+function hideBehindWalls(owner, r, down = 0) {
+  const { x, y } = owner;
+  const up = feetBelowCentre(owner.settings);
+  const walls = wallsHiding(owner, r, Math.min(0, down)).filter((w) => w.y0 < w.foot - up);
+  if (!walls.length) return;
+  const shown = new Path2D();
+  shown.rect(x - r * 2, y - r * 2, r * 4, r * 4);
+  for (const w of walls) {
+    const box = snapBox(w.x0, w.y0, w.x1 - w.x0, Math.min(w.y1, w.foot - up) - w.y0); // art.js
+    shown.rect(box.x, box.y, box.w, box.h);
+  }
+  drawingContext.clip(shown, 'evenodd');
 }
 
 // ---------- where the weapon is ----------
 
 // where swing s has the weapon now: angle the way it points (radians, on the floor for a sweep), hand the
-// way out to the hands and hold how far (px), and alpha. a sweep's off is how far round from its aim the
-// blade is. length is how long the weapon is, px
+// way out to the hands and hold how far (px), and alpha. a jab's out
+// is how far through its thrust it is, 0 to 1. a sweep's off is how far round from its aim the blade is. length is how long the weapon is, px
 function swingPose(s, length = 0) {
   const pose = s instanceof Jab ? jabPose(s, length) : sweepPose(s, length);
   // put away: dropping and coming in, gone by the end
@@ -167,15 +328,16 @@ function jabPose(s, length) {
   // brought round from where the last attack left it, over the windup or the start of the thrust
   const round = weapon.windup > 0 ? 1 + time / weapon.windup : time / (weapon.swingTime * JAB.extend);
   const angle = s.angle + (s.from ?? 0) * (1 - easeOut(round));
-  if (s.windingUp) return { angle, hand: angle, hold: ready - SWING.pull * easeOut(round) };
+  if (s.windingUp) return { angle, hand: angle, hold: ready - SWING.pull * easeOut(round), out: 0 };
   // stopped by what it hit, the point stays there
   const stopped = s.hit.size > 0 || s.wall < Infinity;
   const furthest = stopped ? Math.min(out, s.tip + JAB.width - length) : out;
   const from = weapon.windup > 0 ? pulled : ready;
-  const thrust = Math.min(furthest, from + (out - from) * easeOut(time / (weapon.swingTime * JAB.extend)));
+  const gone = easeOut(time / (weapon.swingTime * JAB.extend));
+  const thrust = Math.min(furthest, from + (out - from) * gone);
   // then drawn back in, a little too far and out again
   const back = whip((time - weapon.swingTime) / (weapon.swingTime * SWING.settle), SWING.carry);
-  return { angle, hand: angle, hold: time <= weapon.swingTime ? thrust : thrust + (ready - thrust) * back };
+  return { angle, hand: angle, hold: time <= weapon.swingTime ? thrust : thrust + (ready - thrust) * back, out: time <= weapon.swingTime ? gone : 1 - back };
 }
 
 // moves a finished swing on (Character.follow): settling, turning with the aim, and put away once the
@@ -197,28 +359,39 @@ function followThrough(s, dt) {
 function drawSwing(s, behind = false) {
   const { owner } = s;
   const picture = heldPicture(s.item);
-  const pose = swingPose(s, picture?.length);
-  const isBehind = Math.sin(pose.angle) < -0.4;
+  const pose = heldPose(s, picture?.length ?? 0);
+  const isBehind = pose.behind;
+  const r = s.weapon.reach + TILE;
   // whole real px (art.js), and everything on art px from there, so it moves with its owner
   const at = snapBox(owner.x, owner.y, 0, 0);
-  push();
-  translate(at.x, at.y);
-  if (!(s instanceof Jab) || isBehind === behind) drawSlash(s, picture, behind);
+  if (!(s instanceof Jab) || isBehind === behind) {
+    push();
+    hideBehindWalls(owner, r);
+    translate(at.x, at.y);
+    drawSlash(s, picture, behind, pose);
+    pop();
+  }
   if (picture && isBehind === behind) {
+    push();
+    hideBehindWalls(owner, r, pose.down);
+    translate(at.x, at.y);
     drawingContext.globalAlpha *= pose.alpha;
     const hand = seen(s, pose.hand);
-    const point = seen(s, pose.angle);
+    const along = seen(s, pose.angle);
+    const point = { x: along.x * pose.flat, y: along.y * pose.flat - tippedUp(pose.flat) };
+    // pointing nearly straight at you there'd be nothing to see
+    if (Math.hypot(point.x, point.y) < 0.5) point.y = (point.y > 0 ? 1 : -1) * Math.sqrt(0.25 - point.x ** 2);
     const turned = turnedPicture(picture, Math.atan2(point.y, point.x), s.backhand, Math.hypot(point.x, point.y));
-    drawGunSprite(turned, Math.round((hand.x * pose.hold) / ART_SCALE), Math.round((hand.y * pose.hold) / ART_SCALE)); // guns.js
+    drawGunSprite(turned, Math.round((hand.x * pose.hold) / ART_SCALE), Math.round((hand.y * pose.hold - (s instanceof Jab ? 0 : handsUp(pose.flat))) / ART_SCALE)); // guns.js
+    pop();
   }
-  pop();
 }
 
 // the slash, from its owner's middle at 0, 0: its swingImage (art.js), or a curved stroke out at the
 // swing's reach, or a pointed one along a jab. hard along the outside in the weapon's colour, soft
 // inside. winding up with nothing to hold, a sliver of it shows what's coming. behind is which side of its
-// owner of a sweep's to draw
-function drawSlash(s, picture, behind) {
+// owner of a sweep's to draw, and pose its heldPose(). a swingImage isn't kept out of walls beside it
+function drawSlash(s, picture, behind, pose) {
   const { weapon, time, angle } = s;
   const jab = s instanceof Jab;
   if (!s.windingUp && time < weapon.swingTime && !(behind && !jab) && drawArt(getArt(weapon.swingImage, 'weapon', 'swingImage'), 0, 0, { anchor: 'start', angle, time, flipY: s.backhand && !jab })) return;
@@ -229,7 +402,7 @@ function drawSlash(s, picture, behind) {
     if (picture) return;
     const raised = 1 + time / weapon.windup;
     if (jab) drawThrust(angle, 0, weapon.reach * 0.35, thick * raised, weapon.colour);
-    else drawCrescent(behind, swingLean(s), toFloor(angle), swingWay(s), -radians(weapon.arc) / 2 - radians(SWING.raise) * raised, -radians(weapon.arc) / 2, weapon.reach, thick * 0.6 * raised, weapon.colour);
+    else drawCrescent(s, behind, toFloor(angle), swingWay(s), -radians(weapon.arc) / 2 - radians(SWING.raise) * raised, -radians(weapon.arc) / 2, weapon.reach, thick * 0.6 * raised, weapon.colour);
     return;
   }
   if (time >= life) return;
@@ -238,33 +411,81 @@ function drawSlash(s, picture, behind) {
   const left = 1 - easeOut((t - 0.35) / 0.65) * 0.95;
   const tail = SLASH.chase * easeInOut(constrain((t - 0.15) / 0.85, 0, 1));
   if (jab) {
-    drawThrust(angle, s.tip * (0.3 + 0.7 * tail), s.tip, thick * left, weapon.colour);
+    const tip = Math.min(s.tip, roomAt(s, angle));
+    drawThrust(angle, tip * (0.3 + 0.7 * tail), tip, thick * left, weapon.colour);
     return;
   }
   const way = swingWay(s);
   const half = radians(weapon.arc) / 2;
   // round to the weapon's point, which the wrists bring through after the hands
-  const pose = swingPose(s, picture?.length);
   const long = picture?.length ?? weapon.reach;
-  const tipX = Math.cos(pose.hand) * pose.hold + Math.cos(pose.angle) * long;
-  const tipY = Math.sin(pose.hand) * pose.hold + Math.sin(pose.angle) * long;
+  const tipX = Math.cos(pose.hand) * pose.hold + Math.cos(pose.angle) * long * pose.flat;
+  const tipY = Math.sin(pose.hand) * pose.hold + Math.sin(pose.angle) * long * pose.flat;
   const aim = toFloor(angle);
   const head = Math.min(half, way * angleDifference(Math.atan2(tipY, tipX), aim));
-  drawCrescent(behind, swingLean(s), aim, way, -half + 2 * half * tail, head, weapon.reach, thick * left, weapon.colour, left);
+  drawCrescent(s, behind, aim, way, -half + 2 * half * tail, head, weapon.reach, thick * left, weapon.colour, left, long);
 }
 
-// a curved stroke on the floor round 0, 0, leaning by lean (swingLean()), the far half of it (behind) or
+// swing s's curved stroke on the floor round 0, 0, leaning (swingLean()), the far half of it (behind) or
 // the near half, from tail to head (radians from angle, going way), its outside edge at
 // reach px, up to thick art px, coming to a point at its tail. blunt is how wide its head is (0 to 1):
-// as wide as the blade dragging it while that's moving, then closing to a point as it dies down
-function drawCrescent(behind, lean, angle, way, tail, head, reach, thick, colour, blunt = 0) {
+// as wide as the blade dragging it while that's moving, then closing to a point as it dies down. near a
+// wall it flattens along it, or right up against one goes up in front of it like its weapon, length px
+// long, does (heldPose())
+function drawCrescent(s, behind, angle, way, tail, head, reach, thick, colour, blunt = 0, length = reach) {
   const long = head - tail;
+  const lean = swingLean(s);
   const r = reach / ART_SCALE - 0.5;
   // too small to be anything but a speck
   if (long * r < 9 || thick < 1) return;
   // how thick it is u of the way along
   const shape = (u) => (u < 0.75 ? Math.sin((Math.PI / 2) * (u / 0.75)) : 1 - (1 - 0.7 * blunt) * ((u - 0.75) / 0.25) ** 2);
   const tall = r * Math.hypot(SWING.flat, lean);
+  if (swingRoom(s)) {
+    // each bit of it put where it goes, since what's on a px can't be worked back from there. hard goes
+    // over soft
+    const half = Math.ceil(r + (length + SWING.lift) / ART_SCALE) + 1;
+    const wide = half * 2 + 1;
+    const tones = new Uint8Array(wide * wide);
+    const steps = Math.ceil(long * r * 3);
+    // how much it goes up, by the closest wall all round the arc so it doesn't change as it's drawn
+    const arc = radians(s.weapon.arc) / 2;
+    let closest = Infinity;
+    for (let off = -arc; off <= arc; off += 0.1) closest = Math.min(closest, roomAt(s, angle + off));
+    const lifted = 1 - easeInOut(constrain((closest - ROOM.tight[0]) / (ROOM.tight[1] - ROOM.tight[0]), 0, 1));
+    // how flat the weapon would be there, evened out over the angles round it so it's one smooth curve
+    const flatAt = (a) => {
+      let sum = 0;
+      for (let off = -4; off <= 4; off++) sum += constrain((roomAt(s, a + off * 0.12) - SWING.tuck) / length, 0, 1);
+      return 1 - (1 - sum / 9) * lifted;
+    };
+    // the far side can go round behind a wall they're in front of (drawSwing() hides it behind the rest)
+    const { x: ox, y: oy, settings } = s.owner;
+    const feet = oy + feetBelowCentre(settings);
+    const walls = behind ? wallsHiding(s.owner, reach + TILE * 2, -reach).filter((w) => w.foot <= feet) : [];
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const a = angle + way * (tail + long * u);
+      if (Math.sin(a) < 0 !== behind) continue;
+      const out = Math.min(r, roomAt(s, a) / ART_SCALE);
+      const flat = flatAt(a);
+      const up = (tippedUp(flat) * length) / ART_SCALE;
+      const here = thick * shape(u);
+      // seen edge on it'd be a line, so it's kept half as wide as it is level
+      const inwards = Math.max(0.5, out / r);
+      for (let deep = 0; deep <= Math.min(here, r); deep += 0.5) {
+        const tone = strokeTone(u, deep, here);
+        const x = Math.cos(a) * (out - deep * inwards);
+        const y = Math.sin(a) * (out - deep * inwards) * SWING.flat - x * lean - up * (1 - deep / r) - handsUp(flat) / ART_SCALE;
+        const [wx, wy, foot] = [ox + x * ART_SCALE, oy + y * ART_SCALE, feet + Math.sin(a) * out * SWING.flat * ART_SCALE];
+        if (walls.some((w) => w.foot > foot + 1 && wx >= w.x0 && wx < w.x1 && wy >= w.y0 && wy < w.y1)) continue;
+        const at = (Math.floor(y) + half) * wide + Math.floor(x) + half;
+        if (tone && (!tones[at] || tone < tones[at])) tones[at] = tone;
+      }
+    }
+    fillStroke([-half, -half, half - 1, half - 1], colour, (x, y) => tones[(y + half) * wide + x + half]);
+    return;
+  }
   fillStroke([-r, -tall, r, tall], colour, (x, y) => {
     // where this px is on the floor (seen() backwards)
     const down = (y + x * lean) / SWING.flat;

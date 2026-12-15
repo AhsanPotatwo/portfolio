@@ -523,9 +523,9 @@ function draw() {
       else c.artState();
     }
     // characters and standing objects behind a wall have the wall drawn again over them (wallsInFront()
-    // in tilemap.js), so its height hides them. something on a wall (a sign) is part of it. a swing
-    // goes over it, so you always see your attack (draw(false) is drawBody() then drawHeld(), and no
-    // swing once dead)
+    // in tilemap.js), so its height hides them. something on a wall (a sign) is part of it. what's
+    // in their hands is drawn after and keeps itself behind walls (hideBehindWalls() in swings.js). no
+    // swing once dead
     const character = (c) => {
       const feet = c.y + c.h / 2;
       const r = c.drawnReach();

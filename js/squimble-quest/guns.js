@@ -976,10 +976,17 @@ function gunLength(weapon) {
   return look ? (look.rows[0].length - look.grip[0]) * ART_SCALE : 0;
 }
 
+// how far from owner's middle the grip of their gun is, world px: GUN.hold, or pulled back so the barrel
+// isn't in a wall (clearFloor() in swings.js)
+function gunHold(owner, weapon) {
+  const long = gunLength(weapon);
+  return clearFloor(owner, GUN.hold + long, 1, [owner.aimAngle])[0] - long;
+}
+
 // where a gun's muzzle is now (world px), and which way's up for it (side: -1 aiming right, 1 left)
 function gunMuzzle(owner, weapon) {
   const angle = owner.aimAngle;
-  const reach = GUN.hold + gunLength(weapon);
+  const reach = gunHold(owner, weapon) + gunLength(weapon);
   return { x: owner.x + Math.cos(angle) * reach, y: owner.y + Math.sin(angle) * reach, side: Math.cos(angle) < 0 ? 1 : -1 };
 }
 
@@ -989,9 +996,10 @@ function gunBore(owner, weapon) {
   const a = owner.aimAngle;
   const u = (bore[0] - grip[0]) * ART_SCALE;
   const v = (bore[1] - grip[1]) * ART_SCALE * (Math.cos(a) < 0 ? -1 : 1);
+  const hold = gunHold(owner, weapon);
   return {
-    x: owner.x + Math.cos(a) * GUN.hold + u * Math.cos(a) - v * Math.sin(a),
-    y: owner.y + Math.sin(a) * GUN.hold + u * Math.sin(a) + v * Math.cos(a),
+    x: owner.x + Math.cos(a) * hold + u * Math.cos(a) - v * Math.sin(a),
+    y: owner.y + Math.sin(a) * hold + u * Math.sin(a) + v * Math.cos(a),
   };
 }
 
@@ -1041,7 +1049,7 @@ function drawGun(owner, weapon) {
   const k = Math.max(0, 1 - since / GUN.kickTime) ** 2;
   const flip = Math.cos(owner.aimAngle) < 0;
   const angle = owner.aimAngle + radians(gun.climb) * k * (flip ? 1 : -1);
-  const out = GUN.hold - gun.kick * 2 * k;
+  const out = gunHold(owner, weapon) - gun.kick * 2 * k;
   const gx = Math.round((owner.x + Math.cos(angle) * out) / ART_SCALE);
   const gy = Math.round((owner.y + Math.sin(angle) * out) / ART_SCALE);
   drawGunSprite(gunSprite(gun.look, angle, flip), gx, gy);

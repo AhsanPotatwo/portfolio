@@ -861,7 +861,7 @@ class TileMap {
   // the walls in front of something standing with its feet at feetY, inside box ({ x0, y0, x1, y1 },
   // world px), as boxes the same way to draw over it. sorted like a crate: any wall's upright front
   // standing further forward than your feet (frontFoot()) hides you, beside it too (an arm reaching
-  // past a wall's end is inside it). whole tiles, tiles side by side the same are one box
+  // past a wall's end is inside it). whole tiles, tiles side by side the same are one box, with their foot
   wallsInFront(box, feetY) {
     const found = [];
     const c1 = Math.ceil(box.x1 / TILE);
@@ -873,7 +873,7 @@ class TileMap {
         const foot = this.frontFoot(col, row);
         for (end = col + 1; end < c1 && this.frontFoot(end, row) === foot; end++);
         if (foot === null || foot <= feetY) continue;
-        found.push({ x0: Math.max(col * TILE, box.x0), y0, x1: Math.min(end * TILE, box.x1), y1 });
+        found.push({ x0: Math.max(col * TILE, box.x0), y0, x1: Math.min(end * TILE, box.x1), y1, foot });
       }
     }
     return found;

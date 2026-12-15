@@ -182,6 +182,8 @@ class Character {
   //   8. tile damage, then every timer counts down
   // everything combat keeps is per character (nothing pauses the world), so it's multiplayer-safe
   update(controls, dt, world) {
+    // for drawing what's in its hands clear of the walls (swings.js)
+    this.map = world.map;
     // remembered first, so a click during a hit stop or just before the weapon's ready still counts
     if (controls.attack) this.attackBuffer = COMBAT.attackBuffer;
     if (controls.roll) this.rollBuffer = COMBAT.attackBuffer;
@@ -755,7 +757,10 @@ class Character {
     push();
     translate(0, this.sunkBy(this.h));
     this.swinging()?.draw();
-    if (this.charge !== null) drawDrawnBow(this, this.chargeWeapon, this.charge);
+    if (this.charge !== null) {
+      hideBehindWalls(this, TILE * 2); // swings.js
+      drawDrawnBow(this, this.chargeWeapon, this.charge);
+    }
     pop();
     const gun = this.heldGun();
     if (gun && !gunBehind(this)) this.drawGunHeld(gun);
@@ -771,6 +776,7 @@ class Character {
   drawGunHeld(gun) {
     push();
     translate(0, this.sunkBy(this.h));
+    hideBehindWalls(this, TILE * 2); // swings.js
     drawGun(this, gun); // guns.js
     pop();
   }
