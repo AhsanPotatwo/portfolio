@@ -274,7 +274,7 @@ function recolouredImage(part, picked, armless = false) {
 // loaded, or if it has no parts (so it's drawn as the placeholder). a part that's missing or whose
 // picture couldn't load is left out. armless is the same with its body's arms taken off (a part's armless),
 // or null if it can't be, with what poses.js needs: part (the armless settings), px (its colours, a number
-// each), fw and fh (a frame's size), colours (what to draw its arms in) and poses (made ones)
+// each), full (the sheet with its arms on), fw and fh (a frame's size), colours (what to draw its arms in) and poses (made ones)
 // EXPERIMENT(attack-poses): take out armless and posed, here and in recolouredImage()
 function lookSheet(look, armless = false) {
   const parts = LOOK_SLOTS.map((slot) => PART_TYPES[look.parts?.[slot]]).filter((part) => part?.img);
@@ -306,12 +306,13 @@ function lookSheet(look, armless = false) {
     g.remove();
     const sheet = { img, frames, directions, arts: {} };
     if (!posed) return sheet;
-    const px = new Uint32Array(img.canvas.getContext('2d').getImageData(0, 0, img.width, img.height).data.buffer);
+    const read = ({ canvas, width, height }) => new Uint32Array(canvas.getContext('2d').getImageData(0, 0, width, height).data.buffer);
+    const full = lookSheet(look);
     const swaps = recolourSwaps(posed.recolour, look.colours?.[partColours(posed)] ?? {});
     // the way a number in px is put together
     const number = (name) => parseInt(`ff${swaps[posed.recolour[name]].slice(1).match(/../g).reverse().join('')}`, 16);
-    const colours = { skin: number('skin'), shading: number('shading'), outline: number('outline') };
-    return { ...sheet, part: posed.armless, px, fw, fh, colours, poses: new Map() };
+    const colours = { skin: number('skin'), shading: number('shading'), outline: number('outline'), belly: posed.recolour.belly ? number('belly') : null };
+    return { ...sheet, part: posed.armless, full: { ...full, px: read(full.img) }, px: read(img), fw, fh, colours, poses: new Map() };
   });
 }
 

@@ -1,5 +1,5 @@
 // checks poses.js: the paws are on the handle all the way through every swing, jab, draw and shot, whichever
-// way it's aimed, and never further from the shoulder than an arm could stretch. the body leans into a blow,
+// way it's aimed, never further from the shoulder than an arm goes, nor up over the chin facing you. the body leans into a blow,
 // walks on under it, and goes back to normal after. also that the armless sheet fits its body. run it with
 // node js/squimble-quest/tests/poses-check.js
 // no output means it all passed
@@ -70,7 +70,9 @@ for (const name of ['sword', 'axe', 'spear']) {
         assert(Math.hypot(paw.x - hand.x - along.x * on, paw.y - hand.y - along.y * on) < 0.01, `${where} is beside it`);
         const reach = Math.hypot(paw.x - part.shoulders[pose.row][i] - pose.lean.x, paw.y + part.shoulderHeight - 14 - pose.lean.y);
         // it's let go of as it's put away
-        if (pose.out === 1) assert(reach < 22, `${where} is ${reach.toFixed(1)} px from its shoulder`);
+        const most = { 0: 11, 1: 17, 2: 17, 3: 22 }[pose.row];
+        if (pose.out === 1) assert(reach < most, `${where} is ${reach.toFixed(1)} px from its shoulder`);
+        if (pose.out === 1 && pose.row === 0) assert(paw.y > 0, `${where} is up by their mouth`);
       }
     }
     assert(leant >= 1, `${name} aimed at ${deg} never moves its body`);

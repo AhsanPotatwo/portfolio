@@ -31,21 +31,30 @@ const POSE = {
   w: 62,
   h: 60,
   feet: 50,
-  // art px: an arm's thickness (half of it) at the shoulder, elbow and wrist, its paw's, and how long its
-  // two halves are. it stretches a bit past that rather than letting go
-  shoulder: 2.3,
+  // art px, all off the arms in the squimble's own sheet: half an arm's thickness at the shoulder, elbow and
+  // wrist, how long its two halves are, and how far its paw's middle can get from its shoulder, to the front
+  // and back (where an arm held out is coming at you, so it looks shorter) and side on. a weapon's brought in
+  // to where they can hold it (inReach())
+  shoulder: 2,
   elbow: 1.9,
-  wrist: 1.8,
-  paw: 2.5,
-  bone: 5.2,
+  wrist: 1.7,
+  bone: 4.6,
+  reach: 8,
+  reachSide: 11,
+  // how high a paw can be in front of them, art px down from its shoulder, so it's under their chin. side on
+  // it can be higher the further it's past their chest
+  under: 3,
+  // and how much longer a weapon can look to still get to where it's hitting from there
+  longer: 1.2,
   // how wide the shading down its body side is, and on the far arm side on, which is darker
   shade: 1.3,
   shadeFar: 2.6,
   // how far up from the feet the body starts leaning, and where it's leant all the way (its head)
   hips: 8,
   head: 19,
-  // and where its face starts
+  // and where its face starts, and side on, where its jaw's lower
   chin: 19,
+  jaw: 17,
   // art px up from its middle that's the top of its chest
   throat: 4,
   // art px it leans: for the lightest hit, and on top of that for one as hard as heavy() 1
@@ -60,6 +69,17 @@ const POSE = {
   // seconds its feet stay apart after a shot
   braced: 0.5,
 };
+
+// a paw the way the squimble's are drawn, wider than its arm and flat at the end with two lines between its
+// toes, pointing down. s is paw and # a line. it's only ever turned a quarter or half way round, since on a
+// slant it's a pointy wedge, and an arm on a slant just looks bent at the wrist
+const PAW = ['.sss.', 'sssss', 'sssss', 'sssss', 's#s#s'];
+
+// what's on px x, y (from its middle) of a paw on the end of an arm going dx, dy: s, #, or . for nothing
+function pawPx(dx, dy, x, y) {
+  const [across, along] = Math.abs(dx) > Math.abs(dy) ? [y, x * Math.sign(dx)] : [x, y * (Math.sign(dy) || 1)];
+  return PAW[along + 2]?.[across + 2] ?? '.';
+}
 
 // the bits of a character's sheet for this, or null if it hasn't got arms to pose
 function armlessSheet(c) {
@@ -80,7 +100,7 @@ function bowOut(c) {
 
 // how c is stood now, or null with nothing in its hands: { row, frame (of the armless sheet), lean: { x,
 // y } (art px, y down), turn (how far its main shoulder's come forward), paws: [main, other] }. each paw
-// is { x, y, r } in art px from its middle (r its size), or null to let it hang. the main paw's the right
+// is { x, y } in art px from its middle, or null to let it hang. the main paw's the right
 // one, or whichever's nearer side on
 function bodyPose(c) {
   const sheet = armlessSheet(c);
@@ -102,7 +122,7 @@ function swingBody(c, s) {
   if (!picture) return null;
   const { weapon, time } = s;
   const jab = s instanceof Jab;
-  const { hand, along, pose } = weaponAt(s, picture);
+  const { hand, along, pose, grips } = weaponAt(s, picture);
   const aim = { x: Math.cos(s.angle), y: Math.sin(s.angle) * SWING.flat };
   const far = POSE.lean + POSE.leanHeavy * heavy(weapon);
   // -1 leant right back to 1 thrown right forward
@@ -120,14 +140,66 @@ function swingBody(c, s) {
   }
   // down into a big one
   if (far > 2 && !s.windingUp) lean.y += 1 - after;
+  // not so far towards you that its chin's down on its paws
+  if (facingYou(c)) lean.y = Math.min(lean.y, 1.4);
   lean.x *= out;
   lean.y *= out;
   // along the handle, art px from its end
-  const on = (d) => ({ x: hand.x + along.x * d, y: hand.y + along.y * d, r: POSE.paw });
-  const both = s.item.hands === 2;
-  const [main, other] = both && jab ? jabGrips(s, hand, along) : [2, 7];
-  const paws = [on(main), both ? on(other) : null];
-  return { lean, turn: push * out, paws, wide: !s.windingUp, out, besideThem: jab && both };
+  const paws = grips.map((d) => ({ x: hand.x + along.x * d, y: hand.y + along.y * d }));
+  return { lean, turn: push * out, paws: [paws[0], paws[1] ?? null], wide: !s.windingUp, out };
+}
+
+function facingYou(c) {
+  return c.facing.x === 0 && c.facing.y > 0;
+}
+
+// how far along swing s's weapon from its end each paw on it is, art px
+function swingGrips(s, hand, along) {
+  if (s.item.hands !== 2) return [2];
+  const [main, other] = s instanceof Jab ? jabGrips(s, hand, along) : [1, 8];
+  // facing you there's only room on their chest for one paw round the other
+  return [main, facingYou(s.owner) ? main : other];
+}
+
+// swing s's weapon, length art px long, brought in to where its owner's arms can hold it: { hand, along, grips }
+// like weaponAt()'s (swings.js), but not rounded. its point stays where it was as far as it can, since that's
+// where it's hitting. not with their back to you, where the paws are out of sight in front of them
+function inReach(s, hand, along, length) {
+  const { part } = armlessSheet(s.owner);
+  const row = artRow({ directions: 4 }, s.owner.facing);
+  // where the paws are on it doesn't change as it's moved, or they'd slide off it
+  const grips = swingGrips(s, hand, along);
+  if (row === 3) return { hand, along, grips };
+  const most = row === 0 ? POSE.reach : POSE.reachSide;
+  const top = s.owner.h / 2 / ART_SCALE - part.shoulderHeight;
+  const tip = { x: hand.x + along.x * length, y: hand.y + along.y * length };
+  hand = { ...hand };
+  // down till neither paw's up by their mouth
+  const lower = (along) => {
+    for (const d of grips) {
+      const high = row === 0 ? 0 : 1.2 * Math.max(0, Math.abs(hand.x + along.x * d) - 9);
+      hand.y += Math.max(0, top + POSE.under - high - hand.y - along.y * d);
+    }
+  };
+  // pulled in by one paw and then the other till it's near enough right for both
+  for (let i = 0; i < 6; i++) {
+    for (const [n, d] of grips.entries()) {
+      const x = hand.x + along.x * d - part.shoulders[row][n];
+      const y = hand.y + along.y * d - top;
+      const over = 1 - most / Math.max(most, Math.hypot(x, y));
+      hand.x -= x * over;
+      hand.y -= y * over;
+    }
+    lower(along);
+    // a thrust up past their face starts out past their nose
+    if (row !== 0 && s instanceof Jab && s.item.hands !== 2) hand.x = Math.max(hand.x * s.owner.facing.x, 18 * Math.min(0.5, -along.y)) * s.owner.facing.x;
+  }
+  const to = { x: (tip.x - hand.x) / length, y: (tip.y - hand.y) / length };
+  const long = Math.hypot(to.x, to.y);
+  const k = Math.min(1, (Math.max(1, Math.hypot(along.x, along.y)) * POSE.longer) / long);
+  const points = { x: to.x * k, y: to.y * k };
+  lower(points);
+  return { hand, along: points, grips };
 }
 
 // how far along a spear from its end both paws are: it's held near the middle and shoved through them as
@@ -135,7 +207,7 @@ function swingBody(c, s) {
 // bends, or up by their face
 function jabGrips(s, hand, along) {
   const end = hand.x * along.x + hand.y * along.y;
-  const least = -3 + 7 * Math.max(0, Math.sin(s.angle));
+  const least = -3 + 3 * Math.max(0, Math.sin(s.angle));
   const main = end + 2 > least ? end + 2 : Math.max(least - 4, least + (end + 2 - least) * 0.3);
   return [main - end, constrain(14, main + 4, main + 10) - end];
 }
@@ -149,7 +221,7 @@ function bowBody(c, bow) {
   const loosed = bow.since !== null;
   // back from where the string was let go
   const string = loosed ? anchor - 4 * drawn * easeOut(bow.since / 0.12) : nock;
-  const on = (out) => ({ x: aim.x * out, y: aim.y * out - lift, r: POSE.paw - 0.5 });
+  const on = (out) => ({ x: aim.x * out, y: aim.y * out - lift });
   const tense = drawn * (1 - away);
   return {
     // pulled upright, its shoulder going back with the string
@@ -166,11 +238,16 @@ function gunBody(c, weapon) {
   const { x, y, angle, flip, fore } = gunAt(c, weapon); // guns.js
   const since = c.shotAt === undefined ? Infinity : (millis() - c.shotAt) / 1000;
   const kick = GUNS[weapon.attack].kick * 0.7 * Math.max(0, 1 - since / POSE.recoil);
-  const paws = [{ x, y, r: POSE.paw - 0.4 }, null];
+  const paws = [{ x, y }, null];
+  const front = facingYou(c);
   if (fore) {
-    const v = fore[1] * (flip ? -1 : 1);
-    paws[1] = { x: x + fore[0] * Math.cos(angle) - v * Math.sin(angle), y: y + fore[0] * Math.sin(angle) + v * Math.cos(angle), r: POSE.paw - 0.4 };
+    // facing you, both are on its handle
+    const u = front ? 0 : fore[0];
+    const v = front ? 0 : fore[1] * (flip ? -1 : 1);
+    paws[1] = { x: x + u * Math.cos(angle) - v * Math.sin(angle), y: y + u * Math.sin(angle) + v * Math.cos(angle) };
   }
+  // in whichever paw's on its handle's side
+  if (front && flip) paws.reverse();
   return { lean: { x: -Math.cos(angle) * kick, y: -Math.sin(angle) * kick * SWING.flat }, paws, wide: since < POSE.braced };
 }
 
@@ -200,21 +277,23 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
     const round = sideOn ? swivel.x * turn * (i ? -1 : 2.5) : 0;
     const shoulder = { x: x + at.x + round, y: -up - bob + at.y };
     // hanging by its side, out of the way behind it side on, swung back a bit by the blow
-    const hang = { x: shoulder.x + (sideOn ? -swivel.x * (i ? 0 : 2.5) : Math.sign(x) * 2.5) - swivel.x * turn * 2, y: shoulder.y + 6.5 - Math.abs(turn), r: POSE.paw };
+    const hang = { x: shoulder.x + (sideOn ? -swivel.x * (i ? 0 : 2.5) : Math.sign(x)) - swivel.x * turn * 2, y: shoulder.y + 6.5 - Math.abs(turn) };
     let hand = hang;
-    if (paw) {
-      hand = { x: paw.x / sx, y: (paw.y - middle) / sy, r: paw.r };
-      // let go of as it's put away
+    const out = paw?.out ?? pose.out ?? 1;
+    // nothing in it, or nearly put away: it's the sheet's own arm
+    const hanging = !paw || out < 0.4;
+    if (!hanging) {
+      hand = { x: paw.x / sx, y: (paw.y - middle) / sy };
       // up the screen it's hidden behind their head, not poking out over the top
       if (facingUp) hand.y = Math.max(hand.y, -up - 8);
-      const out = paw.out ?? pose.out ?? 1;
-      if (out < 1) hand = { x: lerp(hang.x, hand.x, out), y: lerp(hang.y, hand.y, out), r: hand.r };
+      // let go of as it's put away
+      if (out < 1) hand = { x: lerp(hang.x, hand.x, out), y: lerp(hang.y, hand.y, out) };
     }
-    const behind = sideOn ? i === 1 : facingUp && (!paw || !pose.besideThem || hand.y < -middle + 1);
+    const behind = sideOn ? i === 1 : facingUp;
     // the way its elbow goes: down, and out from the body to the front and back
     const elbow = sideOn ? { x: 0, y: 1 } : { x: Math.sign(x), y: 1 };
     // holding something in front of them with their back to you, only their elbows show
-    let joint = paw && facingUp && behind ? { x: shoulder.x + Math.sign(x) * 2, y: shoulder.y + 4.5, t: 1 } : null;
+    let joint = !hanging && facingUp && behind ? { x: shoulder.x + Math.sign(x) * 2, y: shoulder.y + 4.5, t: 1 } : null;
     // drawing a bow, it goes out behind them as the string comes in, in line with the arrow. to the front and
     // back that's out to the side
     if (pose.bow && facingUp && i === 1) joint = { x: joint.x + Math.sign(x) * pose.bow.raised, y: joint.y - 3.5 * pose.bow.raised, t: 1 };
@@ -226,10 +305,10 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
     }
     // the side of it that's in shade, as the sheet's own arms are: the one by its body, or its front side on
     const inward = sideOn ? (row === 2 ? 1 : -1) : -Math.sign(x);
-    return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging: !paw, pawOver: pose.bow, under: pose.bow && row === 0 && i === 1 };
+    return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging, level: row === 0 && !pose.bow, stub: facingUp && behind && !hanging && !pose.bow, pawOver: pose.bow, under: pose.bow && row === 0 && i === 1 };
   });
   const whole = (v) => Math.round(v * 2) / 2;
-  const key = [row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.hand.r, a.behind, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : [])])].join();
+  const key = [row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : [])])].join();
   return cached(sheet.poses, key, () => makePose(sheet, row, frame, lean, bob, arms)); // looks.js
 }
 
@@ -246,7 +325,8 @@ function makePose(sheet, row, frame, lean, bob, arms) {
   const over = new Uint32Array(w * h);
   const left = (w - fw) / 2;
   const draw = (a, on, under, only) => drawArm(a, on, under, colours, only);
-  for (const a of arms) if (a.behind) draw(a, body, null);
+  const own = arms.map((a, i) => (a.hanging || a.stub) && ownArm(sheet, row, frame, i, a.stub));
+  for (const a of arms) if (a.behind && !a.hanging && !a.stub) draw(a, body, null);
   // the legs stay put and the rest moves over them. going down, the rows at its hips go under the ones
   // above, and going up they're drawn again to fill the gap
   const alone = new Uint32Array(w * h);
@@ -257,26 +337,61 @@ function makePose(sheet, row, frame, lean, bob, arms) {
     if (from >= fh) continue;
     const dx = leant({ x: lean.x, y: 0 }, up - bob).x;
     for (let x = 0; x < fw; x++) {
-      const colour = px[((row + 1) * fh - 1 - from) * sheet.img.width + frame * fw + x];
+      const at = (fh - 1 - from) * fw + x;
+      const colour = own.reduce((found, arm) => found || arm?.[at], 0) || px[((row + 1) * fh - 1 - from) * sheet.img.width + frame * fw + x];
       if (colour) body[y * w + left + x + dx] = alone[y * w + left + x + dx] = colour;
     }
   }
   for (const a of arms) {
-    if (a.behind) continue;
+    if (a.behind || a.hanging) continue;
     draw(a, body, alone);
     // a bow pointed at you is in front of the paw that's round it
-    if (!a.hanging && !a.under) draw(a, over, alone, a.pawOver);
+    if (!a.under) draw(a, over, alone, a.pawOver);
+  }
+  // an arm across their belly leaves nothing of it showing underneath but a speck, so there's none
+  if (row === 0) {
+    for (let i = w; i < w * h; i++) if (body[i] === colours.belly && body[i - w] !== colours.belly && alone[i - w] === colours.belly) body[i] = colours.skin;
   }
   // the head's over any arm in front of the chest, so none's ever drawn across the face, but not over a paw
   // held up by the chin. one held higher is reaching out past the head, behind it
-  const chin = feet - POSE.chin - bob + lean.y;
-  const nearPaw = (x, y) => arms.some((a) => !a.behind && a.hand.y > -POSE.chin - bob + 2 && Math.hypot(x + 0.5 - a.hand.x - w / 2, y + 0.5 - a.hand.y - feet) < a.hand.r + 1);
+  const chin = feet - (row === 0 ? POSE.chin : POSE.jaw) - bob + lean.y;
+  const nearPaw = (x, y) => arms.some((a) => !a.behind && a.hand.y > -POSE.chin - bob + 2 && Math.hypot(x + 0.5 - a.hand.x - w / 2, y + 0.5 - a.hand.y - feet) < 3.5);
   for (let i = 0; i < chin * w; i++) {
     if (!alone[i] || row === 3 || nearPaw(i % w, Math.floor(i / w))) continue;
     body[i] = alone[i];
     over[i] = 0;
   }
   return { body: poseCanvas(body, w, h), over: poseCanvas(over, w, h) };
+}
+
+// arm i (0 the main one) of a frame as it is in the sheet with its arms on, for one with nothing in it: what's
+// different there from the sheet without, a frame of px that's 0 everywhere else, or null for the far one
+// side on, which is hidden behind them. stub is only as far as its elbow, for one held out in front of them
+// with their back to you
+function ownArm(sheet, row, frame, i, stub) {
+  const sideOn = row === 1 || row === 2;
+  if (sideOn && i === 1) return null;
+  return cached(sheet.poses, `arm ${row} ${frame} ${i} ${stub}`, () => {
+    const { full, px, fw, fh, img, part, colours } = sheet;
+    const arm = new Uint32Array(fw * fh);
+    const w = full.img.width / full.frames;
+    const left = (fw - w) / 2;
+    // the one with its feet apart is stood like the first
+    const f = frame < full.frames ? frame : 0;
+    const elbow = Math.floor(fh - part.shoulderHeight - part.bob[f] + POSE.bone) - 1;
+    for (let y = 0; y < fh; y++) {
+      for (let x = 0; x < w; x++) {
+        const colour = full.px[(row * fh + y) * full.img.width + f * w + x];
+        const to = x + left;
+        if (colour === px[(row * fh + y) * img.width + f * fw + to]) continue;
+        if (!sideOn && to < fw / 2 !== part.shoulders[row][i] < 0) continue;
+        if (stub && y > elbow) continue;
+        // rounded off at the elbow
+        arm[y * fw + to] = !stub || y < elbow ? colour : colour && colour !== colours.outline ? colours.outline : 0;
+      }
+    }
+    return arm;
+  });
 }
 
 function poseCanvas(px, w, h) {
@@ -289,20 +404,22 @@ function poseCanvas(px, w, h) {
 
 // an arm (posedPicture()) onto px `on`, joined onto the body (under, its px, or null for one behind it).
 // pawOnly leaves out the rest of it, and apart keeps the line along under it where it joins
-function drawArm({ shoulder, hand, elbow, joint, inward, dark, hanging, apart }, on, under, { skin, shading, outline }, pawOnly = false) {
+function drawArm({ shoulder, hand, elbow, joint, inward, dark, apart, level }, on, under, { skin, shading, outline }, pawOnly = false) {
   const { w, h, feet, bone } = POSE;
   const [sx, sy, hx, hy] = [shoulder.x + w / 2, shoulder.y + feet, hand.x + w / 2, hand.y + feet];
   const long = Math.hypot(hx - sx, hy - sy) || 0.01;
   const [ux, uy] = [(hx - sx) / long, (hy - sy) / long];
   // bent whichever way puts the elbow nearer where it should go. a paw right by its shoulder would fold it
-  // out into a point, so it bends less then, and one hanging is nearly straight
+  // out into a point, so it bends less then
   const half = Math.min(bone, long / 2 + 1.4);
-  const bend = Math.sqrt(Math.max(0, half ** 2 - (long / 2) ** 2)) * (hanging ? 0.35 : 1);
+  const bend = Math.sqrt(Math.max(0, half ** 2 - (long / 2) ** 2));
   const side = ux * elbow.y - uy * elbow.x >= 0 ? 1 : -1;
   let ex = (sx + hx) / 2 - uy * bend * side;
   let ey = (sy + hy) / 2 + ux * bend * side;
   // or held where joint says, as much as its t
   if (joint) [ex, ey] = [lerp(ex, joint.x + w / 2, joint.t), lerp(ey, joint.y + feet, joint.t)];
+  // facing you, its paw never points up at their chin
+  if (level) ey = Math.min(ey, hy);
   // thinner the further it's stretched
   const thin = constrain((long - bone * 2) / 12, 0, 0.35);
   // how far px x, y is inside the arm, or the paw
@@ -311,8 +428,9 @@ function drawArm({ shoulder, hand, elbow, joint, inward, dark, hanging, apart },
     const t = constrain(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
     return ra + (rb - ra) * t - thin - Math.hypot(x - ax - dx * t, y - ay - dy * t);
   };
-  const inPaw = (x, y) => hand.r - Math.hypot(x - hx, y - hy);
-  const inside = (x, y) => Math.max(along(x, y, sx, sy, ex, ey, POSE.shoulder, POSE.elbow), along(x, y, ex, ey, hx, hy, POSE.elbow, POSE.wrist), inPaw(x, y)) >= 0;
+  const paw = (x, y) => pawPx(hx - ex, hy - ey, Math.floor(x) - Math.floor(hx), Math.floor(y) - Math.floor(hy));
+  const inPaw = (x, y) => paw(x, y) !== '.';
+  const inside = (x, y) => Math.max(along(x, y, sx, sy, ex, ey, POSE.shoulder, POSE.elbow), along(x, y, ex, ey, hx, hy, POSE.elbow, POSE.wrist)) >= 0 || inPaw(x, y);
   // the way each half's shaded side faces, as far as its shading's wide: whichever of its sides is more
   // underneath, or towards the body for one hanging down
   const shadeOf = (ax, ay, bx, by) => {
@@ -337,7 +455,11 @@ function drawArm({ shoulder, hand, elbow, joint, inward, dark, hanging, apart },
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {
       const i = y * w + x;
-      if (pawOnly && inPaw(x + 0.5, y + 0.5) < -1) continue;
+      if (pawOnly && ![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inPaw(x + dx, y + dy))) continue;
+      if (mask[i] && paw(x, y) === '#') {
+        on[i] = outline;
+        continue;
+      }
       if (mask[i]) {
         on[i] = shaded(x + 0.5, y + 0.5) && !joins(x, y, 1.6) ? shading : skin;
         continue;

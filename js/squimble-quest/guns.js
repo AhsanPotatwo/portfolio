@@ -60,11 +60,12 @@ const GUNS = {
 };
 
 // in px unless said: hold is how far from the holder's middle the grip is, and out how much further
-// pointed to the side, clear of their body, and up the same pointed up the screen, clear of their head, kickTime the seconds the
+// pointed to the side, clear of their body, up the same pointed up the screen, clear of their head, and down how much closer
+// pointed at you, where arms look shorter, kickTime the seconds the
 // gun takes to settle after firing, flashTime the seconds its muzzle flash shows (half each picture).
 // ricochets is how often a bullet whines off a wall instead (0 to 1), and paintEach how many splats
 // someone can wear before the oldest go
-const GUN = { hold: 10, out: 8, up: 14, kickTime: 0.12, flashTime: 0.07, ricochets: 0.3, paintEach: 10, turns: 64 };
+const GUN = { hold: 10, out: 8, up: 14, down: 6, kickTime: 0.12, flashTime: 0.07, ricochets: 0.3, paintEach: 10, turns: 64 };
 
 // what a scrap pistol actually fires: whatever junk got stuffed down it, one picked for each shot.
 // art px, h a nail's head, s steel, d its dark side, r rust, R dark rust. out of a smooth barrel and
@@ -988,10 +989,10 @@ function gunHold(owner, weapon) {
 }
 
 // the same with no walls about, pointed along angle (radians)
-// EXPERIMENT(attack-poses): take out all but GUN.hold, and GUN's out and up
+// EXPERIMENT(attack-poses): take out all but GUN.hold, and GUN's out, up and down
 function gunOut(angle) {
   if (!ATTACK_POSES) return GUN.hold;
-  return GUN.hold + GUN.out * Math.min(1, Math.abs(Math.cos(angle)) * 1.4) + GUN.up * Math.max(0, -Math.sin(angle));
+  return GUN.hold + GUN.out * Math.min(1, Math.abs(Math.cos(angle)) * 1.4) + GUN.up * Math.max(0, -Math.sin(angle)) - GUN.down * Math.max(0, Math.sin(angle));
 }
 
 // where a gun's muzzle is now (world px), and which way's up for it (side: -1 aiming right, 1 left)
