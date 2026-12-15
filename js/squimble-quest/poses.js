@@ -429,12 +429,12 @@ function makePose(sheet, row, frame, lean, bob, arms) {
 }
 
 // arm i (0 the main one) of a frame as it is in the sheet with its arms on, for one with nothing in it: what's
-// different there from the sheet without, a frame of px that's 0 everywhere else, or null for the far one
-// side on, which is hidden behind them. stub is only as far as its elbow, for one held out in front of them
+// different there from the sheet without on that arm's side, a frame of px that's 0 everywhere else. side on,
+// the far one's just its paw poking out past their belly in the dark, and null with their feet apart, where it
+// and the leg behind it are one big blob. stub is only as far as its elbow, for one held out in front of them
 // with their back to you
 function ownArm(sheet, row, frame, i, stub) {
-  const sideOn = row === 1 || row === 2;
-  if (sideOn && i === 1) return null;
+  if ((row === 1 || row === 2) && i === 1 && frame === sheet.full.frames) return null;
   return cached(sheet.poses, `arm ${row} ${frame} ${i} ${stub}`, () => {
     const { full, px, fw, fh, img, part, colours } = sheet;
     const arm = new Uint32Array(fw * fh);
@@ -448,7 +448,7 @@ function ownArm(sheet, row, frame, i, stub) {
         const colour = full.px[(row * fh + y) * full.img.width + f * w + x];
         const to = x + left;
         if (colour === px[(row * fh + y) * img.width + f * fw + to]) continue;
-        if (!sideOn && to < fw / 2 !== part.shoulders[row][i] < 0) continue;
+        if (to < fw / 2 !== part.shoulders[row][i] < 0) continue;
         if (stub && y > elbow) continue;
         // rounded off at the elbow
         arm[y * fw + to] = !stub || y < elbow ? colour : colour && colour !== colours.outline ? colours.outline : 0;

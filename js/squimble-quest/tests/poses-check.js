@@ -17,6 +17,20 @@ for (const [name, part] of assetFolder('parts')) {
   assert.strictEqual(bob.length, frames, `${name} has a bob for every frame`);
   assert.strictEqual(shoulders.length, part.directions, `${name} has shoulders for every direction`);
   for (const colour of ['skin', 'shading', 'outline']) assert(part.recolour[colour], `${name}'s arms need a ${colour}`);
+  // side on, the far paw that pokes out past their belly is off it too, or there'd be three with a weapon in both
+  const [w, wide, h] = [body.w / part.frames, png.w / frames, body.h / part.directions];
+  for (const row of [1, 2]) {
+    for (let f = 0; f < part.frames; f++) {
+      let off = 0;
+      for (let y = row * h; y < (row + 1) * h; y++) {
+        for (let x = 0; x < w; x++) {
+          const front = x >= w / 2 === (row === 2);
+          if (front && body.alpha(f * w + x, y) && !png.alpha(f * wide + (wide - w) / 2 + x, y)) off++;
+        }
+      }
+      assert(off > 5, `${name}'s armless sheet still has its far paw on, row ${row} frame ${f}`);
+    }
+  }
 }
 
 const part = asset('parts/squimble-final-body.json').armless;
