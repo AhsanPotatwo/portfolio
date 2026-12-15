@@ -781,11 +781,11 @@ class Character {
     return ATTACK_POSES && Math.sin(this.aimAngle) < -0.4 ? this.bowHeld() : null;
   }
 
-  drawBowHeld({ weapon, seconds, since }) {
+  drawBowHeld(bow) {
     push();
     translate(0, this.sunkBy(this.h));
     hideBehindWalls(this, TILE * 2); // swings.js
-    drawDrawnBow(this, weapon, seconds, since !== null);
+    drawDrawnBow(this, bow);
     pop();
   }
 

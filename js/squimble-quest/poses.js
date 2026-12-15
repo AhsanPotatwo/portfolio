@@ -20,8 +20,8 @@
 //             knocks back (heavy()), the further. one paw, or both for an item with hands 2 (the axe)
 //   jab       pulled in, then thrown forward behind the point, its shoulder turning into it. a long one
 //             (the spear) is in both paws, the front one letting the shaft slide through it
-//   shoot     one arm out with the bow, the other drawing the string back as it leans away from it. letting
-//             go, that paw flies back
+//   shoot     the bow's raised and pushed out with one arm while the other draws the string in under the
+//             chin, its elbow back in line with the arrow. letting go, that paw flies back
 //   a gun     held out, kicked back by every shot. both paws on one with a fore (GUN_LOOKS)
 // walking, it's the walk's legs under the same body. stood still its feet go apart (the sheet's last frame)
 
@@ -55,7 +55,7 @@ const POSE = {
   back: 0.8,
   held: 0.3,
   // seconds an empty bow's still held out after a shot, and a gun's kick takes to leave the body
-  loosed: 0.22,
+  loosed: 0.32,
   recoil: 0.16,
   // seconds its feet stay apart after a shot
   braced: 0.5,
@@ -67,13 +67,13 @@ function armlessSheet(c) {
 }
 
 // the bow c is drawing, or still holding out after a shot: { weapon, seconds (drawn for), since (the
-// shot, seconds) }, or null
+// shot, seconds), from (how long that was drawn for) }, or null
 function bowOut(c) {
   if (c.charge !== null) return { weapon: c.chargeWeapon, seconds: c.charge, since: null };
   const weapon = c.currentWeapon();
   if (!armlessSheet(c) || c.dead || c.roll || !chargesUp(weapon) || c.shotAt === undefined) return null;
   const since = (millis() - c.shotAt) / 1000;
-  return since < POSE.loosed ? { weapon, seconds: 0, since } : null;
+  return since < POSE.loosed ? { weapon, seconds: 0, since, from: c.shotFrom ?? 0 } : null;
 }
 
 // ---------- where everything goes ----------
@@ -140,20 +140,24 @@ function jabGrips(s, hand, along) {
   return [main - end, constrain(14, main + 4, main + 10) - end];
 }
 
-// with a bow out (bowOut())
-function bowBody(c, { weapon, seconds, since }) {
-  const { angle, grip, nock, lift } = drawnBowAt(c, weapon, seconds); // weapons.js
+// with a bow out (bowOut()), the way an archer does it: the bow comes up and is pushed out as the string's
+// pulled in under the chin, the elbow going out behind in line with the arrow. let go, that paw carries on
+// back past the shoulder while the bow stays up for a moment, then both come down
+function bowBody(c, bow) {
+  const { angle, grip, nock, lift, drawn, raised, away, anchor, side } = drawnBowAt(c, bow); // weapons.js
   const aim = { x: Math.cos(angle), y: Math.sin(angle) };
-  const drawn = Math.min(1, seconds / weapon.chargeTime);
-  // let go, the paw on the string carries on back, and down as the bow's put away
-  const gone = since === null ? 0 : easeOut(since / POSE.loosed);
-  const pull = since === null ? nock : nock - 8 * Math.sin(Math.PI * Math.min(1, 0.35 + gone * 0.5));
+  const loosed = bow.since !== null;
+  // back from where the string was let go
+  const string = loosed ? anchor - 4 * drawn * easeOut(bow.since / 0.12) : nock;
+  const on = (out) => ({ x: aim.x * out, y: aim.y * out - lift, r: POSE.paw - 0.5 });
+  const tense = drawn * (1 - away);
   return {
-    lean: { x: -aim.x * 1.6 * Math.max(drawn, gone > 0 ? 1 - gone : 0), y: -aim.y * 0.8 * drawn },
-    // side by side pointed down the screen, or one would hide the other
-    paws: [pull, grip - 0.5].map((out, i) => ({ x: aim.x * out + Math.max(0, aim.y) * (i ? 1 : -2.5), y: aim.y * out - lift, r: POSE.paw - 0.5 })),
+    // pulled upright, its shoulder going back with the string
+    lean: { x: -aim.x * 1.2 * tense, y: 0 },
+    turn: -0.8 * tense,
+    paws: [{ ...on(string), out: loosed ? 1 - away : 1 }, on(grip - 1)],
     wide: true,
-    bow: true,
+    bow: { side, aim, tense, raised },
   };
 }
 
@@ -188,7 +192,8 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
   const facingUp = row === 3;
   const arms = paws.map((paw, i) => {
     // up the screen, they're holding it in front of them, so it's behind their back
-    const x = part.shoulders[row][i];
+    const across = part.shoulders[row][i];
+    const x = pose.bow && !sideOn ? Math.abs(across) * pose.bow.side * (i ? -1 : 1) : across;
     const up = part.shoulderHeight;
     const at = leant(lean, up + bob);
     // the main shoulder comes round into a blow, and the other goes back
@@ -202,21 +207,29 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
       // let go of as it's put away
       // up the screen it's hidden behind their head, not poking out over the top
       if (facingUp) hand.y = Math.max(hand.y, -up - 8);
-      const out = pose.out ?? 1;
+      const out = paw.out ?? pose.out ?? 1;
       if (out < 1) hand = { x: lerp(hang.x, hand.x, out), y: lerp(hang.y, hand.y, out), r: hand.r };
     }
     const behind = sideOn ? i === 1 : facingUp && (!paw || !pose.besideThem || hand.y < -middle + 1);
-    // the way its elbow goes: down, and out from the body to the front and back. up, drawing a bow side on
-    const elbow = sideOn ? { x: 0, y: pose.bow && i === 0 ? -1 : 1 } : { x: Math.sign(x), y: 1 };
-    // holding something in front of them with their back to you, only their elbows show. a bow pointed at you
-    // has them out the same way
-    const joint = paw && ((facingUp && behind) || (row === 0 && pose.bow)) ? { x: shoulder.x + Math.sign(x) * 2, y: shoulder.y + 4.5 } : null;
+    // the way its elbow goes: down, and out from the body to the front and back
+    const elbow = sideOn ? { x: 0, y: 1 } : { x: Math.sign(x), y: 1 };
+    // holding something in front of them with their back to you, only their elbows show
+    let joint = paw && facingUp && behind ? { x: shoulder.x + Math.sign(x) * 2, y: shoulder.y + 4.5, t: 1 } : null;
+    // drawing a bow, it goes out behind them as the string comes in, in line with the arrow. to the front and
+    // back that's out to the side
+    if (pose.bow && facingUp && i === 1) joint = { x: joint.x + Math.sign(x) * pose.bow.raised, y: joint.y - 3.5 * pose.bow.raised, t: 1 };
+    if (pose.bow && i === 0) {
+      const { aim, tense } = pose.bow;
+      const back = sideOn ? { x: -aim.x * POSE.bone * 0.8, y: -aim.y * POSE.bone * 0.4 - 0.5 } : { x: Math.sign(x) * (POSE.bone - 0.5), y: 0.5 };
+      const from = joint ?? { x: shoulder.x, y: shoulder.y, t: 0 };
+      joint = { x: lerp(from.x, shoulder.x + back.x, from.t ? tense : 1), y: lerp(from.y, shoulder.y + back.y, from.t ? tense : 1), t: from.t || tense };
+    }
     // the side of it that's in shade, as the sheet's own arms are: the one by its body, or its front side on
     const inward = sideOn ? (row === 2 ? 1 : -1) : -Math.sign(x);
-    return { shoulder, hand, behind, dark: sideOn && behind, elbow, joint, inward, hanging: !paw, pawOver: pose.bow };
+    return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging: !paw, pawOver: pose.bow, under: pose.bow && row === 0 && i === 1 };
   });
   const whole = (v) => Math.round(v * 2) / 2;
-  const key = [row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.hand.r, a.behind])].join();
+  const key = [row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.hand.r, a.behind, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : [])])].join();
   return cached(sheet.poses, key, () => makePose(sheet, row, frame, lean, bob, arms)); // looks.js
 }
 
@@ -251,7 +264,8 @@ function makePose(sheet, row, frame, lean, bob, arms) {
   for (const a of arms) {
     if (a.behind) continue;
     draw(a, body, alone);
-    if (!a.hanging) draw(a, over, alone, a.pawOver);
+    // a bow pointed at you is in front of the paw that's round it
+    if (!a.hanging && !a.under) draw(a, over, alone, a.pawOver);
   }
   // the head's over any arm in front of the chest, so none's ever drawn across the face, but not over a paw
   // held up by the chin. one held higher is reaching out past the head, behind it
@@ -274,8 +288,8 @@ function poseCanvas(px, w, h) {
 }
 
 // an arm (posedPicture()) onto px `on`, joined onto the body (under, its px, or null for one behind it).
-// pawOnly leaves out the rest of it
-function drawArm({ shoulder, hand, elbow, joint, inward, dark, hanging }, on, under, { skin, shading, outline }, pawOnly = false) {
+// pawOnly leaves out the rest of it, and apart keeps the line along under it where it joins
+function drawArm({ shoulder, hand, elbow, joint, inward, dark, hanging, apart }, on, under, { skin, shading, outline }, pawOnly = false) {
   const { w, h, feet, bone } = POSE;
   const [sx, sy, hx, hy] = [shoulder.x + w / 2, shoulder.y + feet, hand.x + w / 2, hand.y + feet];
   const long = Math.hypot(hx - sx, hy - sy) || 0.01;
@@ -285,8 +299,10 @@ function drawArm({ shoulder, hand, elbow, joint, inward, dark, hanging }, on, un
   const half = Math.min(bone, long / 2 + 1.4);
   const bend = Math.sqrt(Math.max(0, half ** 2 - (long / 2) ** 2)) * (hanging ? 0.35 : 1);
   const side = ux * elbow.y - uy * elbow.x >= 0 ? 1 : -1;
-  const ex = joint ? joint.x + w / 2 : (sx + hx) / 2 - uy * bend * side;
-  const ey = joint ? joint.y + feet : (sy + hy) / 2 + ux * bend * side;
+  let ex = (sx + hx) / 2 - uy * bend * side;
+  let ey = (sy + hy) / 2 + ux * bend * side;
+  // or held where joint says, as much as its t
+  if (joint) [ex, ey] = [lerp(ex, joint.x + w / 2, joint.t), lerp(ey, joint.y + feet, joint.t)];
   // thinner the further it's stretched
   const thin = constrain((long - bone * 2) / 12, 0, 0.35);
   // how far px x, y is inside the arm, or the paw
@@ -316,7 +332,7 @@ function drawArm({ shoulder, hand, elbow, joint, inward, dark, hanging }, on, un
   const y0 = Math.max(1, Math.floor(Math.min(sy, ey, hy) - 5));
   const y1 = Math.min(h - 2, Math.ceil(Math.max(sy, ey, hy) + 5));
   const mask = new Uint8Array(w * h);
-  const joins = (x, y, r) => under?.[y * w + x] && Math.hypot(x + 0.5 - sx, y + 0.5 - sy) < POSE.shoulder + r;
+  const joins = (x, y, r) => under?.[y * w + x] && !(apart && y > sy + 1) && Math.hypot(x + 0.5 - sx, y + 0.5 - sy) < POSE.shoulder + r;
   for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (inside(x + 0.5, y + 0.5)) mask[y * w + x] = 1;
   for (let y = y0; y <= y1; y++) {
     for (let x = x0; x <= x1; x++) {

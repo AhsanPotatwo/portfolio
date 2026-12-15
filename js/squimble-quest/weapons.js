@@ -214,6 +214,7 @@ const WEAPON_ATTACKS = {
       world.arrows.push(new Arrow(owner, hit, owner.aimAngle + stray));
       // for how it's held just after (bowOut() in poses.js). EXPERIMENT(attack-poses): take it out
       owner.shotAt = millis();
+      owner.shotFrom = owner.charge ?? 0;
     },
   },
   // guns (GUNS in guns.js): a click fires one shot, off the aim by up to its spread, that leaves a mark
@@ -350,23 +351,31 @@ function wieldedHit(hit, settings) {
   return damage === 1 && rate === 1 ? hit : { ...hit, damage: hit.damage * damage, cooldown: hit.cooldown / rate };
 }
 
-// a bow being drawn, in picture px (art px, ART_SCALE world px each): from the shooter's middle out to
+// a bow being drawn, in picture px (art px, ART_SCALE world px each): from the shooter's shoulders out to
 // its grip, half its length, how far its tips bend back at rest and fully drawn, and how far back from
-// the grip the string comes at full draw. pointed down the screen everything's flat times as far out and
-// belly px up, and pointed up it's high px further, over their head. wood, back (its outside) and string are its colours (the arrow's head is the
-// weapon's colour)
-const DRAWN_BOW = { grip: 12, flat: 0.8, belly: 5, high: 7, half: 7, bend: 1.5, bent: 4, pull: 9, wood: '#a8723f', back: '#754b29', string: '#e8e0d0' };
+// the grip the string comes at full draw, to under their chin. it's held shoulder px above their middle,
+// and the more it points down the screen the nearer everything is to flat times as far out. facing you it's
+// front times, wide is half its length (it's nearer you) and it's tilted like archers do, cant px down for
+// every px across. facing away it's high px further, over their head.
+// it starts low px lower and near px closer in and takes raise seconds to come up, then after a shot jumps
+// kick px forward, the string shaking, and goes back there (POSE.loosed, poses.js). wood, back (its outside)
+// and string are its colours (the arrow's head is the weapon's colour)
+const DRAWN_BOW = {
+  grip: 12, half: 7, bend: 1.5, bent: 4, pull: 10,
+  shoulder: 2.5, flat: 0.8, front: 0.55, wide: 10, cant: 0.35, high: 4,
+  low: 5, near: 3, raise: 0.22, kick: 1.5,
+  wood: '#a8723f', back: '#754b29', string: '#e8e0d0',
+};
 
-// a shot being drawn: the bow in the shooter's hands, a picture px at a time like its arrows. the limbs
-// bend and the string and arrow come back until it's fully drawn, where it holds still, and once the
+// a shot being drawn (bow is bowOut()'s, poses.js): the bow in the shooter's hands, a picture px at a time
+// like its arrows. the limbs bend and the string and arrow come back until it's fully drawn, where it holds still, and once the
 // arm tires (holdTime) it shakes off the aim, pointing where the shot would go (aimStray()). enemies
-// show it too, so you can see an archer getting ready. empty has no arrow on it (just after a shot,
-// bowOut() in poses.js). world positions (inside camera.begin/end)
-function drawDrawnBow(owner, weapon, seconds, empty = false) {
-  const { angle, grip, nock, tips, lift } = drawnBowAt(owner, weapon, seconds);
+// show it too, so you can see an archer getting ready. just after a shot it has no arrow on it. world
+// positions (inside camera.begin/end)
+function drawDrawnBow(owner, bow) {
+  const { angle, grip, nock, tips, lift, half, cant } = drawnBowAt(owner, bow);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  const { half } = DRAWN_BOW;
   // world px of a point u picture px along the aim and v across it, on the same px as its owner's picture
   const at = (u, v) => [(cos * u - sin * v) * ART_SCALE, (sin * u + cos * v) * ART_SCALE];
   // each picture px once, the limbs over the string where they meet
@@ -376,11 +385,11 @@ function drawDrawnBow(owner, weapon, seconds, empty = false) {
     px.set(`${Math.round(x / ART_SCALE)},${Math.round(y / ART_SCALE)}`, colour);
   };
   for (let s = 0; s <= 1; s += 0.05) {
-    for (const side of [-1, 1]) put(nock + (tips - nock) * s, side * half * s, DRAWN_BOW.string);
+    for (const side of [-1, 1]) put(nock + (tips - nock + side * half * cant) * s, side * half * s, DRAWN_BOW.string);
   }
   // two px thick like its icon, darker on the outside
   for (const [out, colour] of [[1, DRAWN_BOW.back], [0, DRAWN_BOW.wood]]) {
-    for (let v = -half; v <= half; v += 0.25) put(grip + out - (grip - tips) * (v / half) ** 2, v, colour);
+    for (let v = -half; v <= half; v += 0.25) put(grip + out - (grip - tips) * (v / half) ** 2 + v * cant, v, colour);
   }
   const ctx = drawingContext;
   push();
@@ -390,24 +399,49 @@ function drawDrawnBow(owner, weapon, seconds, empty = false) {
     ctx.fillStyle = colour;
     ctx.fillRect(ax * ART_SCALE, ay * ART_SCALE, ART_SCALE, ART_SCALE);
   }
-  if (!empty) drawArrowSprite(angle, weapon.colour, ...at(nock + ARROW.length / ART_SCALE, 0));
+  if (bow.since === null) drawArrowSprite(angle, bow.weapon.colour, ...at(nock + ARROW.length / ART_SCALE, 0));
   pop();
 }
 
-// a bow drawn for `seconds`: the angle it points, and how far from its owner's middle its grip, its tips
-// and the string's middle (nock) are, and how far up it's held (lift), in art px
-// EXPERIMENT(attack-poses): take out flat, high, belly and the empty bow after a shot, here and in
-// drawDrawnBow() and DRAWN_BOW
-function drawnBowAt(owner, weapon, seconds) {
-  const drawn = Math.min(1, seconds / weapon.chargeTime);
-  const { grip, bend, bent, pull } = DRAWN_BOW;
-  const { flat, high, belly } = ATTACK_POSES ? DRAWN_BOW : { flat: 1, high: 0, belly: 0 };
-  const angle = owner.aimAngle + aimStray(weapon, seconds);
-  // closer to them pointed down the screen, across their front, and held up over their head pointed up it
-  const down = Math.sin(angle);
-  const k = 1 - (1 - flat) * Math.max(0, down);
-  const up = high * Math.max(0, -down);
-  return { angle, lift: belly * Math.max(0, down), grip: grip * k + up, tips: (grip - (bend + (bent - bend) * drawn)) * k + up, nock: (grip - (bend + (pull - bend) * drawn)) * k + up };
+// where a bow that's out (bowOut() in poses.js) is: the angle it points, how far from its owner's middle its
+// grip, its tips and the string's middle (nock) are, and how far up it's held (lift), in art px. also 0 to 1,
+// how far drawn it is (or was for its last shot), raised, and put away since, and how far out the string was
+// when it was let go (anchor), half its length, its tilt (cant), and which side the paw on the string's on
+// EXPERIMENT(attack-poses): take out everything about raising it and after a shot (it's only `seconds`
+// then), and shoulder, flat, front and high, here and in drawDrawnBow() and DRAWN_BOW
+function drawnBowAt(owner, { weapon, seconds, since = null, from = 0 }) {
+  const B = DRAWN_BOW;
+  // the pull starts as it comes up and slows into the chin
+  const pulled = (s) => (1 - Math.cos(Math.PI * Math.min(1, s / weapon.chargeTime))) / 2;
+  const drawn = pulled(since === null ? seconds : from);
+  const bent = since === null ? drawn : 0;
+  const angle = owner.aimAngle + (since === null ? aimStray(weapon, seconds) : 0);
+  if (!ATTACK_POSES) return { angle, half: B.half, cant: 0, lift: 0, grip: B.grip, tips: B.grip - B.bend - (B.bent - B.bend) * bent, nock: B.grip - B.bend - (B.pull - B.bend) * bent };
+  // still held up for the first half of it, then down to where the next draw starts
+  const away = since === null ? 0 : easeInOut(Math.min(1, Math.max(0, since / POSE.loosed - 0.4) / 0.6));
+  const raised = since === null ? easeOut(seconds / B.raise) : easeOut(from / B.raise) * (1 - away);
+  const kicked = since === null ? 0 : Math.max(0, 1 - since / 0.12);
+  const { x, y } = owner.facing;
+  const front = x === 0 && y > 0;
+  const k = front ? B.front : 1 - (1 - B.flat) * Math.max(0, Math.sin(angle));
+  const up = x === 0 && y < 0 ? B.high : 0;
+  // the paw on the string's on the side they're aiming away from, so their arms never cross. straight up or
+  // down, it stays on whichever it was
+  if (Math.abs(Math.cos(angle)) > 0.15) owner.stringSide = Math.cos(angle) > 0 ? -1 : 1;
+  const side = owner.stringSide ?? -1;
+  const bend = front ? 1 : k;
+  const grip = (B.grip - B.near * (1 - raised) + B.kick * kicked * drawn) * k + up;
+  return {
+    angle, drawn, raised, away, side,
+    half: front ? B.wide : B.half,
+    // the end by the elbow that's up is the low one. less when it's already turned that way by the aim
+    cant: front ? -side * Math.max(0.1, B.cant - 0.7 * Math.abs(Math.cos(angle))) : 0,
+    lift: B.shoulder - B.low * (front ? 0.2 : 1) * (1 - raised),
+    grip,
+    anchor: (B.grip - B.bend - (B.pull - B.bend) * drawn) * k + up,
+    tips: grip - (B.bend + (B.bent - B.bend) * bent) * bend,
+    nock: grip - (B.bend + (B.pull - B.bend) * bent + Math.cos(since * 90) * 1.5 * kicked * drawn) * k,
+  };
 }
 
 // everything a hit does, for swings and arrows alike: damage, the target's particles flying the way it

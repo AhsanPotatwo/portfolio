@@ -86,17 +86,40 @@ const paws = (name) => {
 };
 assert.deepStrictEqual(['sword', 'axe', 'spear'].map(paws), [1, 2, 2]);
 
-// the bow: a paw on the string that comes back as it's drawn and one on the bow, still out just after the shot
+// the bow: raised and pushed out as the string's pulled in to the chin, the elbow going back in line with the
+// arrow, and still out just after the shot
 const archer = holder('bow');
 archer.step(0, { attack: true, charge: true });
 const first = bodyPose(archer).paws.map((paw) => paw.x);
 for (let f = 0; f < 50; f++) archer.step(0, { charge: true });
 const full = bodyPose(archer).paws.map((paw) => paw.x);
-assert(full[0] < first[0] - 5 && full[1] === first[1], 'the string comes back and the bow stays out');
+assert(full[0] < first[0] - 3 && full[1] > first[1] + 2, 'the string comes back and the bow goes out');
+assert(Math.abs(full[0]) < 3 && bodyPose(archer).paws[0].y < -2, 'the string ends up under the chin');
+assert(bodyPose(archer).bow.tense > 0.95, 'the elbow goes back');
 archer.step(0);
 assert(archer.charge === null && bodyPose(archer), 'held out for a moment after');
 for (let f = 0; f < 20; f++) archer.step(0);
 assert.strictEqual(bodyPose(archer), null, 'then put away');
+
+// nothing in its arms jumps, however far it's drawn and whichever way it's aimed, letting go included. the
+// string arm's always on the side away from the aim
+for (let deg = 0; deg < 360; deg += 15) {
+  for (const held of [1, 8, 20, 60]) {
+    const c = holder('bow');
+    const angle = (deg * Math.PI) / 180;
+    let last = null;
+    for (let f = 0; f < 100; f++) {
+      c.step(angle, { attack: f === 0, charge: f < held });
+      const pose = bodyPose(c);
+      if (!pose) { last = null; continue; }
+      if (Math.abs(Math.cos(angle)) > 0.2) assert.strictEqual(pose.bow.side, Math.cos(angle) > 0 ? -1 : 1);
+      for (const [i, paw] of pose.paws.entries()) {
+        if (last) assert(Math.hypot(paw.x - last[i].x, paw.y - last[i].y) < 3.5, `bow aimed at ${deg} held ${held}, frame ${f}: paw ${i} jumps`);
+      }
+      last = pose.paws;
+    }
+  }
+}
 
 // a gun's always in its paws, facing the way it points, and a shot kicks it back
 const gunner = holder('scrap-pistol');
