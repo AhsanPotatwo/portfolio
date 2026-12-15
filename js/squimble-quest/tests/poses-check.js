@@ -70,7 +70,7 @@ for (const name of ['sword', 'axe', 'spear']) {
         assert(Math.hypot(paw.x - hand.x - along.x * on, paw.y - hand.y - along.y * on) < 0.01, `${where} is beside it`);
         const reach = Math.hypot(paw.x - part.shoulders[pose.row][i] - pose.lean.x, paw.y + part.shoulderHeight - 14 - pose.lean.y);
         // it's let go of as it's put away
-        const most = { 0: 11, 1: 17, 2: 17, 3: 22 }[pose.row];
+        const most = { 0: 13, 1: 17, 2: 17, 3: 22 }[pose.row];
         if (pose.out === 1) assert(reach < most, `${where} is ${reach.toFixed(1)} px from its shoulder`);
         if (pose.out === 1 && pose.row === 0) assert(paw.y > 0, `${where} is up by their mouth`);
       }
@@ -87,6 +87,26 @@ const paws = (name) => {
   return bodyPose(c).paws.filter(Boolean).length;
 };
 assert.deepStrictEqual(['sword', 'axe', 'spear'].map(paws), [1, 2, 2]);
+
+// facing you, a sword's never held backwards: its arm goes the way its blade does. and an axe swung out to the
+// side has its paws apart on the handle, the one on that side nearer its head
+for (const name of ['sword', 'axe']) {
+  const c = holder(name);
+  for (let f = 0; f < 120; f++) {
+    c.step(Math.PI / 2, { attack: f < 90 });
+    const pose = bodyPose(c);
+    if (!pose || pose.out < 1) continue;
+    const { along, grips } = weaponAt(c.swinging(), game.heldPicture(c.swinging().item));
+    const size = Math.hypot(along.x, along.y);
+    if (name === 'sword') {
+      const arm = { x: pose.paws[0].x - part.shoulders[0][0], y: pose.paws[0].y + part.shoulderHeight - 14 };
+      const turned = (arm.x * along.x + arm.y * along.y) / Math.hypot(arm.x, arm.y) / size;
+      assert(turned > 0.85, `sword frame ${f}: its blade's bent back from its arm (${turned.toFixed(2)})`);
+    } else if (Math.abs(along.x) / size > 0.7) {
+      assert((grips[1] - grips[0]) * Math.sign(along.x) > 6, `axe frame ${f}: its paws are together`);
+    }
+  }
+}
 
 // the bow: raised and pushed out as the string's pulled in to the chin, the elbow going back in line with the
 // arrow, and still out just after the shot

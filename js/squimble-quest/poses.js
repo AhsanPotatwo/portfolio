@@ -17,7 +17,8 @@
 //
 // each way of attacking moves the body its own way, so a new weapon gets one without drawing anything:
 //   swing     leans back over its windup, then follows the blade round and into the hit. the harder it
-//             knocks back (heavy()), the further. one paw, or both for an item with hands 2 (the axe)
+//             knocks back (heavy()), the further. one paw, or both for an item with hands 2 (the axe).
+//             facing you, one arm's in line with the blade, and both hold the handle paws apart
 //   jab       pulled in, then thrown forward behind the point, its shoulder turning into it. a long one
 //             (the spear) is in both paws, the front one letting the shaft slide through it
 //   shoot     the bow's raised and pushed out with one arm while the other draws the string in under the
@@ -46,6 +47,12 @@ const POSE = {
   under: 3,
   // and how much longer a weapon can look to still get to where it's hitting from there
   longer: 1.2,
+  // facing you with one swung in both paws: how far down from their shoulders and out to its side it's held,
+  // how far along it that is, and how far either side of there their paws are
+  low: 5,
+  swung: 4.5,
+  grip: 7,
+  apart: 4,
   // how wide the shading down its body side is, and on the far arm side on, which is darker
   shade: 1.3,
   shadeFar: 2.6,
@@ -146,18 +153,26 @@ function swingBody(c, s) {
   lean.y *= out;
   // along the handle, art px from its end
   const paws = grips.map((d) => ({ x: hand.x + along.x * d, y: hand.y + along.y * d }));
-  return { lean, turn: push * out, paws: [paws[0], paws[1] ?? null], wide: !s.windingUp, out };
+  return { lean, turn: push * out, paws: [paws[0], paws[1] ?? null], wide: !s.windingUp, out, pawTo: pawPoints(c, s, along) };
 }
 
 function facingYou(c) {
   return c.facing.x === 0 && c.facing.y > 0;
 }
 
+// the way c's paws point on swing s's weapon, or null for the way their arms go: along it in one, and round the
+// handle of one swung in both, facing you
+function pawPoints(c, s, along) {
+  // one on a slant comes out between its toes, not its side, and it never points up at their chin
+  if (s.item.hands !== 2) return (facingYou(c) || stabsDown(s)) && along.y > -Math.abs(along.x) ? { x: along.x, y: along.y * 1.5 } : null;
+  return facingYou(c) && !(s instanceof Jab) ? { x: 0, y: 1 } : null;
+}
+
 // how far along swing s's weapon from its end each paw on it is, art px
 function swingGrips(s, hand, along) {
   if (s.item.hands !== 2) return [2];
   const [main, other] = s instanceof Jab ? jabGrips(s, hand, along) : [1, 8];
-  // facing you there's only room on their chest for one paw round the other
+  // a spear pointed at you only has room for one paw round the other
   return [main, facingYou(s.owner) ? main : other];
 }
 
@@ -173,6 +188,8 @@ function inReach(s, hand, along, length) {
   const most = row === 0 ? POSE.reach : POSE.reachSide;
   const top = s.owner.h / 2 / ART_SCALE - part.shoulderHeight;
   const tip = { x: hand.x + along.x * length, y: hand.y + along.y * length };
+  if (s.item.hands !== 2 && (row === 0 || stabsDown(s))) return armBehind({ x: part.shoulders[row][0], y: top }, most, tip, along, length);
+  if (row === 0 && !(s instanceof Jab)) return bothHands(part, top, tip, along, length);
   hand = { ...hand };
   // down till neither paw's up by their mouth
   const lower = (along) => {
@@ -200,6 +217,53 @@ function inReach(s, hand, along, length) {
   const points = { x: to.x * k, y: to.y * k };
   lower(points);
   return { hand, along: points, grips };
+}
+
+// is swing s a stab down the screen?
+function stabsDown(s) {
+  return s instanceof Jab && Math.sin(s.angle) > 0;
+}
+
+// inReach() for a weapon in one paw, facing you or stabbing down: their arm's straight out behind it, going
+// from their shoulder (from) towards its tip, as far as reach. with the arm across it instead, it comes out of
+// the bottom of their paw and looks held backwards, like a dagger
+function armBehind(from, reach, tip, along, length) {
+  const far = Math.hypot(tip.x - from.x, tip.y - from.y) || 1;
+  // bent while it's pulled in
+  const out = constrain(far + 2 - length * Math.hypot(along.x, along.y), reach * 0.75, reach);
+  const paw = { x: from.x + ((tip.x - from.x) / far) * out, y: Math.max(from.y + POSE.under, from.y + ((tip.y - from.y) / far) * out) };
+  const to = { x: tip.x - paw.x, y: tip.y - paw.y };
+  const long = Math.hypot(to.x, to.y) || 1;
+  return heldAt(paw, 2, [2], to, Math.min(long / (length - 2), Math.max(1, Math.hypot(along.x, along.y)) * POSE.longer));
+}
+
+// and for one swung in both: out in front of their belly on the side it's gone to, the paws apart on its handle
+// with the end of it showing. pointing at you they slide together, so neither arm ever crosses the other
+function bothHands(part, top, tip, along, length) {
+  const size = Math.hypot(along.x, along.y) || 1;
+  // all the way out to its side by the time it's halfway round there
+  const side = constrain((along.x / size) * 1.5, -1, 1);
+  const middle = { x: side * POSE.swung, y: top + POSE.low };
+  const apart = POSE.apart * side;
+  const far = ((tip.x - middle.x) * along.x + (tip.y - middle.y) * along.y) / size;
+  const held = heldAt(middle, POSE.grip, [POSE.grip - apart, POSE.grip + apart], along, constrain(far / (length - POSE.grip), size, size * POSE.longer));
+  // raised, it's lower down so the top paw's still under their chin
+  held.hand.y += Math.max(0, POSE.under - POSE.low + Math.abs(apart * held.along.y));
+  // and no further over than the arm across them goes
+  const long = POSE.bone * 2 + 1;
+  for (const [n, d] of held.grips.entries()) {
+    const x = held.hand.x + held.along.x * d - part.shoulders[0][n];
+    const y = held.hand.y + held.along.y * d - top;
+    held.hand.x -= x * (1 - long / Math.max(long, Math.hypot(x, y)));
+  }
+  return held;
+}
+
+// a weapon held d art px along it at `at`, pointing along `to` and looking long times its length
+function heldAt(at, d, grips, to, long) {
+  const k = long / (Math.hypot(to.x, to.y) || 1);
+  const along = { x: to.x * k, y: to.y * k };
+  return { hand: { x: at.x - along.x * d, y: at.y - along.y * d }, along, grips };
 }
 
 // how far along a spear from its end both paws are: it's held near the middle and shoved through them as
@@ -305,10 +369,10 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
     }
     // the side of it that's in shade, as the sheet's own arms are: the one by its body, or its front side on
     const inward = sideOn ? (row === 2 ? 1 : -1) : -Math.sign(x);
-    return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging, level: row === 0 && !pose.bow, stub: facingUp && behind && !hanging && !pose.bow, pawOver: pose.bow, under: pose.bow && row === 0 && i === 1 };
+    return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging, level: row === 0 && !pose.bow, pawTo: facingUp ? null : pose.pawTo, stub: facingUp && behind && !hanging && !pose.bow, pawOver: pose.bow, under: pose.bow && row === 0 && i === 1 };
   });
   const whole = (v) => Math.round(v * 2) / 2;
-  const key = [row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : [])])].join();
+  const key = [row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : []), ...(a.pawTo ? [Math.abs(a.pawTo.x) > Math.abs(a.pawTo.y), a.pawTo.x > 0, a.pawTo.y > 0] : [])])].join();
   return cached(sheet.poses, key, () => makePose(sheet, row, frame, lean, bob, arms)); // looks.js
 }
 
@@ -403,8 +467,9 @@ function poseCanvas(px, w, h) {
 }
 
 // an arm (posedPicture()) onto px `on`, joined onto the body (under, its px, or null for one behind it).
-// pawOnly leaves out the rest of it, and apart keeps the line along under it where it joins
-function drawArm({ shoulder, hand, elbow, joint, inward, dark, apart, level }, on, under, { skin, shading, outline }, pawOnly = false) {
+// pawOnly leaves out the rest of it, pawTo is the way its paw points if that's not the way
+// its arm goes, and apart keeps the line along under it where it joins
+function drawArm({ shoulder, hand, elbow, joint, inward, dark, apart, level, pawTo }, on, under, { skin, shading, outline }, pawOnly = false) {
   const { w, h, feet, bone } = POSE;
   const [sx, sy, hx, hy] = [shoulder.x + w / 2, shoulder.y + feet, hand.x + w / 2, hand.y + feet];
   const long = Math.hypot(hx - sx, hy - sy) || 0.01;
@@ -428,7 +493,8 @@ function drawArm({ shoulder, hand, elbow, joint, inward, dark, apart, level }, o
     const t = constrain(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1);
     return ra + (rb - ra) * t - thin - Math.hypot(x - ax - dx * t, y - ay - dy * t);
   };
-  const paw = (x, y) => pawPx(hx - ex, hy - ey, Math.floor(x) - Math.floor(hx), Math.floor(y) - Math.floor(hy));
+  const points = pawTo ?? { x: hx - ex, y: hy - ey };
+  const paw = (x, y) => pawPx(points.x, points.y, Math.floor(x) - Math.floor(hx), Math.floor(y) - Math.floor(hy));
   const inPaw = (x, y) => paw(x, y) !== '.';
   const inside = (x, y) => Math.max(along(x, y, sx, sy, ex, ey, POSE.shoulder, POSE.elbow), along(x, y, ex, ey, hx, hy, POSE.elbow, POSE.wrist)) >= 0 || inPaw(x, y);
   // the way each half's shaded side faces, as far as its shading's wide: whichever of its sides is more
