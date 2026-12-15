@@ -101,6 +101,7 @@ class Player extends Character {
     this.trailHealth = this.maxHealth;
     // a fresh start: nothing from the fight that killed them carries on (placeAt() does the shoves)
     this.swing = null;
+    this.follow = null;
     this.stopDrawing();
     this.frozen = 0;
     this.hurtTimer = 0;

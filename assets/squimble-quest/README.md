@@ -41,7 +41,7 @@ Pictures draw at their own size, bottom middle on the feet, never stretched to t
 | Thing | Settings | Where |
 |---|---|---|
 | Player, enemy, NPC | `image`, `walkImage`, `attackImage`, `hurtImage`, `rollImage`, `deathImage` (NPCs also `portrait`) | `PLAYER` in config.js, or its file |
-| Item | `image`, `wornImage` | `items/` |
+| Item | `image`, `heldImage` (a weapon being swung, pointing right), `wornImage` | `items/` |
 | Weapon | `swingImage`, `arrowImage` (pointing right) | the item's `weapon` |
 | Object | `image`, `openImage`, `"standing": true` for tall things, `glowImage` for the parts that glow in the dark | `objects/` |
 | Tile | `texture`, `variants`, `frames` | tile editor |

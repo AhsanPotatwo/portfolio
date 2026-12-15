@@ -38,7 +38,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Maps, warps, ids | `maps.js`, `mapfile.js` (format), `tilemap.js`, `warps.js`, `warpgraph.js` |
 | Tiles, dual grid, liquids | `tiles.js`, `tileeditor.js`, `dualgrid.js`, `wakes.js`, `surface.js` |
 | Characters, AI | `character.js`, `player.js`, `enemies.js`, `npc.js`, `pathfinding.js` |
-| Combat | `weapons.js`, `guns.js`, `weaponeditor.js`, `items.js`, `itemglow.js` |
+| Combat | `weapons.js`, `swings.js`, `guns.js`, `weaponeditor.js`, `items.js`, `itemglow.js` |
 | Inventory, chests | `inventory.js`, `storageeditor.js`, `interact.js` |
 | Art and looks | `art.js`, `looks.js` |
 | Sound | `sound.js`, `soundblocks.js`, `soundeditor.js` |

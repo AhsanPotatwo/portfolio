@@ -33,5 +33,6 @@
     "comboWindow": 0.35
   },
   "colour": "#c9d1d9",
-  "image": "assets/squimble-quest/items/sword.png"
+  "image": "assets/squimble-quest/items/sword.png",
+  "heldImage": "assets/squimble-quest/items/sword-held.png"
 }

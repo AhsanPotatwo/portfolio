@@ -37,6 +37,9 @@
 //   image     its icon (art.js), like "assets/squimble-quest/items/axe.png": in slots, on the ground,
 //             and dragged, stretched to a square. a sheet of frames plays (a
 //             glinting gem)
+//   heldImage a swing or jab weapon in the hands while it attacks (swings.js), drawn pointing right with
+//             the hands on its left end and its edge, if it's only got one, down. without one it's the
+//             icon, turned
 //   wornImage what it looks like on whoever wears it, drawn over their picture with its bottom middle
 //             on their feet, in the same frame and direction as their body, so draw it as a sheet
 //             matching the body's (a paper doll). without one it's a band on placeholder bodies
@@ -108,6 +111,7 @@ const ITEM_DEFAULTS = {
   rarity: 'common',
   colour: '#ff00ff',
   image: null,
+  heldImage: null,
   wornImage: null,
   // the light it gives whoever holds or wears it, a lights/ name (lightkinds.js)
   light: null,

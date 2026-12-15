@@ -31,11 +31,12 @@
 //   reach       a swing or jab: how many px from the middle of whoever's attacking. an arrow: how many
 //               px it flies before it drops to the ground
 //   arc         how wide the swing is in degrees, 360 is all the way round (swings only)
-//   swingTime   how many seconds the swing lasts. anything in the arc during it gets hit once. a jab's
-//               point gets all the way out in the first JAB.extend of it and is held there for the rest
+//   swingTime   how many seconds the swing lasts. anything in the arc gets hit once, as the blade reaches
+//               it. a jab's point gets all the way out in the first JAB.extend of it and is held there
+//               for the rest
 //   cooldown    seconds from the start of one attack to the next
 //   arrowSpeed  how fast its arrows fly in px/s (shooting only)
-//   colour      colour of the swoosh, or an arrow's head (its feathers are ARROW.fletch)
+//   colour      colour of the slash, or an arrow's head (its feathers are ARROW.fletch)
 //   windup      seconds a swing is held back before it sweeps, the weapon raised and glowing, so heavy
 //               hits feel heavy and you can see them coming (swings and jabs)
 //   knockback   px/s it shoves whatever it hits away (slowing at COMBAT.pushFade, config.js, so it
@@ -87,10 +88,11 @@
 //               all the same. a weak bow shot twangs higher by this much too (heaviness())
 //   hitHeard    how loud your own hits are at least, 0 to 1, however far away they land, so you hear a
 //               bow shot land across the map. only for this computer's player (weaponSound())
-//   swingImage  a swing's or jab's picture (art.js) instead of the drawn swoosh, with its left middle on
+//   swingImage  a swing's or jab's picture (art.js) instead of the drawn slash, with its left middle on
 //               the attacker, drawn pointing right and turned to the aim, flipped for every other
 //               swing (backhand). a sheet plays over the swing from when it sweeps, so make frames /
-//               fps about its swingTime. the windup still shows the drawn blade
+//               fps about its swingTime. the weapon itself is the item's heldImage (items.js), drawn
+//               over it
 //   arrowImage  a shooting weapon's arrow picture, drawn pointing right with its right middle on the
 //               arrow's tip, turned the way it flies. a sheet loops while it flies (a spinning axe)
 //
@@ -104,7 +106,7 @@
 //
 // a new kind of attack (a spell, a boomerang, a thrown spear) is a class next to MeleeSwing, Jab and
 // Arrow, and a WEAPON_ATTACKS line whose start() makes it. a melee one can extend MeleeSwing and
-// replace hitTargets() and draw(), like Jab does. one that flies off on its own like Arrow needs an
+// replace hitTargets(), like Jab does, with how it moves in swings.js. one that flies off on its own like Arrow needs an
 // update(dt, world) that gives back false once it's done, and a draw(). everything it hits should go
 // through hitWith(), so knockback, stagger, sounds and the rest come for free
 //
@@ -124,7 +126,7 @@
 //                         stagger (times its staggerTaken, or none for a windup's poise), hit stop,
 //                         damage, screen shake, and the squash, damage number and sound (COMBAT in
 //                         config.js has their settings)
-//   drawing               MeleeSwing.draw() (bolder the more knockback), drawDrawnBow()
+//   drawing               swings.js (bolder the more knockback), drawDrawnBow()
 //
 // ====================================================================================
 
@@ -521,6 +523,10 @@ class MeleeSwing {
     this.time = -weapon.windup;
     // everything it's already hit
     this.hit = new Set();
+    // for how it moves (swings.js): the item it's swung with, or null for claws and the like, and how far
+    // round from angle the last attack left the weapon, or null if it wasn't out
+    this.item = owner.heldItem();
+    this.from = owner.follow ? angleDifference(swingPose(owner.follow).angle, angle) : null;
   }
 
   get finished() {
@@ -546,12 +552,13 @@ class MeleeSwing {
     this.hitTargets(targets, map);
   }
 
-  // hits everything in the arc it hasn't hit yet, but not through walls. a Jab does its own
+  // hits everything in the arc it hasn't hit yet, as the blade gets round to it (swept()), but not
+  // through walls. a Jab does its own
   hitTargets(targets, map) {
     for (const target of targets) {
       if (!target.hittable() || this.hit.has(target)) continue;
       // knocked away from whoever hit it
-      if (this.reaches(target) && this.clearTo(target, map)) this.strike(target, Math.atan2(target.y - this.owner.y, target.x - this.owner.x));
+      if (this.reaches(target) && this.swept(target) && this.clearTo(target, map)) this.strike(target, Math.atan2(target.y - this.owner.y, target.x - this.owner.x));
     }
   }
 
@@ -587,6 +594,15 @@ class MeleeSwing {
     return this.inArc(nearX, nearY) || this.inArc(body.x + body.w / 2, body.y + body.h / 2);
   }
 
+  // has the blade got round to it? a moment after the sweep starts, so the hit stop holds it in what it
+  // hit, not still raised. it's been all the way round well before the swing's over
+  swept(target) {
+    const way = swingWay(this); // swings.js
+    const half = radians(this.weapon.arc) / 2;
+    const at = way * angleDifference(Math.atan2(target.y - this.owner.y, target.x - this.owner.x), this.angle);
+    return way * (swingPose(this).angle - this.angle) >= Math.min(at, half) - 0.1;
+  }
+
   // no wall between the owner's feet and the target's: the same walls that stop arrows (clearLine() in
   // tilemap.js), so not deep water. feet, not middles, since a head pokes up over the wall behind it
   clearTo(target, map) {
@@ -600,57 +616,9 @@ class MeleeSwing {
     return Math.abs(angleDifference(toPoint, this.angle)) <= halfArc;
   }
 
-  // a swoosh that sweeps across the arc with the blade at its front edge. while winding up it's just
-  // the blade, drawn back past the start of the arc and brightening. world positions (inside
-  // camera.begin/end)
-  //
-  // shortcut: the swoosh is the swing's real reach and arc (what reaches() hits), there to see its range
-  // until weapons have sprites. nothing reads it, so a weapon sprite can replace this, or go on top with
-  // the swoosh moved behind a dev mode overlay (DEV_OVERLAYS, debug.js)
-  draw() {
-    const ox = this.owner.x;
-    const oy = this.owner.y;
-    const halfArc = radians(this.weapon.arc) / 2;
-    const progress = constrain(this.time / this.weapon.swingTime, 0, 1);
-
-    // where the blade starts and where it is now. backhand swings go the other way
-    const way = this.backhand ? -1 : 1;
-    const start = this.angle - way * halfArc;
-    const blade = start + way * progress * halfArc * 2;
-
-    if (this.windingUp) {
-      // 0 to 1 through the windup
-      const raised = 1 + this.time / this.weapon.windup;
-      const back = start - way * radians(30) * raised;
-      const glint = color(this.weapon.colour);
-      glint.setAlpha(60 + 195 * raised);
-      stroke(glint);
-      strokeWeight(3 + 2 * raised);
-      line(ox + Math.cos(back) * this.weapon.reach * 0.3, oy + Math.sin(back) * this.weapon.reach * 0.3, ox + Math.cos(back) * this.weapon.reach, oy + Math.sin(back) * this.weapon.reach);
-      return;
-    }
-
-    // its swingImage (art.js), pointing along the aim, flipped for backhand swings
-    if (drawArt(getArt(this.weapon.swingImage, 'weapon', 'swingImage'), ox, oy, { anchor: 'start', angle: this.angle, time: this.time, flipY: this.backhand })) return;
-
-    // a see-through pie slice from the start to the blade. arc() wants the smaller angle first. the
-    // p5 colour gets made here instead of being stored on the swing, so the swing stays as plain data
-    // that a server without p5 could run
-    // harder hits (more knockback, like a combo's last) are bolder
-    const heavy = Math.min(this.weapon.knockback / 500, 1.5);
-    const swoosh = color(this.weapon.colour);
-    swoosh.setAlpha(50 + 50 * heavy);
-    noStroke();
-    fill(swoosh);
-    arc(ox, oy, this.weapon.reach * 2, this.weapon.reach * 2, Math.min(start, blade), Math.max(start, blade), PIE);
-
-    // the blade itself
-    stroke(this.weapon.colour);
-    strokeWeight(2 + 2 * heavy);
-    line(
-      ox + Math.cos(blade) * this.weapon.reach * 0.3, oy + Math.sin(blade) * this.weapon.reach * 0.3,
-      ox + Math.cos(blade) * this.weapon.reach, oy + Math.sin(blade) * this.weapon.reach
-    );
+  // the weapon and its slash (swings.js). behind draws only a weapon that's behind its owner
+  draw(behind = false) {
+    drawSwing(this, behind);
   }
 }
 
@@ -658,8 +626,8 @@ class MeleeSwing {
 
 // in px unless said: width is how wide a jab's point is (it hits a body this close to its tip), and
 // checkEvery the most the point moves between hit checks (less than a body's width, so it can't skip
-// through someone). extend is the part of its swingTime the point takes to get all the way out, then
-// it's held there for the rest. tip is the outer part of its reach where its tipDamage counts
+// through someone). extend is the part of its swingTime the point takes to get all the way out, quick
+// and then slowing, then it's held there for the rest. tip is the outer part of its reach where its tipDamage counts
 const JAB = { width: 10, checkEvery: 6, extend: 0.5, tip: 0.3 };
 
 // one jab from a "jab" weapon, like the spear: its point goes straight out from the owner's middle
@@ -681,7 +649,7 @@ class Jab extends MeleeSwing {
   // first thing it touches, or at a wall (where it stays), and never hits anyone behind one (clearTo())
   hitTargets(targets, map) {
     if (this.hit.size > 0) return;
-    const out = Math.min(this.wall, this.weapon.reach * Math.min(1, this.time / (this.weapon.swingTime * JAB.extend)));
+    const out = Math.min(this.wall, this.weapon.reach * easeOut(this.time / (this.weapon.swingTime * JAB.extend))); // swings.js
     const r = JAB.width / 2;
     const down = feetBelowCentre(this.owner.settings); // character.js
     do {
@@ -704,47 +672,6 @@ class Jab extends MeleeSwing {
         return;
       }
     } while (this.tip < out);
-  }
-
-  // drawn the same way as a swing's swoosh (MeleeSwing.draw()): a see-through band from the owner's
-  // middle out to the point, as wide as the point hits (JAB.width), with the blade along it from 0.3 of
-  // the way out to the point, both bolder for harder hits. while winding up it's the blade brightening,
-  // pulled back. world positions (inside camera.begin/end)
-  //
-  // shortcut: like the swing's swoosh, the band is the jab's real reach and width (what hitTargets()
-  // checks), there to see its range until weapons have sprites. a spear sprite would be drawn along it
-  // here, or on top with the band moved behind a dev mode overlay (DEV_OVERLAYS, debug.js)
-  draw() {
-    const { x, y } = this.owner;
-    const cos = Math.cos(this.angle);
-    const sin = Math.sin(this.angle);
-    // a point px out along the jab and side px off to one side of it
-    const along = (px, side = 0) => [x + cos * px - sin * side, y + sin * px + cos * side];
-    const reach = this.weapon.reach;
-    if (this.windingUp) {
-      // 0 to 1 through the windup, the same blade a swing raises, pulled back instead of round
-      const raised = 1 + this.time / this.weapon.windup;
-      const back = reach * 0.3 * raised;
-      const glint = color(this.weapon.colour);
-      glint.setAlpha(60 + 195 * raised);
-      stroke(glint);
-      strokeWeight(3 + 2 * raised);
-      line(...along(reach * 0.3 - back), ...along(reach * 0.6 - back));
-      return;
-    }
-    // its swingImage (art.js), pointing along the jab
-    if (drawArt(getArt(this.weapon.swingImage, 'weapon', 'swingImage'), x, y, { anchor: 'start', angle: this.angle, time: this.time })) return;
-    // harder hits (more knockback) are bolder, like a swing
-    const heavy = Math.min(this.weapon.knockback / 500, 1.5);
-    const band = color(this.weapon.colour);
-    band.setAlpha(50 + 50 * heavy);
-    noStroke();
-    fill(band);
-    const half = JAB.width / 2;
-    quad(...along(0, -half), ...along(this.tip, -half), ...along(this.tip, half), ...along(0, half));
-    stroke(this.weapon.colour);
-    strokeWeight(2 + 2 * heavy);
-    line(...along(this.tip * 0.3), ...along(this.tip));
   }
 }
 

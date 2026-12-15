@@ -25,6 +25,8 @@
 //
 // pictures are drawn at their own size (times scale), never stretched to a hitbox or a tile, with:
 //   characters, objects, worn things, remains  their bottom middle on the feet (or the object's base)
+//   weapons being swung (heldImage)            their left middle in the hands, pointing right, any edge
+//                                              down, turned with the swing (swings.js)
 //   swings and jabs (swingImage)               their left middle on the attacker, pointing right, turned
 //                                              to the aim (and flipped for backhand swings)
 //   arrows (arrowImage)                        their middle on the arrow, pointing right, turned to its
@@ -50,6 +52,8 @@ const PICTURE_SETTINGS = [
   'portrait',
   // an object with storage while it's open (objects.js), an item worn on a character (items.js)
   'openImage', 'wornImage',
+  // an item in the hands of whoever's swinging it (swings.js)
+  'heldImage',
   // a weapon's sweep or thrust, and its arrows (weapons.js)
   'swingImage', 'arrowImage',
   // an object's parts that glow in the dark (lighting.js)

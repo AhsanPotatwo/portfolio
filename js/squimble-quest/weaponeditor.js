@@ -92,10 +92,10 @@ const WEAPON_PREVIEW = {
   shootGap: 110,
 };
 
-// the tabs, preview and saving for changing `weapon` in a FormBox. attacker and target are the
-// settings of whose bodies the preview uses (PLAYER, or an enemy kind). gives back
+// the tabs, preview and saving for changing `weapon` in a FormBox. item is the item type it's on, or null
+// for an enemy's own. attacker and target are the settings of whose bodies the preview uses (PLAYER, or an enemy kind). gives back
 // { tabs, side, update, ok, save } for FormBox.open()'s tabs, side, onUpdate, canConfirm and onConfirm
-function weaponForm(weapon, { attacker, target }) {
+function weaponForm(weapon, { item = null, attacker, target }) {
   // what the fields have made so far. always the same object, so the preview's combo carries on as you
   // drag (Character.attack() starts over on a different weapon)
   const draft = { ...weapon };
@@ -176,7 +176,7 @@ function weaponForm(weapon, { attacker, target }) {
   return {
     tabs,
     // it makes its sounds only while the Sound tab is open (FormBox.showTab() hides the other tabs' fields)
-    side: (x, y, w, h) => [new WeaponPreview({ x, y, w, h, weapon: draft, attacker, target, audible: () => soundPickers.attackSound.visible })],
+    side: (x, y, w, h) => [new WeaponPreview({ x, y, w, h, weapon: draft, item, attacker, target, audible: () => soundPickers.attackSound.visible })],
     update,
     ok: () => HEX_COLOUR.test(colourField.value),
     // into the real weapon, so everyone using it changes straight away
@@ -270,6 +270,7 @@ const PREVIEW_FLOOR = {
 // PREVIEW_FLOOR, so knockback, stagger, recoil and hit stop work exactly like on the map, and it shakes
 // with its own camera like the screen would. nothing in it touches the game. click it to start over.
 //   weapon    the settings to use (weaponForm()'s draft, which changes as you drag)
+//   item      the item type it belongs to, for its picture in the hand, or null for an enemy's own
 //   attacker  the settings of whose body uses it (PLAYER, or the enemy kind it belongs to)
 //   target    the settings of whose body gets hit (an enemy kind, or PLAYER for an enemy's weapon)
 //   audible   a function that says whether its sounds play right now (the weapon form's Sound tab is open)
@@ -286,6 +287,7 @@ class WeaponPreview extends UIElement {
     this.attacker = character(options.attacker);
     this.target = character(options.target);
     this.attacker.currentWeapon = () => this.weapon;
+    this.attacker.heldItem = () => options.item ?? null;
     this.attacker.targets = () => [this.target];
     // the dummy fills straight back up
     this.target.die = () => { this.target.health = this.target.maxHealth; };
@@ -298,7 +300,7 @@ class WeaponPreview extends UIElement {
   start() {
     for (const c of [this.attacker, this.target]) {
       Object.assign(c, {
-        y: 0, health: c.maxHealth, pushVelocity: { x: 0, y: 0 }, pushLocked: false, stagger: 0, frozen: 0, swing: null,
+        y: 0, health: c.maxHealth, pushVelocity: { x: 0, y: 0 }, pushLocked: false, stagger: 0, frozen: 0, swing: null, follow: null,
         attackCooldown: 0, attackBuffer: 0, comboStep: 0, comboLeft: 0, backhand: false, roll: null,
         invincible: 0, squash: 0,
       });

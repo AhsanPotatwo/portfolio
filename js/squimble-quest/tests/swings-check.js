@@ -1,0 +1,102 @@
+// checks how swings move in the hands (swings.js): a swing carries past the end of its arc and settles
+// back, the next hit of a combo starts from where the last one left the weapon, it's put away once the
+// combo runs out, a jab never pokes past what it hit, and changing weapon or rolling drops it. run it with
+// node js/squimble-quest/tests/swings-check.js
+// no output means it all passed
+const assert = require('assert');
+const { loadFighting, FLAT_FLOOR: floor, asset } = require('./load');
+
+const game = loadFighting();
+const { Character, PLAYER, STAND_STILL, swingPose, angleDifference } = game;
+const weaponOf = (name) => game.makeWeapon(asset(`items/${name}.json`).weapon, name);
+const deg = (a, b) => (angleDifference(a, b) * 180) / Math.PI;
+const dt = 1 / 60;
+
+function fighter(weapon, targets = []) {
+  const c = Object.assign(new Character(0, 0, PLAYER), { currentWeapon: () => weapon, targets: () => targets });
+  const world = { map: floor, characters: [c, ...targets], arrows: [] };
+  c.step = (attack = false) => c.update({ ...STAND_STILL, aim: { x: 100, y: 0 }, attack }, dt, world);
+  return c;
+}
+const out = (c) => c.swing ?? c.follow;
+
+// the first swing: past the end of its arc, then back to it
+const sword = weaponOf('sword');
+const c = fighter(sword);
+c.step(true);
+let furthest = -Infinity;
+while (c.attackCooldown > 0) {
+  furthest = Math.max(furthest, deg(swingPose(out(c)).angle, 0));
+  c.step();
+}
+const half = sword.arc / 2;
+assert(furthest > half + 2 && furthest < half + 25, `carried a bit past its arc (${furthest.toFixed(1)} of ${half})`);
+const rested = swingPose(out(c)).angle;
+assert(Math.abs(deg(rested, 0) - half) < 1, 'and settles on the end of it');
+
+// the next one starts there and comes back
+c.step(true);
+assert(c.swing.backhand, 'the next one goes back the other way');
+assert.strictEqual(c.swing.from, rested, 'from where the last one stopped');
+c.swing.time = 0;
+assert(Math.abs(deg(swingPose(c.swing).angle, rested)) < 1e-6, 'without jumping');
+
+// left alone it's put away once the combo can't carry on
+while (c.comboLeft > 0) {
+  assert(out(c), 'still out while the combo can carry on');
+  c.step();
+}
+for (let t = 0; t < 0.2; t += dt) c.step();
+assert.strictEqual(out(c), null, 'put away');
+
+// hits land as the blade gets there: the near side of the arc first, everything in it by the end, even
+// in one slow frame
+const inArc = () => [-40, 0, 40].map((a) => Object.assign(new Character(50 * Math.cos((a * Math.PI) / 180), 50 * Math.sin((a * Math.PI) / 180), PLAYER), { hitParticles: null, die() {}, bodyBox() { return { x: this.x, y: this.y, w: 1, h: 1 }; } }));
+for (const backhand of [false, true]) {
+  const row = inArc();
+  const swing = new game.MeleeSwing(fighter(sword), sword, 0, backhand);
+  const order = [];
+  swing.strike = (target) => { swing.hit.add(target); order.push(row.indexOf(target)); };
+  while (!swing.finished) swing.update(1 / 240, row, floor);
+  assert.deepStrictEqual(order, backhand ? [2, 1, 0] : [0, 1, 2], 'hit in the order the blade passes them');
+  const slow = new game.MeleeSwing(fighter(sword), sword, 0, backhand);
+  slow.strike = (target) => slow.hit.add(target);
+  slow.update(1, row, floor);
+  assert.strictEqual(slow.hit.size, 3, 'all of them on a slow frame');
+}
+
+// a fresh swing the wrong side of where the weapon was left still sweeps its own way
+const turned = fighter(sword);
+turned.step(true);
+turned.swing.from = Math.PI * 0.9;
+turned.swing.time = 0;
+assert(deg(swingPose(turned.swing).angle, 0) < -half, 'starts behind its arc');
+
+// a spear stops at what it hits, and reaches its full reach when nothing's there
+const spear = weaponOf('spear');
+const length = 84;
+const point = (who) => swingPose(out(who), length).hold + length;
+const furthestPoint = (targets) => {
+  const s = fighter(spear, targets);
+  s.step(true);
+  let most = -Infinity;
+  while (s.swing) {
+    if (!s.swing.windingUp && (s.swing.hit.size || !targets.length)) most = Math.max(most, point(s));
+    s.step();
+  }
+  return most;
+};
+assert(Math.abs(furthestPoint([]) - spear.reach) < 1, 'out to its reach');
+const dummy = Object.assign(new Character(90, 0, PLAYER), { hitParticles: null, die() {} });
+assert(furthestPoint([dummy]) < 90, "doesn't go through who it hits");
+
+// changing weapon or rolling, it's gone straight away
+for (const drop of [(f) => { f.currentWeapon = () => spear; }, (f) => { f.roll = { angle: 0, time: 0 }; f.rollOn = () => {}; }]) {
+  const f = fighter(sword);
+  f.step(true);
+  while (f.swing) f.step();
+  assert(f.follow);
+  drop(f);
+  f.step();
+  assert.strictEqual(f.follow, null);
+}

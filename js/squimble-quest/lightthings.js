@@ -16,10 +16,11 @@ Object.assign(Lighting, {
     const len = ARROW.length + 2;
     for (const a of arrows) add(a.y, a.x - len, a.y - a.height - len, len * 2, a.height + len * 2, () => a.draw());
     for (const c of [player, ...enemies]) {
-      if (c.dead || (!c.swing && c.charge === null)) continue;
+      const swing = c.swing ?? c.follow;
+      if (c.dead || (!swing && c.charge === null)) continue;
       // the shot's line goes out to its reach, a bit past at full power, and sinking lowers it a body
-      const r = Math.max(c.swing?.weapon.reach ?? 0, c.charge !== null ? c.chargeWeapon.reach * 2 : 0) + 8;
-      add(c.y + c.h / 2, c.x - r, c.y - r, r * 2, r * 2 + c.h, () => c.drawHeld());
+      const r = Math.max(swing?.weapon.reach ?? 0, c.charge !== null ? c.chargeWeapon.reach * 2 : 0) + 8;
+      add(c.y + c.h / 2, c.x - r, c.y - r, r * 2, r * 2 + c.h, () => { c.drawBehind(); c.drawHeld(); });
     }
     for (const d of f.map.drops ?? []) {
       const at = Drops.where(d);

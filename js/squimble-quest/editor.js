@@ -797,7 +797,7 @@ const Editor = {
     ];
     // the Weapon, Hit, Feel and Sound tabs and the preview of the player using it on the first enemy kind
     // (weaponeditor.js)
-    const form = weapon && weaponForm(weapon, { attacker: PLAYER, target: Object.values(ENEMY_TYPES)[0] ?? PLAYER });
+    const form = weapon && weaponForm(weapon, { item: type, attacker: PLAYER, target: Object.values(ENEMY_TYPES)[0] ?? PLAYER });
 
     FormBox.open({
       title: `Item: ${name}`,

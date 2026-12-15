@@ -115,6 +115,9 @@ class Character {
 
     // the swing that's happening, or null
     this.swing = null;
+    // the last swing, over but with its weapon still held out (followThrough() in swings.js), or null.
+    // only for drawing
+    this.follow = null;
     // seconds until it can attack again
     this.attackCooldown = 0;
     // seconds an attack it asked for is still waiting to happen (COMBAT.attackBuffer)
@@ -209,7 +212,13 @@ class Character {
 
     if (this.swing) {
       this.swing.update(dt, this.targets(world), world.map);
-      if (this.swing.finished) this.swing = null;
+      this.follow = null;
+      if (this.swing.finished) {
+        this.follow = this.swing;
+        this.swing = null;
+      }
+    } else if (this.follow && !followThrough(this.follow, dt)) {
+      this.follow = null;
     }
 
     this.checkTile(world.map, dt);
@@ -659,7 +668,8 @@ class Character {
     return [];
   }
 
-  // the item type in its hand (items.js), or null. it isn't drawn, but its light shines (lighting.js).
+  // the item type in its hand (items.js), or null. only drawn while it's attacking with it (swings.js), or
+  // if it's a gun, but its light always shines (lighting.js).
   // a kind's own weapon (like the grunt's claws) isn't an item
   heldItem() {
     return null;
@@ -716,18 +726,29 @@ class Character {
   // world positions (inside camera.begin/end). npcs have their own (npc.js). the game draws health
   // bars later instead (healthBar false, sketch.js), over the light, fog and glowing paint
   draw(healthBar = true) {
+    this.drawBehind();
     this.drawBody();
     // health bar once it's been hurt
     if (healthBar && this.trailHealth < this.maxHealth) this.drawHealthBar();
     this.drawHeld();
   }
 
-  // the swing and the bow it's drawing (weapons.js). they go down with the body in a liquid, so they
-  // stay in its hands. only how they look: what they hit doesn't change
+  // what's in its hands that the body's in front of, before drawBody(): a weapon swung up the screen
+  drawBehind() {
+    const swing = this.swing ?? this.follow;
+    if (!swing) return;
+    push();
+    translate(0, this.sunkBy(this.h));
+    swing.draw(true);
+    pop();
+  }
+
+  // the swing (swings.js) and the bow it's drawing (weapons.js). they go down with the body in a liquid,
+  // so they stay in its hands. only how they look: what they hit doesn't change
   drawHeld() {
     push();
     translate(0, this.sunkBy(this.h));
-    if (this.swing) this.swing.draw();
+    (this.swing ?? this.follow)?.draw();
     if (this.charge !== null) drawDrawnBow(this, this.chargeWeapon, this.charge);
     pop();
     const gun = this.heldGun();
@@ -837,7 +858,7 @@ class Character {
   // the ones this near the screen (sketch.js)
   drawnReach() {
     const size = characterDrawnSize(this.settings);
-    const held = Math.max(this.swing?.weapon.reach ?? 0, this.charge !== null || this.heldGun() ? TILE : 0);
+    const held = Math.max((this.swing ?? this.follow)?.weapon.reach ?? 0, this.charge !== null || this.heldGun() ? TILE : 0);
     return Math.max(this.w, this.h, size?.w ?? 0, size?.h ?? 0) + held + TILE;
   }
 }

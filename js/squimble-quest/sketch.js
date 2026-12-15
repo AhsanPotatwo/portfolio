@@ -17,6 +17,7 @@
 //   enemies.js    enemy kinds and their ai (after pathfinding.js)
 //   npcs.js       npc kinds and what they say
 //   weapons.js    weapons, their swings and arrows
+//   swings.js     how swings and jabs look: the weapon in the hand and its slash
 //   particles.js  particle effects: bits that fly up, fall and fade (blood when something's hit)
 //   wakes.js      the V behind whoever wades through a liquid
 //   surface.js    liquids' surfaces a picture px at a time: foam at the shore, glints, wakes and ripples
@@ -529,6 +530,7 @@ function draw() {
       const feet = c.y + c.h / 2;
       const r = c.drawnReach();
       return { y: feet, draw: () => {
+        if (!c.dead) c.drawBehind();
         c.drawBody();
         worldMap.drawWallsOver({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: feet + 4 }, feet);
         if (!c.dead) c.drawHeld();
