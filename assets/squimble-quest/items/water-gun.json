@@ -1,0 +1,22 @@
+{
+  "label": "Water Gun",
+  "category": "weapon",
+  "weapon": {
+    "attack": "water",
+    "damage": 0,
+    "reach": 190,
+    "cooldown": 0.04,
+    "arrowSpeed": 420,
+    "colour": "#8fd3ff",
+    "knockback": 14,
+    "stagger": 0,
+    "spread": 3,
+    "shake": 0,
+    "hitStop": 0,
+    "attackSound": "water-spray",
+    "soundWobble": 0.12
+  },
+  "rarity": "common",
+  "colour": "#8ad64f",
+  "image": "assets/squimble-quest/items/water-gun.png"
+}

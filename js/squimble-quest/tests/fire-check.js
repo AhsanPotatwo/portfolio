@@ -3,7 +3,7 @@
 // into one. air leans it, a swing stokes it once and throws sparks, an arrow flying through catches
 // and one high over doesn't. people burn: damage in ticks, rolling burns it out quicker, water puts
 // it out, lava and burning ground set them alight. flammable ground catches a px at a time, spreads,
-// burns out, can't burn again till it's grown back, and stone doesn't catch. painting drops a fire
+// burns out, can't burn again till it's grown back, and stone doesn't catch. water puts it all out. painting drops a fire
 // every so often along a drag.
 // run it with node js/squimble-quest/tests/fire-check.js
 // no output means it all passed
@@ -218,6 +218,42 @@ ground = stone;
 for (let k = 0; k < 4; k++) stepMap(FIRE.steps * 20);
 assert.strictEqual(burnt(), 0, 'and grows back');
 assert(!Fires.catchGround(map, 2000, 2000, PARTICLE_EFFECTS.fire), "stone doesn't catch");
+// water (the water gun, guns.js): puts out burning ground where it lands, leaving it burnt, and the
+// flames standing there; more of it grows burnt ground back. an object's fire goes out (its light
+// too) and catches again later. soaked people go out and won't catch till they've dried
+ground = grass;
+for (let x = 90; x < 104; x += 2) Fires.catchGround(map, x, 88, PARTICLE_EFFECTS.fire);
+stepMap(FIRE.steps);
+assert(burning() > 0 && field.blocks.size > 0, 'a patch burning');
+ground = stone;
+assert(Fires.douse(map, 96, 88, 60), 'water on it hisses');
+assert.strictEqual(burning(), 0, 'and puts it out');
+const hotNear = [...field.blocks.values()].some((b) => b.heat.some((h, k) => h > 0 && Math.abs(b.by * 16 + (k >> 4) + b.up[k] - 44) <= 30 && Math.abs(b.bx * 16 + (k & 15) - 48) <= 30));
+assert(!hotNear, 'flames standing there too');
+assert(burnt() > 0, 'leaving it burnt');
+for (let k = 0; k < 40; k++) Fires.douse(map, 96, 88, 60);
+assert.strictEqual(burnt(), 0, 'watered, it grows back');
+assert(!Fires.douse(map, 96, 88, 60), 'water on nothing burning does nothing');
+game.OBJECT_TYPES.camp = { fire: 'campfire-fire', width: 1, height: 1, fireX: 0, fireY: 0 };
+const camp = { type: 'camp', col: 0, row: 0 };
+map.objects.push(camp);
+assert(Fires.douse(map, TILE / 2, TILE, 10), 'a campfire hisses');
+assert.strictEqual(Fires.lightOf(camp).glow, 0, 'and goes dark');
+Fires.clock += FIRE.dousedFor + 0.1;
+assert(Fires.lightOf(camp).glow >= 1, 'till it catches again');
+map.objects.length = 0;
+const soaked = person();
+game.player = soaked;
+Burning.setAlight(soaked, 'fire', 4, 0);
+Burning.soak(soaked);
+assert.strictEqual(soaked.burning, null, 'water puts someone out');
+Burning.setAlight(soaked, 'fire', 4, 0);
+assert.strictEqual(soaked.burning, null, "and soaked, they won't catch");
+run(soaked, FIRE.soaked + 0.1);
+Burning.setAlight(soaked, 'fire', 4, 0);
+assert(soaked.burning, 'till they dry');
+game.player = person({ x: 5000 });
+
 
 // painting: a fire every paintEvery px along a drag
 bursts.length = 0;

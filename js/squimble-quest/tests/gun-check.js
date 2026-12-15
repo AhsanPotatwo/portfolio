@@ -10,6 +10,7 @@ const { loadFighting, asset } = require('./load');
 
 // what the shots paint (the scorch picture, fire.js) and burst (particles.js)
 const painted = [];
+const washed = [];
 const bursts = [];
 const plops = [];
 const water = { speed: 1, liquid: true, sink: 0.4 };
@@ -24,10 +25,10 @@ const game = loadFighting({
   millis: () => 0, hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
   Particles: { burst: (effect) => bursts.push(effect) },
   Surface: { plop: (tile, x, y) => plops.push({ x, y }), ringAt: () => {} },
-  Fires: { scorchLayer: () => ({ ctx: { fillRect: (x, y) => painted.push([x, y]) } }) },
+  Fires: { scorchLayer: () => ({ ctx: { fillRect: (x, y) => painted.push([x, y]), clearRect: (x, y) => washed.push([x, y]) } }), douse: () => false },
 }, ['tilemap.js', 'guns.js']);
 const { Bullet, Character, PLAYER, TileMap, TILE, ART_SCALE, GUNS, makeWeapon, isGun, weaponFacts, splatPixels } = game;
-const guns = Object.fromEntries(['laser-gun', 'scrap-pistol', 'paintball-gun'].map((name) => [name, makeWeapon(asset(`items/${name}.json`).weapon, name)]));
+const guns = Object.fromEntries(['laser-gun', 'scrap-pistol', 'paintball-gun', 'water-gun'].map((name) => [name, makeWeapon(asset(`items/${name}.json`).weapon, name)]));
 for (const [name, weapon] of Object.entries(guns)) {
   assert(isGun(weapon) && GUNS[weapon.attack], `${name} is a gun`);
   assert(weaponFacts(weapon).notes.length > 0, `${name}'s card says what it does`);
@@ -109,6 +110,40 @@ assert.strictEqual(painted1.paint?.length, 1, 'paint sticks to them');
 assert(!bursts.includes('blood'), "and paint isn't blood");
 struck('scrap-pistol', 'gun');
 assert(bursts.includes('blood'), 'a bullet draws blood');
+
+// water: a drop arcs down to the floor and leaves nothing there
+painted.length = 0;
+const drop = new Bullet(shooter(TILE), guns['water-gun'], 0, 'water');
+const arc = fly(drop);
+assert(arc.heights.every((h, i) => i === 0 || h <= arc.heights[i - 1]) && arc.heights.at(-1) < drop.startHeight * 0.3, 'a drop arcs down to the floor');
+assert.strictEqual(painted.length, 0, 'and marks nothing');
+// a stream at a wall washes the paint off it, not the bullet hole
+const { Marks } = game;
+painted.length = 0;
+fly(new Bullet(shooter(8 * TILE), guns['scrap-pistol'], 0, 'gun'));
+const holes = painted.map((p) => p.join());
+fly(new Bullet(shooter(8 * TILE), { ...guns['paintball-gun'], spread: 0 }, 0, 'paintball'));
+const paintPx = new Set(painted.slice(holes.length).map((p) => p.join()));
+// only what's on the wall (the paintball above left some on the floor)
+const onWall = () => [...(Marks.washable.get(map) ?? [])].filter((key) => +key.split(',')[0] * ART_SCALE >= 12 * TILE).length;
+const paint = onWall();
+assert(paint > 5, `paint on the wall is washable (${paint} px)`);
+washed.length = 0;
+// swept up and down over it
+for (let k = 0; k < 60; k++) fly(new Bullet(shooter(8 * TILE), guns['water-gun'], (k / 60 - 0.5) * 0.15, 'water'));
+assert(onWall() < paint * 0.2, `a stream washes it off (${onWall()} of ${paint} px left)`);
+assert(washed.every((p) => paintPx.has(p.join())), 'and only paint, never the bullet hole');
+// it splashes anyone but whoever's spraying, hurting nobody, shoving them a little and washing their paint off
+const friend = Object.assign(new Character(4 * TILE, 2 * TILE, PLAYER), { paint: [{ dx: 0, dy: 0, rgb: [1, 2, 3], seed: 1 }] });
+const sprayer = shooter(TILE);
+const splashed = { map, characters: [sprayer, friend], arrows: [] };
+for (let k = 0; k < 40; k++) {
+  const d = new Bullet(sprayer, guns['water-gun'], 0, 'water');
+  while (d.update(1 / 60, splashed));
+}
+assert.strictEqual(friend.health, friend.maxHealth, 'water hurts nobody');
+assert(friend.pushVelocity.x > 0, 'but shoves them the way it sprays');
+assert.strictEqual(friend.paint, null, 'and washes their paint off');
 
 // every splat on someone is at least the 3 x 3 round its middle
 for (let seed = 0; seed < 500; seed++) {

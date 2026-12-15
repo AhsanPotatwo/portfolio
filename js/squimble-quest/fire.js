@@ -133,6 +133,17 @@ const FIRE = {
   lightEase: 0.25,
   // the most lights the map's fire makes before it groups its heat in bigger squares (lights())
   mostLights: 24,
+
+  // water (the water gun, guns.js, douse()): how many px up from where it lands it reaches flames,
+  // the chance a drop grows back each burnt px it lands on, seconds an object's fire stays out,
+  // its chance a second of a puff of smoke while it does, and seconds someone soaked won't catch
+  // (dripping as they dry, drips a second)
+  douseUp: 24,
+  waterGrows: 0.25,
+  dousedFor: 15,
+  smoulder: 1.5,
+  soaked: 3,
+  drips: 5,
 };
 
 // a fire effect's settings worked out for the sheet: how much it cools a step, how far it climbs,
@@ -648,6 +659,11 @@ const Fires = {
       const { x, y } = this.spotOf(obj, type);
       const s = this.stateOf(obj);
       s.flare -= s.flare * Math.min(1, FIRE.settle * step);
+      // put out with water, smouldering till it catches again
+      if (s.out > this.clock) {
+        if (near(x, y) && Math.random() < FIRE.smoulder * step) Particles.burst('burn-smoke', x, y, { height: 2 });
+        continue;
+      }
       if (near(x, y)) field.feed(x, y, e.size / ART_SCALE, 1 + s.flare * FIRE.flareHot, this.numberOf(e), Math.max(y, (obj.row + type.height) * TILE), !type.light);
     }
     this.burnGround(field, map, step, near);
@@ -830,7 +846,82 @@ const Fires = {
   // glow times, and moved x world px
   lightOf(obj) {
     const s = this.placed.get(obj);
+    if (s?.out > this.clock) return { glow: 0, x: 0 };
     return { glow: 1 + (s?.flare ?? 0) * FIRE.flareLight, x: 0 };
+  },
+
+  // ---------- water ----------
+
+  // water landing at world px x, y on map (the water gun, guns.js) puts out any fire within r px:
+  // flames standing there, fire particles, burning ground (leaving it burnt; burnt ground it lands on
+  // grows back), an object's fire (for FIRE.dousedFor) and burning arrows. true if anything hissed
+  douse(map, x, y, r) {
+    let hissed = false;
+    // the map's sheet: cells standing within r, however high they've risen
+    const field = Particles.fireField;
+    if (field?.blocks.size) {
+      const ar = Math.ceil(r / ART_SCALE);
+      const ax = Math.floor(x / ART_SCALE);
+      const ay = Math.floor(y / ART_SCALE);
+      for (let cy = ay - FIRE.douseUp; cy <= ay + ar; cy++) {
+        for (let cx = ax - ar; cx <= ax + ar; cx++) {
+          const b = field.blocks.get(FireField.key(cx >> 4, cy >> 4));
+          const i = ((cy & 15) << 4) | (cx & 15);
+          if (!b || !(b.heat[i] > 0) || Math.abs(cy + b.up[i] - ay) > ar) continue;
+          if (b.heat[i] > FIRE.bands[0]) hissed = true;
+          b.heat[i] = 0;
+        }
+      }
+    }
+    for (const p of Particles.list) {
+      if (!isFire(p.effect) || p.age >= p.life || Math.hypot(p.x - x, p.y - y) > r + particleSize(p) / 2) continue;
+      p.age = p.life;
+      hissed = true;
+    }
+    const g = this.ground.get(map);
+    if (g) {
+      const n = TILE / ART_SCALE;
+      const ar = r / ART_SCALE;
+      for (let py = Math.floor((y - r) / ART_SCALE); py <= (y + r) / ART_SCALE; py++) {
+        for (let px = Math.floor((x - r) / ART_SCALE); px <= (x + r) / ART_SCALE; px++) {
+          if (Math.hypot(px + 0.5 - x / ART_SCALE, py + 0.5 - y / ART_SCALE) > ar) continue;
+          const col = Math.floor(px / n);
+          const row = Math.floor(py / n);
+          const t = g.tiles.get(`${col},${row}`);
+          const i = (py - row * n) * n + (px - col * n);
+          if (t?.state[i] === 1) {
+            t.state[i] = 2;
+            t.left[i] = FIRE.scorched * (0.7 + 0.6 * Math.random());
+            t.burning--;
+            g.regrow.push({ t, i, at: this.clock + t.left[i] });
+            g.paint.push(px, py, 1);
+            hissed = true;
+          } else if (t?.state[i] === 2 && Math.random() < FIRE.waterGrows) {
+            t.state[i] = 0;
+            g.paint.push(px, py, 0);
+          }
+        }
+      }
+      // put-out px don't come last, so the queue's put back in order
+      if (hissed) g.regrow.sort((a, b) => a.at - b.at);
+    }
+    for (const obj of map.objects ?? []) {
+      const type = OBJECT_TYPES[obj.type];
+      const e = PARTICLE_EFFECTS[type?.fire];
+      if (!isFire(e)) continue;
+      const spot = this.spotOf(obj, type);
+      const s = this.stateOf(obj);
+      if (s.out > this.clock || Math.hypot(spot.x - x, spot.y - y) > r + e.size / 2) continue;
+      s.out = this.clock + FIRE.dousedFor;
+      s.flare = 0;
+      hissed = true;
+    }
+    for (const a of typeof arrows === 'undefined' ? [] : arrows) { // sketch.js
+      if (!a.burning || Math.hypot(a.x - x, a.y - y) > r + ART_SCALE * 4) continue;
+      a.burning = null;
+      hissed = true;
+    }
+    return hissed;
   },
 
   // ---------- drawing ----------
@@ -1213,7 +1304,8 @@ const Burning = {
   // already burning, it burns on for whichever's longer
   setAlight(c, e, seconds, damage) {
     if (typeof e === 'string') e = PARTICLE_EFFECTS[e];
-    if (!isFire(e) || c.dead || !(seconds > 0)) return;
+    // soaked by a water gun (soak()), it won't catch
+    if (!isFire(e) || c.dead || !(seconds > 0) || c.soaked > 0) return;
     if (c.burning) {
       c.burning.left = Math.max(c.burning.left, seconds);
       c.burning.damage = Math.max(c.burning.damage, damage);
@@ -1238,6 +1330,10 @@ const Burning = {
     }
     const tile = c.tile;
     const feet = { x: c.x, y: c.y + c.h / 2 };
+    if (c.soaked > 0) {
+      c.soaked -= dt;
+      for (let i = burstsIn(FIRE.drips * Math.min(1, c.soaked), dt); i > 0; i--) Particles.burst('drips', c.x + randomBetween(-c.w / 3, c.w / 3), feet.y, { height: randomBetween(c.h * 0.3, c.h * 0.8) });
+    }
     if (tile?.setsAlight) this.setAlight(c, tile.burnFire, tile.alightFor, tile.burnDamage);
     // ground burning anywhere under their feet (none to look through on a map that's never burnt)
     let ground = null;
@@ -1274,6 +1370,15 @@ const Burning = {
     if (b.effect.spreads && map && randomBetween(0, 1) < FIRE.lights * dt) Fires.catchGround(map, feet.x + randomBetween(-c.w / 3, c.w / 3), feet.y + randomBetween(-2, 2), b.effect);
     for (let i = burstsIn(FIRE.embers, dt); i > 0; i--) Particles.burst('embers', c.x + randomBetween(-c.w / 3, c.w / 3), feet.y, { height: randomBetween(c.h * 0.2, c.h) });
     for (let i = burstsIn(FIRE.smoke, dt); i > 0; i--) Particles.burst('burn-smoke', c.x, feet.y, { height: c.h * 0.8 });
+  },
+
+  // splashed by a water gun (guns.js): put out with a hiss, and soaked, so they won't catch for a bit
+  soak(c) {
+    if (c.burning) {
+      Particles.burst('sizzle-steam', c.x, c.y + c.h / 2, { height: c.h / 3 });
+      this.out(c);
+    }
+    c.soaked = FIRE.soaked;
   },
 
   // going out, and not catching again off the fire still round them for a moment

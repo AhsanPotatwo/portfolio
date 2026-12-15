@@ -1,8 +1,11 @@
-// guns: the laser gun, the scrap pistol and the paintball gun (items/). a gun is a weapon whose attack
-// is one of GUNS' names (WEAPON_ATTACKS in weapons.js). each click fires one Bullet, which flies like
-// an arrow (Arrow in weapons.js: walls, solid objects, liquids, who it hits) but leaves a mark on the
-// solid thing that stops it (Marks): a laser burns, a bullet leaves a hole, a paintball splats, so a
-// paintball arena ends up covered. the marks stay till the map's reloaded, like scorched ground.
+// guns: the laser gun, the scrap pistol, the paintball gun and the water gun (items/). a gun is a
+// weapon whose attack is one of GUNS' names (WEAPON_ATTACKS in weapons.js). each click fires one
+// Bullet, which flies like an arrow (Arrow in weapons.js: walls, solid objects, liquids, who it hits)
+// but leaves a mark on the solid thing that stops it (Marks): a laser burns, a bullet leaves a hole, a
+// paintball splats, so a paintball arena ends up covered. the marks stay till the map's reloaded,
+// like scorched ground.
+// the water gun's the odd one out: held down it sprays a stream of drops that hurt nobody, put out
+// whatever fire they fly into or land on, wash paint off and give people a shove (Water, below).
 //
 // the numbers (damage, reach, arrowSpeed, spread, recoil, knockback...) are the weapon's like any other
 // weapon's. its words in the editor and on the item card are its WEAPON_ATTACKS line. what makes each
@@ -23,6 +26,7 @@
 //             fizzle where it runs out of reach (particles.js)
 //   mark      what it leaves (MARKS), surfaceSound the sound hitting a wall or object, ricochet a sound
 //             that plays instead some of the time (ricochets)
+//   soundEvery seconds between its attackSounds, for a stream firing too fast for one a shot
 const GUNS = {
   laser: {
     look: 'laser',
@@ -44,6 +48,13 @@ const GUNS = {
     flash: null, flashLight: null,
     muzzle: 'paint-puff', casing: null, hits: 'paint-splash', impact: 'paint-splash', fizzle: 'paint-splash',
     mark: 'paint', surfaceSound: 'paint-splat', ricochet: null,
+  },
+  water: {
+    look: 'water',
+    bleeds: false, fall: (t) => 1 - t * t, kick: 0, punch: 0, climb: 0,
+    flash: null, flashLight: null,
+    muzzle: null, casing: null, hits: 'water-spritz', impact: 'water-spritz', fizzle: 'water-spritz',
+    mark: null, surfaceSound: null, ricochet: null, soundEvery: 0.1,
   },
 };
 
@@ -70,7 +81,10 @@ function fireGun(owner, hit, world, stray, kind) {
   owner.camera?.shake(gun.kick, GUN.kickTime);
   owner.camera?.kick(angle + Math.PI, gun.punch);
   owner.shotAt = millis();
-  weaponSound(owner, hit.attackSound, hit, heaviness(hit));
+  if (!(owner.shotAt - (owner.gunSoundAt ?? -Infinity) < gun.soundEvery * 1000)) {
+    owner.gunSoundAt = owner.shotAt;
+    weaponSound(owner, hit.attackSound, hit, heaviness(hit));
+  }
   const { x, y, side } = gunMuzzle(owner, hit);
   const bullet = new Bullet(owner, hit, angle, kind);
   // the weapon editor's preview isn't on the map
@@ -110,8 +124,18 @@ class Bullet extends Arrow {
 
   update(dt, world) {
     if (this.done) return false;
+    const tip = { x: this.x, y: this.y - this.height };
     const alive = super.update(dt, world);
+    // a drop flying into flames puts them out (Water.through())
+    if (this.kind === 'water' && alive && !this.done) Water.through(this, world.map, tip);
     return alive && !this.done;
+  }
+
+  // a drop of water splashes anyone but whoever squirted it, friend or not
+  targets(world) {
+    if (this.kind !== 'water') return super.targets(world);
+    const all = new Set([...super.targets(world), ...(world.characters ?? [])]);
+    return [...all].filter((c) => c !== this.owner && !c.dead);
   }
 
   fall(t) {
@@ -125,6 +149,7 @@ class Bullet extends Arrow {
 
   // what it hits takes the hit (without bleeding, for a laser or paint), then wears its paint or smokes
   strike(target) {
+    if (this.kind === 'water') return Water.splash(this, target);
     const weapon = this.gun.bleeds ? this.weapon : { ...this.weapon, bleeds: false };
     hitWith(this.owner, target, weapon, this.angle);
     const tipY = this.y - this.height;
@@ -149,6 +174,7 @@ class Bullet extends Arrow {
     // a px on, inside what stopped it
     const tip = { x: this.x + cos * ART_SCALE, y: this.y - this.height + sin * ART_SCALE };
     const obj = solidObjectAt(map, this.x + cos * ART_SCALE, this.y + sin * ART_SCALE);
+    if (this.kind === 'water') return Water.wall(this, map, tip, obj);
     // the colour of what it hit, for the chips knocked off it (a kind's fill is a p5 colour)
     const fill = (obj ? OBJECT_TYPES[obj.type] : map.get(map.colAt(tip.x), map.rowAt(tip.y)))?.fill;
     const rgb = fill?.levels?.slice(0, 3) ?? [128, 128, 128];
@@ -168,11 +194,12 @@ class Bullet extends Arrow {
     const tile = map.get(map.colAt(this.x), map.rowAt(this.y));
     const rgb = hexToRgb(this.colour);
     if (tile?.liquid) {
-      if (typeof Surface !== 'undefined') Surface.plop(tile, this.x, this.y, ART_SCALE * 3, map); // surface.js
+      if (typeof Surface !== 'undefined') Surface.plop(tile, this.x, this.y, ART_SCALE * (this.kind === 'water' ? 1 : 3), map); // surface.js
       if (this.kind === 'paintball') Particles.burst('paint-splash', this.x, this.y, { rgb });
-      if (this.kind === 'laser') Particles.burst('sizzle-steam', this.x, this.y);
+      if (this.kind === 'laser' || (this.kind === 'water' && tile.hot)) Particles.burst('sizzle-steam', this.x, this.y);
       return;
     }
+    if (this.kind === 'water') Water.floor(map, this.x, this.y);
     Particles.burst(this.gun.fizzle, this.x, this.y, { height: this.height, angle: this.angle, rgb });
     if (this.kind === 'paintball') {
       leaveMark(map, 'paint', this.x, this.y, this.angle, { floor: true, rgb });
@@ -211,6 +238,17 @@ class Bullet extends Arrow {
       ctx.restore();
       const core = mixCss(this.colour, '#ffffff', 0.88);
       pixelLine(tipX - cos * length, tipY - sin * length, tipX, tipY, (i, n) => (i > 0 && i < n - 1 ? core : this.colour));
+    } else if (this.kind === 'water') {
+      // a drop with a tail back to where it was when the next one came out, so they join up into one
+      // stream, falling with it. two px thick, pale on top where it catches the light
+      const tail = Math.min(this.weapon.arrowSpeed * this.weapon.cooldown + ART_SCALE, this.travelled - gunLength(this.weapon) - GUN.hold);
+      if (tail > 0) {
+        const backX = tipX - cos * tail;
+        const backY = this.y - sin * tail - this.startHeight * this.fall((this.travelled - tail) / this.weapon.reach);
+        const [ox, oy] = Math.abs(cos) > Math.abs(sin) ? [0, ART_SCALE] : [ART_SCALE, 0];
+        pixelLine(backX + ox, backY + oy, tipX + ox, tipY + oy, () => '#5d9fd8');
+        pixelLine(backX, backY, tipX, tipY, (i, n) => (i === n - 1 ? '#eef8ff' : '#a9daf7'));
+      }
     } else if (this.kind === 'gun') {
       // a streak about as long as it flies in a frame, so it reads as one line, bright at the front and
       // fading behind, which is all you see of a bullet
@@ -376,27 +414,61 @@ function leaveMark(map, mark, x, y, angle, { obj = null, floor = false, rgb = [2
   const ax = Math.round(x / ART_SCALE);
   const ay = Math.round(y / ART_SCALE);
   const world = (dx, dy) => [(ax + dx + 0.5) * ART_SCALE, (ay + dy + 0.5) * ART_SCALE];
+  // paint washes off (Water), burns and holes don't
+  const washable = mark === 'paint' || mark === 'spatter';
   if (obj) {
-    paintObject(map, obj, px.map(([dx, dy, css]) => [ax + dx, ay + dy, css]));
+    paintObject(map, obj, px.map(([dx, dy, css]) => [ax + dx, ay + dy, css]), washable);
     return;
   }
   const onWall = (dx, dy) => Arrow.prototype.wall(map, ...world(dx, dy));
   const kept = px.filter(([dx, dy]) => (floor ? !onWall(dx, dy) && !map.get(map.colAt(world(dx, dy)[0]), map.rowAt(world(dx, dy)[1]))?.liquid : onWall(dx, dy)));
-  Marks.paint(map, kept.map(([dx, dy, css]) => [ax + dx, ay + dy, css]));
+  Marks.paint(map, kept.map(([dx, dy, css]) => [ax + dx, ay + dy, css]), washable);
 }
 
 const Marks = {
-  // art px ([ax, ay, css], from the world's 0, 0) painted onto the map's scorch picture (fire.js)
-  paint(map, px) {
+  // each map's px of paint, which water washes off: "ax,ay"
+  washable: new WeakMap(),
+
+  // art px ([ax, ay, css], from the world's 0, 0) painted onto the map's scorch picture (fire.js).
+  // washable for paint, which a water gun washes off (wash())
+  paint(map, px, washable = false) {
     // the weapon editor's preview floor has no picture
     if (typeof Fires === 'undefined' || !px.length || !map.cols) return;
     const layer = Fires.scorchLayer(map);
     const n = TILE / ART_SCALE;
+    const wet = this.wetOf(map);
     for (const [ax, ay, css] of px) {
       layer.ctx.fillStyle = css;
       layer.ctx.fillRect(ax - map.left * n, ay - map.top * n, 1, 1);
+      if (washable) wet.add(`${ax},${ay}`);
+      else wet.delete(`${ax},${ay}`);
     }
     layer.any = true;
+  },
+
+  wetOf(map) {
+    let wet = this.washable.get(map);
+    if (!wet) this.washable.set(map, wet = new Set());
+    return wet;
+  },
+
+  // washes paint off round world x, y: an art px at a time, each by chance, so a stream wears it
+  // away. up art px above it and down below (water runs down a wall)
+  wash(map, x, y, up, down = up) {
+    const wet = this.washable.get(map);
+    if (!wet?.size) return;
+    const layer = Fires.scorchLayer(map);
+    const n = TILE / ART_SCALE;
+    const ax = Math.round(x / ART_SCALE);
+    const ay = Math.round(y / ART_SCALE);
+    for (let dy = -up; dy <= down; dy++) {
+      for (let dx = -WATER.wash; dx <= WATER.wash; dx++) {
+        const key = `${ax + dx},${ay + dy}`;
+        if (!wet.has(key) || Math.random() > WATER.washes) continue;
+        wet.delete(key);
+        layer.ctx.clearRect(ax + dx - map.left * n, ay + dy - map.top * n, 1, 1);
+      }
+    }
   },
 };
 
@@ -404,7 +476,7 @@ const Marks = {
 // picture is, which TileMap.drawObject() draws over it. it's art px over the box its picture covers
 // (objectBox()), from where its picture's drawn (objectArtSpot()), so it moves with it, like a car
 // driving off with its bullet holes
-function paintObject(map, obj, px) {
+function paintObject(map, obj, px, washable = false) {
   if (typeof createGraphics === 'undefined') return;
   const box = map.objectBox(obj);
   // a px spare round it, so its size is the same wherever between art px a car is
@@ -417,7 +489,7 @@ function paintObject(map, obj, px) {
     obj.marks?.g.remove();
     const g = createGraphics(w, h);
     g.pixelDensity(1);
-    obj.marks = { g, w, h, dx: x0 - spot.x, dy: y0 - spot.y };
+    obj.marks = { g, w, h, dx: x0 - spot.x, dy: y0 - spot.y, wet: new Set() };
   }
   // a car's moved on since its first mark: its picture's box is the same size, from the same spot on it
   const left = spot.x + obj.marks.dx;
@@ -430,6 +502,8 @@ function paintObject(map, obj, px) {
   for (const [ax, ay, css] of px) {
     ctx.fillStyle = css;
     ctx.fillRect(ax - left, ay - top, 1, 1);
+    if (washable) obj.marks.wet.add(`${ax - left},${ay - top}`);
+    else obj.marks.wet.delete(`${ax - left},${ay - top}`);
   }
   // only where the picture is: drawn over it keeping what's under its px
   ctx.save();
@@ -438,6 +512,22 @@ function paintObject(map, obj, px) {
   const everywhere = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
   drawingInto(g, () => map.drawObject(obj, everywhere, false)); // lighting.js
   ctx.restore();
+}
+
+// washes paint off object obj (paintObject()) round world x, y, like Marks.wash()
+function washObject(obj, x, y, up, down = up) {
+  if (!obj.marks?.wet.size) return;
+  const spot = objectArtSpot(obj);
+  const ax = Math.round(x / ART_SCALE) - spot.x - obj.marks.dx;
+  const ay = Math.round(y / ART_SCALE) - spot.y - obj.marks.dy;
+  for (let dy = -up; dy <= down; dy++) {
+    for (let dx = -WATER.wash; dx <= WATER.wash; dx++) {
+      const key = `${ax + dx},${ay + dy}`;
+      if (!obj.marks.wet.has(key) || Math.random() > WATER.washes) continue;
+      obj.marks.wet.delete(key);
+      obj.marks.g.drawingContext.clearRect(ax + dx, ay + dy, 1, 1);
+    }
+  }
 }
 
 // the art px object obj's picture is drawn from (its bottom middle on the art grid, TileMap.drawObject()),
@@ -537,6 +627,81 @@ function drawPainted(c, draw) {
   ctx.restore();
 }
 
+// ---------- water ----------
+
+// the water gun's drops. in art px: wash is how far either side of where one lands it washes paint
+// off, run how far a wall's washed below where it hits (it runs down), and washes the chance it takes
+// each px of paint in reach, so a stream wears it away, and into how many more washes on into a wall
+// it goes past the first. douse is how far round where one lands it puts
+// fire out (world px, Fires.douse() in fire.js), and paintOff the chance a drop washes a splat off
+// someone
+const WATER = { wash: 3, run: 7, washes: 0.5, into: 2, douse: 10, paintOff: 0.25 };
+
+const Water = {
+  // a drop's tip flying from `from` to where it is now, through a hot cell of the map's fire: it's
+  // put out round where that bit of fire stands, and the drop's used up
+  through(drop, map, from) {
+    if (drop.inPreview || typeof Fires === 'undefined') return;
+    const field = Particles.fireField;
+    if (!field?.blocks.size) return;
+    const x = drop.x;
+    const y = drop.y - drop.height;
+    const n = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / ART_SCALE));
+    for (let k = 1; k <= n; k++) {
+      const ax = Math.floor((from.x + ((x - from.x) * k) / n) / ART_SCALE);
+      const ay = Math.floor((from.y + ((y - from.y) * k) / n) / ART_SCALE);
+      const cell = field.cellAt(ax, ay);
+      if (!cell || cell.heat < FIRE.bands[1]) continue;
+      drop.done = true;
+      const base = (ay + cell.up + 0.5) * ART_SCALE;
+      this.douse(map, (ax + 0.5) * ART_SCALE, base, base - (ay + 0.5) * ART_SCALE);
+      return;
+    }
+  },
+
+  // puts out fire round world x, y on the floor, with a hiss of steam if there was any, a spritz of
+  // water if not (height px up, where the drop was)
+  douse(map, x, y, height = 0) {
+    const hissed = typeof Fires !== 'undefined' && Fires.douse(map, x, y, WATER.douse);
+    Particles.burst(hissed ? 'sizzle-steam' : 'water-spritz', x, y, { height });
+  },
+
+  // come down on the floor at x, y: puts fire out and washes the paint there
+  floor(map, x, y) {
+    if (typeof Fires === 'undefined') return;
+    if (Fires.douse(map, x, y, WATER.douse)) Particles.burst('sizzle-steam', x, y);
+    Marks.wash(map, x, y, WATER.wash);
+  },
+
+  // stopped by a wall or object (obj) with its tip at tip: washes the paint round there, running down
+  // below it and on into it the way it was going (as far as a paintball's splat is flung), and puts
+  // out fire at its foot
+  wall(drop, map, tip, obj) {
+    if (drop.inPreview) return;
+    for (let k = 0; k <= WATER.into; k++) {
+      const x = tip.x + Math.cos(drop.angle) * k * WATER.wash * 2 * ART_SCALE;
+      const y = tip.y + Math.sin(drop.angle) * 0.35 * k * WATER.wash * 2 * ART_SCALE;
+      if (obj) washObject(obj, x, y, WATER.wash, WATER.run);
+      else if (typeof Fires !== 'undefined') Marks.wash(map, x, y, WATER.wash, WATER.run);
+    }
+    this.douse(map, drop.x, drop.y, drop.height);
+  },
+
+  // splashes someone: a little shove the way it was going, put out and soaked (fire.js), and maybe a
+  // splat of their paint washed off
+  splash(drop, target) {
+    target.pushTowards(drop.angle, drop.weapon.knockback * (target.settings.knockbackTaken ?? 1));
+    if (target.paint && Math.random() < WATER.paintOff) {
+      target.paint.shift();
+      if (!target.paint.length) target.paint = null;
+    }
+    if (drop.inPreview) return;
+    if (typeof Burning !== 'undefined') Burning.soak(target);
+    const down = feetBelowCentre(target.settings);
+    Particles.burst('water-spritz', drop.x, target.y + down, { height: target.y + down - (drop.y - drop.height), angle: drop.angle + Math.PI });
+  },
+};
+
 // ---------- the gun in the hand ----------
 
 // each gun's picture, pointing right with its grip px (grip: [col, row]) in the hand: a letter a px,
@@ -589,6 +754,23 @@ const GUN_LOOKS = {
     colours: { h: '#ece8dc', H: '#c9c4b5', p: '#ee5fae', q: '#f5d63d', g: '#62c94e', y: '#2fb3e0', k: '#2c3039', K: '#454b57', T: '#d7dbe2', t: '#a9afb9', a: '#4b8fe6', A: '#2f63b0' },
     grip: [3, 7],
     bore: [14, 4],
+  },
+  // a toy: a see-through tank of water on top, a pump under the barrel
+  water: {
+    rows: [
+      '....hhhh.......',
+      '...hwtttt......',
+      '...tTTTTT......',
+      '..ggkkggggggg..',
+      '.gggggggggggggo',
+      '.GGGGGGGGGGGGOO',
+      '..GGg..ooooo...',
+      '..GG...OOOOO...',
+      '..GG...........',
+    ],
+    colours: { h: '#cdeeff', w: '#f4fbff', t: '#8ccdf2', T: '#5aa6dd', k: '#3a3f4a', g: '#8ad64f', G: '#57a334', o: '#ff9d2e', O: '#d56f17' },
+    grip: [3, 7],
+    bore: [15, 4.5],
   },
 };
 

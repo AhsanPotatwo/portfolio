@@ -10,7 +10,8 @@
 // an item's for its Weapon, Hit, Feel and Sound tabs, or click an enemy's own (the ones with a badge). the
 // inspector's Export downloads the changed item and enemy files.
 //
-// a gun is "attack": "laser", "gun" or "paintball" (guns.js), one shot a click:
+// a gun is "attack": "laser", "gun", "paintball" or "water" (guns.js), one shot a click (water a
+// stream while held):
 //   "weapon": { "attack": "gun", "damage": 20, "reach": 380, "arrowSpeed": 1100, "spread": 7, "recoil": 90 }
 //
 // a bow is the same with "attack": "shoot", and its reach is how far the arrow flies. with a
@@ -216,6 +217,7 @@ const WEAPON_ATTACKS = {
     ['laser', 'fire laser bolts', 'Burns marks, never knocks back'],
     ['gun', 'fire bullets', 'Leaves bullet holes'],
     ['paintball', 'fire paintballs', 'Splats paint on everything'],
+    ['water', 'spray water', 'Puts out fires, washes paint off'],
   ].map(([kind, label, note]) => [kind, { label, note, ranged: true, start: (owner, hit, world, power, stray = 0) => fireGun(owner, hit, world, stray, kind) }])),
 };
 
@@ -864,7 +866,7 @@ class Arrow {
       this.travelled += step;
       this.height = this.startHeight * this.fall(this.travelled / this.weapon.reach);
       this.skimming(tile, step);
-      const target = this.owner.targets(world).find((t) => t.hittable() && !this.pierced.has(t) && this.touches(t));
+      const target = this.targets(world).find((t) => t.hittable() && !this.pierced.has(t) && this.touches(t));
       if (target) {
         this.strike(target);
         // a full draw flies on through its pierce more
@@ -880,6 +882,11 @@ class Arrow {
   // way, then down onto the floor right at its reach. a gun's shots fall their own way (guns.js)
   fall(t) {
     return 1 - t ** 4;
+  }
+
+  // who it can hit: whoever its owner can
+  targets(world) {
+    return this.owner.targets(world);
   }
 
   // hits target, knocked on the way the arrow was going. one that caught fire going through a fire
