@@ -9,6 +9,8 @@ const assert = require('assert');
 const { loadFighting, asset } = require('./load');
 
 // what the shots paint (the scorch picture, fire.js) and burst (particles.js)
+// what millis() says
+const clock = { now: 0 };
 const painted = [];
 const washed = [];
 const bursts = [];
@@ -22,7 +24,7 @@ const game = loadFighting({
   TILE_TYPES: { floor: { speed: 1 }, wall: { solid: true }, water },
   tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
   constrain: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), radians: (d) => (d * Math.PI) / 180,
-  millis: () => 0, hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+  millis: () => clock.now, hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
   Particles: { burst: (effect) => bursts.push(effect) },
   Surface: { plop: (tile, x, y) => plops.push({ x, y }), ringAt: () => {} },
   Fires: { scorchLayer: () => ({ ctx: { fillRect: (x, y) => painted.push([x, y]), clearRect: (x, y) => washed.push([x, y]) } }), douse: () => false },
@@ -115,7 +117,19 @@ assert(bursts.includes('blood'), 'a bullet draws blood');
 painted.length = 0;
 const drop = new Bullet(shooter(TILE), guns['water-gun'], 0, 'water');
 const arc = fly(drop);
-assert(arc.heights.every((h, i) => i === 0 || h <= arc.heights[i - 1]) && arc.heights.at(-1) < drop.startHeight * 0.3, 'a drop arcs down to the floor');
+assert(arc.heights.every((h, i) => h <= drop.startHeight && (i === 0 || h <= arc.heights[i - 1])), 'a drop is flung out level and only droops');
+assert(arc.heights.at(-1) < drop.startHeight * 0.3, 'down to the floor at its reach');
+// a stream: each drop joined to the one before, a new one after letting go
+const { Water } = game;
+const hose = Object.assign(shooter(TILE), { aimAngle: 0 });
+const first = Water.drop(hose, guns['water-gun'], 0);
+clock.now += 100;
+const second = Water.drop(hose, guns['water-gun'], 0);
+assert(!first.prev && second.prev === first, 'drops in a row are one stream');
+assert(first.weapon.arrowSpeed < second.weapon.arrowSpeed * 0.9, 'the pressure builds as it starts');
+clock.now += 1000;
+assert(!Water.drop(hose, guns['water-gun'], 0).prev, 'letting go starts a new one');
+clock.now = 0;
 assert.strictEqual(painted.length, 0, 'and marks nothing');
 // a stream at a wall washes the paint off it, not the bullet hole
 const { Marks } = game;

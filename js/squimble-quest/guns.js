@@ -51,7 +51,8 @@ const GUNS = {
   },
   water: {
     look: 'water',
-    bleeds: false, fall: (t) => 1 - t * t, kick: 0, punch: 0, climb: 0,
+    // it falls by gravity (Water.fall())
+    bleeds: false, fall: null, kick: 0, punch: 0, climb: 0,
     flash: null, flashLight: null,
     muzzle: null, casing: null, hits: 'water-spritz', impact: 'water-spritz', fizzle: 'water-spritz',
     mark: null, surfaceSound: null, ricochet: null, soundEvery: 0.1,
@@ -76,7 +77,8 @@ function isGun(weapon) {
 // shooter back (recoil), the screen jolting and shoved back (punch), flash and casing out of the gun
 function fireGun(owner, hit, world, stray, kind) {
   const gun = GUNS[kind];
-  const angle = owner.aimAngle + stray + radians(randomBetween(-hit.spread, hit.spread));
+  // a stream wanders smoothly rather than each drop going its own way
+  const angle = owner.aimAngle + stray + (kind === 'water' ? Water.wander(hit) : radians(randomBetween(-hit.spread, hit.spread)));
   owner.pushTowards(angle + Math.PI, hit.recoil);
   owner.camera?.shake(gun.kick, GUN.kickTime);
   owner.camera?.kick(angle + Math.PI, gun.punch);
@@ -86,7 +88,7 @@ function fireGun(owner, hit, world, stray, kind) {
     weaponSound(owner, hit.attackSound, hit, heaviness(hit));
   }
   const { x, y, side } = gunMuzzle(owner, hit);
-  const bullet = new Bullet(owner, hit, angle, kind);
+  const bullet = kind === 'water' ? Water.drop(owner, hit, angle) : new Bullet(owner, hit, angle, kind);
   // the weapon editor's preview isn't on the map
   if (owner.inPreview) return world.arrows.push(bullet);
   if (gun.muzzle) Particles.burst(gun.muzzle, x, y + feetBelowCentre(owner.settings), { height: feetBelowCentre(owner.settings), angle }); // particles.js
@@ -95,7 +97,7 @@ function fireGun(owner, hit, world, stray, kind) {
   // out of the muzzle the moment it fires, rather than a few frames later from inside the shooter: it
   // flies the gun's length now, so a wall the barrel's poking into still stops it and someone right
   // up against the barrel still gets hit
-  if (bullet.update((GUN.hold + gunLength(hit)) / hit.arrowSpeed, world)) world.arrows.push(bullet);
+  if (bullet.update((GUN.hold + gunLength(hit)) / bullet.weapon.arrowSpeed, world)) world.arrows.push(bullet);
 }
 
 // ---------- the shot ----------
@@ -139,7 +141,7 @@ class Bullet extends Arrow {
   }
 
   fall(t) {
-    return this.gun.fall(t);
+    return this.kind === 'water' ? Water.fall(this, t) : this.gun.fall(t);
   }
 
   // a laser lights up round it while it flies (lightkinds.js)
@@ -193,13 +195,13 @@ class Bullet extends Arrow {
     if (this.inPreview) return;
     const tile = map.get(map.colAt(this.x), map.rowAt(this.y));
     const rgb = hexToRgb(this.colour);
+    if (this.kind === 'water') return Water.floor(map, this.x, this.y, tile);
     if (tile?.liquid) {
-      if (typeof Surface !== 'undefined') Surface.plop(tile, this.x, this.y, ART_SCALE * (this.kind === 'water' ? 1 : 3), map); // surface.js
+      if (typeof Surface !== 'undefined') Surface.plop(tile, this.x, this.y, ART_SCALE * 3, map); // surface.js
       if (this.kind === 'paintball') Particles.burst('paint-splash', this.x, this.y, { rgb });
-      if (this.kind === 'laser' || (this.kind === 'water' && tile.hot)) Particles.burst('sizzle-steam', this.x, this.y);
+      if (this.kind === 'laser') Particles.burst('sizzle-steam', this.x, this.y);
       return;
     }
-    if (this.kind === 'water') Water.floor(map, this.x, this.y);
     Particles.burst(this.gun.fizzle, this.x, this.y, { height: this.height, angle: this.angle, rgb });
     if (this.kind === 'paintball') {
       leaveMark(map, 'paint', this.x, this.y, this.angle, { floor: true, rgb });
@@ -210,6 +212,7 @@ class Bullet extends Arrow {
   // the shot isn't drawn till it's past the gun's muzzle, so it comes out of the barrel
   draw() {
     if (this.done || this.travelled < gunLength(this.weapon) + GUN.hold) return;
+    if (this.kind === 'water') return Water.draw(this);
     const ctx = drawingContext;
     const tipX = this.x;
     const tipY = this.y - this.height;
@@ -238,17 +241,6 @@ class Bullet extends Arrow {
       ctx.restore();
       const core = mixCss(this.colour, '#ffffff', 0.88);
       pixelLine(tipX - cos * length, tipY - sin * length, tipX, tipY, (i, n) => (i > 0 && i < n - 1 ? core : this.colour));
-    } else if (this.kind === 'water') {
-      // a drop with a tail back to where it was when the next one came out, so they join up into one
-      // stream, falling with it. two px thick, pale on top where it catches the light
-      const tail = Math.min(this.weapon.arrowSpeed * this.weapon.cooldown + ART_SCALE, this.travelled - gunLength(this.weapon) - GUN.hold);
-      if (tail > 0) {
-        const backX = tipX - cos * tail;
-        const backY = this.y - sin * tail - this.startHeight * this.fall((this.travelled - tail) / this.weapon.reach);
-        const [ox, oy] = Math.abs(cos) > Math.abs(sin) ? [0, ART_SCALE] : [ART_SCALE, 0];
-        pixelLine(backX + ox, backY + oy, tipX + ox, tipY + oy, () => '#5d9fd8');
-        pixelLine(backX, backY, tipX, tipY, (i, n) => (i === n - 1 ? '#eef8ff' : '#a9daf7'));
-      }
     } else if (this.kind === 'gun') {
       // a streak about as long as it flies in a frame, so it reads as one line, bright at the front and
       // fading behind, which is all you see of a bullet
@@ -289,15 +281,16 @@ function movingSolidAt(map, x, y) {
   }) ?? null;
 }
 
-// fills the art px along a line from x0, y0 to x1, y1 (world px), each colour(i, n) for px i of n
-function pixelLine(x0, y0, x1, y1, colour) {
+// fills the art px along a line from x0, y0 to x1, y1 (world px), each colour(i, n) for px i of n.
+// open leaves its last px out, so see-through lines joined end to end don't go darker where they meet
+function pixelLine(x0, y0, x1, y1, colour, open = false) {
   const ctx = drawingContext;
   const ax0 = Math.round(x0 / ART_SCALE);
   const ay0 = Math.round(y0 / ART_SCALE);
   const ax1 = Math.round(x1 / ART_SCALE);
   const ay1 = Math.round(y1 / ART_SCALE);
   const n = Math.max(Math.abs(ax1 - ax0), Math.abs(ay1 - ay0)) + 1;
-  for (let i = 0; i < n; i++) {
+  for (let i = 0; i < n - (open && n > 1 ? 1 : 0); i++) {
     const t = n === 1 ? 1 : i / (n - 1);
     ctx.fillStyle = colour(i, n);
     ctx.fillRect(Math.round(ax0 + (ax1 - ax0) * t) * ART_SCALE, Math.round(ay0 + (ay1 - ay0) * t) * ART_SCALE, ART_SCALE, ART_SCALE);
@@ -629,15 +622,85 @@ function drawPainted(c, draw) {
 
 // ---------- water ----------
 
-// the water gun's drops. in art px: wash is how far either side of where one lands it washes paint
-// off, run how far a wall's washed below where it hits (it runs down), and washes the chance it takes
-// each px of paint in reach, so a stream wears it away, and into how many more washes on into a wall
-// it goes past the first. douse is how far round where one lands it puts
-// fire out (world px, Fires.douse() in fire.js), and paintOff the chance a drop washes a splat off
-// someone
-const WATER = { wash: 3, run: 7, washes: 0.5, into: 2, douse: 10, paintOff: 0.25 };
+// the water gun sprays a drop every frame it's held. each flies on its own (an Arrow: walls, people,
+// liquids) along the arc it was given, falling by gravity, but they're drawn joined up, each to the
+// one that came out before it, so it's one stream of water out of the nozzle. swing the aim and the
+// water already out keeps going where it was going, so the stream bends round after the gun like a
+// hose's; walk and the water's thrown along with you. drops far apart (swung hard) or near its end
+// aren't joined, so it breaks up into drops there.
+//
+// the stream, in seconds, px and px/s: gravity pulls it down (the weapon's reach is how far it lands
+// and its arrowSpeed how fast it goes, so past what it takes to land there from a level start,
+// stronger gravity throws it up in more of an arc). pressure builds up over build after squeezing the trigger, from weakest of full, so it
+// grows out of the nozzle. jitter is how much each drop's speed is off (it spreads it out near the
+// end), wander how fast its aim wanders (by up to the weapon's spread, smoothly), gap the longest
+// between drops that's still one stream, and breaks how far apart two drops can be and still join.
+// breakUp is how far along its arc (0 to 1) it starts breaking into drops, thick how far along it's
+// three px thick, then two, then one, and splashes the chance a drop spritzes where it lands
+//
+// what it does, in art px: wash is how far either side of where a drop lands it washes paint off,
+// run how far a wall's washed below where it hits (it runs down), washes the chance it takes each px
+// of paint in reach, so a stream wears it away, and into how many more washes on into a wall it
+// goes past the first. douse is how far round where one lands it puts fire out (world px,
+// Fires.douse() in fire.js), and paintOff the chance a drop washes a splat off someone
+const WATER = {
+  gravity: 150, build: 0.15, weakest: 0.4, jitter: 0.03, wander: 4, gap: 0.12, breaks: 28,
+  breakUp: 0.72, thick: [0.45, 0.72], splashes: 0.35,
+  wash: 3, run: 7, washes: 0.5, into: 2, douse: 10, paintOff: 0.25,
+};
+
+// its colours: the lit top, the water, its shaded underside, and its shadow on the floor
+const WATER_COLOURS = { top: '#dff3ff', body: '#8fcdf3', under: '#4f93cf', shadow: 'rgba(0, 0, 0, 0.16)' };
 
 const Water = {
+  // radians off the aim now: wandering smoothly back and forth by up to the weapon's spread
+  wander(hit) {
+    const t = millis() / 1000;
+    return radians(hit.spread) * (0.65 * Math.sin(t * WATER.wander * 1.3) + 0.35 * Math.sin(t * WATER.wander * 2.9 + 1.7));
+  },
+
+  // the next drop out of owner's gun, joined to the one before it if they've not let go since. it
+  // flies at the gun's speed (less while the pressure builds) plus the way owner's moving, and lands
+  // as far as that takes it in the time a full speed drop takes to reach the weapon's reach
+  drop(owner, hit, angle) {
+    const now = millis();
+    const flowing = owner.stream && now - owner.streamAt < WATER.gap * 1000;
+    if (!flowing) owner.streamFrom = now;
+    const pressure = WATER.weakest + (1 - WATER.weakest) * Math.min(1, (now - owner.streamFrom) / 1000 / WATER.build);
+    const speed = hit.arrowSpeed * pressure * randomBetween(1 - WATER.jitter, 1 + WATER.jitter);
+    const vx = Math.cos(angle) * speed + (owner.velocity?.x ?? 0);
+    const vy = Math.sin(angle) * speed + (owner.velocity?.y ?? 0);
+    const v = Math.max(1, Math.hypot(vx, vy));
+    const time = hit.reach / hit.arrowSpeed;
+    const drop = new Bullet(owner, { ...hit, arrowSpeed: v, reach: v * time }, Math.atan2(vy, vx), 'water');
+    drop.prev = flowing ? owner.stream : null;
+    // from the nozzle as it's drawn, not the aim line through the grip (it's flown out to it in fireGun())
+    const bore = gunBore(owner, hit);
+    const line = gunMuzzle(owner, hit);
+    // and back by owner's share of the flight through the barrel there, or walking puts every drop
+    // that far ahead of the gun and the stream kinks at the nozzle
+    const barrel = (GUN.hold + gunLength(hit)) / v;
+    drop.x += bore.x - line.x - (owner.velocity?.x ?? 0) * barrel;
+    drop.y -= (owner.velocity?.y ?? 0) * barrel;
+    drop.startHeight = drop.height = drop.height + line.y - bore.y;
+    owner.stream = drop;
+    owner.streamAt = now;
+    return drop;
+  },
+
+  // how high a drop is t of the way along (0 to 1) as a part of how high it started: it's flung out
+  // level and droops under gravity, thrown up just enough that it comes down on the floor at t = 1,
+  // its time later. with too little gravity to bring it down by then it's pulled down harder
+  fall(drop, t) {
+    const h0 = Math.max(1, drop.startHeight);
+    // its time in the air
+    const T = drop.weapon.reach / drop.weapon.arrowSpeed;
+    const g = Math.max(WATER.gravity, (2 * h0) / (T * T));
+    const up = ((g * T * T) / 2 - h0) / T;
+    const at = t * T;
+    return Math.max(0, h0 + up * at - (g * at * at) / 2) / h0;
+  },
+
   // a drop's tip flying from `from` to where it is now, through a hot cell of the map's fire: it's
   // put out round where that bit of fire stands, and the drop's used up
   through(drop, map, from) {
@@ -659,18 +722,24 @@ const Water = {
     }
   },
 
-  // puts out fire round world x, y on the floor, with a hiss of steam if there was any, a spritz of
+  // puts out fire round world x, y on the floor, steaming if there was any, sometimes a spritz of
   // water if not (height px up, where the drop was)
   douse(map, x, y, height = 0) {
     const hissed = typeof Fires !== 'undefined' && Fires.douse(map, x, y, WATER.douse);
-    Particles.burst(hissed ? 'sizzle-steam' : 'water-spritz', x, y, { height });
+    if (Math.random() < WATER.splashes) Particles.burst(hissed ? 'sizzle-steam' : 'water-spritz', x, y, { height });
   },
 
-  // come down on the floor at x, y: puts fire out and washes the paint there
-  floor(map, x, y) {
-    if (typeof Fires === 'undefined') return;
-    if (Fires.douse(map, x, y, WATER.douse)) Particles.burst('sizzle-steam', x, y);
-    Marks.wash(map, x, y, WATER.wash);
+  // come down at x, y on tile: into a liquid (steaming in a hot one), or on the floor, where it puts
+  // fire out and washes the paint there
+  floor(map, x, y, tile) {
+    if (tile?.liquid) {
+      if (Math.random() >= WATER.splashes) return;
+      if (typeof Surface !== 'undefined') Surface.plop(tile, x, y, ART_SCALE, map); // surface.js
+      if (tile.hot) Particles.burst('sizzle-steam', x, y);
+      return;
+    }
+    this.douse(map, x, y);
+    if (typeof Fires !== 'undefined') Marks.wash(map, x, y, WATER.wash);
   },
 
   // stopped by a wall or object (obj) with its tip at tip: washes the paint round there, running down
@@ -687,9 +756,10 @@ const Water = {
     this.douse(map, drop.x, drop.y, drop.height);
   },
 
-  // splashes someone: a little shove the way it was going, put out and soaked (fire.js), and maybe a
-  // splat of their paint washed off
+  // splashes someone, which the stream stops at: a little shove the way it was going, put out and
+  // soaked (fire.js), and maybe a splat of their paint washed off
   splash(drop, target) {
+    drop.done = true;
     target.pushTowards(drop.angle, drop.weapon.knockback * (target.settings.knockbackTaken ?? 1));
     if (target.paint && Math.random() < WATER.paintOff) {
       target.paint.shift();
@@ -698,7 +768,43 @@ const Water = {
     if (drop.inPreview) return;
     if (typeof Burning !== 'undefined') Burning.soak(target);
     const down = feetBelowCentre(target.settings);
-    Particles.burst('water-spritz', drop.x, target.y + down, { height: target.y + down - (drop.y - drop.height), angle: drop.angle + Math.PI });
+    if (Math.random() < WATER.splashes) Particles.burst('water-spritz', drop.x, target.y + down, { height: target.y + down - (drop.y - drop.height), angle: drop.angle + Math.PI });
+  },
+
+  // a drop's bit of the stream: on to the drop out before it, and for the newest, while it's still
+  // squirting, back to the nozzle too. too far from the one ahead, or broken off near the end, it's
+  // just a drop. world positions
+  draw(drop) {
+    const t = drop.travelled / drop.weapon.reach;
+    const at = { x: drop.x, y: drop.y - drop.height, floor: drop.y };
+    const owner = drop.owner;
+    if (owner.stream === drop && !owner.dead && millis() - owner.shotAt < WATER.gap * 1000) {
+      const bore = gunBore(owner, drop.weapon);
+      const down = feetBelowCentre(owner.settings);
+      this.drawBit({ ...bore, floor: gunMuzzle(owner, drop.weapon).y + down }, at, 0, drop);
+    }
+    const ahead = drop.prev && !drop.prev.done ? { x: drop.prev.x, y: drop.prev.y - drop.prev.height, floor: drop.prev.y } : null;
+    // the further past breakUp, the more of it's come apart
+    const apart = t > WATER.breakUp && arrowHash(7, drop.seed) < (t - WATER.breakUp) / (1 - WATER.breakUp); // weapons.js
+    if (ahead && !apart && Math.hypot(ahead.x - at.x, ahead.y - at.y) <= WATER.breaks) this.drawBit(at, ahead, t, drop.prev);
+    else this.drawBit({ ...at, y: at.y - ART_SCALE }, at, 1, drop);
+  },
+
+  // the stream from a to b ({ x, y, floor }: where it's drawn and the floor under it), t of the way
+  // along (0 to 1): three px thick near the gun, thinning, and its shadow on the floor under it, for
+  // drop (the one at b). t of 1 is a lone drop, lit on top
+  drawBit(a, b, t, drop) {
+    if (drop.height > 1 && !drop.over) pixelLine(a.x, a.floor, b.x, b.floor, () => WATER_COLOURS.shadow, true);
+    // across it: down the screen for a stream going across, sideways for one going up or down it. by
+    // the way the drop flies, not this short bit, which wobbles and would flip it into spikes
+    const across = Math.abs(Math.cos(drop.angle)) >= Math.abs(Math.sin(drop.angle)) ? [0, ART_SCALE] : [ART_SCALE, 0];
+    const rows = t >= 1 ? ['body'] : t < WATER.thick[0] ? ['under', 'body', 'top'] : t < WATER.thick[1] ? ['body', 'top'] : ['body'];
+    const offsets = { under: 1, body: 0, top: -1 };
+    for (const row of rows) {
+      const [ox, oy] = across.map((n) => n * offsets[row]);
+      pixelLine(a.x + ox, a.y + oy, b.x + ox, b.y + oy, () => WATER_COLOURS[row]);
+    }
+    if (t >= 1) pixelLine(a.x, a.y, a.x, a.y, () => WATER_COLOURS.top);
   },
 };
 
@@ -835,6 +941,18 @@ function gunMuzzle(owner, weapon) {
   const angle = owner.aimAngle;
   const reach = GUN.hold + gunLength(weapon);
   return { x: owner.x + Math.cos(angle) * reach, y: owner.y + Math.sin(angle) * reach, side: Math.cos(angle) < 0 ? 1 : -1 };
+}
+
+// where the end of a gun's barrel (its bore in GUN_LOOKS) is drawn now, world px, settled (drawGun())
+function gunBore(owner, weapon) {
+  const { grip, bore } = GUN_LOOKS[GUNS[weapon.attack].look];
+  const a = owner.aimAngle;
+  const u = (bore[0] - grip[0]) * ART_SCALE;
+  const v = (bore[1] - grip[1]) * ART_SCALE * (Math.cos(a) < 0 ? -1 : 1);
+  return {
+    x: owner.x + Math.cos(a) * GUN.hold + u * Math.cos(a) - v * Math.sin(a),
+    y: owner.y + Math.sin(a) * GUN.hold + u * Math.sin(a) + v * Math.cos(a),
+  };
 }
 
 // a gun's picture (or a muzzle flash's) turned to angle (one of GUN.turns), flipped or not: a little
