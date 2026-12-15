@@ -18,6 +18,7 @@
 //   npcs.js       npc kinds and what they say
 //   weapons.js    weapons, their swings and arrows
 //   swings.js     how swings and jabs look: the weapon in the hand and its slash
+//   poses.js      how a character holds what's in its hands: its arms, and its body behind a blow
 //   particles.js  particle effects: bits that fly up, fall and fade (blood when something's hit)
 //   wakes.js      the V behind whoever wades through a liquid
 //   surface.js    liquids' surfaces a picture px at a time: foam at the shore, glints, wakes and ripples

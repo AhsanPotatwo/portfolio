@@ -61,4 +61,4 @@ const holder = at(8 * TILE - 14, 200);
 holder.aimAngle = 0;
 assert(game.gunMuzzle(holder, gun).x < 8 * TILE, "a gun's barrel isn't in the wall");
 holder.aimAngle = Math.PI;
-assert.strictEqual(game.gunHold(holder, gun), game.GUN.hold, 'held as normal aiming away');
+assert.strictEqual(game.gunHold(holder, gun), game.gunOut(holder.aimAngle), 'held as normal aiming away');

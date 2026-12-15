@@ -59,11 +59,12 @@ const GUNS = {
   },
 };
 
-// in px unless said: hold is how far from the holder's middle the grip is, kickTime the seconds the
+// in px unless said: hold is how far from the holder's middle the grip is, and out how much further
+// pointed to the side, clear of their body, and up the same pointed up the screen, clear of their head, kickTime the seconds the
 // gun takes to settle after firing, flashTime the seconds its muzzle flash shows (half each picture).
 // ricochets is how often a bullet whines off a wall instead (0 to 1), and paintEach how many splats
 // someone can wear before the oldest go
-const GUN = { hold: 10, kickTime: 0.12, flashTime: 0.07, ricochets: 0.3, paintEach: 10, turns: 64 };
+const GUN = { hold: 10, out: 8, up: 14, kickTime: 0.12, flashTime: 0.07, ricochets: 0.3, paintEach: 10, turns: 64 };
 
 // what a scrap pistol actually fires: whatever junk got stuffed down it, one picked for each shot.
 // art px, h a nail's head, s steel, d its dark side, r rust, R dark rust. out of a smooth barrel and
@@ -113,7 +114,7 @@ function fireGun(owner, hit, world, stray, kind) {
   // out of the muzzle the moment it fires, rather than a few frames later from inside the shooter: it
   // flies the gun's length now, so a wall the barrel's poking into still stops it and someone right
   // up against the barrel still gets hit
-  if (bullet.update((GUN.hold + gunLength(hit)) / bullet.weapon.arrowSpeed, world)) world.arrows.push(bullet);
+  if (bullet.update((gunOut(owner.aimAngle) + gunLength(hit)) / bullet.weapon.arrowSpeed, world)) world.arrows.push(bullet);
 }
 
 // ---------- the shot ----------
@@ -234,7 +235,7 @@ class Bullet extends Arrow {
 
   // the shot isn't drawn till it's past the gun's muzzle, so it comes out of the barrel
   draw() {
-    if (this.done || this.travelled < gunLength(this.weapon) + GUN.hold) return;
+    if (this.done || this.travelled < gunLength(this.weapon) + gunOut(this.angle)) return;
     if (this.kind === 'water') return Water.draw(this);
     const ctx = drawingContext;
     const tipX = this.x;
@@ -719,7 +720,7 @@ const Water = {
     const line = gunMuzzle(owner, hit);
     // and back by owner's share of the flight through the barrel there, or walking puts every drop
     // that far ahead of the gun and the stream kinks at the nozzle
-    const barrel = (GUN.hold + gunLength(hit)) / v;
+    const barrel = (gunOut(owner.aimAngle) + gunLength(hit)) / v;
     drop.x += bore.x - line.x - (owner.velocity?.x ?? 0) * barrel;
     drop.y -= (owner.velocity?.y ?? 0) * barrel;
     drop.startHeight = drop.height = drop.height + line.y - bore.y;
@@ -852,7 +853,8 @@ const Water = {
 
 // each gun's picture, pointing right with its grip px (grip: [col, row]) in the hand: a letter a px,
 // '.' for none, coloured by its colours. bore is the px just past the end of its barrel, where its
-// muzzle flash comes out (a half row between two). drawn a picture px at a time and turned to the
+// muzzle flash comes out (a half row between two). fore is where the other paw holds one that takes
+// both, art px from the grip (poses.js). drawn a picture px at a time and turned to the
 // aim, flipped so it's never upside down (drawGun())
 const GUN_LOOKS = {
   laser: {
@@ -899,6 +901,7 @@ const GUN_LOOKS = {
     ],
     colours: { h: '#ece8dc', H: '#c9c4b5', p: '#ee5fae', q: '#f5d63d', g: '#62c94e', y: '#2fb3e0', k: '#2c3039', K: '#454b57', T: '#d7dbe2', t: '#a9afb9', a: '#4b8fe6', A: '#2f63b0' },
     grip: [3, 7],
+    fore: [6, -1],
     bore: [14, 4],
   },
   // a toy: a see-through tank of water on top, a pump under the barrel
@@ -916,6 +919,7 @@ const GUN_LOOKS = {
     ],
     colours: { h: '#cdeeff', w: '#f4fbff', t: '#8ccdf2', T: '#5aa6dd', k: '#3a3f4a', g: '#8ad64f', G: '#57a334', o: '#ff9d2e', O: '#d56f17' },
     grip: [3, 7],
+    fore: [6, 0],
     bore: [15, 4.5],
   },
 };
@@ -976,11 +980,16 @@ function gunLength(weapon) {
   return look ? (look.rows[0].length - look.grip[0]) * ART_SCALE : 0;
 }
 
-// how far from owner's middle the grip of their gun is, world px: GUN.hold, or pulled back so the barrel
+// how far from owner's middle the grip of their gun is, world px: gunOut(), or pulled back so the barrel
 // isn't in a wall (clearFloor() in swings.js)
 function gunHold(owner, weapon) {
   const long = gunLength(weapon);
-  return clearFloor(owner, GUN.hold + long, 1, [owner.aimAngle])[0] - long;
+  return clearFloor(owner, gunOut(owner.aimAngle) + long, 1, [owner.aimAngle])[0] - long;
+}
+
+// the same with no walls about, pointed along angle (radians)
+function gunOut(angle) {
+  return GUN.hold + GUN.out * Math.min(1, Math.abs(Math.cos(angle)) * 1.4) + GUN.up * Math.max(0, -Math.sin(angle));
 }
 
 // where a gun's muzzle is now (world px), and which way's up for it (side: -1 aiming right, 1 left)
@@ -1045,15 +1054,30 @@ function gunBehind(owner) {
 // (its GUNS kick and climb), its muzzle flash out of the end for the first moment. world positions
 function drawGun(owner, weapon) {
   const gun = GUNS[weapon.attack];
+  const { x: gx, y: gy, angle, flip, since } = gunAt(owner, weapon);
+  push();
+  // on the same px as its owner's picture, so it doesn't slip about in their paws
+  translate(Math.round(owner.x), Math.round(owner.y));
+  drawGunSprite(gunSprite(gun.look, angle, flip), gx, gy);
+  if (gun.flash && since < GUN.flashTime) drawMuzzleFlash(owner, gun, gx, gy, angle, flip, since);
+  pop();
+}
+
+// where a gun in owner's hand is now: its grip in whole art px from their middle, the angle it's at,
+// whether it's flipped over, the seconds since it fired, and its fore (GUN_LOOKS). the paws holding it go
+// by this too (poses.js)
+function gunAt(owner, weapon) {
+  const gun = GUNS[weapon.attack];
   const since = owner.shotAt === undefined ? Infinity : (millis() - owner.shotAt) / 1000;
   const k = Math.max(0, 1 - since / GUN.kickTime) ** 2;
   const flip = Math.cos(owner.aimAngle) < 0;
   const angle = owner.aimAngle + radians(gun.climb) * k * (flip ? 1 : -1);
   const out = gunHold(owner, weapon) - gun.kick * 2 * k;
-  const gx = Math.round((owner.x + Math.cos(angle) * out) / ART_SCALE);
-  const gy = Math.round((owner.y + Math.sin(angle) * out) / ART_SCALE);
-  drawGunSprite(gunSprite(gun.look, angle, flip), gx, gy);
-  if (!gun.flash || since >= GUN.flashTime) return;
+  return { x: Math.round((Math.cos(angle) * out) / ART_SCALE), y: Math.round((Math.sin(angle) * out) / ART_SCALE), angle, flip, since, fore: GUN_LOOKS[gun.look].fore };
+}
+
+// a gun's muzzle flash, its grip at art px gx, gy
+function drawMuzzleFlash(owner, gun, gx, gy, angle, flip, since) {
   // the bore turned with the gun (gunSprite() turns each px back the same way). the flash goes along
   // the aim, where the shot went, not up with the barrel's jump
   const { grip, bore } = GUN_LOOKS[gun.look];

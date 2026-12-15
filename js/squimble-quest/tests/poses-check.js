@@ -1,0 +1,121 @@
+// checks poses.js: the paws are on the handle all the way through every swing, jab, draw and shot, whichever
+// way it's aimed, and never further from the shoulder than an arm could stretch. the body leans into a blow,
+// walks on under it, and goes back to normal after. also that the armless sheet fits its body. run it with
+// node js/squimble-quest/tests/poses-check.js
+// no output means it all passed
+const assert = require('assert');
+const { load, FLAT_FLOOR: floor, asset, assetFolder, ASSETS, readPng } = require('./load');
+
+// the armless sheets: the frames and directions they say, as tall as the body, and settings for every one
+for (const [name, part] of assetFolder('parts')) {
+  if (!part.armless) continue;
+  const { image, frames, shoulders, bob } = part.armless;
+  const [png, body] = [image, part.image].map((path) => readPng(`${ASSETS}../../${path}`));
+  assert.strictEqual(png.w % frames, 0, `${name}'s armless sheet splits into ${frames} frames`);
+  assert.strictEqual(png.h, body.h, `${name}'s armless sheet is as tall as its own`);
+  assert.strictEqual(frames, part.frames + 1, `${name} has its walk and one stood with its feet apart`);
+  assert.strictEqual(bob.length, frames, `${name} has a bob for every frame`);
+  assert.strictEqual(shoulders.length, part.directions, `${name} has shoulders for every direction`);
+  for (const colour of ['skin', 'shading', 'outline']) assert(part.recolour[colour], `${name}'s arms need a ${colour}`);
+}
+
+const part = asset('parts/squimble-final-body.json').armless;
+const game = load(['config.js', 'utils.js', 'art.js', 'weapons.js', 'swings.js', 'poses.js', 'guns.js', 'character.js'], {
+  constrain: (v, low, high) => Math.min(high, Math.max(low, v)), radians: (deg) => (deg * Math.PI) / 180, lerp: (a, b, t) => a + (b - a) * t,
+  TWO_PI: Math.PI * 2, PUSH_DIRECTIONS: {}, SLIPPERY_GRIP: 10, playSound: () => null, worldMap: null, millis: () => game?.now * 1000,
+  lookSheet: () => ({ frames: part.frames, part }), Particles: { burst: () => {} }, Fires: {}, OBJECT_TYPES: {},
+});
+game.now = 0;
+const { Character, PLAYER, POSE, STAND_STILL, bodyPose, weaponAt } = game;
+// as long as the real ones, art px
+const LONG = { sword: 21, axe: 26, spear: 42 };
+game.heldPicture = (type) => ({ length: LONG[type.name] * 2 });
+const settings = { ...PLAYER, hasLook: true };
+const dt = 1 / 60;
+
+function holder(name, look = true) {
+  const type = { hands: 1, ...asset(`items/${name}.json`), name };
+  const weapon = game.makeWeapon(type.weapon, name);
+  const c = Object.assign(new Character(0, 0, { ...settings, hasLook: look }), { currentWeapon: () => weapon, heldItem: () => type });
+  const world = { map: floor, characters: [c], arrows: [] };
+  c.step = (angle, controls = {}) => {
+    game.now += dt;
+    c.update({ ...STAND_STILL, aim: { x: Math.cos(angle) * 100, y: Math.sin(angle) * 100 }, ...controls }, dt, world);
+    c.artState();
+  };
+  return c;
+}
+
+for (const name of ['sword', 'axe', 'spear']) {
+  for (let deg = 0; deg < 360; deg += 15) {
+    const angle = (deg * Math.PI) / 180;
+    const c = holder(name);
+    let leant = 0;
+    for (let f = 0; f < 220; f++) {
+      c.step(angle, { attack: f < 100 });
+      const pose = bodyPose(c);
+      if (!pose) continue;
+      const s = c.swinging();
+      const { hand, along } = weaponAt(s, game.heldPicture(s.item));
+      leant = Math.max(leant, Math.hypot(pose.lean.x, pose.lean.y));
+      for (const [i, paw] of pose.paws.entries()) {
+        if (!paw) continue;
+        const where = `${name} aimed at ${deg}, frame ${f}, paw ${i}`;
+        // how far along the weapon from its end the paw is, and off to the side of it
+        const size = along.x ** 2 + along.y ** 2;
+        const on = ((paw.x - hand.x) * along.x + (paw.y - hand.y) * along.y) / size;
+        assert(on >= 0 && on < LONG[name] * 0.75, `${where} isn't on the handle (${on.toFixed(1)} along it)`);
+        assert(Math.hypot(paw.x - hand.x - along.x * on, paw.y - hand.y - along.y * on) < 0.01, `${where} is beside it`);
+        const reach = Math.hypot(paw.x - part.shoulders[pose.row][i] - pose.lean.x, paw.y + part.shoulderHeight - 14 - pose.lean.y);
+        // it's let go of as it's put away
+        if (pose.out === 1) assert(reach < 22, `${where} is ${reach.toFixed(1)} px from its shoulder`);
+      }
+    }
+    assert(leant >= 1, `${name} aimed at ${deg} never moves its body`);
+    assert.strictEqual(bodyPose(c), null, `${name} aimed at ${deg} is put away after`);
+  }
+}
+
+// both paws for an item with hands 2, one for the rest
+const paws = (name) => {
+  const c = holder(name);
+  c.step(0, { attack: true });
+  return bodyPose(c).paws.filter(Boolean).length;
+};
+assert.deepStrictEqual(['sword', 'axe', 'spear'].map(paws), [1, 2, 2]);
+
+// the bow: a paw on the string that comes back as it's drawn and one on the bow, still out just after the shot
+const archer = holder('bow');
+archer.step(0, { attack: true, charge: true });
+const first = bodyPose(archer).paws.map((paw) => paw.x);
+for (let f = 0; f < 50; f++) archer.step(0, { charge: true });
+const full = bodyPose(archer).paws.map((paw) => paw.x);
+assert(full[0] < first[0] - 5 && full[1] === first[1], 'the string comes back and the bow stays out');
+archer.step(0);
+assert(archer.charge === null && bodyPose(archer), 'held out for a moment after');
+for (let f = 0; f < 20; f++) archer.step(0);
+assert.strictEqual(bodyPose(archer), null, 'then put away');
+
+// a gun's always in its paws, facing the way it points, and a shot kicks it back
+const gunner = holder('scrap-pistol');
+gunner.standingFacesAim = false;
+gunner.step(Math.PI);
+assert.strictEqual(bodyPose(gunner).row, 1, 'turned to where the gun points');
+gunner.shotAt = game.now * 1000;
+assert(bodyPose(gunner).lean.x > 1, 'kicked back by a shot');
+
+// it walks on the walk's legs while it swings, and stands on the last frame
+const walker = holder('sword');
+const legs = new Set();
+for (let f = 0; f < 60; f++) {
+  walker.step(0, { attack: true, move: { x: 1, y: 0 } });
+  if (bodyPose(walker)) legs.add(bodyPose(walker).frame);
+}
+assert.deepStrictEqual([...legs].sort(), [0, 1, 2, 3], 'every frame of the walk');
+for (let f = 0; f < 5; f++) walker.step(0, { attack: true });
+assert.strictEqual(bodyPose(walker).frame, part.frames - 1, 'feet apart stood still');
+
+// nobody without an armless sheet is posed
+const plain = holder('sword', false);
+plain.step(0, { attack: true });
+assert.strictEqual(bodyPose(plain), null);

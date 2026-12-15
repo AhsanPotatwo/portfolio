@@ -10,7 +10,7 @@ Everything the game is made of lives here, one JSON file per thing named after i
 | `objects/` | kind of object (tables, chests, buildings...) | top of `objects.js`, editor object box (Objects tab New/Edit) |
 | `enemies/` | kind of enemy, with its own weapon | top of `enemies.js` |
 | `npcs/` | kind of NPC and what they say | top of `npcs.js` |
-| `parts/` | piece of a character's look | top of `looks.js` |
+| `parts/` | piece of a character's look. a body with an `armless` sheet holds and swings things in its paws | top of `looks.js`, `poses.js` |
 | `particles/` | particle effect (pictures in `particles/pictures/`) | top of `particles.js` |
 | (fire) | fire is a particle effect with the fire shape (`fire`, `campfire-fire`, `spirit-fire`...) feeding one sheet of fire over the map, burnt by objects with `fire`, tiles with `burnFire`, painted in the editor | top of `fire.js` |
 | `atmospheres/` | look: light, air, fog, colour and sound, for outside, inside, underground or an area | editor Map > Atmosphere, top of `atmosphere.js` |
@@ -41,7 +41,7 @@ Pictures draw at their own size, bottom middle on the feet, never stretched to t
 | Thing | Settings | Where |
 |---|---|---|
 | Player, enemy, NPC | `image`, `walkImage`, `attackImage`, `hurtImage`, `rollImage`, `deathImage` (NPCs also `portrait`) | `PLAYER` in config.js, or its file |
-| Item | `image`, `heldImage` (a weapon being swung, pointing right), `wornImage` | `items/` |
+| Item | `image`, `heldImage` (a weapon being swung, pointing right, with `hands` 2 if it takes both), `wornImage` | `items/` |
 | Weapon | `swingImage`, `arrowImage` (pointing right) | the item's `weapon` |
 | Object | `image`, `openImage`, `"standing": true` for tall things, `glowImage` for the parts that glow in the dark | `objects/` |
 | Tile | `texture`, `variants`, `frames` | tile editor |

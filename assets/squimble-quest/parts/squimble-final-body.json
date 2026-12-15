@@ -12,5 +12,12 @@
     "horns": "#fff0e1",
     "stripe": "#d6985c"
   },
+  "armless": {
+    "image": "assets/squimble-quest/parts/squimble-final-armless.png",
+    "frames": 5,
+    "shoulders": [[-6, 6], [3, -2], [-3, 2], [6, -6]],
+    "shoulderHeight": 15.5,
+    "bob": [0, 2, 0, 2, 0]
+  },
   "colours": "squimble"
 }

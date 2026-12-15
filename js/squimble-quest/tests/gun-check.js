@@ -166,12 +166,12 @@ for (let seed = 0; seed < 500; seed++) {
 }
 
 // a shot leaves from the muzzle the frame it's fired, and a wall the barrel's poking into stops it
-const { fireGun, gunLength, GUN, MUZZLE_FLASHES, GUN_LOOKS } = game;
+const { fireGun, gunLength, gunOut, MUZZLE_FLASHES, GUN_LOOKS } = game;
 const fired = { map, characters: [], arrows: [] };
 const level = { ...guns['scrap-pistol'], spread: 0 };
 fireGun(Object.assign(shooter(TILE), { aimAngle: 0 }), level, fired, 0, 'gun');
 assert.strictEqual(fired.arrows.length, 1, 'firing makes a shot');
-assert(Math.abs(fired.arrows[0].travelled - (GUN.hold + gunLength(level))) < 0.01, `out at the muzzle straight away (${fired.arrows[0].travelled})`);
+assert(Math.abs(fired.arrows[0].travelled - (gunOut(0) + gunLength(level))) < 0.01, `out at the muzzle straight away (${fired.arrows[0].travelled})`);
 fired.arrows.length = 0;
 fireGun(Object.assign(shooter(11.6 * TILE), { aimAngle: 0 }), level, fired, 0, 'gun');
 assert(fired.arrows.every((shot) => shot.done && shot.x <= 12 * TILE + ART_SCALE), 'a wall right in front stops it');

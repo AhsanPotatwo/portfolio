@@ -18,6 +18,14 @@
 //             do in the picture (recolourSwaps() below): a shading that's warmer and darker than the
 //             skin stays warmer and darker on any skin. any colour not listed is left alone, so eye
 //             whites or a gold buckle never change. leave it out and the part never changes colour
+//   armless   optional, for a body: what it needs to hold things in its paws (poses.js):
+//               { "image": the same sheet with its arms taken off, "frames": how many across (the image's
+//                 own, then one more stood with its feet apart),
+//                 "shoulders": [[-6, 6], ...] for each direction, how far right of its middle the shoulder of
+//                 its main arm is (its right, or the nearer side on) and then its other, art px,
+//                 "shoulderHeight": how far up from its feet they are,
+//                 "bob": [0, 2, ...] how much higher it stands in each frame }
+//               its recolour needs a skin, a shading and an outline, which its arms are drawn in
 //   colours   optional. which colour group it takes its colours from, normally its slot. parts that
 //             should match each other share one: ears, a nose and the body all use "skin", so picking a
 //             skin colour does all of them. parts in the same group need the same recolour list (copy
@@ -87,6 +95,7 @@ const PART_DEFAULTS = {
   frames: 1,
   directions: 1,
   recolour: null,
+  armless: null,
   // null means its slot
   colours: null,
 };
@@ -237,15 +246,16 @@ function cached(cache, key, make) {
 }
 
 // a part's picture recoloured with its colour group's picks (recolourSwaps())
-function recolouredImage(part, picked) {
-  if (!part.recolour) return part.img;
-  return cached(RECOLOURED, `${part.name} ${JSON.stringify(picked)}`, () => {
+function recolouredImage(part, picked, armless = false) {
+  const source = armless ? part.armlessImg : part.img;
+  if (!part.recolour) return source;
+  return cached(RECOLOURED, `${part.name} ${armless} ${JSON.stringify(picked)}`, () => {
     const swaps = {};
     for (const [from, to] of Object.entries(recolourSwaps(part.recolour, picked))) {
       swaps[parseInt(from.slice(1), 16)] = [1, 3, 5].map((i) => parseInt(to.slice(i, i + 2), 16));
     }
     // get() with nothing in the brackets copies the whole picture
-    const img = part.img.get();
+    const img = source.get();
     img.loadPixels();
     const p = img.pixels;
     for (let i = 0; i < p.length; i += 4) {
@@ -261,14 +271,21 @@ function recolouredImage(part, picked) {
 // directions }, as many frames and directions as its part with the most. each part goes in every
 // frame lined up by its bottom middle, a still part the same in all of them. null until they've all
 // loaded, or if it has no parts (so it's drawn as the placeholder). a part that's missing or whose
-// picture couldn't load is left out
-function lookSheet(look) {
+// picture couldn't load is left out. armless is the same with its body's arms taken off (a part's armless),
+// or null if it can't be, with what poses.js needs: part (the armless settings), px (its colours, a number
+// each), fw and fh (a frame's size), colours (what to draw its arms in) and poses (made ones)
+function lookSheet(look, armless = false) {
   const parts = LOOK_SLOTS.map((slot) => PART_TYPES[look.parts?.[slot]]).filter((part) => part?.img);
   // loadImage() gives back a 1 x 1 picture until it's loaded
   if (parts.length === 0 || parts.some((part) => part.img.width <= 1)) return null;
-  return cached(LOOK_IMAGES, JSON.stringify(look), () => {
-    const layers = parts.map((part) => ({ part, img: recolouredImage(part, look.colours?.[partColours(part)] ?? {}) }));
-    const frames = Math.max(...parts.map((part) => part.frames));
+  const posed = armless ? parts.find((part) => part.armless) : null;
+  if (armless && !(posed?.armlessImg?.width > 1)) return null;
+  return cached(LOOK_IMAGES, `${armless} ${JSON.stringify(look)}`, () => {
+    const layers = parts.map((part) => {
+      const img = recolouredImage(part, look.colours?.[partColours(part)] ?? {}, part === posed);
+      return { part: part === posed ? { frames: part.armless.frames, directions: part.directions } : part, img };
+    });
+    const frames = posed?.armless.frames ?? Math.max(...parts.map((part) => part.frames));
     const directions = Math.max(...parts.map((part) => part.directions));
     const fw = Math.max(...layers.map(({ part, img }) => img.width / part.frames));
     const fh = Math.max(...layers.map(({ part, img }) => img.height / part.directions));
@@ -285,7 +302,14 @@ function lookSheet(look) {
     }
     const img = g.get();
     g.remove();
-    return { img, frames, directions, arts: {} };
+    const sheet = { img, frames, directions, arts: {} };
+    if (!posed) return sheet;
+    const px = new Uint32Array(img.canvas.getContext('2d').getImageData(0, 0, img.width, img.height).data.buffer);
+    const swaps = recolourSwaps(posed.recolour, look.colours?.[partColours(posed)] ?? {});
+    // the way a number in px is put together
+    const number = (name) => parseInt(`ff${swaps[posed.recolour[name]].slice(1).match(/../g).reverse().join('')}`, 16);
+    const colours = { skin: number('skin'), shading: number('shading'), outline: number('outline') };
+    return { ...sheet, part: posed.armless, px, fw, fh, colours, poses: new Map() };
   });
 }
 
@@ -329,6 +353,10 @@ DataFiles.register('part', {
       part.img = part.image ? loadImage(part.image, undefined, () => {
         artProblem('part', part.name, part.image, "couldn't load, so it's left out"); // utils.js
         part.img = null;
+      }) : null;
+      part.armlessImg = part.armless ? loadImage(part.armless.image, undefined, () => {
+        artProblem('part', part.name, part.armless.image, "couldn't load, so its arms hang by its sides"); // utils.js
+        part.armlessImg = null;
       }) : null;
     }
   },

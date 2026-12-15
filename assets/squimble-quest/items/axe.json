@@ -38,5 +38,6 @@
   "rarity": "common",
   "colour": "#b0773a",
   "image": "assets/squimble-quest/items/axe.png",
-  "heldImage": "assets/squimble-quest/items/axe-held.png"
+  "heldImage": "assets/squimble-quest/items/axe-held.png",
+  "hands": 2
 }

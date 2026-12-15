@@ -17,11 +17,13 @@ Object.assign(Lighting, {
     for (const a of arrows) add(a.y, a.x - len, a.y - a.height - len, len * 2, a.height + len * 2, () => a.draw());
     for (const c of [player, ...enemies]) {
       const swing = c.swinging();
-      if (c.dead || (!swing && c.charge === null)) continue;
+      const bow = c.bowHeld();
+      if (c.dead || (!swing && !bow)) continue;
       // the shot's line goes out to its reach, a bit past at full power, and sinking lowers it a body
-      const r = Math.max(swing?.weapon.reach ?? 0, c.charge !== null ? c.chargeWeapon.reach * 2 : 0) + 8;
-      // the far side of a swing's behind its body, the near side in front of who's in it (swings.js)
-      if (swing) add(c.y + c.h / 2 - 1, c.x - r, c.y - r, r * 2, r * 2 + c.h, () => c.drawBehind());
+      const r = Math.max(swing?.weapon.reach ?? 0, bow ? bow.weapon.reach * 2 : 0) + 8;
+      // the far side of a swing's behind its body, the near side in front of who's in it (swings.js). a bow
+      // aimed up the screen's behind it too
+      if (swing || c.bowBehind()) add(c.y + c.h / 2 - 1, c.x - r, c.y - r, r * 2, r * 2 + c.h, () => c.drawBehind());
       add(c.y + c.h / 2 + (swing ? swingDepth(swing) : 0), c.x - r, c.y - r, r * 2, r * 2 + c.h, () => c.drawHeld());
     }
     for (const d of f.map.drops ?? []) {

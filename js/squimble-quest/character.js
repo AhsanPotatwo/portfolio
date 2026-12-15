@@ -580,9 +580,10 @@ class Character {
   // which way its picture faces, after aimAt(): where it's aiming while it fights (swinging, drawing a
   // bow, or still in its weapon's cooldown and combo window, so it doesn't flick round between hits),
   // otherwise the way it's walking, so it never walks backwards. standing still it faces its aim,
-  // apart from the player, who stays facing the last way they went (standingFacesAim, player.js)
+  // apart from the player, who stays facing the last way they went (standingFacesAim, player.js). with a gun
+  // in its paws (poses.js) it always faces where that points, or it'd be holding it out behind its back
   turn(move) {
-    const fighting = this.swing || this.charge !== null || this.attackBuffer > 0 || this.comboLeft > 0;
+    const fighting = (hasPaws(this) && this.heldGun()) || this.swing || this.charge !== null || this.attackBuffer > 0 || this.comboLeft > 0;
     if (!fighting && (move.x || move.y)) this.facing = directionFromAngle(Math.atan2(move.y, move.x));
     else if (!fighting && !this.standingFacesAim) this.facing = this.shownFacing;
     this.shownFacing = this.facing;
@@ -744,6 +745,8 @@ class Character {
   // the far side of a slash
   drawBehind() {
     const swing = this.swinging();
+    const bow = this.bowBehind();
+    if (bow) this.drawBowHeld(bow);
     if (!swing) return;
     push();
     translate(0, this.sunkBy(this.h));
@@ -757,13 +760,45 @@ class Character {
     push();
     translate(0, this.sunkBy(this.h));
     this.swinging()?.draw();
-    if (this.charge !== null) {
-      hideBehindWalls(this, TILE * 2); // swings.js
-      drawDrawnBow(this, this.chargeWeapon, this.charge);
-    }
     pop();
+    const bow = this.bowHeld();
+    if (bow && !this.bowBehind()) this.drawBowHeld(bow);
     const gun = this.heldGun();
     if (gun && !gunBehind(this)) this.drawGunHeld(gun);
+    this.drawPawsOver();
+  }
+
+  // the bow in its hands (bowOut() in poses.js), or null, and the same only when it's aimed up the screen,
+  // behind them like a gun is
+  bowHeld() {
+    if (typeof bowOut !== 'undefined') return bowOut(this);
+    return this.charge === null ? null : { weapon: this.chargeWeapon, seconds: this.charge, since: null };
+  }
+
+  bowBehind() {
+    return Math.sin(this.aimAngle) < -0.4 ? this.bowHeld() : null;
+  }
+
+  drawBowHeld({ weapon, seconds, since }) {
+    push();
+    translate(0, this.sunkBy(this.h));
+    hideBehindWalls(this, TILE * 2); // swings.js
+    drawDrawnBow(this, weapon, seconds, since !== null);
+    pop();
+  }
+
+  // its paws and arms again, over what they're holding (poses.js). drawBody() draws them too, so they're lit
+  // and shadowed with the rest of it
+  drawPawsOver() {
+    const { w, h, bottom, sx, sy } = this.bodyShape();
+    const posed = typeof posedPicture !== 'undefined' ? posedPicture(this, { sx, sy }) : null;
+    if (!posed) return;
+    push();
+    translate(0, this.sunkBy(h));
+    hideBehindWalls(this, TILE * 2); // swings.js
+    this.blink();
+    drawPose(posed.over, this.x, bottom, { sx, sy });
+    pop();
   }
 
   // the gun it's holding (isGun() in guns.js), always drawn in its hands, or null. not once it's dead
@@ -792,10 +827,17 @@ class Character {
   // animation: dead, rolling, hurt, attacking (swinging, or drawing a bow), walking or standing.
   // another swing starts the attack over. only for drawing, so it goes by the page's clock
   artState() {
+    // how long it's walked for, whatever else it does on the way, so its legs don't miss a step
+    if (!this.walking || this.walkedFrom === undefined) this.walkedFrom = millis();
     const state = this.dead ? 'death' : this.roll ? 'roll' : this.hurtTimer > 0 ? 'hurt' : this.swing || this.charge !== null ? 'attack' : this.walking ? 'walk' : 'idle';
     const now = millis() / 1000;
     if (state !== this.shown?.state || (state === 'attack' && this.swing !== this.shown.swing)) this.shown = { state, swing: this.swing, since: now };
-    return { state, time: now - this.shown.since };
+    return { state, time: state === 'walk' ? this.walkedFor() : now - this.shown.since };
+  }
+
+  // seconds it's been walking
+  walkedFor() {
+    return (millis() - (this.walkedFrom ?? millis())) / 1000;
   }
 
   // the health bar over its head, in healthBarColour, with the health it just lost as a light trail
@@ -828,20 +870,17 @@ class Character {
   // just hit, it's squashed wide and short on its feet (COMBAT.squash), and while it can't be hit
   // again (invincible, or safe) it blinks see-through
   drawBody() {
-    const body = this.bodyBox();
-    const squash = COMBAT.squash * (this.squash / COMBAT.squashTime);
-    const w = body.w * (1 + squash);
-    const h = body.h * (1 - squash);
+    const { w, h, bottom, sx, sy } = this.bodyShape();
     const { state, time } = this.artState();
     // dead with no deathImage, it's gone (drawCharacter()), and so's its ring in a liquid
     if (state === 'death' && !characterArt(this.settings, 'death')) return;
-    const blinking = Math.max(this.invincible, this.safe);
-    const bottom = body.y + body.h;
-    const plain = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), state, time });
+    // with its paws on what it's holding
+    const posed = typeof posedPicture !== 'undefined' ? posedPicture(this, { sx, sy }) : null;
+    const plain = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), state, time, posed: posed?.body });
     // with the paint paintballs have left on it (guns.js)
     const draw = this.paint ? () => drawPainted(this, plain) : plain;
     push();
-    if (blinking > 0 && Math.floor(blinking * 12) % 2 === 0) drawingContext.globalAlpha *= 0.35;
+    this.blink();
     // a gun aimed up the screen is behind them (drawHeld() draws it in front otherwise)
     const gun = this.heldGun();
     if (gun && gunBehind(this)) this.drawGunHeld(gun);
@@ -850,6 +889,21 @@ class Character {
     if (down) drawInLiquid(this.liquid, this.x, bottom, w, this.sink * h, down, draw, worldMap);
     else draw();
     pop();
+  }
+
+  // how it's drawn now, squashed by a hit or a roll: w and h, its feet (bottom), and how stretched that is
+  bodyShape() {
+    const body = this.bodyBox();
+    const squash = COMBAT.squash * (this.squash / COMBAT.squashTime);
+    const w = body.w * (1 + squash);
+    const h = body.h * (1 - squash);
+    return { w, h, bottom: body.y + body.h, sx: w / this.settings.width, sy: h / this.settings.height };
+  }
+
+  // see-through every other moment while it can't be hit. inside a push()
+  blink() {
+    const blinking = Math.max(this.invincible, this.safe);
+    if (blinking > 0 && Math.floor(blinking * 12) % 2 === 0) drawingContext.globalAlpha *= 0.35;
   }
 
   // where drawBody() puts its picture's top left, world px (drawArt() in art.js rounds the same way),
@@ -932,11 +986,12 @@ const WORN_BANDS = {
 //   w, h    its size, normally its width and height (a roll squashes it, Character.drawBody())
 //   state   what it's doing, a CHARACTER_STATES name, and time the seconds it's been doing it, which
 //           pick its picture and frame (characterArt()). dead with no deathImage draws nothing
+//   posed   its posedPicture() (poses.js) to draw instead of its picture, or null
 //
 // pictures go on at their own size with their bottom middle on the body's, squashed like the body
 // when w and h are, so art can be any size. worn things with a wornImage go on top the same way, in
 // the same frame and direction, so a sheet drawn to match the body's lines up (a paper doll)
-function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, worn = [], w = settings.width, h = settings.height, state = 'idle', time = 0 } = {}) {
+function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, worn = [], w = settings.width, h = settings.height, state = 'idle', time = 0, posed = null } = {}) {
   // top left, rounded to whole pixels so the edges are sharp
   const left = Math.round(x - w / 2);
   const top = Math.round(y - h / 2);
@@ -945,7 +1000,7 @@ function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, 
   const art = characterArt(settings, state);
   if (state === 'death' && !art) return;
 
-  const pictured = drawArt(art, x, bottom, { time, facing, ...stretch }); // art.js
+  const pictured = posed ? drawPose(posed, x, bottom, stretch) : drawArt(art, x, bottom, { time, facing, ...stretch }); // poses.js, art.js
   if (!pictured) {
     stroke(settings.outline);
     strokeWeight(2);

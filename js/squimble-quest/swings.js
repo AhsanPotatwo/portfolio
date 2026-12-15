@@ -23,6 +23,9 @@
 // away or towards you. everything about a sweep (its arc, where its blade is, who it reaches) is worked
 // out on the floor, and only flattened, and leant a bit (SWING.lean), to be drawn (seen()). a jab goes straight at the mouse, on the screen.
 //
+// someone with arms (poses.js) holds it in their paws, and weaponAt() keeps those where arms go: in front
+// of their chest, clear of their face, and over their shoulder for a big one.
+//
 // nothing goes into a wall. swingRoom() is how much floor there is all round the owner before one, and
 // near one the weapon's held closer, turned along it or tipped up in front of it (heldPose()), and the
 // slash goes up with it. a wall they're stood behind hides it like it hides them (hideBehindWalls()).
@@ -58,6 +61,15 @@ const SWING = {
   turn: 14,
   away: 0.1,
   drop: 40,
+  // someone with arms (poses.js): how much of the way up their paws go, raised in front of them, px they
+  // hold it out side on, and px out to their side a spear's held
+  chest: 0.3,
+  clear: 18,
+  // the angle up (radians) one in a single paw starts being held back from, and the one that one in both
+  // goes back over their shoulder past
+  upright: 0.87,
+  over: 1.83,
+  side: 12,
   // how many angles a weapon's picture is turned to
   turns: 128,
   // near a wall: the closest to the middle the hands pull a sweep in, the most degrees it's turned to lie
@@ -224,6 +236,8 @@ function heldPose(s, length) {
   pose.flat = 1;
   pose.down = 0;
   pose.behind = Math.sin(pose.angle) < -0.4;
+  // with arms, it's round in front of them however far round they swing with their back to you
+  if (!(s instanceof Jab) && s.owner.facing.x === 0 && s.owner.facing.y < 0 && hasPaws(s.owner)) pose.behind = true;
   if (!swingRoom(s)) return pose;
   const jab = s instanceof Jab;
   // a jab with no room to go out still draws back and taps the wall
@@ -248,6 +262,8 @@ function heldPose(s, length) {
     turn = turns.find(fits);
   }
   pose.angle += turn ?? 0;
+  // tipped right up it goes behind their head, not across their face
+  if (hasPaws(s.owner) && (pose.flat < 0.7 || pulledThrough(s, pose))) pose.behind = true;
   // the floor under its point, px down the screen from its owner's feet
   pose.down = (Math.sin(pose.hand) * pose.hold + Math.sin(pose.angle) * length * pose.flat) * (jab ? 1 : SWING.flat);
   return pose;
@@ -362,8 +378,8 @@ function drawSwing(s, behind = false) {
   const pose = heldPose(s, picture?.length ?? 0);
   const isBehind = pose.behind;
   const r = s.weapon.reach + TILE;
-  // whole real px (art.js), and everything on art px from there, so it moves with its owner
-  const at = snapBox(owner.x, owner.y, 0, 0);
+  // on the same px as its owner's picture (drawArt() in art.js), so it never slips about in their paws
+  const at = snapBox(Math.round(owner.x), Math.round(owner.y), 0, 0);
   if (!(s instanceof Jab) || isBehind === behind) {
     push();
     hideBehindWalls(owner, r);
@@ -371,20 +387,115 @@ function drawSwing(s, behind = false) {
     drawSlash(s, picture, behind, pose);
     pop();
   }
-  if (picture && isBehind === behind) {
+  // a spear pointed at you goes back past their side, so that end of it's behind them, and pointed away
+  // from you the end by their paw's in front
+  const tucked = picture ? tuckedAbove(s, picture, pose) : null;
+  if (picture && (isBehind === behind || tucked !== null)) {
+    const { hand, along } = weaponAt(s, picture, pose);
     push();
     hideBehindWalls(owner, r, pose.down);
     translate(at.x, at.y);
+    if (tucked !== null) {
+      drawingContext.beginPath();
+      drawingContext.rect(-r * 2, behind ? tucked - r * 4 : tucked, r * 4, r * 4);
+      drawingContext.clip();
+    }
     drawingContext.globalAlpha *= pose.alpha;
-    const hand = seen(s, pose.hand);
-    const along = seen(s, pose.angle);
-    const point = { x: along.x * pose.flat, y: along.y * pose.flat - tippedUp(pose.flat) };
-    // pointing nearly straight at you there'd be nothing to see
-    if (Math.hypot(point.x, point.y) < 0.5) point.y = (point.y > 0 ? 1 : -1) * Math.sqrt(0.25 - point.x ** 2);
-    const turned = turnedPicture(picture, Math.atan2(point.y, point.x), s.backhand, Math.hypot(point.x, point.y));
-    drawGunSprite(turned, Math.round((hand.x * pose.hold) / ART_SCALE), Math.round((hand.y * pose.hold - (s instanceof Jab ? 0 : handsUp(pose.flat))) / ART_SCALE)); // guns.js
+    drawGunSprite(turnedPicture(picture, Math.atan2(along.y, along.x), s.backhand, Math.hypot(along.x, along.y)), hand.x, hand.y); // guns.js
     pop();
   }
+}
+
+// where swing s's weapon is drawn: hand, the end of its handle in whole art px from its owner's middle,
+// and along, which way it points on the screen and how long it looks (1 is its whole length). the paws
+// holding it go by this too (poses.js)
+function weaponAt(s, picture, pose = heldPose(s, picture.length)) {
+  const hand = seen(s, pose.hand);
+  const points = seen(s, pose.angle);
+  const along = { x: points.x * pose.flat, y: points.y * pose.flat - tippedUp(pose.flat) };
+  // pointing nearly straight at you there'd be nothing to see
+  if (Math.hypot(along.x, along.y) < 0.5) along.y = (along.y > 0 ? 1 : -1) * Math.sqrt(0.25 - along.x ** 2);
+  const at = { x: hand.x * pose.hold, y: hand.y * pose.hold - (s instanceof Jab ? 0 : handsUp(pose.flat)) };
+  if (hasPaws(s.owner)) {
+    // raised, it's still held in front of their chest and not their face
+    if (!(s instanceof Jab) && pose.flat === 1) {
+      const { facing } = s.owner;
+      if (facing.y >= 0 || facing.x !== 0) at.y = Math.max(at.y, at.y * SWING.chest);
+      if (facing.x !== 0) {
+        // side on, straight up it'd be hidden behind their head (clearOfHead())
+        const long = Math.hypot(along.x, along.y);
+        const up = clearOfHead(Math.atan2(-along.y, along.x * facing.x), s.item.hands);
+        along.x = Math.cos(up) * long * facing.x;
+        along.y = -Math.sin(up) * long;
+        // and far enough out to clear their nose, if there's the room
+        const raised = Math.sin(pose.hand) < 0;
+        const out = raised ? constrain((SWING.over + 0.2 - up) / 0.4, 0, 1) : Math.abs(Math.cos(pose.hand));
+        const was = at.x * facing.x;
+        const fits = (x) => {
+          const tip = { x: (x + Math.cos(up) * long * picture.length) * facing.x, y: Math.sin(pose.hand) * pose.hold + Math.sin(pose.angle) * picture.length };
+          return Math.hypot(tip.x, tip.y) <= roomAt(s, Math.atan2(tip.y, tip.x)) - ROOM.bladeGap;
+        };
+        if (was > 0 || (raised && s.item.hands !== 2)) {
+          let x = Math.max(was, SWING.clear * out);
+          while (x > was && !fits(x)) x--;
+          at.x = x * facing.x;
+        }
+      }
+    }
+    // with a wall right in front of them one in a single paw would be pulled back through them, so it's
+    // tipped up in front of it instead
+    if (pulledThrough(s, pose)) {
+      const flat = constrain((pose.hold + SWING.tuck + picture.length) / picture.length, 0.3, 1);
+      along.x = points.x * flat;
+      along.y = points.y * flat - tippedUp(flat);
+      at.x = -hand.x * SWING.tuck;
+      at.y = -hand.y * SWING.tuck - handsUp(flat);
+    }
+    // a spear's down by their side till it's thrust out
+    if (s instanceof Jab && s.item.hands === 2) {
+      const side = SWING.side * (1 - constrain(pose.out, 0, 1)) * Math.abs(Math.sin(pose.angle));
+      at.x -= Math.sin(pose.angle) * side;
+      at.y += Math.cos(pose.angle) * side;
+    }
+  }
+  return { pose, along, hand: { x: Math.round(at.x / ART_SCALE), y: Math.round(at.y / ART_SCALE) } };
+}
+
+// a weapon's angle up from the way its owner's facing (radians, side on), kept from behind their head. in
+// one paw it stays up in front of their nose. in both it goes back over their shoulder, quickly past
+// SWING.over
+function clearOfHead(up, hands) {
+  if (hands !== 2) return up > SWING.upright ? SWING.upright + (up - SWING.upright) * 0.2 : up;
+  const off = up - SWING.over;
+  const wide = 0.75;
+  return Math.abs(off) < wide ? SWING.over + Math.sign(off) * wide * Math.abs(off / wide) ** 0.25 : up;
+}
+
+// is there so little room in front of jab s that a weapon in one paw would go back through its owner?
+function pulledThrough(s, pose) {
+  return s instanceof Jab && s.item?.hands !== 2 && pose.hold < -SWING.tuck;
+}
+
+// does who have arms to hold things with (poses.js)?
+function hasPaws(who) {
+  return typeof armlessSheet !== 'undefined' && armlessSheet(who) !== null;
+}
+
+// px down the screen from its owner's middle that swing s's weapon stops being behind them and starts being
+// in front, raised over their shoulder or a jab's by their side facing up or down, or null if it's all one
+// or the other
+function tuckedAbove(s, picture, pose) {
+  const { owner } = s;
+  if (!hasPaws(owner)) return null;
+  const away = owner.facing.x === 0 && owner.facing.y < 0;
+  // held up over a shoulder, it's in front of their chest and then behind their head
+  if (!(s instanceof Jab) || s.item.hands !== 2) return pose.behind && !away ? -POSE.throat * ART_SCALE : null; // poses.js
+  const { hand, along } = weaponAt(s, picture, pose);
+  // side on and pointed down, the end of a spear goes up past the back of their head
+  if (owner.facing.x !== 0) return !pose.behind && along.y > 0.2 ? -POSE.throat * ART_SCALE : null;
+  const line = Math.round(hand.y + along.y * jabGrips(s, hand, along)[0]);
+  // thrust right out away from you, both paws are in front of them
+  return away && line < 1 ? null : line * ART_SCALE;
 }
 
 // the slash, from its owner's middle at 0, 0: its swingImage (art.js), or a curved stroke out at the
@@ -570,9 +681,12 @@ function heldPicture(type) {
   const ctx = canvas.getContext('2d');
   ctx.drawImage(artStill(art).canvas, 0, 0, w, h);
   const px = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
+  // the middle of its handle, which a blade on one side leaves off the picture's
+  const handle = Array.from({ length: h }, (_, y) => y).filter((y) => px[y * w]);
+  const gripY = handle.length ? (handle[0] + handle.at(-1) + 1) / 2 : h / 2;
   // icons are drawn corner to corner, pointing up and right
   const picture = type.heldImage
-    ? { px, w, h, gripX: 0, gripY: h / 2, lean: 0, length: w * ART_SCALE }
+    ? { px, w, h, gripX: 0, gripY, lean: 0, length: w * ART_SCALE }
     : { px, w, h, gripX: 2, gripY: h - 2, lean: -Math.PI / 4, length: Math.hypot(w - 3, h - 3) * ART_SCALE };
   picture.turned = new Map();
   HELD_PICTURES.set(art, picture);

@@ -20,5 +20,6 @@
   "rarity": "common",
   "colour": "#8b6b45",
   "image": "assets/squimble-quest/items/spear.png",
-  "heldImage": "assets/squimble-quest/items/spear-held.png"
+  "heldImage": "assets/squimble-quest/items/spear-held.png",
+  "hands": 2
 }
