@@ -65,6 +65,22 @@ const GUNS = {
 // someone can wear before the oldest go
 const GUN = { hold: 10, kickTime: 0.12, flashTime: 0.07, ricochets: 0.3, paintEach: 10, turns: 64 };
 
+// what a scrap pistol actually fires: whatever junk got stuffed down it, one picked for each shot.
+// art px, h a nail's head, s steel, d its dark side, r rust, R dark rust. out of a smooth barrel and
+// not round, it tumbles end over end as it flies, a quarter turn every `turn` px (a range, each shot
+// its own)
+const SCRAP_JUNK = {
+  pieces: [
+    ['h...', 'hsss', 'h...'], // a nail
+    ['h..', 'hss', '..d', '..d'], // a bent nail
+    ['.ss.', 's..d', '.dd.'], // a nut
+    ['rr.', 'rRR', '.R.'], // a rusty chunk
+    ['sd', 'rr', 'sd'], // a screw stub
+  ],
+  colours: { h: '#c3c8cf', s: '#9aa1aa', d: '#5d636c', r: '#a3582c', R: '#6e3a1f' },
+  turn: [7, 14],
+};
+
 // paint, bright and a bit chalky, one picked at random for each paintball
 const PAINT_COLOURS = ['#e8453c', '#f39a2b', '#f5d63d', '#62c94e', '#2fb3e0', '#8a5ce6', '#ee5fae', '#f4f1e8'];
 
@@ -113,6 +129,13 @@ class Bullet extends Arrow {
     this.colour = kind === 'paintball' ? PAINT_COLOURS[Math.floor(Math.random() * PAINT_COLOURS.length)] : weapon.colour;
     this.fireproof = true;
     this.done = false;
+    if (kind === 'gun') {
+      const { pieces, turn } = SCRAP_JUNK;
+      this.junk = pieces[Math.floor(Math.random() * pieces.length)];
+      this.junkFlip = Math.random() < 0.5;
+      // spinning either way
+      this.junkTurn = randomBetween(...turn) * (Math.random() < 0.5 ? -1 : 1);
+    }
   }
 
   // its sounds play from where it is, heard like its shooter's (weaponSound() in weapons.js)
@@ -242,9 +265,9 @@ class Bullet extends Arrow {
       const core = mixCss(this.colour, '#ffffff', 0.88);
       pixelLine(tipX - cos * length, tipY - sin * length, tipX, tipY, (i, n) => (i > 0 && i < n - 1 ? core : this.colour));
     } else if (this.kind === 'gun') {
-      // a streak about as long as it flies in a frame, so it reads as one line, bright at the front and
-      // fading behind, which is all you see of a bullet
-      pixelLine(tipX - cos * 16, tipY - sin * 16, tipX, tipY, (i, n) => (i === n - 1 ? '#ffffff' : `rgba(255, 240, 200, ${((i + 1) / n) ** 2})`));
+      // a faint smear of grit behind it, so the speed still reads, then the bit of junk itself tumbling
+      pixelLine(tipX - cos * 12, tipY - sin * 12, tipX - cos * 4, tipY - sin * 4, (i, n) => `rgba(150, 140, 125, ${0.45 * ((i + 1) / n) ** 2})`);
+      this.drawJunk(tipX, tipY);
     } else {
       // a ball of paint, its top left lit
       const ax = Math.round(tipX / ART_SCALE) - 1;
@@ -254,6 +277,23 @@ class Bullet extends Arrow {
       ctx.fillStyle = mixCss(this.colour, '#ffffff', 0.5);
       ctx.fillRect(ax * ART_SCALE, ay * ART_SCALE, ART_SCALE, ART_SCALE);
     }
+  }
+
+  // its piece of SCRAP_JUNK round world x, y, turned by whole quarter turns so it stays clean pixel art
+  drawJunk(x, y) {
+    const ctx = drawingContext;
+    const rows = this.junk;
+    const quarter = ((Math.floor(this.travelled / this.junkTurn) % 4) + 4) % 4;
+    const ax = Math.round(x / ART_SCALE);
+    const ay = Math.round(y / ART_SCALE);
+    rows.forEach((row, r) => [...row].forEach((ch, c) => {
+      if (ch === '.') return;
+      let dx = (this.junkFlip ? row.length - 1 - c : c) - (row.length - 1) / 2;
+      let dy = r - (rows.length - 1) / 2;
+      for (let q = 0; q < quarter; q++) [dx, dy] = [-dy, dx];
+      ctx.fillStyle = SCRAP_JUNK.colours[ch];
+      ctx.fillRect((ax + Math.floor(dx + 0.5)) * ART_SCALE, (ay + Math.floor(dy + 0.5)) * ART_SCALE, ART_SCALE, ART_SCALE);
+    }));
   }
 }
 
