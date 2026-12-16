@@ -2,5 +2,6 @@
   "colour": "#e6d28e",
   "speed": 0.8,
   "dualGrid": true,
-  "texture": "sand_tileset.png"
+  "texture": "sand_tileset.png",
+  "worn": "sand-dry"
 }
