@@ -2,8 +2,8 @@
 // the 16 px art. TileMap.drawTiles() (tilemap.js) calls Surface.draw() after the plain tiles and what
 // shows under the dual grid pieces' edges, and before the pieces, so the ground's ragged edge lies over
 // it like a bank over water. it covers the liquid's tiles and the bits of liquid showing under the
-// ground's edges round them (dualUnder() in dualgrid.js), and finds the ground's real edge by drawing
-// the pieces into a mask of its own (shore()), so everything at the shore follows the art's pixels
+// ground's edges round them (dualUnder() in dualgrid.js), and finds the ground's real edge from
+// the pieces' own px (shore()), so everything at the shore follows the art's pixels
 // rather than the tiles' straight edges. on it, in each liquid's own colours (colour and surfaceColour):
 //   - the bank's shade: the ground's edge cast a few px down onto the liquid below it, so it's always
 //     right up against the ground, round its corners too. seen through the moving surface, its edge
@@ -197,8 +197,9 @@ const Surface = {
   // works out where the liquid shows in the box (cw x ch tiles from col0, row0): this.quarters, the
   // liquid in each quarter tile (its own on a liquid tile, or what shows under the ground's edges,
   // dualUnder() in dualgrid.js), and this.water, 1 for every picture px where the liquid shows, which
-  // is those quarters less the dual grid pieces' pixels. the pieces are drawn into a mask by their own
-  // drawing code (drawDualCorner()), so it's the art's real edge. kept while the tiles stay the same
+  // is those quarters less the dual grid pieces' pixels, so it's the art's real edge.
+  // kept while the tiles stay the same. walking along a shore makes it again at every tile, so it
+  // mustn't read anything back off the graphics card: that stalled the game for 16 ms or more
   shore(map, col0, row0, cw, ch) {
     const key = [col0, row0, cw, ch];
     for (let row = row0 - 1; row <= row0 + ch; row++) {
@@ -212,51 +213,85 @@ const Surface = {
     const half = SURFACE_ART / 2;
     this.qw = cw * 2;
     this.quarters = new Array(cw * 2 * ch * 2).fill(null);
-    let edges = false;
+    const { w, h } = this;
+    this.water = new Uint8Array(w * h);
+    const kinds = new Set();
+    // what drawDualCorner() (dualgrid.js) would draw at each corner, worked out once
+    const corners = new Map();
+    const cornerAt = (col, row) => {
+      const at = (row - row0) * (cw + 1) + col - col0;
+      let found = corners.get(at);
+      if (!found) {
+        found = [];
+        drawDualCorner(map, col, row, null, null, found);
+        corners.set(at, found);
+      }
+      return found;
+    };
+    const dualNear = (col, row) => {
+      for (let r = row - 1; r <= row + 1; r++) for (let c = col - 1; c <= col + 1; c++) if (map.get(c, r)?.dualTiles) return true;
+      return false;
+    };
     for (let row = row0; row < row0 + ch; row++) {
       for (let col = col0; col < col0 + cw; col++) {
         const type = map.get(col, row);
-        if (type?.dualTiles) edges = true;
+        if (!type?.liquid && !type?.dualTiles) continue;
+        const near = dualNear(col, row);
         for (let q = 0; q < 4; q++) {
           const qx = q % 2;
           const qy = q >> 1;
-          let liquid = type?.liquid ? type : null;
-          if (!liquid && type?.dualTiles) {
-            const under = dualUnder(map, col + qx, row + qy); // dualgrid.js
-            if (under?.liquid) liquid = under;
-          }
+          const found = near ? cornerAt(col + qx, row + qy) : null;
+          const liquid = type.liquid ? type : found?.under?.liquid ? found.under : null;
+          if (!liquid) continue;
+          kinds.add(liquid);
           this.quarters[((row - row0) * 2 + qy) * this.qw + (col - col0) * 2 + qx] = liquid;
+          // the tile's quarter is the one across from it in the piece on its corner
+          const across = 1 - qx;
+          const down = 1 - qy;
+          const over = [];
+          for (const p of found ?? []) if (p.quarters.includes(down * 2 + across)) over.push((p.bits === 0b1111 ? p.type.dualTiles.whole[p.variant] : p.type.dualTiles[p.bits]).solid); // dualgrid.js
+          for (let y = 0; y < half; y++) {
+            const from = (down * half + y) * SURFACE_ART + across * half;
+            const to = ((row - row0) * SURFACE_ART + qy * half + y) * w + (col - col0) * SURFACE_ART + qx * half;
+            if (!over.length) this.water.fill(1, to, to + half);
+            else for (let x = 0; x < half; x++) if (!over.some((solid) => solid[from + x])) this.water[to + x] = 1;
+          }
         }
       }
     }
-    const { w, h } = this;
-    this.water = new Uint8Array(w * h);
-    let alpha = null;
-    if (edges) {
-      // the pieces at a picture px a pixel, from the box's top left
-      if (this.mask?.width !== w || this.mask?.height !== h) {
-        this.mask?.remove();
-        this.mask = lightGraphics(w, h); // lighting.js
-      }
-      const ax = (h2) => (h2 * half) - this.ox;
-      const ay = (h2) => (h2 * half) - this.oy;
-      drawingInto(this.mask, () => {
-        clear();
-        push();
-        resetMatrix();
-        for (let row = row0; row <= row0 + ch; row++) {
-          for (let col = col0; col <= col0 + cw; col++) drawDualCorner(map, col, row, ax, ay, null, 'pieces');
+    this.kinds = [...kinds];
+    this.findEdges();
+  },
+
+  // the px that could be bank or foam, so finding them again every frame doesn't mean going over every
+  // px of the lake: this.banks, each column's px just below the ground as [where in the layer, px since
+  // the ground], and this.foams, for each of SURFACE_WAYS each line's px by how far out they are
+  findEdges() {
+    const { w, h, water } = this;
+    const deepest = SURFACE.bank + Math.ceil(SURFACE_LIGHT.waver);
+    const furthest = 1 + SURFACE.foamNear + SURFACE.foamFar;
+    const along = (way, reach, keep) => {
+      const lines = way.dx ? h : w;
+      const length = way.dx ? w : h;
+      const step = way.dx ? way.dx : way.dy * w;
+      for (let line = 0; line < lines; line++) {
+        const start = way.dx ? line * w : line;
+        let i = way.dx + way.dy > 0 ? start : start + (length - 1) * Math.abs(step);
+        // px since the ground, past reach where it isn't known (the box's edge)
+        let run = reach;
+        for (let n = 0; n < length; n++, i += step) {
+          if (!water[i]) run = 0;
+          else if (run < reach) keep(line, i, ++run);
         }
-        pop();
-      });
-      alpha = this.mask.drawingContext.getImageData(0, 0, w, h).data;
-    }
-    for (let ly = 0; ly < h; ly++) {
-      for (let lx = 0; lx < w; lx++) {
-        const i = ly * w + lx;
-        if (this.quarters[Math.floor(ly / half) * this.qw + Math.floor(lx / half)] && !(alpha && alpha[i * 4 + 3] >= 128)) this.water[i] = 1;
       }
-    }
+    };
+    this.banks = Array.from({ length: w }, () => []);
+    along({ dx: 0, dy: 1 }, deepest, (line, i, run) => this.banks[line].push(i, run));
+    this.foams = SURFACE_WAYS.map((way) => {
+      const lines = Array.from({ length: way.dx ? h : w }, () => []);
+      along(way, furthest, (line, i, run) => (lines[line][run] ??= []).push(i));
+      return lines;
+    });
   },
 
   // ---------- mirroring ----------
@@ -265,9 +300,12 @@ const Surface = {
   // standing objects, each { x, y (its feet, world px), w, h (how big it's drawn), draw() }
   standing(map) {
     const list = [];
+    // feet (world y) this far up or down the screen could have their reflection on the layer
+    const highest = (this.oy - SURFACE_MIRROR.longest - 1) * ART_SCALE;
+    const lowest = (this.oy + this.h + 1) * ART_SCALE;
     if (typeof worldMap !== 'undefined' && map === worldMap) {
       for (const c of [player, ...enemies, ...npcs]) {
-        if (c.dead) continue;
+        if (c.dead || c.y + c.h / 2 < highest || c.y + c.h / 2 > lowest) continue;
         const size = characterDrawnSize(c.settings) ?? { w: c.w, h: c.h }; // character.js
         list.push({ x: c.x, y: c.y + c.h / 2, w: Math.max(size.w, c.w) + 16, h: Math.max(size.h, c.h) + 8, draw: () => c.drawBody() });
       }
@@ -275,6 +313,8 @@ const Surface = {
     const everywhere = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
     for (const obj of map.standingObjects?.() ?? []) {
       const type = OBJECT_TYPES[obj.type]; // objects.js
+      const foot = (obj.row + type.height) * TILE;
+      if (foot < highest || foot > lowest) continue;
       const size = artDrawnSize(getArt(type.image, 'object', type.name)); // art.js
       list.push({ x: (obj.col + type.width / 2) * TILE, y: (obj.row + type.height) * TILE, w: Math.max(type.width * TILE, size?.w ?? 0) + 4, h: Math.max(type.height * TILE, size?.h ?? 0) + 4, draw: () => map.drawObject(obj, everywhere) });
     }
@@ -390,6 +430,21 @@ const Surface = {
     return things;
   },
 
+  // each(i, type) for every px of the layer where the liquid shows, and which it is. a quarter tile at a
+  // time, as that's all one liquid
+  eachWet(each) {
+    const half = SURFACE_ART / 2;
+    this.quarters.forEach((type, q) => {
+      if (!type) return;
+      const left = (q % this.qw) * half;
+      const top = Math.floor(q / this.qw) * half;
+      for (let y = top; y < top + half; y++) {
+        const end = y * this.w + left + half;
+        for (let i = end - half; i < end; i++) if (this.water[i]) each(i, type);
+      }
+    });
+  },
+
   // a picture of where the liquid shows (shore()), each px as solid as its tile mirrors things
   // (reflects), remade when the shore is
   mirrorMask() {
@@ -400,12 +455,10 @@ const Surface = {
     this.mirrorMaskCanvas.height = h;
     const image = new ImageData(w, h);
     const px = new Uint32Array(image.data.buffer);
-    for (let ly = 0; ly < h; ly++) {
-      for (let lx = 0; lx < w; lx++) {
-        const i = ly * w + lx;
-        if (this.water[i]) px[i] = (Math.round(Math.max(0, Math.min(1, this.liquidAt(lx, ly).reflects ?? 0)) * 255) << 24) >>> 0;
-      }
-    }
+    const solid = new Map(this.kinds.map((type) => [type, (Math.round(Math.max(0, Math.min(1, type.reflects ?? 0)) * 255) << 24) >>> 0]));
+    this.eachWet((i, type) => {
+      px[i] = solid.get(type);
+    });
     this.mirrorMaskCanvas.getContext('2d').putImageData(image, 0, 0);
     this.maskFor = this.water;
     return this.mirrorMaskCanvas;
@@ -629,6 +682,7 @@ const Surface = {
       this.glow.height = h;
       this.glowImage = new ImageData(w, h);
       this.glowPixels = new Uint32Array(this.glowImage.data.buffer);
+      this.glowFor = null;
     }
     // [r, g, b] 0 to 255 as the light map stores it (Lighting.stored())
     const stored = (rgb) => rgb.map((c) => Math.min(255, (c / Lighting.headroom) * 255));
@@ -642,22 +696,35 @@ const Surface = {
       }
       return given.get(type);
     };
+    // the sky's light on every px of it, only gone over again when the shore or the sky's changed
     const px = this.glowPixels;
-    const half = SURFACE_ART / 2;
-    for (let ly = 0; ly < h; ly++) {
-      for (let lx = 0; lx < w; lx++) {
-        const i = ly * w + lx;
-        px[i] = water[i] ? gives(this.quarters[((ly / half) | 0) * this.qw + ((lx / half) | 0)]).packed : 0;
-      }
+    const look = this.kinds.map((type) => gives(type).packed).join();
+    let changed = false;
+    if (this.glowFor !== water || this.glowLook !== look) {
+      px.fill(0);
+      this.eachWet((i, type) => {
+        px[i] = gives(type).packed;
+      });
+      this.glowFor = water;
+      this.glowLook = look;
+      changed = true;
+    } else {
+      for (const i of this.glowed) px[i] = gives(this.liquidAt(i % w, Math.floor(i / w))).packed;
+      changed = this.glowed.length > 0;
     }
+    // and the reflections' on top, wiped off again next frame
+    this.glowed = [];
     for (const m of this.mirrored) {
       const ly = m.ay - this.oy;
       for (let lx = m.ax - this.ox; lx < m.ax - this.ox + m.length; lx++) {
         if (lx < 0 || ly < 0 || lx >= w || ly >= h || !water[ly * w + lx]) continue;
-        px[ly * w + lx] = packColour(stored(gives(this.liquidAt(lx, ly)).rgb.map((c, i) => c + m.rgb[i])));
+        const from = gives(this.liquidAt(lx, ly)).rgb;
+        const max = 255 / Lighting.headroom;
+        px[ly * w + lx] = packColour([0, 1, 2].map((c) => Math.min(255, (from[c] + m.rgb[c]) * max)));
+        this.glowed.push(ly * w + lx);
       }
     }
-    this.glow.getContext('2d').putImageData(this.glowImage, 0, 0);
+    if (changed || this.glowed.length) this.glow.getContext('2d').putImageData(this.glowImage, 0, 0);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = 'lighter';
@@ -669,19 +736,12 @@ const Surface = {
   // the bank's shade: down each column, the first few px of liquid below the ground's edge, wavering
   // (SURFACE_LIGHT.waver)
   bank(now) {
-    const { w, h, water } = this;
-    for (let lx = 0; lx < w; lx++) {
+    for (let lx = 0; lx < this.w; lx++) {
+      const edge = this.banks[lx];
+      if (!edge.length) continue;
       const waver = Math.round(SURFACE_LIGHT.waver * Math.sin(now * SURFACE_LIGHT.waverSpeed + (lx + this.ox) * 0.4));
       const deep = SURFACE.bank - (surfaceNoise((lx + this.ox) / 3, 5) < 0.4 ? 1 : 0) + waver;
-      // px since the ground, Infinity where it isn't known (the box's top)
-      let run = Infinity;
-      for (let ly = 0; ly < h; ly++) {
-        if (!water[ly * w + lx]) {
-          run = 0;
-          continue;
-        }
-        if (++run <= deep) this.put(lx + this.ox, ly + this.oy, 'shade');
-      }
+      for (let k = 0; k < edge.length; k += 2) if (edge[k + 1] <= deep) this.tint(edge[k], 'shade');
     }
   },
 
@@ -690,28 +750,17 @@ const Surface = {
   // lengths so it never quite repeats, and there's only foam where a slowly drifting stretch of it is
   // (surfaceNoise()), white in the middle of a stretch and lighter liquid at its ends
   foam(way, now) {
-    const { w, h, water } = this;
     const lap = (now / SURFACE.lapTime) * Math.PI * 2;
-    const lines = way.dx ? h : w;
-    const length = way.dx ? w : h;
-    for (let line = 0; line < lines; line++) {
+    const lines = this.foams[SURFACE_WAYS.indexOf(way)];
+    for (let line = 0; line < lines.length; line++) {
+      if (!lines[line].length) continue;
       const along = line + (way.dx ? this.oy : this.ox);
       const there = surfaceNoise(along / 3 + now * 0.3, way.seed);
       if (there > SURFACE.foam) continue;
       const wave = 0.6 * Math.sin(lap + along * 0.23 + way.seed * 1.3) + 0.4 * Math.sin(lap * 0.47 - along * 0.13 + 2.1);
       const out = 1 + SURFACE.foamNear + Math.round(((wave + 1) / 2) * (SURFACE.foamFar - SURFACE.foamNear));
       const tone = there < SURFACE.foam * 0.6 ? 'foam' : 'light';
-      let run = Infinity;
-      for (let n = 0; n < length; n++) {
-        const step = way.dx + way.dy > 0 ? n : length - 1 - n;
-        const lx = way.dx ? step : line;
-        const ly = way.dx ? line : step;
-        if (!water[ly * w + lx]) {
-          run = 0;
-          continue;
-        }
-        if (++run === out) this.put(lx + this.ox, ly + this.oy, tone);
-      }
+      for (const i of lines[line][out] ?? []) this.tint(i, tone);
     }
   },
 
@@ -866,7 +915,14 @@ const Surface = {
     const lx = ax - this.ox;
     const ly = ay - this.oy;
     if (lx < 0 || ly < 0 || lx >= this.w || ly >= this.h || !this.water[ly * this.w + lx]) return;
-    this.pixels[ly * this.w + lx] = typeof colour === 'string' ? this.palette(this.liquidAt(lx, ly))[colour] : colour;
+    if (typeof colour === 'string') this.tint(ly * this.w + lx, colour);
+    else this.pixels[ly * this.w + lx] = colour;
+  },
+
+  // one of the liquid's own tones on px i of the layer, where the liquid shows
+  tint(i, tone) {
+    const type = this.kinds.length === 1 ? this.kinds[0] : this.liquidAt(i % this.w, Math.floor(i / this.w));
+    this.pixels[i] = this.palette(type)[tone];
   },
 
   // the liquid in the quarter tile at lx, ly (picture px in the box), or null
@@ -879,11 +935,11 @@ const Surface = {
   // (the ring round waders, drawInLiquid() in character.js)
   palette(type) {
     let palette = this.palettes.get(type);
-    if (palette?.from === type.colour + type.surfaceColour) return palette;
+    if (palette?.colour === type.colour && palette.surfaceColour === type.surfaceColour) return palette;
     const base = hexToRgb(type.colour); // particles.js
     const top = hexToRgb(type.surfaceColour);
     const tones = { shade: base.map((v) => v * SURFACE.bankShade), mid: mixRgb(base, top, 0.35), light: mixRgb(base, top, 0.7), foam: top };
-    palette = { from: type.colour + type.surfaceColour, base, css: {}, rgb: tones };
+    palette = { colour: type.colour, surfaceColour: type.surfaceColour, base, css: {}, rgb: tones };
     for (const [name, rgb] of Object.entries(tones)) {
       palette[name] = packColour(rgb);
       palette.css[name] = `rgb(${rgb.map(Math.round).join(', ')})`;

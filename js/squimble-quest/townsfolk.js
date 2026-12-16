@@ -480,7 +480,9 @@ const Townsfolk = {
   },
 
   learn(map) {
-    Object.assign(this, { map, objects: map.objects, count: map.objects.length, costs: null });
+    // how hard it is to walk on is worked out now if anyone will, as it takes a few ms
+    const strolls = map.npcSpawns.some((spawn) => NPC_TYPES[spawn.type]?.does === 'stroll');
+    Object.assign(this, { map, objects: map.objects, count: map.objects.length, costs: strolls ? this.costOf(map) : null });
     this.spots = map.builtObjects().flatMap((obj) => {
       const type = OBJECT_TYPES[obj.type];
       const x = (obj.col + type.width / 2) * TILE;

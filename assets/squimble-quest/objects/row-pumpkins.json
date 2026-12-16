@@ -1,9 +1,11 @@
 {
-  "width": 2,
+  "width": 3,
   "colour": "#7cba52",
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/row-pumpkins.png"
   },
-  "shadowDepth": 8
+  "solid": true,
+  "shootOver": true,
+  "shadowDepth": 26
 }

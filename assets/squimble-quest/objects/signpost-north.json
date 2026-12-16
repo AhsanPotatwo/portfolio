@@ -1,0 +1,12 @@
+{
+  "colour": "#8a5a3a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/signpost-north.png"
+  },
+  "solid": true,
+  "hitbox": [
+    10,
+    8
+  ]
+}

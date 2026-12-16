@@ -6,9 +6,22 @@
     "image": "assets/squimble-quest/objects/market/notice-board.png"
   },
   "solid": true,
-  "hitbox": [64, 12],
+  "hitbox": [
+    74,
+    12
+  ],
   "visit": [
-    [-12, 22, "up", "browse"],
-    [18, 24, "up", "browse"]
+    [
+      -12,
+      22,
+      "up",
+      "browse"
+    ],
+    [
+      18,
+      24,
+      "up",
+      "browse"
+    ]
   ]
 }

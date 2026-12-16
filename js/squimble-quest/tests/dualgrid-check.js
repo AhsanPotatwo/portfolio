@@ -5,7 +5,7 @@
 const assert = require('assert');
 const { load } = require('./load');
 
-const { dualTilesetProblem, cutDualTileset } = load(['dualgrid.js'], { console: { warn: () => {} } });
+const { dualTilesetProblem, cutDualTileset } = load(['config.js', 'dualgrid.js'], { console: { warn: () => {} } });
 
 const size = (width, height) => ({ width, height });
 assert.strictEqual(dualTilesetProblem(size(64, 64)), null);
@@ -28,13 +28,14 @@ const sheet = {
 for (let y = 160; y < 192; y++) for (let x = 32; x < 64; x++) sheet.pixels[(y * 128 + x) * 4 + 3] = 0;
 const pieces = cutDualTileset(sheet, 'test');
 // the 4 x 4's whole piece is in the second row, third spot (DUAL_TILESET_LAYOUT)
-assert.deepStrictEqual(pieces.whole[0], { x: 64, y: 32 });
+assert.deepStrictEqual([pieces.whole[0].x, pieces.whole[0].y], [64, 32]);
+assert(pieces.whole[0].solid.every((px) => px === 1), 'a whole piece covers all of it');
 assert.strictEqual(pieces.whole.length, 1 + 7, 'the whole piece and 7 of the 8 variants');
 assert.ok(!pieces.whole.some((p) => p.x === 32 && p.y === 160), 'the see-through spot is skipped');
 
 // quarterBits(): the piece each quarter that isn't cut is drawn from, when walls (cut) hide some.
 // bits are up left (8), up right (4), down left (2), down right (1), and quarters 0 to 3 the same order
-const { quarterBits } = load(['dualgrid.js']);
+const { quarterBits } = load(['config.js', 'dualgrid.js']);
 // wall along the top, grass down left, a path down right: both draw from the straight up and down
 // edge, so the grass runs straight up to the wall and none pokes into the path
 assert.strictEqual(quarterBits(0b0010, 0b1100, 2), 0b1010);
@@ -67,7 +68,7 @@ assert.ok(trodden > 800 && trodden < 1500, `${trodden} of 1600 open tiles are wo
 // speck (like grass by a wall in a path or a door) or a hole. it goes by what's see-through, so any
 // art style works
 const { readPng, assetFolder, ASSETS } = require('./load');
-const { DUAL_TILESET_LAYOUT } = load(['dualgrid.js']);
+const { DUAL_TILESET_LAYOUT } = load(['config.js', 'dualgrid.js']);
 for (const [name, tile] of assetFolder('tiles')) {
   if (!tile.dualGrid || !tile.texture) continue;
   const sheet = readPng(`${ASSETS}tiles/dual-grid/${tile.texture}`);

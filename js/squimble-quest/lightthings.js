@@ -102,11 +102,12 @@ Object.assign(Lighting, {
     const firstLight = new Map();
     for (const l of lights) if (l.owner && !firstLight.has(l.owner)) firstLight.set(l.owner, l);
     const snap = (v) => Math.floor(v / cell) * cell;
+    const away = (footX, footY, w, h, below) => snap(footX - w / 2) > area.right || snap(footX + w / 2) + cell < area.left || snap(footY - h) > area.bottom || snap(footY + below) + cell < area.top;
     const add = (owner, footX, footY, w, h, below, extra) => {
+      if (away(footX, footY, w, h, below)) return;
       const left = snap(footX - w / 2);
       const top = snap(footY - h);
       const box = { x: left, y: top, w: snap(footX + w / 2) + cell - left, h: snap(footY + below) + cell - top };
-      if (box.x > area.right || box.x + box.w < area.left || box.y > area.bottom || box.y + box.h < area.top) return;
       list.push({ owner, foot: { x: footX, y: footY }, box, cols: box.w / cell, rows: box.h / cell, shift: { x: 0, y: 0 }, ...extra });
       if (extra.front) Object.assign(extra.front, { x0: box.x, x1: box.x + box.w });
     };
@@ -137,18 +138,21 @@ Object.assign(Lighting, {
       const size = artDrawnSize(getArt(type.image, 'object', type.name));
       const w = Math.max(type.width * TILE, size?.w ?? 0) + 4;
       const h = Math.max(type.height * TILE, size?.h ?? 0) + 4;
+      const x = (obj.col + type.width / 2) * TILE;
+      const y = (obj.row + type.height) * TILE;
+      // most of a big map isn't near, so don't work the rest out for it
+      if (away(x, y, w, h, 2)) continue;
       const shadow = objectShadow(type);
       const depth = shadow === 'sprite' ? Math.max(0, Math.min(type.shadowDepth ?? 0, (size?.h ?? TILE) - 2)) : 0;
       // a building's roof is drawn as deep as its tiles above its front, so it stands that much less
       // than its picture: its shadow's the whole picture, squashed to that (layShadow())
       const roof = shadow === 'box' && size ? Math.max(0, Math.min(type.height * TILE, size.h - 2)) : 0;
       const glowArt = type.glowImage ? getArt(type.glowImage, 'object', type.name) : null;
-      const x = (obj.col + type.width / 2) * TILE;
-      const y = (obj.row + type.height) * TILE;
       // its front, standing across the floor at its feet like a wall's face, for shadows to climb
       // (frontsLit()): a building's front wall, or all of anything else's picture. one on a wall is
-      // part of the wall's face
-      const tall = shadow === 'box' ? objectHeight(type) : size?.h ?? 0;
+      // part of the wall's face. a gable's point counts, or the light on it stopped dead at the eaves
+      // whenever a shadow was climbing the wall under it
+      const tall = shadow === 'box' ? objectHeight(type) + (type.gable ?? 0) : size?.h ?? 0;
       const front = shadow !== 'none' && tall > 0 && !map.standsOnWall(obj) ? { face: y - tall, y1: y } : null;
       add(obj, x, y, w, h, 2, {
         map,

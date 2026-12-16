@@ -443,16 +443,27 @@ function quadGL() {
         imageSmoothingEnabled: true,
         getTransform: () => ({ a, b, c, d, e, f }),
         setTransform: (na, nb, nc, nd, ne, nf) => {
+          // (swapping them round with an array made thousands of arrays a frame)
           if (typeof na === 'object') ({ a, b, c, d, e, f } = na);
-          else [a, b, c, d, e, f] = [na, nb, nc, nd, ne, nf];
+          else {
+            a = na;
+            b = nb;
+            c = nc;
+            d = nd;
+            e = ne;
+            f = nf;
+          }
         },
         transform: (na, nb, nc, nd, ne, nf) => {
           [a, b, c, d, e, f] = [a * na + c * nb, b * na + d * nb, a * nc + c * nd, b * nc + d * nd, a * ne + c * nf + e, b * ne + d * nf + f];
         },
-        save: () => stack.push([a, b, c, d, e, f, clip, ctx.globalAlpha, ctx.globalCompositeOperation]),
+        save: () => stack.push({ a, b, c, d, e, f, clip, alpha: ctx.globalAlpha, op: ctx.globalCompositeOperation }),
         restore: () => {
           const st = stack.pop();
-          if (st) [a, b, c, d, e, f, clip, ctx.globalAlpha, ctx.globalCompositeOperation] = st;
+          if (!st) return;
+          ({ a, b, c, d, e, f, clip } = st);
+          ctx.globalAlpha = st.alpha;
+          ctx.globalCompositeOperation = st.op;
         },
         beginPath: () => {
           path = null;
@@ -513,7 +524,16 @@ function quadGL() {
       const runs = [];
       for (const q of quads) {
         // the transform as 3 rows of 3 (affine ones' last 0 0 1)
-        const m = q.p ?? [q.a, q.c, q.e, q.b, q.d, q.f, 0, 0, 1];
+        const p = q.p;
+        const m0 = p ? p[0] : q.a;
+        const m1 = p ? p[1] : q.c;
+        const m2 = p ? p[2] : q.e;
+        const m3 = p ? p[3] : q.b;
+        const m4 = p ? p[4] : q.d;
+        const m5 = p ? p[5] : q.f;
+        const m6 = p ? p[6] : 0;
+        const m7 = p ? p[7] : 0;
+        const m8 = p ? p[8] : 1;
         let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
         let behind = false;
         // swept, its far copy's corners count too
@@ -521,10 +541,10 @@ function quadGL() {
         for (let k = 0; k < 4; k++) {
           const u = q.dx + (k & 1 ? q.sw : 0);
           const t = q.dy + (k & 2 ? q.sh : 0);
-          const z = m[6] * u + m[7] * t + m[8];
+          const z = m6 * u + m7 * t + m8;
           if (z <= 0) behind = true;
-          const x = (m[0] * u + m[1] * t + m[2]) / z;
-          const y = (m[3] * u + m[4] * t + m[5]) / z;
+          const x = (m0 * u + m1 * t + m2) / z;
+          const y = (m3 * u + m4 * t + m5) / z;
           for (let s = 0; s <= (way ? 1 : 0); s++) {
             const sx = s ? x + way.x / z : x;
             const sy = s ? y + way.y / z : y;
@@ -534,7 +554,10 @@ function quadGL() {
             if (sy > y1) y1 = sy;
           }
         }
-        let c = q.clip ?? { x0: 0, y0: 0, x1: w, y1: h };
+        let cx0 = q.clip ? q.clip.x0 : 0;
+        let cy0 = q.clip ? q.clip.y0 : 0;
+        let cx1 = q.clip ? q.clip.x1 : w;
+        let cy1 = q.clip ? q.clip.y1 : h;
         // drawn neither turned nor skewed and at least a px each way, Chrome rounds its box's edges
         // to whole px rather than smoothing them, and samples the picture without keeping inside the
         // part asked for
@@ -542,28 +565,42 @@ function quadGL() {
         const straight = !q.p && ((Math.abs(q.b) < 1e-9 && Math.abs(q.c) < 1e-9) || (Math.abs(q.a) < 1e-9 && Math.abs(q.d) < 1e-9));
         const hard = straight && x1 - x0 >= 1 && y1 - y0 >= 1;
         if (hard) {
-          const r = (z) => Math.floor(z + 0.5);
-          c = { x0: Math.max(c.x0, r(x0)), y0: Math.max(c.y0, r(y0)), x1: Math.min(c.x1, r(x1)), y1: Math.min(c.y1, r(y1)) };
+          cx0 = Math.max(cx0, Math.floor(x0 + 0.5));
+          cy0 = Math.max(cy0, Math.floor(y0 + 0.5));
+          cx1 = Math.min(cx1, Math.floor(x1 + 0.5));
+          cy1 = Math.min(cy1, Math.floor(y1 + 0.5));
         }
-        x0 = Math.max(Math.floor(x0) - 1, c.x0, 0);
-        y0 = Math.max(Math.floor(y0) - 1, c.y0, 0);
-        x1 = Math.min(Math.ceil(x1) + 1, c.x1, w);
-        y1 = Math.min(Math.ceil(y1) + 1, c.y1, h);
+        x0 = Math.max(Math.floor(x0) - 1, cx0, 0);
+        y0 = Math.max(Math.floor(y0) - 1, cy0, 0);
+        x1 = Math.min(Math.ceil(x1) + 1, cx1, w);
+        y1 = Math.min(Math.ceil(y1) + 1, cy1, h);
         if (x1 <= x0 || y1 <= y0) continue;
         // its inverse, by rows. an affine one's worked out as it always was, so it draws the same
-        let inv;
-        if (!q.p) {
+        let i0, i1, i2, i3, i4, i5, i6 = 0, i7 = 0, i8 = 1;
+        if (!p) {
           const det = q.a * q.d - q.b * q.c;
           if (Math.abs(det) < 1e-12) continue;
-          inv = [q.d / det, -q.c / det, (q.c * q.f - q.d * q.e) / det, -q.b / det, q.a / det, (q.b * q.e - q.a * q.f) / det, 0, 0, 1];
+          i0 = q.d / det;
+          i1 = -q.c / det;
+          i2 = (q.c * q.f - q.d * q.e) / det;
+          i3 = -q.b / det;
+          i4 = q.a / det;
+          i5 = (q.b * q.e - q.a * q.f) / det;
         } else {
-          const [p0, p1, p2, p3, p4, p5, p6, p7, p8] = m;
-          const c0 = p4 * p8 - p5 * p7;
-          const c1 = p5 * p6 - p3 * p8;
-          const c2 = p3 * p7 - p4 * p6;
-          const det = p0 * c0 + p1 * c1 + p2 * c2;
+          const c0 = m4 * m8 - m5 * m7;
+          const c1 = m5 * m6 - m3 * m8;
+          const c2 = m3 * m7 - m4 * m6;
+          const det = m0 * c0 + m1 * c1 + m2 * c2;
           if (Math.abs(det) < 1e-12) continue;
-          inv = [c0 / det, (p2 * p7 - p1 * p8) / det, (p1 * p5 - p2 * p4) / det, c1 / det, (p0 * p8 - p2 * p6) / det, (p2 * p3 - p0 * p5) / det, c2 / det, (p1 * p6 - p0 * p7) / det, (p0 * p4 - p1 * p3) / det];
+          i0 = c0 / det;
+          i1 = (m2 * m7 - m1 * m8) / det;
+          i2 = (m1 * m5 - m2 * m4) / det;
+          i3 = c1 / det;
+          i4 = (m0 * m8 - m2 * m6) / det;
+          i5 = (m2 * m3 - m0 * m5) / det;
+          i6 = c2 / det;
+          i7 = (m1 * m6 - m0 * m7) / det;
+          i8 = (m0 * m4 - m1 * m3) / det;
         }
         const alpha = hard ? -Math.max(q.alpha, 1e-6) : q.alpha;
         if (runs.length === 0 || runs[runs.length - 1].img !== q.img) runs.push({ img: q.img, from: n / each, to: n / each });
@@ -572,24 +609,24 @@ function quadGL() {
         v[n++] = x1;
         v[n++] = y1;
         // (x, y) of the source rect is a row over the last, less dx, dy (times the last, the same)
-        v[n++] = inv[0] - q.dx * inv[6];
-        v[n++] = inv[1] - q.dx * inv[7];
-        v[n++] = inv[2] - q.dx * inv[8];
-        v[n++] = inv[3] - q.dy * inv[6];
-        v[n++] = inv[4] - q.dy * inv[7];
-        v[n++] = inv[5] - q.dy * inv[8];
-        v[n++] = inv[6];
-        v[n++] = inv[7];
-        v[n++] = inv[8];
+        v[n++] = i0 - q.dx * i6;
+        v[n++] = i1 - q.dx * i7;
+        v[n++] = i2 - q.dx * i8;
+        v[n++] = i3 - q.dy * i6;
+        v[n++] = i4 - q.dy * i7;
+        v[n++] = i5 - q.dy * i8;
+        v[n++] = i6;
+        v[n++] = i7;
+        v[n++] = i8;
         v[n++] = q.sx;
         v[n++] = q.sy;
         v[n++] = q.sw;
         v[n++] = q.sh;
         v[n++] = alpha;
-        v[n++] = c.x0;
-        v[n++] = c.y0;
-        v[n++] = c.x1;
-        v[n++] = c.y1;
+        v[n++] = cx0;
+        v[n++] = cy0;
+        v[n++] = cx1;
+        v[n++] = cy1;
         v[n++] = way ? way.x : 0;
         v[n++] = way ? way.y : 0;
         runs[runs.length - 1].to = n / each;

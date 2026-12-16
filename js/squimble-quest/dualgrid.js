@@ -11,7 +11,7 @@
 //   cutDualTileset()     cuts a tileset into its pieces. useTexture() (tiles.js) runs it on every new texture
 //   drawDualCorner()     draws the pieces at one corner. only drawTiles() (tilemap.js) calls it, and the
 //                        texture inspector (inspector.js) asks it what it would draw. liquids' surfaces
-//                        (surface.js) draw it into a mask of their own to find the ground's real edge
+//                        (surface.js) ask it too, to find the ground's real edge
 //   dualUnder()          the normal tile that shows under the pieces' edges at a corner
 //   wornAt()             whether soft ground (dirt) is trodden there, which draws its `worn` tile over it
 
@@ -76,8 +76,7 @@ function cutDualTileset(sheet, label) {
   pieces.whole = [pieces[0b1111]];
   const middle = DUAL_TILESET_LAYOUT.indexOf(0b1111);
   pieces.wholeSpots = [[middle % 4, Math.floor(middle / 4)]];
-  // reading a picture's px is slow, so only for the ones with extra rows
-  if (sheet.height > sheet.width) sheet.loadPixels();
+  sheet.loadPixels();
   for (let y = 4 * size; y < sheet.height; y += size) {
     for (let x = 0; x < sheet.width; x += size) {
       // a see-through middle means an empty spot. pixelDensity is 1 for loaded pictures
@@ -87,7 +86,22 @@ function cutDualTileset(sheet, label) {
       }
     }
   }
+  // which px of a piece the ground covers (pieceSolid()), read now as it's slow while playing
+  const solidAt = ([across, down]) => (px, py) => sheet.pixels[((down * size + py) * sheet.width + across * size + px) * 4 + 3] >= 128;
+  DUAL_TILESET_LAYOUT.forEach((which, i) => {
+    pieces[which].solid = pieceSolid(size, solidAt([i % 4, Math.floor(i / 4)]));
+  });
+  pieces.whole.forEach((piece, i) => {
+    piece.solid = pieceSolid(size, solidAt(pieces.wholeSpots[i]));
+  });
   return pieces;
+}
+
+// 1 for each px of a piece size px across that's solid, at a picture px (ART_SCALE) a pixel, for finding
+// the real edge of the ground (Surface.shore() in surface.js)
+function pieceSolid(size, solid) {
+  const n = TILE / ART_SCALE;
+  return Uint8Array.from({ length: n * n }, (_, i) => (solid(Math.floor((((i % n) + 0.5) * size) / n), Math.floor(((Math.floor(i / n) + 0.5) * size) / n)) ? 1 : 0));
 }
 
 // the piece (DUAL_TILESET_LAYOUT bits) to draw quarter i from, when some quarters are cut (walls and

@@ -388,6 +388,8 @@ class ParticleSystem {
     // the particles being drawn, by colour, and those with shadows (beginDrawing()). kept and emptied
     // each time rather than made new
     this.buckets = new Map();
+    // the ones with something in this run, as a map can have hundreds of colours and a run one or two
+    this.filled = [];
     this.shadows = [];
     // the wall fronts round a particle (meetWalls())
     this.fronts = [];
@@ -886,7 +888,8 @@ class ParticleSystem {
   beginDrawing() {
     const ctx = drawingContext;
     const m = ctx.getTransform();
-    for (const bucket of this.buckets.values()) bucket.length = 0;
+    for (const bucket of this.filled) bucket.list.length = 0;
+    this.filled.length = 0;
     // a colour that's been seen before keeps its bucket, but lots of them (rainbow confetti) would
     // pile up
     if (this.buckets.size > 512) this.buckets.clear();
@@ -911,11 +914,12 @@ class ParticleSystem {
         ctx.fill(PARTICLE_SHAPES.circle.path);
       }
     }
-    for (const [key, bucket] of this.buckets) {
-      if (bucket.length === 0) continue;
+    // always in the same order, so two overlapping ones never swap over
+    this.filled.sort((p, q) => p.nth - q.nth);
+    for (const { key, list } of this.filled) {
       ctx.globalCompositeOperation = key & PARTICLE_GLOWS ? 'lighter' : batch.blend;
       ctx.fillStyle = particleColourText(key);
-      for (const p of bucket) {
+      for (const p of list) {
         ctx.globalAlpha = batch.alpha * p.drawAlpha;
         fillParticle(batch, p);
       }
@@ -1006,8 +1010,9 @@ class ParticleSystem {
     p.drawRgb = [r, g, b];
     const key = (e.glow ? PARTICLE_GLOWS : 0) | ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
     let bucket = this.buckets.get(key);
-    if (!bucket) this.buckets.set(key, bucket = []);
-    bucket.push(p);
+    if (!bucket) this.buckets.set(key, bucket = { key, nth: this.buckets.size, list: [] });
+    if (bucket.list.length === 0) this.filled.push(bucket);
+    bucket.list.push(p);
   }
 }
 

@@ -315,7 +315,9 @@ function skyAt(a, hour) {
 // shortcut: no shadows, and a bar's beam is aimed from its nearest point. a shadow over water still
 // glints. walking the boxes like drawSun() would fix it
 function lightNear(f, x, y) {
-  const rgb = f.ambient.map((c, i) => c + (f.sky.sun?.[i] ?? 0));
+  const { ambient } = f;
+  const { sun } = f.sky;
+  const rgb = [ambient[0] + (sun ? sun[0] : 0), ambient[1] + (sun ? sun[1] : 0), ambient[2] + (sun ? sun[2] : 0)];
   for (const l of f.lights) {
     let dx = x - l.x;
     let dy = y - l.y;

@@ -556,22 +556,19 @@ Object.assign(Lighting, {
     // does the atlas rect w x h drawn through transform m land in clip?
     const lands = (m, w, h) => {
       if (!clip) return true;
-      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const [u, v] of [[0, 0], [w, 0], [0, h], [w, h]]) {
-        const x = m[0] * u + m[2] * v + m[4];
-        const y = m[1] * u + m[3] * v + m[5];
-        x0 = Math.min(x0, x);
-        x1 = Math.max(x1, x);
-        y0 = Math.min(y0, y);
-        y1 = Math.max(y1, y);
-      }
+      const x0 = m[4] + Math.min(0, m[0] * w) + Math.min(0, m[2] * h);
+      const x1 = m[4] + Math.max(0, m[0] * w) + Math.max(0, m[2] * h);
+      const y0 = m[5] + Math.min(0, m[1] * w) + Math.min(0, m[3] * h);
+      const y1 = m[5] + Math.max(0, m[1] * w) + Math.max(0, m[3] * h);
       return x1 + pad > clip.x0 && x0 - pad < clip.x1 && y1 + pad > clip.y0 && y0 - pad < clip.y1;
     };
     // the same for a copy in perspective (m by rows, 9) of its rows v0 to h
     const landsProjected = (m, w, v0, h) => {
       if (!clip) return true;
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-      for (const [u, v] of [[0, v0], [w, v0], [0, h], [w, h]]) {
+      for (let corner = 0; corner < 4; corner++) {
+        const u = corner & 1 ? w : 0;
+        const v = corner & 2 ? h : v0;
         const z = m[6] * u + m[7] * v + m[8];
         const x = (m[0] * u + m[1] * v + m[2]) / z;
         const y = (m[3] * u + m[4] * v + m[5]) / z;
@@ -868,7 +865,7 @@ Object.assign(Lighting, {
       for (const r of g.near) {
         if (!r.front || !r.slot || !r.seen || r.owner === g.owner) continue;
         // something about as low as the light's lit all over anyway
-        const beam = g.beam && r.shadow === 'sprite' && r.height > g.beam.z * 2 ? g.beam : null;
+        const beam = g.beam && r.height > g.beam.z * 2 ? g.beam : null;
         const by = casters.filter((t) => t !== r && this.climbs(t, g.along(t), r.front));
         if (!by.length && !beam) continue;
         const n = g.nudge(r);

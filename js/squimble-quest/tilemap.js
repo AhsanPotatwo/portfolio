@@ -609,7 +609,9 @@ class TileMap {
           image(tileImageAt(type, col, row), x(2 * col), y(2 * row), x(2 * col + 2) - x(2 * col), y(2 * row + 2) - y(2 * row));
         }
       }
-      Surface.draw(this, firstCol, lastCol, firstRow, lastRow, x, y); // surface.js
+      // out to every 4th tile, as it works the shore out again whenever these change
+      const back = (v) => Math.floor(v / 4) * 4;
+      Surface.draw(this, Math.max(this.left, back(firstCol)), Math.min(this.left + this.cols - 1, back(lastCol) + 3), Math.max(this.top, back(firstRow)), Math.min(this.top + this.rows - 1, back(lastRow) + 3), sx, sy); // surface.js
       TileCache.drawLayer(chunks, 'pieces', sx, sy);
       pop();
       return;
@@ -1075,28 +1077,18 @@ const TileCache = {
     const n = this.size;
     const list = [];
     // a tile further each way, for dual grid pieces hanging half a tile past the map's edges
-    for (let row = Math.floor((firstRow - 1) / n) * n; row <= lastRow + 1; row += n) {
-      for (let col = Math.floor((firstCol - 1) / n) * n; col <= lastCol + 1; col += n) {
-        const key = col + ',' + row;
-        let c = this.chunks.get(key);
-        if (!c) {
-          c = { col, row, names: [], check: [], version: -1, res: 0, base: null, pieces: null, animated: [] };
-          this.chunks.set(key, c);
-        }
-        c.used = this.frame;
-        // outside the editor only set() changes tiles, and counts each one
-        const asWas = !Editor.active && c.edits === (map.edits ?? 0) && c.version === this.version && c.res === this.res;
-        const now = asWas ? c.names : this.readNames(map, c, c.check);
-        if (!asWas && (c.version !== this.version || c.res !== this.res || now.some((name, i) => name !== c.names[i]))) {
-          c.check = c.names;
-          c.names = now;
-          this.paint(map, c);
-        }
-        // (the editor's tools can change tiles without set())
-        c.edits = Editor.active ? -1 : map.edits ?? 0;
+    const left = Math.floor((firstCol - 1) / n) * n;
+    const top = Math.floor((firstRow - 1) / n) * n;
+    let painted = false;
+    for (let row = top; row <= lastRow + 1; row += n) {
+      for (let col = left; col <= lastCol + 1; col += n) {
+        const c = this.chunkAt(col, row);
+        painted = this.refresh(map, c) || painted;
         list.push(c);
       }
     }
+    // one of those just off the screen a frame, so walking on doesn't paint a row of them at once
+    if (!painted && !Editor.active) this.paintAhead(map, left, lastCol + 1, top, lastRow + 1);
     // forget the ones off screen longest, never one on screen (a big map zoomed right out shows more
     // than most, and they'd be painted again every frame)
     if (this.chunks.size > this.most) {
@@ -1104,6 +1096,46 @@ const TileCache = {
       for (const [key] of old.slice(0, this.chunks.size - this.most)) this.chunks.delete(key);
     }
     return list;
+  },
+
+  // the chunk whose top left tile is col, row, seen this frame
+  chunkAt(col, row) {
+    const key = col + ',' + row;
+    let c = this.chunks.get(key);
+    if (!c) {
+      c = { col, row, names: [], check: [], version: -1, res: 0, base: null, pieces: null, animated: [] };
+      this.chunks.set(key, c);
+    }
+    c.used = this.frame;
+    return c;
+  },
+
+  // paints chunk c again if it's out of date, and says whether it was
+  refresh(map, c) {
+    // outside the editor only set() changes tiles, and counts each one
+    const asWas = !Editor.active && c.edits === (map.edits ?? 0) && c.version === this.version && c.res === this.res;
+    const now = asWas ? c.names : this.readNames(map, c, c.check);
+    const old = !asWas && (c.version !== this.version || c.res !== this.res || now.some((name, i) => name !== c.names[i]));
+    if (old) {
+      c.check = c.names;
+      c.names = now;
+      this.paint(map, c);
+    }
+    // (the editor's tools can change tiles without set())
+    c.edits = Editor.active ? -1 : map.edits ?? 0;
+    return old;
+  },
+
+  // brings one chunk of the ring round the ones on screen (first to last tiles) up to date, if any's on the map
+  paintAhead(map, left, right, top, bottom) {
+    const n = this.size;
+    for (let row = top - n; row <= bottom + n; row += n) {
+      for (let col = left - n; col <= right + n; col += n) {
+        if (row >= top && row <= bottom && col >= left && col <= right) continue;
+        if (col + n <= map.left || row + n <= map.top || col >= map.left + map.cols || row >= map.top + map.rows) continue;
+        if (this.refresh(map, this.chunkAt(col, row))) return;
+      }
+    }
   },
 
   // paints chunk c's two layers

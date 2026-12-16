@@ -1,0 +1,11 @@
+{
+  "width": 3,
+  "colour": "#7cba52",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/row-seedlings.png"
+  },
+  "solid": true,
+  "shootOver": true,
+  "shadowDepth": 26
+}
