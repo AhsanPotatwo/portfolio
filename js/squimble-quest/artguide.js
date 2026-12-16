@@ -867,7 +867,7 @@ function openArtGuide() {
         { text: 'Draw faces as their own tiles: an upper face with the wall\'s top edge, a middle (with variants, or one with ore or a window), and a base where it meets the floor. Set Blends to none so ground stops straight at them, or tick the ground that should round onto them (cave walls take cave floor).' },
         { heading: 'How tall a top is' },
         { height: 196, draw: drawWallHeight },
-        { text: 'Each face row is 32 px of wall, so set a top\'s Height to its face rows times 32. Faces are Height none. Normal height reaches the ceiling, which suits indoor walls.' },
+        { text: 'Each face row is 32 px of wall, so set a top\'s Height to its face rows times 32. Faces are Height none. Normal height reaches the ceiling, which suits indoor walls. A wall built so between two rooms, one row of top over all its face rows, can be walked behind.' },
         { heading: 'Low walls and ledges' },
         { text: 'A top under 96 px is a low wall: lamps above light it and you can walk behind it, like the barrier (64 px over 2 face rows). The front of something low you see over, like a stage or a dais, is a face with Ledge ticked.' },
         { text: 'Check your walls with View > Tile heights (the colours above) and Map > Check for problems, which finds faces light gets through. Help > Lights and buildings has the rest.' },

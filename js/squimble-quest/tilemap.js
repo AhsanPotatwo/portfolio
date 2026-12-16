@@ -754,9 +754,8 @@ class TileMap {
     return { top, foot, up };
   }
 
-  // is tile col, row a raised wall's drawn over open floor (raisedWall()), with no wall behind its top?
-  // things walk, see and fly
-  // there as on the floor (isSolid(), clearLine(), Arrow.ground() in weapons.js). kept for the frame
+  // is tile col, row a wall's drawn over open floor (raisedWall(), freeStanding()), with no wall behind
+  // its top? things walk, see and fly there as on the floor (isSolid(), clearLine(), Arrow.ground() in weapons.js). kept for the frame
   // (forFrame()): every particle there asks, every step
   openGround(col, row) {
     if (!this.get(col, row)?.solid) return false;
@@ -764,37 +763,62 @@ class TileMap {
     const i = this.index(col, row);
     let open = opens.get(i);
     if (open === undefined) {
-      const wall = this.raisedWall(col, row) ?? this.freeStanding(col, row);
-      // a divider's top climbing a back wall is drawn over that wall, not floor
-      opens.set(i, (open = Boolean(wall) && row < wall.top + wall.up && row < wall.foot && !this.get(col, wall.top - 1)?.solid));
+      const raised = this.raisedWall(col, row);
+      // a divider's top climbing a back wall is drawn over that wall, so it's as open as the wall is there
+      const climbs = raised && this.get(col, raised.top - 1)?.solid;
+      const wall = climbs ? this.freeStanding(col, raised.top - 1) : raised ?? this.freeStanding(col, row);
+      opens.set(i, (open = Boolean(wall) && row < wall.top + wall.up && row < wall.foot));
     }
     return open;
   }
 
-  // a wall up to the ceiling standing on its own in a room, built like a raised one: one row of tops
-  // over as many rows of faces as it's tiles tall, floor behind it and at both ends of its top (a
-  // pillar). it's walked behind like a raised wall (raisedWall() gives the same), only for
-  // openGround(): the light already has it standing on its foot (shadowBoxes() in lightshadows.js). a
-  // room's back wall runs into its side walls, and rock or a default wall isn't built so, they stay solid
+  // a wall up to the ceiling with floor behind it, built like a raised one: a row of tops over as many
+  // rows of faces as it's tiles tall (a pillar, the wall between two rooms), or cut off by the bottom of
+  // the map before its foot. it's walked behind like a raised wall (raisedWall() gives the same), only
+  // for openGround() and frontFoot(): the light already has it standing on its foot (shadowBoxes() in
+  // lightshadows.js). all of its run across is built so or none of it is: rock isn't, and stays solid
   freeStanding(col, row) {
     let top = row;
     while (wallFace(this.get(col, top))) top--;
-    const type = this.get(col, top);
-    const up = Math.floor(tileHeight(type) / TILE);
-    if (!reachesCeiling(type) || up < 1) return null;
-    const floor = (c, r) => this.inside(c, r) && !this.get(c, r)?.solid;
-    const built = (c) => {
-      let foot = top;
-      while (wallFace(this.get(c, foot + 1))) foot++;
-      return foot - top === up && floor(c, top - 1) && floor(c, foot + 1);
-    };
-    let left = col;
-    let right = col;
-    while (this.get(left - 1, top) === type) left--;
-    while (this.get(right + 1, top) === type) right++;
-    if (!floor(left - 1, top) || !floor(right + 1, top)) return null;
-    for (let c = left; c <= right; c++) if (!built(c)) return null;
-    return { top, foot: top + up, up };
+    const h = tileHeight(this.get(col, top));
+    const up = Math.floor(h / TILE);
+    if (!reachesCeiling(this.get(col, top)) || up < 1) return null;
+    while (tileHeight(this.get(col, top - 1)) === h) top--;
+    const stands = this.forFrame('standing');
+    if (!stands.has(this.index(col, top))) {
+      // the top's back edge, floor behind it, or the foot of a wall standing there. the run ends where
+      // there's none (the solid mass its end runs into)
+      const edge = (c) => {
+        const behind = this.get(c, top - 1);
+        return tileHeight(this.get(c, top)) === h && Boolean(behind) && (!behind.solid || wallFace(behind));
+      };
+      const built = (c) => {
+        let last = top;
+        while (tileHeight(this.get(c, last + 1)) === h) last++;
+        const tops = last - top + 1;
+        last = this.facesFoot(c, last);
+        // (a default wall, a tile tall, stays solid at the map's bottom)
+        if (last === this.top + this.rows - 1) return up > 1 && last - top < up;
+        return tops === 1 && last - top === up;
+      };
+      let left = col;
+      let right = col;
+      while (edge(left - 1)) left--;
+      while (edge(right + 1)) right++;
+      let all = edge(col);
+      for (let c = left; c <= right && all; c++) all = built(c);
+      for (let c = left; c <= right; c++) stands.set(this.index(c, top), all);
+    }
+    return stands.get(this.index(col, top)) ? { top, foot: top + up, up } : null;
+  }
+
+  // the last row of the faces under a wall's tile col, row (row itself with none). they go on down to
+  // the floor behind a raised wall's top drawn over them (a divider meeting a back wall), as the light
+  // has them (shadowBoxes() in lightshadows.js)
+  facesFoot(col, row) {
+    while (wallFace(this.get(col, row + 1))) row++;
+    const behind = wallFace(this.get(col, row)) ? this.raisedWall(col, row + 1) : null;
+    return behind && behind.top === row + 1 ? Math.min(row + behind.up, behind.foot - 1) : row;
   }
 
   // a Map by tile index (index()) kept as this[name] till the next frame (p5's frameCount), for what's
@@ -833,14 +857,13 @@ class TileMap {
     let below = row;
     if (h > 0) {
       while (tileHeight(this.get(col, below + 1)) === h) below++;
-      if (!wallFace(this.get(col, below + 1)) || (below - row) * TILE >= h) return null;
+      if (!wallFace(this.get(col, below + 1))) {
+        const cut = this.freeStanding(col, row); // its foot's past the bottom of the map
+        return cut && (cut.foot + 1) * TILE;
+      }
+      if ((below - row) * TILE >= h) return null;
     }
-    while (wallFace(this.get(col, below + 1))) below++;
-    // its faces go on down to the floor behind a raised wall's top drawn over them (a divider meeting
-    // a back wall), as the light has them (shadowBoxes() in lightshadows.js)
-    const behind = wallFace(this.get(col, below)) ? this.raisedWall(col, below + 1) : null;
-    if (behind && behind.top === below + 1) below = Math.min(below + behind.up, behind.foot - 1);
-    return (below + 1) * TILE;
+    return (this.facesFoot(col, below) + 1) * TILE;
   }
 
   // the bits of walls' upright fronts (frontFoot()) inside world box x0, y0, x1, y1, each tile's

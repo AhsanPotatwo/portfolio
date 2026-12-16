@@ -237,6 +237,35 @@ assert(!climbing.openGround(0, 1) && climbing.isSolid(0, 2), "you can't walk int
 assert.strictEqual(climbing.frontFoot(0, 0), 96, "the back wall's face over it stands on the floor behind the divider's top, as the light has it");
 assert.strictEqual(raised.frontFoot(0, 2), 160, "each bit of it hides what's behind the floor it stands on");
 assert.strictEqual(raised.frontFoot(1, 0), 96);
+// a wall up to the ceiling between two rooms (row 2, its ends running into the side walls) stands on its
+// foot the same, through a divider climbing it from the room in front (col 2), and so does one the
+// map's bottom cuts off before its foot (row 8). a run with a thicker bit isn't built so, it's solid (rock)
+const roomRows = [
+  't f f f t',
+  't f f f t',
+  't t t t t',
+  't w w w t',
+  't w r w t',
+  't w r w t',
+  't f r f t',
+  't f r f t',
+  't t t t t',
+  't t t t t',
+];
+const roomMap = (list) => {
+  const m = new TileMap(0, 0, 5, list.length, 'f');
+  list.forEach((r, row) => r.split(' ').forEach((name, col) => (m.tiles[m.index(col, row)] = name)));
+  return m;
+};
+const rooms = roomMap(roomRows);
+for (const col of [1, 2, 3]) {
+  assert([2, 3, 4].every((row) => !rooms.isSolid(col, row)) && rooms.isSolid(col, 5), 'you walk in behind a wall between rooms, down to its foot');
+  assert.strictEqual(rooms.frontFoot(col, 2), 192, 'and it hides you');
+}
+assert([1, 3].every((col) => !rooms.isSolid(col, 8) && !rooms.isSolid(col, 9) && rooms.frontFoot(col, 9) === 384), "so you do at the map's bottom");
+assert(roomRows.every((r, row) => rooms.isSolid(0, row) && rooms.isSolid(4, row)), 'the side walls stay solid');
+const rock = roomMap(roomRows.map((r, row) => (row === 3 ? 't t w w t' : r)));
+assert([1, 2, 3].every((col) => rock.isSolid(col, 2)), "a wall that's thicker somewhere stays solid");
 // beside the divider, behind where it stands, its edge hides an arm over it, though your feet aren't by it
 assert(covered(raised.wallsInFront({ x0: 40, y0: 20, x1: 90, y1: 63 }, 60), 50, 40), 'a raised wall hides an arm reaching over it');
 assert.strictEqual(raised.wallsInFront({ x0: 40, y0: 120, x1: 90, y1: 170 }, 165).length, 0, 'but nothing in front of it');
