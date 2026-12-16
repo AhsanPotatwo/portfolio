@@ -59,6 +59,10 @@
 //                   that people walk through, instead of a picture. its own settings, only the ones that
 //                   differ from PLANT_DEFAULTS in plants.js, like objects/tall-grass.json, or null. the
 //                   editor paints them with the brush like tiles
+//   visit           places by it where townsfolk stop and do something (townsfolk.js), or null. each is [x, y, faces, does]:
+//                   px from the middle of its bottom edge to their feet, the way they face there ("up", "down", "left",
+//                   "right") and a FOLK_DOINGS name, like [0, 20, "up", "browse"] in front of a stall
+//   sells           what they might carry off from it (a FOLK_TOOLS name), or null
 //   pads            lily pads that float and get pushed about (lilypads.js), a list like
 //                   [{ "x": 0, "y": -8, "r": 7, "turn": 90, "flower": true }], or null. its image is only for the
 //                   editor then
@@ -93,6 +97,8 @@ const OBJECT_DEFAULTS = {
   storage: null,
   plant: null,
   pads: null,
+  visit: null,
+  sells: null,
   // light and shadow (lightshadows.js explains them): the light it gives off, its shadow ("sprite",
   // "box", a list of boxes or "none"; null is sprite for standing ones), how tall it is for a box
   // shadow, and a picture of just its parts that glow in the dark, matching image

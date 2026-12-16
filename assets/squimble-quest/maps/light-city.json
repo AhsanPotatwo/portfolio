@@ -219,10 +219,10 @@
     { "type": "night-owl", "col": -1, "row": 15, "id": "nc0029" }
   ],
   "warps": [
-    { "name": "to-hub", "col": -30, "row": -2, "to": "example", "toWarp": "city", "activate": "step", "enemies": true },
-    { "name": "to-hub-2", "col": -30, "row": -1, "to": "example", "toWarp": "city", "activate": "step", "enemies": true },
-    { "name": "to-hub-3", "col": -30, "row": 0, "to": "example", "toWarp": "city", "activate": "step", "enemies": true },
-    { "name": "to-hub-4", "col": -30, "row": 1, "to": "example", "toWarp": "city", "activate": "step", "enemies": true },
+    { "name": "to-hub", "col": -30, "row": -2, "to": "example", "toWarp": "city-door", "activate": "step", "enemies": true },
+    { "name": "to-hub-2", "col": -30, "row": -1, "to": "example", "toWarp": "city-door", "activate": "step", "enemies": true },
+    { "name": "to-hub-3", "col": -30, "row": 0, "to": "example", "toWarp": "city-door", "activate": "step", "enemies": true },
+    { "name": "to-hub-4", "col": -30, "row": 1, "to": "example", "toWarp": "city-door", "activate": "step", "enemies": true },
     { "name": "to-village", "col": 18, "row": -4, "to": "light-village", "toWarp": "from-city", "activate": "interact", "enemies": false },
     { "name": "to-village-2", "col": 19, "row": -4, "to": "light-village", "toWarp": "from-city", "activate": "interact", "enemies": false }
   ],

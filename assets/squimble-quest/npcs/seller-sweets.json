@@ -1,0 +1,48 @@
+{
+  "label": "Toffee",
+  "dialogue": [
+    "One lolly each! Well. One at a time."
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "shirt": "apron",
+      "hat": "flower"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#f5dcb4"
+      },
+      "apron": {
+        "apron": "#e88ba2",
+        "light": "#efaebe",
+        "dark": "#af6a7d"
+      },
+      "flower": {
+        "flower": "#a06c94",
+        "light": "#bd98b4"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "vend",
+  "passes": true,
+  "sells": "lolly",
+  "stands": [0, 10],
+  "talkRange": 72
+}

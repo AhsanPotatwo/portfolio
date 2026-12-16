@@ -1,0 +1,42 @@
+{
+  "label": "Thud",
+  "dialogue": [
+    "Can't stop. If I stop, it all stops."
+  ],
+  "voice": "gruff-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b98058"
+      },
+      "flat-cap": {
+        "cap": "#23272f",
+        "light": "#65686d",
+        "dark": "#25242d"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "drums",
+  "passes": true,
+  "stands": [16, -19],
+  "talkRange": 110
+}

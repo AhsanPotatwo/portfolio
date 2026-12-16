@@ -28,6 +28,7 @@ const DATA_KINDS = {
   tile:   'tiles/',
   sound:  'sounds/',
   voice:  'voices/',
+  music:  'music/',
   item:   'items/',
   object: 'objects/',
   enemy:  'enemies/',

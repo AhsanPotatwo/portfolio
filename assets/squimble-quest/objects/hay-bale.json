@@ -1,0 +1,11 @@
+{
+  "width": 2,
+  "colour": "#e0b45f",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/hay-bale.png"
+  },
+  "solid": true,
+  "shadowDepth": 14,
+  "hitbox": [50, 22]
+}

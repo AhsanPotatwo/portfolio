@@ -1,0 +1,41 @@
+{
+  "label": "Dot",
+  "dialogue": [
+    "When I was little this whole square was one puddle.",
+    "It was a very good puddle."
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "headscarf"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#f5dcb4"
+      },
+      "headscarf": {
+        "headscarf": "#d64b4b",
+        "light": "#e28181",
+        "dark": "#a23d41"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stroll",
+  "passes": true,
+  "talkRange": 38
+}

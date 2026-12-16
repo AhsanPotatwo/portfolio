@@ -1,0 +1,29 @@
+{
+  "width": 3,
+  "colour": "#e88ba2",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/stall-meat.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/stall-meat-glow.png"
+  },
+  "solid": true,
+  "shadowDepth": 24,
+  "light": [
+    {
+      "light": "stall-bulb",
+      "height": 92,
+      "length": 60,
+      "radius": 110,
+      "strength": 0.75,
+      "glow": 0
+    }
+  ],
+  "visit": [
+    [-32, 26, "up", "browse"],
+    [0, 30, "up", "browse"],
+    [32, 26, "up", "browse"]
+  ],
+  "sells": "parcel"
+}

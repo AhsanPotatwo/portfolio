@@ -1,0 +1,48 @@
+{
+  "label": "Clay",
+  "dialogue": [
+    "They all wobble a bit. That is how you know a paw made them."
+  ],
+  "voice": "gruff-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "shirt": "apron",
+      "hat": "headscarf"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b98058"
+      },
+      "apron": {
+        "apron": "#b5622f",
+        "light": "#cb916d",
+        "dark": "#8b4d2d"
+      },
+      "headscarf": {
+        "headscarf": "#d9783a",
+        "light": "#e4a175",
+        "dark": "#a55c35"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "vend",
+  "passes": true,
+  "sells": "pot",
+  "stands": [0, 10],
+  "talkRange": 72
+}

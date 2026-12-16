@@ -1,0 +1,10 @@
+{
+  "colour": "#e0b45f",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/beehive.png"
+  },
+  "solid": true,
+  "shadowDepth": 6,
+  "hitbox": [34, 14]
+}

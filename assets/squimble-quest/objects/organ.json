@@ -1,0 +1,10 @@
+{
+  "width": 2,
+  "colour": "#d64b4b",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/organ.png"
+  },
+  "solid": true,
+  "shadowDepth": 8
+}

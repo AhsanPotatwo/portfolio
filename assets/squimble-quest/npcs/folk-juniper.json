@@ -1,0 +1,46 @@
+{
+  "label": "Juniper",
+  "dialogue": [
+    "Evening is best, when the lanterns come on."
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "flower",
+      "necklace": "neckerchief"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#f5dcb4"
+      },
+      "flower": {
+        "flower": "#5b93c6",
+        "light": "#8cb3d7"
+      },
+      "neckerchief": {
+        "neckerchief": "#48a39a",
+        "light": "#7fbfb8",
+        "dark": "#3f7b78"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stroll",
+  "passes": true,
+  "talkRange": 38
+}

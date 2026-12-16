@@ -366,7 +366,7 @@ class Character {
     const name = choices[Math.floor(Math.random() * choices.length)];
     this.lastStep = name;
     const sound = SOUNDS[name]; // sound.js
-    const volume = tile.stepVolume * (this.camera ? 1 : FOOTSTEPS.othersVolume);
+    const volume = tile.stepVolume * (this.camera ? 1 : this.settings.passes ? FOOTSTEPS.crowdVolume : FOOTSTEPS.othersVolume);
     const feet = this.feetBox();
     const at = { x: feet.x + feet.w / 2, y: feet.y + feet.h / 2, map };
     const range = tile.stepRange || sound?.range;
@@ -431,7 +431,11 @@ class Character {
   stopAtOthers(world, feet, axis, amount) {
     if (amount === 0) return 0;
     const size = axis === 'x' ? 'w' : 'h';
+    const side = axis === 'x' ? 'y' : 'x';
+    const across = axis === 'x' ? 'h' : 'w';
     const stopAt = (theirs) => {
+      // not in its way, wherever it goes. first and quickest, since a map can have hundreds of fences and posts
+      if (theirs[side] >= feet[side] + feet[across] || theirs[side] + theirs[across] <= feet[side]) return;
       // already overlapping (like if one got teleported onto the other, or a car drove into it): let
       // them walk apart instead of both getting stuck
       if (boxesOverlap(feet, theirs)) return;
@@ -442,8 +446,9 @@ class Character {
         ? theirs[axis] - (feet[axis] + feet[size])
         : (theirs[axis] + theirs[size]) - feet[axis];
     };
-    for (const other of world.characters) {
-      if (other !== this && !other.dead) stopAt(other.feetBox());
+    // nobody bumps into townsfolk (passes, npcs.js)
+    for (const other of this.settings.passes ? [] : world.characters) {
+      if (other !== this && !other.dead && !other.settings.passes) stopAt(other.feetBox());
     }
     // and solid things moving round the map, like cars (TileMap.movingSolids())
     for (const box of world.map.movingSolids?.() ?? []) stopAt(box);
@@ -584,7 +589,7 @@ class Character {
   // or a flashlight in its paws (poses.js) it always faces where that points, or it'd be holding it out behind its back
   turn(move) {
     // EXPERIMENT(attack-poses): take out the hasPaws() bit
-    const fighting = (hasPaws(this) && (this.heldGun() || (typeof HeldLights !== 'undefined' && HeldLights.aims(this)))) || this.swing || this.charge !== null || this.attackBuffer > 0 || this.comboLeft > 0;
+    const fighting = ((this.heldGun() || (typeof HeldLights !== 'undefined' && HeldLights.aims(this))) && hasPaws(this)) || this.swing || this.charge !== null || this.attackBuffer > 0 || this.comboLeft > 0;
     if (!fighting && (move.x || move.y)) this.facing = directionFromAngle(Math.atan2(move.y, move.x));
     else if (!fighting && !this.standingFacesAim) this.facing = this.shownFacing;
     this.shownFacing = this.facing;

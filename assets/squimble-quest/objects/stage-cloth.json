@@ -1,0 +1,9 @@
+{
+  "width": 10,
+  "colour": "#d64b4b",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/stage-cloth.png"
+  },
+  "solid": true
+}

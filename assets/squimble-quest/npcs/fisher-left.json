@@ -1,0 +1,41 @@
+{
+  "label": "Reel",
+  "dialogue": [
+    "Shh.",
+    "...",
+    "Nearly had one."
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "straw-hat"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b9b4b0"
+      },
+      "straw-hat": {
+        "band": "#3d5a78",
+        "dark": "#374760"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "fish",
+  "passes": true,
+  "faces": "left"
+}

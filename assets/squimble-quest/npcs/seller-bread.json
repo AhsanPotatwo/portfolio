@@ -1,0 +1,45 @@
+{
+  "label": "Crumb",
+  "dialogue": [
+    "Baguettes, buns and a cake I'm not supposed to talk about.",
+    "My sister runs the oven. I run my mouth."
+  ],
+  "voice": "villager-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "shirt": "apron",
+      "hat": "baker-hat"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#d9a06a"
+      },
+      "apron": {
+        "apron": "#f4e8dc",
+        "light": "#f7efe7",
+        "dark": "#b7aba6"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "vend",
+  "passes": true,
+  "sells": "bread",
+  "stands": [0, 10],
+  "talkRange": 72
+}

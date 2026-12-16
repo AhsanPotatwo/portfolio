@@ -1,0 +1,15 @@
+{
+  "width": 2,
+  "colour": "#a79f92",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/well.png"
+  },
+  "solid": true,
+  "shadowDepth": 26,
+  "hitbox": [64, 34],
+  "visit": [
+    [-44, 0, "right", "browse"],
+    [44, 2, "left", "browse"]
+  ]
+}

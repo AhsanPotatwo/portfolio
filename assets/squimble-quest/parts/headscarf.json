@@ -1,0 +1,12 @@
+{
+  "slot": "hat",
+  "image": "assets/squimble-quest/parts/headscarf.png",
+  "frames": 4,
+  "directions": 4,
+  "recolour": {
+    "headscarf": "#48a39a",
+    "light": "#6cc0b4",
+    "dark": "#246460"
+  },
+  "colours": "headscarf"
+}

@@ -1,0 +1,41 @@
+{
+  "label": "Bo",
+  "dialogue": [
+    "One note. But listen to how I'm playing it."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "necklace": "neckerchief"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#d9a06a"
+      },
+      "neckerchief": {
+        "neckerchief": "#6fa850",
+        "light": "#9ac285",
+        "dark": "#5a7e44"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "cello",
+  "passes": true,
+  "stands": [0, 10],
+  "talkRange": 110
+}

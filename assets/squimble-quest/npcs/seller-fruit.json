@@ -1,0 +1,45 @@
+{
+  "label": "Pippa",
+  "dialogue": [
+    "Apples, oranges, pears! Picked this morning, polished on my own belly.",
+    "Go on, have a sniff. Sniffing's free."
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "shirt": "apron",
+      "hat": "straw-hat"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#f5dcb4"
+      },
+      "apron": {
+        "apron": "#e05050",
+        "light": "#e98585",
+        "dark": "#a94044"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "vend",
+  "passes": true,
+  "sells": "apples",
+  "stands": [0, 10],
+  "talkRange": 72
+}

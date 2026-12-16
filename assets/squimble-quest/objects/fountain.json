@@ -1,0 +1,20 @@
+{
+  "width": 5,
+  "height": 3,
+  "colour": "#a79f92",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/fountain.png",
+    "frames": 6,
+    "fps": 9
+  },
+  "solid": true,
+  "shadowDepth": 60,
+  "visit": [
+    [-96, -30, "right", "idle"],
+    [96, -30, "left", "idle"],
+    [0, 24, "up", "idle"],
+    [-62, 6, "down", "bench"],
+    [62, 6, "down", "bench"]
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "colour": "#7cba52",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/crate-cabbages.png"
+  },
+  "solid": true,
+  "shadowDepth": 12,
+  "hitbox": [28, 16]
+}

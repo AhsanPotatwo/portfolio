@@ -1,0 +1,18 @@
+{
+  "count": 1,
+  "countRandom": 0,
+  "area": 4,
+  "speed": 12,
+  "jumpHeight": 0,
+  "gravity": -34,
+  "airDrag": 0.6,
+  "sway": 14,
+  "hitsWalls": false,
+  "shape": "picture",
+  "picture": "note.png",
+  "size": 16,
+  "lifetime": 1.8,
+  "fadeIn": 0.1,
+  "fadeTime": 0.7,
+  "shadow": false
+}

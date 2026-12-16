@@ -1,0 +1,18 @@
+{
+  "count": 3,
+  "countRandom": 1,
+  "area": 5,
+  "speed": 10,
+  "jumpHeight": 0,
+  "startHeight": 10,
+  "gravity": 420,
+  "hitsWalls": false,
+  "bounce": 0,
+  "shape": "streak",
+  "size": 4,
+  "colour": "#8fc0e4",
+  "colour2": "#d6ecff",
+  "lifetime": 0.5,
+  "fadeTime": 0.15,
+  "shadow": false
+}

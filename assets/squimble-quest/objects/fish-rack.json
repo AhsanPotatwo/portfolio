@@ -1,0 +1,10 @@
+{
+  "width": 2,
+  "colour": "#8fb0c4",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/fish-rack.png"
+  },
+  "solid": true,
+  "hitbox": [64, 8]
+}

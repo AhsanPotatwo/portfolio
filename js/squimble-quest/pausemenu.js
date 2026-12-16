@@ -1,6 +1,6 @@
 // the pause menu: Escape in the game (not the map editor) stops everything and opens it, as a form
 // box (formbox.js) with tabs:
-//   Sound     how loud all of it is, and voices (npcs talking), the world (loops: sound blocks,
+//   Sound     how loud all of it is, and music, voices (npcs talking), the world (loops: sound blocks,
 //             tiles, atmospheres) and effects (hits, steps...) on their own (Sound.volumes, sound.js)
 //             then captions and mono sound
 //   Screen    screen shake, damage numbers, a colour blind filter (colourblind.js), how bright flashes
@@ -158,7 +158,7 @@ const PauseMenu = {
         Sound.volumes[key] = value / 100;
         this.save();
         // through the channel it sets, so you hear how loud it is now
-        this.slid(value / 100, key === 'all' ? undefined : key);
+        this.slid(value / 100, key === 'all' || key === 'music' ? undefined : key, key === 'music' ? value / 100 : 1);
       },
     });
     // a field for each SETTING_ROWS row. ticks are checked in onUpdate (a Checkbox has no onChange)
@@ -248,6 +248,7 @@ const PauseMenu = {
           label: 'Sound',
           rows: [
             { label: 'Volume', field: slider('all'), tip: 'How loud everything is' },
+            { label: 'Music', field: slider('music'), tip: 'Songs playing over a map' },
             { label: 'Voices', field: slider('voices'), tip: 'People talking' },
             { label: 'World', field: slider('world'), tip: 'Sounds that keep going: places, machines, lava, wind' },
             { label: 'Effects', field: slider('effects'), tip: 'Hits, footsteps and everything else' },
@@ -281,11 +282,11 @@ const PauseMenu = {
   },
 
   // a tick as a slider moves, higher the further along it is (fraction, 0 to 1), at most every
-  // PAUSE_SLIDER_TICK ms so dragging doesn't buzz. channel is Sound.play()'s
-  slid(fraction, channel) {
+  // PAUSE_SLIDER_TICK ms so dragging doesn't buzz. channel and volume are Sound.play()'s
+  slid(fraction, channel, volume = 1) {
     if (millis() - this.slidAt < PAUSE_SLIDER_TICK) return;
     this.slidAt = millis();
-    uiSound('ui-tick', { rate: 0.8 + fraction * 0.6, vary: 0, channel });
+    uiSound('ui-tick', { rate: 0.8 + fraction * 0.6, vary: 0, channel, volume });
   },
   slidAt: 0,
 

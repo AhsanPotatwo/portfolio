@@ -1,0 +1,14 @@
+{
+  "width": 2,
+  "colour": "#568a3e",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/notice-board.png"
+  },
+  "solid": true,
+  "hitbox": [64, 12],
+  "visit": [
+    [-12, 22, "up", "browse"],
+    [18, 24, "up", "browse"]
+  ]
+}

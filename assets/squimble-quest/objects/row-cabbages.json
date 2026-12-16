@@ -1,0 +1,9 @@
+{
+  "width": 2,
+  "colour": "#7cba52",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/row-cabbages.png"
+  },
+  "shadowDepth": 8
+}

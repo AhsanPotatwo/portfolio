@@ -1,0 +1,50 @@
+{
+  "label": "Whirl",
+  "dialogue": [
+    "I test every toy myself. It's very serious work.",
+    "The kite took all of Tuesday."
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "necklace": "neckerchief",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b9b4b0"
+      },
+      "neckerchief": {
+        "neckerchief": "#eab844",
+        "light": "#f0cd7c",
+        "dark": "#b0893c"
+      },
+      "flat-cap": {
+        "cap": "#9c2c32",
+        "light": "#ba6b70",
+        "dark": "#7a272f"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "vend",
+  "passes": true,
+  "sells": "pinwheel",
+  "stands": [0, 10],
+  "talkRange": 72
+}

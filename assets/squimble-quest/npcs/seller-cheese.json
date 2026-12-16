@@ -1,0 +1,44 @@
+{
+  "label": "Wedge",
+  "dialogue": [
+    "This one has been ageing since before I was born.",
+    "So have I, it feels like."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "shirt": "apron"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#eab868"
+      },
+      "apron": {
+        "apron": "#ea8440",
+        "light": "#f0a979",
+        "dark": "#b06539"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "vend",
+  "passes": true,
+  "sells": "cheese",
+  "stands": [0, 10],
+  "talkRange": 72
+}

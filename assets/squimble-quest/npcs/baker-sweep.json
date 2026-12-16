@@ -1,0 +1,47 @@
+{
+  "label": "Dusty",
+  "dialogue": [
+    "Flour gets everywhere. I sweep, it lands. We have an understanding."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "shirt": "apron",
+      "hat": "headscarf"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#d9a06a"
+      },
+      "apron": {
+        "apron": "#f4e8dc",
+        "light": "#f7efe7",
+        "dark": "#b7aba6"
+      },
+      "headscarf": {
+        "headscarf": "#c4573d",
+        "light": "#d68977",
+        "dark": "#964537"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "sweep",
+  "passes": true,
+  "faces": "right"
+}

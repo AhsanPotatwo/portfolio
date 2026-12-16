@@ -1,0 +1,53 @@
+{
+  "width": 8,
+  "height": 3,
+  "colour": "#4d6f90",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/inn.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/inn-glow.png"
+  },
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 168,
+  "particles": [
+    "campfire-smoke"
+  ],
+  "particleRate": 0.35,
+  "particleX": -85,
+  "particleY": -280,
+  "light": [
+    {
+      "light": "window",
+      "x": -76,
+      "height": 40,
+      "length": 36
+    },
+    {
+      "light": "window",
+      "x": 72,
+      "height": 40,
+      "length": 36
+    },
+    {
+      "light": "candle",
+      "x": -36,
+      "height": 70,
+      "night": true,
+      "strength": 0.5,
+      "radius": 80,
+      "shadows": false
+    },
+    {
+      "light": "candle",
+      "x": 36,
+      "height": 70,
+      "night": true,
+      "strength": 0.5,
+      "radius": 80,
+      "shadows": false
+    }
+  ]
+}

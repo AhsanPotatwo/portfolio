@@ -1,0 +1,43 @@
+{
+  "label": "Ladle",
+  "dialogue": [
+    "Stew! It has everything in it. Please do not ask for a list.",
+    "Come back when it has had another hour. It always needs another hour."
+  ],
+  "voice": "gruff-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "shirt": "apron",
+      "hat": "baker-hat"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#eab868"
+      },
+      "apron": {
+        "apron": "#d64b4b",
+        "light": "#e28181",
+        "dark": "#a23d41"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stir",
+  "passes": true,
+  "stands": [16, 17],
+  "talkRange": 64
+}

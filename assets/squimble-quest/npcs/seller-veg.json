@@ -1,0 +1,49 @@
+{
+  "label": "Old Turnip",
+  "dialogue": [
+    "That carrot there won second prize at the fair.",
+    "First prize went to a nicer carrot. I still think about it."
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "shirt": "apron",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b4c08a"
+      },
+      "apron": {
+        "apron": "#6fa850",
+        "light": "#9ac285",
+        "dark": "#5a7e44"
+      },
+      "flat-cap": {
+        "cap": "#6b7f4a",
+        "light": "#97a580",
+        "dark": "#586140"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "vend",
+  "passes": true,
+  "sells": "greens",
+  "stands": [0, 10],
+  "talkRange": 72
+}

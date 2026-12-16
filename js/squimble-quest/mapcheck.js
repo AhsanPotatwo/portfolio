@@ -181,7 +181,8 @@ function mapProblems(map) {
     for (const spawn of map[info.list]) {
       const { col, row, type } = spawn;
       const who = `${kind === 'enemy' ? 'An enemy' : 'An npc'} (${type})`;
-      if (map.isSolid(col, row)) add(`${who} stands on ${stuck(col, row)}, so it can't move`, col, row);
+      // one with a job stays where it's put, like a band on a stage (townsfolk.js)
+      if (map.isSolid(col, row) && !FOLK_DOINGS[NPC_TYPES[type]?.does]) add(`${who} stands on ${stuck(col, row)}, so it can't move`, col, row);
       if (spawn.sound && !SOUNDS[spawn.sound]) add(`${who} carries the sound "${spawn.sound}", which doesn't exist`, col, row);
       if (spawn.voice && !VOICES[spawn.voice]) add(`${who} talks with the voice "${spawn.voice}", which doesn't exist`, col, row);
       if (typeof spawn.holds === 'string' && !ITEM_TYPES[spawn.holds]?.weapon) add(`${who} holds "${spawn.holds}", which isn't a weapon`, col, row);

@@ -1,0 +1,10 @@
+{
+  "colour": "#c23b34",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/barrel-apples.png"
+  },
+  "solid": true,
+  "shadowDepth": 14,
+  "hitbox": [26, 14]
+}

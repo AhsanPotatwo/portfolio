@@ -1,0 +1,11 @@
+{
+  "width": 5,
+  "colour": "#fff4e4",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/washing-line.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "tree": true
+}

@@ -1,0 +1,35 @@
+{
+  "label": "Pebble",
+  "dialogue": [
+    "I have one coin and eleven things I want."
+  ],
+  "voice": "villager-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "belt": "satchel"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#8f8f9c"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stroll",
+  "passes": true,
+  "talkRange": 38
+}

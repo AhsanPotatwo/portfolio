@@ -1,0 +1,42 @@
+{
+  "label": "Nettle",
+  "dialogue": [
+    "I'm not one to gossip.",
+    "Sit down, this will take a while."
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "headscarf"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b99ab8"
+      },
+      "headscarf": {
+        "headscarf": "#6fa850",
+        "light": "#9ac285",
+        "dark": "#5a7e44"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "chat",
+  "passes": true,
+  "faces": "right",
+  "stands": [5, 0]
+}

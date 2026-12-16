@@ -1,0 +1,40 @@
+{
+  "label": "Fern",
+  "dialogue": [
+    "Have you sat under the big oak yet? You should. It likes company."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "straw-hat"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b4c08a"
+      },
+      "straw-hat": {
+        "band": "#6fa850",
+        "dark": "#5a7e44"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stroll",
+  "passes": true,
+  "talkRange": 38
+}

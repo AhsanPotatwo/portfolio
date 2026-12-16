@@ -1,0 +1,41 @@
+{
+  "label": "Hum",
+  "dialogue": [
+    "Four chords, all day long. I have never been happier."
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "necklace": "neckerchief"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b9b4b0"
+      },
+      "neckerchief": {
+        "neckerchief": "#8e2a33",
+        "light": "#b06a70",
+        "dark": "#702630"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "organ",
+  "passes": true,
+  "stands": [16, -19],
+  "talkRange": 110
+}

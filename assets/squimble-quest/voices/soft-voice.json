@@ -1,0 +1,9 @@
+{
+  "wave": "voice",
+  "pitch": 160,
+  "attack": 10,
+  "sustain": 60,
+  "decay": 50,
+  "mouth": 90,
+  "breath": 22
+}

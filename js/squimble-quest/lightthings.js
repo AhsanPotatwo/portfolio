@@ -116,6 +116,8 @@ Object.assign(Lighting, {
     const step = cell / this.sharpness(cell);
     const off = (v) => Math.floor((((v % cell) + cell) % cell) / step) * step;
     for (const c of characters) {
+      // townsfolk a long way off the screen (townsfolk.js)
+      if (c.folk && !Townsfolk.seen(c)) continue;
       const size = characterDrawnSize(c.settings); // character.js
       const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24);
       const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24);

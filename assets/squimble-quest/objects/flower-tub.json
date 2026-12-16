@@ -1,0 +1,10 @@
+{
+  "colour": "#e88ba2",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/flower-tub.png"
+  },
+  "solid": true,
+  "shadowDepth": 12,
+  "hitbox": [26, 14]
+}

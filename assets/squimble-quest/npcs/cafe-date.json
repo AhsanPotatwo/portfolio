@@ -1,0 +1,43 @@
+{
+  "label": "Blush",
+  "dialogue": [
+    "Isn't it lovely here?"
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "headscarf"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#f5dcb4"
+      },
+      "headscarf": {
+        "headscarf": "#e88ba2",
+        "light": "#efaebe",
+        "dark": "#af6a7d"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "eat",
+  "passes": true,
+  "seat": 4,
+  "stands": [0, 11],
+  "sells": "cheese"
+}

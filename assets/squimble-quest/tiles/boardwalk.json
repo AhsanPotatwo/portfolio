@@ -1,0 +1,10 @@
+{
+  "colour": "#a2734a",
+  "texture": "boardwalk.png",
+  "variants": [
+    "boardwalk-2.png",
+    "boardwalk-3.png"
+  ],
+  "flammable": true,
+  "fuel": 6
+}

@@ -41,12 +41,14 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Plants (grass, flowers, shrubs) | `plants.js`, kinds are objects with a `plant` setting |
 | Trees | objects with `tree` on (objects.js): a sheet leaning further each frame, `Plants.swayFrame()` |
 | Lily pads | `lilypads.js`, objects with a `pads` setting |
-| Butterflies, birds, fireflies, birdsong, crickets | `critters.js`, on any outside map with plants |
+| Butterflies, birds, fireflies, birdsong, crickets, ducks | `critters.js`, on any outside map with plants (ducks by a `duck-house`) |
 | Torches, lanterns and flashlights in the hand | `heldlights.js`, an item's `heldLight` |
+| Townsfolk: jobs, hobbies, strolling about, kids playing tag | `townsfolk.js`, an NPC's `does`, and objects' `visit` and `sells` for where strollers go |
 | Characters, AI | `character.js`, `player.js`, `enemies.js`, `npc.js`, `pathfinding.js` |
 | Combat | `weapons.js`, `swings.js`, `poses.js`, `guns.js`, `weaponeditor.js`, `items.js`, `itemglow.js` |
 | Inventory, chests | `inventory.js`, `storageeditor.js`, `interact.js` |
 | Art and looks | `art.js`, `looks.js` |
+| Music over a whole map | `music.js`, songs in `assets/squimble-quest/music/`, picked by the map's look |
 | Sound | `sound.js`, `soundblocks.js`, `soundeditor.js` |
 | Effects | `particles.js`, `atmosphere.js`, `worlds.js`, `lighting.js` (split by topic, file map in its header) |
 | UI | `ui.js`, `button.js`, `uilook.js`, `textfield.js`, `formbox.js`, `hud.js`, `pausemenu.js`, `access.js` |
@@ -72,6 +74,8 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 - **Plants:** copy `objects/tall-grass.json` (settings in `PLANT_DEFAULTS`, plants.js), or change one's Plant tab in the object box. A new head is a text grid in `PLANT_HEADS`.
 - **A setting:** a line in that kind's settings list (`PLANT_SETTINGS`, `TILE_BEHAVIOURS`, `HIT_SETTINGS`, `SOUND_SETTINGS`, `PARTICLE_SETTINGS`, `ATMOSPHERE_SETTINGS`, `ENEMY_SPAWN_STATS`, `GAME_SETTINGS`), which also makes its editor row.
 - **An attack type:** a class beside `MeleeSwing`/`Jab`/`Arrow` and a `WEAPON_ATTACKS` line. Hits go through `hitWith()`.
+- **Something for townsfolk to do:** a line in `FOLK_DOINGS` (townsfolk.js), then `"does"` in an NPC's file or `"visit"` in an object's.
+- **A song:** an mp3 and a json in `music/` (top of `music.js`), its name in `index.json`, then pick it on the Air tab of Map > Atmosphere.
 - **An AI:** a function beside `chasePlayer` plus an `ENEMY_AIS` line.
 - **Something to press E on:** a line in `INTERACTABLES` (interact.js).
 - **An editor command or tool:** `EDITOR_COMMANDS` + `EDITOR_MENUS`, or `EDITOR_TOOLS`.

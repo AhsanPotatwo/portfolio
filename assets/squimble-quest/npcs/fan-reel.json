@@ -1,0 +1,40 @@
+{
+  "label": "Skip",
+  "dialogue": [
+    "Come on, join in! Nobody's looking. Everybody's looking. Who cares!"
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "flower"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#f5dcb4"
+      },
+      "flower": {
+        "flower": "#d64b4b",
+        "light": "#e28181"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "dance",
+  "passes": true,
+  "faces": "down"
+}

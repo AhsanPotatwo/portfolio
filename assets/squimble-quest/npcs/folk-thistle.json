@@ -1,0 +1,35 @@
+{
+  "label": "Thistle",
+  "dialogue": [
+    "I come for the music and stay for the cheese."
+  ],
+  "voice": "villager-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b99ab8"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stroll",
+  "passes": true,
+  "talkRange": 38
+}

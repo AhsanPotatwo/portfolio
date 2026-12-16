@@ -1,0 +1,26 @@
+{
+  "width": 5,
+  "height": 3,
+  "colour": "#8ec4bf",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/glasshouse.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/glasshouse-glow.png"
+  },
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 96,
+  "light": [
+    {
+      "light": "window",
+      "x": 0,
+      "height": 40,
+      "length": 120,
+      "radius": 110,
+      "strength": 0.6,
+      "colour": "#e8e6a0"
+    }
+  ]
+}

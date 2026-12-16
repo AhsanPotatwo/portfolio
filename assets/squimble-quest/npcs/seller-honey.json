@@ -1,0 +1,49 @@
+{
+  "label": "Mellie",
+  "dialogue": [
+    "The bees do the hard part. I just say thank you a lot.",
+    "Their house is up the north path, by the windmill."
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "straw-hat",
+      "shirt": "apron"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#eab868"
+      },
+      "straw-hat": {
+        "band": "#eab844",
+        "dark": "#b0893c"
+      },
+      "apron": {
+        "apron": "#f3d27a",
+        "light": "#f7e0a2",
+        "dark": "#b79b61"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "vend",
+  "passes": true,
+  "sells": "honey",
+  "stands": [0, 10],
+  "talkRange": 72
+}

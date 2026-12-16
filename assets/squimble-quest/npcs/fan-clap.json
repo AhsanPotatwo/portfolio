@@ -1,0 +1,38 @@
+{
+  "label": "Patter",
+  "dialogue": [
+    "Left paw, right paw. That is the whole trick."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "headscarf"
+    },
+    "colours": {
+      "headscarf": {
+        "headscarf": "#6fa850",
+        "light": "#9ac285",
+        "dark": "#5a7e44"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "clap",
+  "passes": true,
+  "faces": "down"
+}

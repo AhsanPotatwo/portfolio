@@ -1,0 +1,45 @@
+{
+  "label": "Furrow",
+  "dialogue": [
+    "Pumpkins like being talked to. Carrots prefer to be left alone."
+  ],
+  "voice": "gruff-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "straw-hat",
+      "necklace": "neckerchief"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b98058"
+      },
+      "straw-hat": {
+        "band": "#d64b4b",
+        "dark": "#a23d41"
+      },
+      "neckerchief": {
+        "neckerchief": "#568a3e",
+        "light": "#89ad78",
+        "dark": "#496937"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "hoe",
+  "passes": true,
+  "faces": "right"
+}

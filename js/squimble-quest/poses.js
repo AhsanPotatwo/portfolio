@@ -119,7 +119,7 @@ function bodyPose(c) {
   const s = c.swinging();
   const gun = c.heldGun();
   const bow = s || gun ? null : bowOut(c);
-  const pose = s?.item ? swingBody(c, s) : gun ? gunBody(c, gun) : bow ? bowBody(c, bow) : lightBody(c);
+  const pose = s?.item ? swingBody(c, s) : gun ? gunBody(c, gun) : bow ? bowBody(c, bow) : lightBody(c) ?? (typeof folkBody !== 'undefined' ? folkBody(c) : null); // townsfolk.js
   if (!pose) return null;
   const row = artRow({ directions: 4 }, c.facing); // art.js
   // the walk carries on under it
@@ -387,7 +387,7 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
   });
   const whole = (v) => Math.round(v * 2) / 2;
   const key = [row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : []), ...(a.pawTo ? [Math.abs(a.pawTo.x) > Math.abs(a.pawTo.y), a.pawTo.x > 0, a.pawTo.y > 0] : [])])].join();
-  return cached(sheet.poses, key, () => makePose(sheet, row, frame, lean, bob, arms)); // looks.js
+  return cached(sheet.poses, key, () => makePose(sheet, row, frame, lean, bob, arms), c.folk ? 80 : 200); // looks.js. fewer for a crowd, as they add up
 }
 
 // how far a leaning body's moved `up` art px above its feet: nothing up to its hips, all of it by its head

@@ -1,0 +1,40 @@
+{
+  "label": "Flop",
+  "dialogue": [
+    "I have dropped it twice. We don't count those."
+  ],
+  "voice": "villager-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#8f8f9c"
+      },
+      "flat-cap": {
+        "cap": "#eab844",
+        "light": "#f0cd7c",
+        "dark": "#b0893c"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "catch",
+  "passes": true,
+  "faces": "left"
+}

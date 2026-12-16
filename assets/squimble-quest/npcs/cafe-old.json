@@ -1,0 +1,41 @@
+{
+  "label": "Grumble",
+  "dialogue": [
+    "Too loud. Too busy. Same table every day for thirty years."
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b9b4b0"
+      },
+      "flat-cap": {
+        "cap": "#4b2d22",
+        "light": "#816c64",
+        "dark": "#412824"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "drink",
+  "passes": true,
+  "seat": 4,
+  "stands": [0, 11]
+}

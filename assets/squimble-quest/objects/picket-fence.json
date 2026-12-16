@@ -1,0 +1,9 @@
+{
+  "colour": "#f4e8dc",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/picket-fence.png"
+  },
+  "solid": true,
+  "hitbox": [32, 8]
+}

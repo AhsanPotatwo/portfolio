@@ -1,0 +1,27 @@
+{
+  "width": 2,
+  "colour": "#343a46",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/stew-pot.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/stew-pot-glow.png"
+  },
+  "solid": true,
+  "hitbox": [44, 18],
+  "shootOver": true,
+  "particles": [
+    "steam"
+  ],
+  "particleRate": 0.5,
+  "particleY": -34,
+  "light": [
+    {
+      "light": "candle",
+      "height": 10,
+      "radius": 110,
+      "strength": 0.6
+    }
+  ]
+}

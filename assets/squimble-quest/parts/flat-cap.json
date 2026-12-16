@@ -1,0 +1,12 @@
+{
+  "slot": "hat",
+  "image": "assets/squimble-quest/parts/flat-cap.png",
+  "frames": 4,
+  "directions": 4,
+  "recolour": {
+    "cap": "#5b7fa0",
+    "light": "#7fa3c0",
+    "dark": "#3d5a78"
+  },
+  "colours": "flat-cap"
+}

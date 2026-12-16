@@ -222,9 +222,11 @@ const Plants = {
     if (!this.shown.length) return;
     const wind = this.windOn(map);
     const people = [player, ...enemies, ...npcs].map((c) => this.walker(c, dt)); // sketch.js
+    // a busy place has most of its people off the screen
+    const about = people.filter((p) => (p.x + p.r) * ART_SCALE > view.left - TILE && (p.x - p.r) * ART_SCALE < view.right + TILE && (p.y + p.r) * ART_SCALE > view.top - TILE && (p.y - p.r) * ART_SCALE < view.bottom + TILE * 2);
     for (const bed of this.shown) {
       let near = NOBODY;
-      for (const p of people) {
+      for (const p of about) {
         if (p.x + p.r > bed.x0 && p.x - p.r < bed.x1 && p.y + p.r > bed.y0 && p.y - p.r < bed.y1) near = near === NOBODY ? [p] : [...near, p];
       }
       // only the wind on it: a few times a second will do, each at its own turn so they're not all in the

@@ -1,0 +1,8 @@
+{
+  "colour": "#a8744a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/stool.png"
+  },
+  "shadowDepth": 8
+}

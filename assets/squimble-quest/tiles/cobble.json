@@ -1,0 +1,6 @@
+{
+  "colour": "#b9a78c",
+  "dualGrid": true,
+  "texture": "cobble_tileset.png",
+  "worn": "cobble-worn"
+}

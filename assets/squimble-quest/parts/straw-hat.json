@@ -1,0 +1,11 @@
+{
+  "slot": "hat",
+  "image": "assets/squimble-quest/parts/straw-hat.png",
+  "frames": 4,
+  "directions": 4,
+  "recolour": {
+    "band": "#d64b4b",
+    "dark": "#9c2c32"
+  },
+  "colours": "straw-hat"
+}

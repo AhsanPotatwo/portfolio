@@ -1,0 +1,40 @@
+{
+  "label": "Lark",
+  "dialogue": [
+    "I know all the words to this one! There are no words! I still know them!"
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "flower"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#a9c4d4"
+      },
+      "flower": {
+        "flower": "#f3c53c",
+        "light": "#f7d677"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stroll",
+  "passes": true,
+  "talkRange": 38
+}

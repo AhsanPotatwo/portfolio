@@ -1,0 +1,10 @@
+{
+  "width": 2,
+  "colour": "#48a39a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/duck-house.png"
+  },
+  "solid": true,
+  "shadowDepth": 8
+}

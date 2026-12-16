@@ -1,0 +1,24 @@
+{
+  "width": 4,
+  "height": 3,
+  "colour": "#d09c49",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/cottage-honey.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/cottage-honey-glow.png"
+  },
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 92,
+  "gable": 40,
+  "light": [
+    {
+      "light": "window",
+      "x": 26,
+      "height": 40,
+      "length": 22
+    }
+  ]
+}

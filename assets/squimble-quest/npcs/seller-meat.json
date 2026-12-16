@@ -1,0 +1,44 @@
+{
+  "label": "Hamish",
+  "dialogue": [
+    "Sausages by the string, ham by the leg.",
+    "Best customer I ever had bought one slice and stayed four hours."
+  ],
+  "voice": "gruff-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "shirt": "apron",
+      "hat": "baker-hat"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#e8b0a4"
+      },
+      "apron": {
+        "apron": "#f4e8dc",
+        "light": "#f7efe7",
+        "dark": "#b7aba6"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "vend",
+  "passes": true,
+  "sells": "parcel",
+  "stands": [0, 10],
+  "talkRange": 72
+}

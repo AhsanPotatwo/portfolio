@@ -1,0 +1,41 @@
+{
+  "label": "Jig",
+  "dialogue": [
+    "I only know three moves. Watch, here comes the second one!"
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "necklace": "neckerchief"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#e8b0a4"
+      },
+      "neckerchief": {
+        "neckerchief": "#48a39a",
+        "light": "#7fbfb8",
+        "dark": "#3f7b78"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "dance",
+  "passes": true,
+  "faces": "down"
+}

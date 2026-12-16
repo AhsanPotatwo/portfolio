@@ -1,0 +1,36 @@
+{
+  "label": "Tansy",
+  "dialogue": [
+    "Lovely out, though."
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "straw-hat"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#eab868"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "chat",
+  "passes": true,
+  "faces": "left",
+  "stands": [-5, 0]
+}

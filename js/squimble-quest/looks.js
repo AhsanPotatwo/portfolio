@@ -88,6 +88,7 @@ const LOOK_SLOTS = [
   'mouth',
   'glasses',
   'horns',
+  'hat',
 ];
 
 const PART_DEFAULTS = {
@@ -235,36 +236,41 @@ function recolourSwaps(recolour, picked) {
 // made pictures, by what they were made from, so each is only worked out once
 const RECOLOURED = new Map();
 const LOOK_IMAGES = new Map();
+// the sheets found for each look this frame (lookSheet())
+const LOOKS_NOW = new WeakMap();
 
 // shortcut: dragging round the colour picker makes a new picture every frame, so a cache gets emptied
-// every 200 rather than keeping track of which are still used
-function cached(cache, key, make) {
+// every `most` (a busy market has a couple of hundred looks) rather than keeping track of which are still used
+function cached(cache, key, make, most = 600) {
   if (!cache.has(key)) {
-    if (cache.size > 200) cache.clear();
+    if (cache.size > most) cache.clear();
     cache.set(key, make());
   }
   return cache.get(key);
 }
 
-// a part's picture recoloured with its colour group's picks (recolourSwaps())
-function recolouredImage(part, picked, armless = false) {
-  const source = armless ? part.armlessImg : part.img;
+// a picture's px, read once since that's slow: { px (a number each, see-through ones 0), w, h }
+const PART_PX = new WeakMap();
+function partPx(img) {
+  if (!PART_PX.has(img)) {
+    const { width: w, height: h } = img;
+    const px = new Uint32Array(img.canvas.getContext('2d').getImageData(0, 0, w, h).data.buffer);
+    for (let i = 0; i < px.length; i++) if (px[i] >>> 24 === 0) px[i] = 0;
+    PART_PX.set(img, { px, w, h });
+  }
+  return PART_PX.get(img);
+}
+
+// a #rrggbb colour as a px's number
+const pxNumber = (hex) => parseInt(`ff${hex.slice(1).match(/../g).reverse().join('')}`, 16);
+
+// a part's px (partPx()) recoloured with its colour group's picks (recolourSwaps())
+function recolouredPx(part, picked, armless = false) {
+  const source = partPx(armless ? part.armlessImg : part.img);
   if (!part.recolour) return source;
   return cached(RECOLOURED, `${part.name} ${armless} ${JSON.stringify(picked)}`, () => {
-    const swaps = {};
-    for (const [from, to] of Object.entries(recolourSwaps(part.recolour, picked))) {
-      swaps[parseInt(from.slice(1), 16)] = [1, 3, 5].map((i) => parseInt(to.slice(i, i + 2), 16));
-    }
-    // get() with nothing in the brackets copies the whole picture
-    const img = source.get();
-    img.loadPixels();
-    const p = img.pixels;
-    for (let i = 0; i < p.length; i += 4) {
-      const to = p[i + 3] > 0 && swaps[(p[i] << 16) | (p[i + 1] << 8) | p[i + 2]];
-      if (to) [p[i], p[i + 1], p[i + 2]] = to;
-    }
-    img.updatePixels();
-    return img;
+    const swaps = new Map(Object.entries(recolourSwaps(part.recolour, picked)).map(([from, to]) => [pxNumber(from), pxNumber(to)]));
+    return { ...source, px: source.px.map((colour) => swaps.get(colour) ?? colour) };
   });
 }
 
@@ -275,8 +281,18 @@ function recolouredImage(part, picked, armless = false) {
 // picture couldn't load is left out. armless is the same with its body's arms taken off (a part's armless),
 // or null if it can't be, with what poses.js needs: part (the armless settings), px (its colours, a number
 // each), full (the sheet with its arms on), fw and fh (a frame's size), colours (what to draw its arms in) and poses (made ones)
-// EXPERIMENT(attack-poses): take out armless and posed, here and in recolouredImage()
+// EXPERIMENT(attack-poses): take out armless and posed, here and in recolouredPx()
 function lookSheet(look, armless = false) {
+  // asked for a few times a frame by everyone about, and finding one by what's in it takes a moment
+  const frame = globalThis.frameCount;
+  let kept = LOOKS_NOW.get(look);
+  if (frame === undefined || kept?.frame !== frame) LOOKS_NOW.set(look, (kept = { frame }));
+  const key = armless ? 'armless' : 'sheet';
+  if (kept[key] === undefined) kept[key] = findLookSheet(look, armless);
+  return kept[key];
+}
+
+function findLookSheet(look, armless) {
   const parts = LOOK_SLOTS.map((slot) => PART_TYPES[look.parts?.[slot]]).filter((part) => part?.img);
   // loadPicture() (art.js) gives back a 1 x 1 picture until it's loaded
   if (parts.length === 0 || parts.some((part) => part.img.width <= 1)) return null;
@@ -284,35 +300,40 @@ function lookSheet(look, armless = false) {
   if (armless && !(posed?.armlessImg?.width > 1)) return null;
   return cached(LOOK_IMAGES, `${armless} ${JSON.stringify(look)}`, () => {
     const layers = parts.map((part) => {
-      const img = recolouredImage(part, look.colours?.[partColours(part)] ?? {}, part === posed);
-      return { part: part === posed ? { frames: part.armless.frames, directions: part.directions } : part, img };
+      const source = recolouredPx(part, look.colours?.[partColours(part)] ?? {}, part === posed);
+      const { frames, directions } = part === posed ? { frames: part.armless.frames, directions: part.directions } : part;
+      return { ...source, frames, directions, w: source.w / frames, h: source.h / directions, across: source.w };
     });
     const frames = posed?.armless.frames ?? Math.max(...parts.map((part) => part.frames));
     const directions = Math.max(...parts.map((part) => part.directions));
-    const fw = Math.max(...layers.map(({ part, img }) => img.width / part.frames));
-    const fh = Math.max(...layers.map(({ part, img }) => img.height / part.directions));
-    const g = createGraphics(fw * frames, fh * directions);
-    g.pixelDensity(1);
-    for (const { part, img } of layers) {
-      const w = img.width / part.frames;
-      const h = img.height / part.directions;
-      for (let f = 0; f < frames; f++) {
-        for (let d = 0; d < directions; d++) {
-          g.image(img, f * fw + Math.floor((fw - w) / 2), (d + 1) * fh - h, w, h, (f % part.frames) * w, (d % part.directions) * h, w, h);
+    const fw = Math.max(...layers.map((layer) => layer.w));
+    const fh = Math.max(...layers.map((layer) => layer.h));
+    // a px at a time, since drawing them on each other and reading that back took longer than a frame for a few people
+    const wide = fw * frames;
+    const px = new Uint32Array(wide * fh * directions);
+    for (const layer of layers) {
+      const left = Math.floor((fw - layer.w) / 2);
+      for (let d = 0; d < directions; d++) {
+        for (let f = 0; f < frames; f++) {
+          const from = (d % layer.directions) * layer.h * layer.across + (f % layer.frames) * layer.w;
+          const to = ((d + 1) * fh - layer.h) * wide + f * fw + left;
+          for (let y = 0; y < layer.h; y++) {
+            for (let x = 0; x < layer.w; x++) {
+              const colour = layer.px[from + y * layer.across + x];
+              if (colour) px[to + y * wide + x] = colour;
+            }
+          }
         }
       }
     }
-    const img = g.get();
-    g.remove();
-    const sheet = { img, frames, directions, arts: {} };
+    const img = createImage(wide, fh * directions);
+    img.canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer), wide, fh * directions), 0, 0);
+    const sheet = { img, px, frames, directions, arts: {} };
     if (!posed) return sheet;
-    const read = ({ canvas, width, height }) => new Uint32Array(canvas.getContext('2d').getImageData(0, 0, width, height).data.buffer);
-    const full = lookSheet(look);
     const swaps = recolourSwaps(posed.recolour, look.colours?.[partColours(posed)] ?? {});
-    // the way a number in px is put together
-    const number = (name) => parseInt(`ff${swaps[posed.recolour[name]].slice(1).match(/../g).reverse().join('')}`, 16);
+    const number = (name) => pxNumber(swaps[posed.recolour[name]]);
     const colours = { skin: number('skin'), shading: number('shading'), outline: number('outline'), belly: posed.recolour.belly ? number('belly') : null };
-    return { ...sheet, part: posed.armless, full: { ...full, px: read(full.img) }, px: read(img), fw, fh, colours, poses: new Map() };
+    return { ...sheet, part: posed.armless, full: lookSheet(look), fw, fh, colours, poses: new Map() };
   });
 }
 

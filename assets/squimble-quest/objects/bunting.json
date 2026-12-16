@@ -1,0 +1,12 @@
+{
+  "width": 7,
+  "colour": "#e05050",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/bunting.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "tree": true,
+  "shadow": "none"
+}

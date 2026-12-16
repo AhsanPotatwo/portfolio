@@ -1,0 +1,42 @@
+{
+  "label": "Glim",
+  "dialogue": [
+    "The tune wanders off sometimes. I just follow it."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "necklace": "neckerchief"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#a9c4d4"
+      },
+      "neckerchief": {
+        "neckerchief": "#5b93c6",
+        "light": "#8cb3d7",
+        "dark": "#4c6f97"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "vibraphone",
+  "passes": true,
+  "stands": [0, -9],
+  "talkRange": 110
+}

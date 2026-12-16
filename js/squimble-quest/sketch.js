@@ -37,6 +37,7 @@
 //   player.js     the player (after character.js)
 //   enemy.js      an enemy (after character.js)
 //   npc.js        an npc (after character.js)
+//   townsfolk.js  npcs with something to do: keeping stalls, strolling, playing in a band (after npc.js)
 //   looks.js      what characters look like: parts (body, eyes, shirt...) from parts/, stacked and recoloured
 //   ui.js         UIElement and the UI manager, and windows you can drag around
 //   button.js     buttons (after ui.js)
@@ -50,6 +51,7 @@
 //   warps.js      warps (doors, caves, teleporters...): using them, checking targets
 //   warpgraph.js  editor's diagram of linked warps (after button.js)
 //   sound.js      the sound library and synthesiser: working sounds out, playing them, drawing them
+//   music.js      songs playing over a whole map (after sound.js)
 //   soundblocks.js sound blocks: tiles that play a sound, and their settings box (after sound.js)
 //   interact.js   everything you press E on (npcs, warps, chests, sound blocks) and which wins
 //   editor.js     the map editor, from dev mode (after button.js, textfield.js)
@@ -441,6 +443,7 @@ function updatePlaying(dt, aim) {
   for (const enemy of enemies) enemy.update(dt, world);
   // the map keeps this list when you leave, so defeated ones stay gone (loadMap())
   enemies = enemies.filter((enemy) => !enemy.dead);
+  Townsfolk.update(dt, worldMap); // townsfolk.js
   for (const npc of npcs) npc.update(dt, world);
   // cars hit the player and enemies in their way (soundblocks.js)
   SoundBlocks.runOver([...world.players, ...enemies], worldMap);
@@ -542,6 +545,8 @@ function draw() {
   // the player move (the doppler effect, sound.js). this runs in the editor too, so finished sounds
   // (like the sound editor's previews) still get tidied up
   Sound.update({ x: player.x, y: player.y + feetBelowCentre(PLAYER), map: worldMap }, dt);
+  // the map's song, quieter under someone talking or the pause menu (music.js)
+  if (!warmingUp) Music.update(Editor.active ? '' : lookOf(worldMap).music, PauseMenu.active ? MUSIC.paused : Dialogue.active ? MUSIC.talking : 1);
 
   // 3. draw, from back to front. the warp graph and the sound editor cover the whole screen
   // (warpgraph.js, soundeditor.js), so skip drawing the world under them. a big map with lots of warps

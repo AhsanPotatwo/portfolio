@@ -1,0 +1,12 @@
+{
+  "slot": "necklace",
+  "image": "assets/squimble-quest/parts/neckerchief.png",
+  "frames": 4,
+  "directions": 4,
+  "recolour": {
+    "neckerchief": "#d64b4b",
+    "light": "#f07070",
+    "dark": "#9c2c32"
+  },
+  "colours": "neckerchief"
+}

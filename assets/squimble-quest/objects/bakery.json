@@ -1,0 +1,31 @@
+{
+  "width": 6,
+  "height": 3,
+  "colour": "#c4573d",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/bakery.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/bakery-glow.png"
+  },
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 100,
+  "particles": [
+    "campfire-smoke"
+  ],
+  "particleRate": 0.35,
+  "particleX": 57,
+  "particleY": -216,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -30,
+      "height": 40,
+      "length": 70,
+      "radius": 110,
+      "strength": 0.8
+    }
+  ]
+}

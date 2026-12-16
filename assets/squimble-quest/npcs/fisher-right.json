@@ -1,0 +1,41 @@
+{
+  "label": "Tackle",
+  "dialogue": [
+    "I always throw them back. We know each other now."
+  ],
+  "voice": "gruff-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b98058"
+      },
+      "flat-cap": {
+        "cap": "#34857e",
+        "light": "#71aaa5",
+        "dark": "#316664"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "fish",
+  "passes": true,
+  "faces": "right"
+}

@@ -1,0 +1,11 @@
+{
+  "width": 4,
+  "colour": "#d64b4b",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/rowing-boat.png",
+    "frames": 4,
+    "fps": 1.6
+  },
+  "shadow": "none"
+}

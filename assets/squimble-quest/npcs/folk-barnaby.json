@@ -1,0 +1,46 @@
+{
+  "label": "Barnaby",
+  "dialogue": [
+    "Forty years I have walked this square. They moved the well once. Once."
+  ],
+  "voice": "gruff-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "necklace": "neckerchief",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b9b4b0"
+      },
+      "neckerchief": {
+        "neckerchief": "#d64b4b",
+        "light": "#e28181",
+        "dark": "#a23d41"
+      },
+      "flat-cap": {
+        "cap": "#8a5a3a",
+        "light": "#ad8c75",
+        "dark": "#6d4735"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stroll",
+  "passes": true,
+  "talkRange": 38
+}

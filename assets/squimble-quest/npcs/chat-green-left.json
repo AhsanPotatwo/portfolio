@@ -1,0 +1,41 @@
+{
+  "label": "Sorrel",
+  "dialogue": [
+    "We meet here every week and never once remember why."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "flower"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b4c08a"
+      },
+      "flower": {
+        "flower": "#fffaf0",
+        "light": "#fffcf5"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "chat",
+  "passes": true,
+  "faces": "right",
+  "stands": [5, 0]
+}

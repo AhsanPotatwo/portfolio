@@ -1,0 +1,26 @@
+{
+  "width": 5,
+  "height": 3,
+  "colour": "#87577e",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/tailor.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/tailor-glow.png"
+  },
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 96,
+  "gable": 44,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -24,
+      "height": 40,
+      "length": 60,
+      "radius": 100,
+      "strength": 0.7
+    }
+  ]
+}

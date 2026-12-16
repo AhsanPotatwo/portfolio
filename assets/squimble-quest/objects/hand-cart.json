@@ -1,0 +1,11 @@
+{
+  "width": 2,
+  "colour": "#ea8440",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/hand-cart.png"
+  },
+  "solid": true,
+  "shadowDepth": 12,
+  "hitbox": [66, 20]
+}

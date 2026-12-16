@@ -1,0 +1,38 @@
+{
+  "label": "Moss",
+  "dialogue": [
+    "Zzz... hm? Is it Thursday?"
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "straw-hat"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b4c08a"
+      },
+      "straw-hat": {
+        "band": "#568a3e",
+        "dark": "#496937"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "doze",
+  "passes": true
+}

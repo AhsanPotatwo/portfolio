@@ -1,0 +1,36 @@
+{
+  "label": "Nub",
+  "dialogue": [
+    "You can't catch me. Nobody can. Well, Bean can."
+  ],
+  "voice": "little-voice",
+  "width": 24,
+  "height": 40,
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-kid-body"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b98058"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 11
+  },
+  "does": "tag",
+  "passes": true,
+  "talkRange": 34
+}

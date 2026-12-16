@@ -1,0 +1,11 @@
+{
+  "width": 2,
+  "colour": "#e05050",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/parasol-table-blue.png"
+  },
+  "solid": true,
+  "shadowDepth": 10,
+  "hitbox": [44, 18]
+}

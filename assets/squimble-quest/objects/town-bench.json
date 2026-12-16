@@ -1,0 +1,15 @@
+{
+  "width": 2,
+  "colour": "#a8744a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/town-bench.png"
+  },
+  "solid": true,
+  "shadowDepth": 14,
+  "hitbox": [60, 16],
+  "visit": [
+    [-16, 5, "down", "bench"],
+    [16, 5, "down", "bench"]
+  ]
+}

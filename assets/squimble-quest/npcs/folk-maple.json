@@ -1,0 +1,41 @@
+{
+  "label": "Maple",
+  "dialogue": [
+    "I only came for bread. That was three hours ago."
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "belt": "satchel",
+      "hat": "flower"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#d9a06a"
+      },
+      "flower": {
+        "flower": "#ea8440",
+        "light": "#f0a979"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stroll",
+  "passes": true,
+  "talkRange": 38
+}

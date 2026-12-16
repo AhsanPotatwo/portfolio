@@ -1,0 +1,37 @@
+{
+  "label": "Sage",
+  "dialogue": [
+    "The notice board says someone lost a hat. It also says someone found a hat. Nobody reads both."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "belt": "satchel",
+      "hat": "straw-hat"
+    },
+    "colours": {
+      "straw-hat": {
+        "band": "#a06c94",
+        "dark": "#7d5474"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stroll",
+  "passes": true,
+  "talkRange": 38
+}

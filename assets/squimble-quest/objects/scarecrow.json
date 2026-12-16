@@ -1,0 +1,9 @@
+{
+  "colour": "#5b93c6",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/scarecrow.png"
+  },
+  "solid": true,
+  "hitbox": [12, 8]
+}

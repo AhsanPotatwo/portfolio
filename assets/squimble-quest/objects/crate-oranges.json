@@ -1,0 +1,10 @@
+{
+  "colour": "#ea8440",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/crate-oranges.png"
+  },
+  "solid": true,
+  "shadowDepth": 12,
+  "hitbox": [28, 16]
+}

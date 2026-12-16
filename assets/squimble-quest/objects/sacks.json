@@ -1,0 +1,11 @@
+{
+  "width": 2,
+  "colour": "#d8bd8c",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/sacks.png"
+  },
+  "solid": true,
+  "shadowDepth": 14,
+  "hitbox": [54, 18]
+}

@@ -1,0 +1,41 @@
+{
+  "label": "Poppet",
+  "dialogue": [
+    "The little one behind me? Never seen it before in my life.",
+    "Joking. That one is mine."
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "flower",
+      "belt": "satchel"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#e8b0a4"
+      },
+      "flower": {
+        "flower": "#d64b4b",
+        "light": "#e28181"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stroll",
+  "passes": true,
+  "talkRange": 38
+}

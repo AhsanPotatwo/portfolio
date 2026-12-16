@@ -1,0 +1,11 @@
+{
+  "width": 4,
+  "colour": "#f4e8dc",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/windmill-sails.png",
+    "frames": 12,
+    "fps": 7
+  },
+  "shadow": "none"
+}

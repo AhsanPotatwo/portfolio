@@ -1,0 +1,11 @@
+{
+  "slot": "hat",
+  "image": "assets/squimble-quest/parts/flower.png",
+  "frames": 4,
+  "directions": 4,
+  "recolour": {
+    "flower": "#e88ba2",
+    "light": "#fbd3d8"
+  },
+  "colours": "flower"
+}

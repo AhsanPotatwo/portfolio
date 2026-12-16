@@ -1,0 +1,35 @@
+{
+  "width": 5,
+  "height": 3,
+  "colour": "#648c4d",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/cottage.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/cottage-glow.png"
+  },
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 96,
+  "particles": [
+    "campfire-smoke"
+  ],
+  "particleRate": 0.35,
+  "particleX": -51,
+  "particleY": -202,
+  "light": [
+    {
+      "light": "window",
+      "x": -44,
+      "height": 40,
+      "length": 16
+    },
+    {
+      "light": "window",
+      "x": 46,
+      "height": 40,
+      "length": 16
+    }
+  ]
+}

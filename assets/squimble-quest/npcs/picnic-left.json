@@ -1,0 +1,41 @@
+{
+  "label": "Jam",
+  "dialogue": [
+    "Pull up some blanket!"
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "necklace": "neckerchief"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#eab868"
+      },
+      "neckerchief": {
+        "neckerchief": "#a06c94",
+        "light": "#bd98b4",
+        "dark": "#7d5474"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "eat",
+  "passes": true,
+  "sells": "bread"
+}

@@ -1,0 +1,9 @@
+{
+  "colour": "#8a5a3a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/line-post.png"
+  },
+  "solid": true,
+  "hitbox": [10, 8]
+}

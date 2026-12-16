@@ -1,0 +1,40 @@
+{
+  "label": "Butter",
+  "dialogue": [
+    "We brought far too much. That was the plan."
+  ],
+  "voice": "villager-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "straw-hat"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#d9a06a"
+      },
+      "straw-hat": {
+        "band": "#eab844",
+        "dark": "#b0893c"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "eat",
+  "passes": true,
+  "sells": "apples"
+}

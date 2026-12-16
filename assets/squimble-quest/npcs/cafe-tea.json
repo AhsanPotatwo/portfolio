@@ -1,0 +1,41 @@
+{
+  "label": "Steep",
+  "dialogue": [
+    "Three minutes. Not two. Not four."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "flower"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#e8b0a4"
+      },
+      "flower": {
+        "flower": "#b49be0",
+        "light": "#cbb9e9"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "drink",
+  "passes": true,
+  "seat": 4,
+  "stands": [0, 11]
+}

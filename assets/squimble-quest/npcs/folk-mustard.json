@@ -1,0 +1,46 @@
+{
+  "label": "Mustard",
+  "dialogue": [
+    "Keep to the right and everyone gets there."
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "headscarf",
+      "shirt": "apron"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#d9a06a"
+      },
+      "headscarf": {
+        "headscarf": "#6fa850",
+        "light": "#9ac285",
+        "dark": "#5a7e44"
+      },
+      "apron": {
+        "apron": "#d8bd8c",
+        "light": "#e4d1af",
+        "dark": "#a48d6e"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "stroll",
+  "passes": true,
+  "talkRange": 38
+}

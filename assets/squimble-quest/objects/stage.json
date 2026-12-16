@@ -1,0 +1,41 @@
+{
+  "width": 10,
+  "height": 5,
+  "colour": "#a8744a",
+  "image": {
+    "image": "assets/squimble-quest/objects/market/stage.png"
+  },
+  "solid": true,
+  "light": [
+    {
+      "light": "stall-bulb",
+      "y": -30,
+      "height": 40,
+      "length": 270,
+      "radius": 150,
+      "strength": 0.8,
+      "glow": 0
+    },
+    {
+      "light": "stall-bulb",
+      "y": -130,
+      "height": 40,
+      "length": 240,
+      "radius": 120,
+      "strength": 0.6,
+      "glow": 0
+    }
+  ],
+  "visit": [
+    [-92, 42, "up", "watch"],
+    [50, 46, "up", "watch"],
+    [-196, 60, "up", "watch"],
+    [180, 50, "up", "watch"],
+    [-64, 104, "right", "dance"],
+    [66, 102, "left", "dance"],
+    [-140, 146, "down", "dance"],
+    [144, 112, "down", "dance"],
+    [-20, 164, "up", "watch"],
+    [150, 164, "down", "clap"]
+  ]
+}

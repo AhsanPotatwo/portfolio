@@ -157,6 +157,7 @@ const ATMOSPHERE_SETTINGS = [
   // what's in the air of the place itself, inside or out. rain and snow are the world's weather
   { tab: 'Air', key: 'particles', label: 'In the air', normal: null, particles: true, tip: 'Particle effects floating about all over the screen: dust, drips, bubbles, embers, fireflies. Rain and snow are the world\'s Weather' },
   { tab: 'Air', when: (a) => a.particles?.length > 0, key: 'particleAmount', label: 'Amount', normal: 100, min: 0, max: 500, step: 5, unit: '%', tip: "At 100 it's as if every tile on screen made them at their Keep going rate" },
+  { tab: 'Air', section: 'Sound', key: 'music', label: 'Music', normal: '', choices: () => ['', ...Object.keys(SONGS)], say: (name) => (name ? SONGS[name]?.label || name : 'none'), tip: 'A song that plays over the whole map and loops (music/). An area can\'t have its own. Silent in the editor' },
   { tab: 'Air', section: 'Sound', key: 'sound', label: 'Sound', normal: '', choices: atmosphereSoundChoices, say: sayAtmosphereSound, tip: 'A sound that loops all over the map: a hum, wind, a fire crackling, dripping. Silent in the editor' },
   { tab: 'Air', section: 'Sound', when: (a) => a.sound, key: 'soundVolume', label: 'Volume', normal: 60, min: 0, max: 100, unit: '%', tip: 'How loud the looping sound is' },
   // two more loops on top, for a place whose sound is layers: an engine, a pad and far off beeps, each

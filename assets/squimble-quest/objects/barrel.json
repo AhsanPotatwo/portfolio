@@ -1,0 +1,10 @@
+{
+  "colour": "#8a5a3a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/barrel.png"
+  },
+  "solid": true,
+  "shadowDepth": 14,
+  "hitbox": [26, 14]
+}

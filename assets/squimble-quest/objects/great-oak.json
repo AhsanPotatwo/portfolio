@@ -1,0 +1,17 @@
+{
+  "width": 2,
+  "colour": "#3d8f45",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/great-oak.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "tree": true,
+  "solid": true,
+  "hitbox": [60, 24],
+  "particles": [
+    "tree-leaves"
+  ],
+  "particleY": -40
+}

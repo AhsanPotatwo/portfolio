@@ -1,0 +1,41 @@
+{
+  "label": "Reed",
+  "dialogue": [
+    "Hang on. My bit is coming up."
+  ],
+  "voice": "villager-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#8f8f9c"
+      },
+      "flat-cap": {
+        "cap": "#4b2d22",
+        "light": "#816c64",
+        "dark": "#412824"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "sax",
+  "passes": true,
+  "stands": [14, -3],
+  "talkRange": 110
+}

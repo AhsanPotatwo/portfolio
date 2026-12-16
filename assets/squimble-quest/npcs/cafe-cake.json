@@ -1,0 +1,33 @@
+{
+  "label": "Frost",
+  "dialogue": [
+    "I am just having a small one.",
+    "This is my third small one."
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "belt": "satchel"
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "eat",
+  "passes": true,
+  "seat": 4,
+  "stands": [0, 11],
+  "sells": "bread"
+}

@@ -1,0 +1,9 @@
+{
+  "colour": "#f4e8dc",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/picket-side.png"
+  },
+  "solid": true,
+  "hitbox": [8, 32]
+}

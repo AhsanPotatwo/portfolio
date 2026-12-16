@@ -14,6 +14,10 @@ class Npc extends Character {
     // the ai function it uses (ENEMY_AIS in enemies.js), or null. Character's think() runs it
     this.ai = ENEMY_AIS[this.type.ai] ?? null;
     this.placeFeetOnTile(col, row);
+    this.x += this.type.stands?.[0] ?? 0;
+    this.y += this.type.stands?.[1] ?? 0;
+    // what it's up to, if it's one of the townsfolk (townsfolk.js)
+    this.folk = null;
     // the id of the spawn it was made from (spawnCharacters() in sketch.js sets it, takeId() in
     // tilemap.js), for a save game
     this.spawnId = null;
@@ -21,6 +25,35 @@ class Npc extends Character {
 
   update(dt, world) {
     super.update(this.think(world, dt), dt, world);
+  }
+
+  think(world, dt) {
+    return this.type.does ? Townsfolk.think(this, world, dt) : super.think(world, dt);
+  }
+
+  // with what it's holding for what it's doing (townsfolk.js), so that's lit and casts a shadow with it
+  drawBody() {
+    if (this.folk) Townsfolk.draw(this, () => super.drawBody());
+    else super.drawBody();
+  }
+
+  // townsfolk on their way somewhere follow a route that's already clear (Townsfolk.route()). bumping into things as well,
+  // keeping to the right of it wedged them on the corners of stalls
+  moveBy(world, dx, dy) {
+    if (!this.folk?.free) return super.moveBy(world, dx, dy);
+    this.x += dx;
+    this.y += dy;
+    return { x: dx, y: dy };
+  }
+
+  // without asking its picture, so a whole market's clothes aren't made the moment you arrive
+  drawnReach() {
+    return this.type.does ? TILE * 4 : super.drawnReach();
+  }
+
+  // townsfolk's paws are already drawn over what's in them
+  drawPawsOver() {
+    if (!this.folk) super.drawPawsOver();
   }
 
   // just the body: no health bar or swing. the E over it when you can talk is drawn with the other

@@ -6,10 +6,11 @@ Everything the game is made of lives here, one JSON file per thing named after i
 |---|---|---|
 | `tiles/` | kind of ground (pictures in `normal/` and `dual-grid/`) | [tiles README](tiles/README.md) |
 | `sounds/`, `voices/` | sound, or NPC voice (audio files in `sounds/files/`) | [sounds README](sounds/README.md) |
+| `music/` | song: an mp3, and when each instrument plays so a band can play along | top of `music.js` |
 | `items/` | item, with its weapon inside | top of `items.js`, `weapons.js`, `guns.js` |
 | `objects/` | kind of object (tables, chests, buildings...) | top of `objects.js`, editor object box (Objects tab New/Edit) |
 | `enemies/` | kind of enemy, with its own weapon | top of `enemies.js` |
-| `npcs/` | kind of NPC and what they say | top of `npcs.js` |
+| `npcs/` | kind of NPC, what they say and what they do all day (`does`) | top of `npcs.js`, `townsfolk.js` |
 | `parts/` | piece of a character's look. a body with an `armless` sheet holds and swings things in its paws | top of `looks.js`, `poses.js` |
 | `particles/` | particle effect (pictures in `particles/pictures/`) | top of `particles.js` |
 | (fire) | fire is a particle effect with the fire shape (`fire`, `campfire-fire`, `spirit-fire`...) feeding one sheet of fire over the map, burnt by objects with `fire`, tiles with `burnFire`, painted in the editor | top of `fire.js` |

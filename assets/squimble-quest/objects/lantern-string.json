@@ -1,0 +1,23 @@
+{
+  "width": 7,
+  "colour": "#f2b84a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/lantern-string.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/lantern-string-glow.png"
+  },
+  "shadow": "none",
+  "light": [
+    {
+      "light": "paper-lantern",
+      "colour": "#ffc46a",
+      "length": 170,
+      "height": 96,
+      "radius": 120,
+      "strength": 0.7,
+      "glow": 0
+    }
+  ]
+}

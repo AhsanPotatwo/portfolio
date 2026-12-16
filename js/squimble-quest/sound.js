@@ -22,6 +22,7 @@
 //   sounds/, voices/  assets/squimble-quest/   a file per sound and voice, plus index.json
 //                                     (datafiles.js, user guide: README.md in sounds/)
 //   files/            assets/squimble-quest/sounds/files/   audio files (mp3, wav, ogg) sounds use
+//   Music             music.js        songs playing over whole maps, with a volume of their own
 //   SoundBlocks       soundblocks.js  tiles on maps that play a sound (step on it, press E, or loop),
 //                                     which can move their sound around, and sounds that follow
 //                                     characters (an enemy or npc's sound)
@@ -248,7 +249,6 @@
 //     (distance / SOUND_DOPPLER.speedOfSound), like thunder after lightning
 //   - walls muffling sounds: if clearLine() (tilemap.js) is blocked between the sound and the
 //     listener, turn the volume down or add a low-pass to the voice
-//   - music: long file sounds as loops, with a fade between maps. a separate music volume
 //   - more effects: distortion, a proper chorus. each is a setting plus a few lines in the effects
 //     part of renderSound()
 //   - rhythms for tunes (dotted, swung), not just even notes and a long last one
@@ -1295,10 +1295,10 @@ const Sound = {
   rendered: new Map(),
   // { started (millis()), seconds, loop } while the sound editor's preview plays, else null
   previewing: null,
-  // how loud each channel is, 0 to 1, from the pause menu (pausemenu.js): all of it, then voices
+  // how loud each channel is, 0 to 1, from the pause menu (pausemenu.js): all of it, then music (music.js), voices
   // (npcs talking), world (loops: sound blocks, tiles, atmospheres, things characters carry) and
   // effects (everything else: hits, steps, one-off blocks). the editors' previews only go by all
-  volumes: { all: 1, voices: 1, world: 1, effects: 1 },
+  volumes: { all: 1, music: 1, voices: 1, world: 1, effects: 1 },
   // true puts everything in the middle, so both ears hear the same (the pause menu's Mono)
   mono: false,
   // optional (sound, voice) => { ... }, told about every sound that plays (the game's captions,

@@ -1,0 +1,12 @@
+{
+  "slot": "shirt",
+  "image": "assets/squimble-quest/parts/apron.png",
+  "frames": 4,
+  "directions": 4,
+  "recolour": {
+    "apron": "#f4e8dc",
+    "light": "#fffaf0",
+    "dark": "#cdb79c"
+  },
+  "colours": "apron"
+}

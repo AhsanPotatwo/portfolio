@@ -1,0 +1,42 @@
+{
+  "label": "Plink",
+  "dialogue": [
+    "People say the xylophone is a tune instrument. People have never heard me do the bass."
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "necklace": "neckerchief"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#eab868"
+      },
+      "neckerchief": {
+        "neckerchief": "#eab844",
+        "light": "#f0cd7c",
+        "dark": "#b0893c"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "xylophone",
+  "passes": true,
+  "stands": [0, -9],
+  "talkRange": 110
+}

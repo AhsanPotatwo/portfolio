@@ -1,0 +1,25 @@
+{
+  "width": 4,
+  "height": 3,
+  "colour": "#f4e8dc",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/windmill.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/windmill-glow.png"
+  },
+  "solid": true,
+  "shadow": "sprite",
+  "shadowHeight": 140,
+  "shadowDepth": 24,
+  "hitbox": [124, 60],
+  "light": [
+    {
+      "light": "window",
+      "x": 0,
+      "height": 90,
+      "length": 10
+    }
+  ]
+}

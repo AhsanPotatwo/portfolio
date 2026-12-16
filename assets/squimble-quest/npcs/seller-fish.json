@@ -1,0 +1,50 @@
+{
+  "label": "Brine",
+  "dialogue": [
+    "Fresh fish! So fresh it was rude to me on the way here.",
+    "The pond round the corner is calmer, if you like yours with a view."
+  ],
+  "voice": "gruff-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "necklace": "neckerchief",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#a9c4d4"
+      },
+      "neckerchief": {
+        "neckerchief": "#4677a8",
+        "light": "#7ea0c2",
+        "dark": "#3e5c82"
+      },
+      "flat-cap": {
+        "cap": "#3d5a78",
+        "light": "#778ca1",
+        "dark": "#374760"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "vend",
+  "passes": true,
+  "sells": "parcel",
+  "stands": [0, 10],
+  "talkRange": 72
+}

@@ -1,0 +1,40 @@
+{
+  "label": "Stomp",
+  "dialogue": [
+    "This is my serious dancing face."
+  ],
+  "voice": "gruff-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b98058"
+      },
+      "flat-cap": {
+        "cap": "#4677a8",
+        "light": "#7ea0c2",
+        "dark": "#3e5c82"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "dance",
+  "passes": true,
+  "faces": "right"
+}

@@ -1,0 +1,48 @@
+{
+  "label": "Suds",
+  "dialogue": [
+    "This shirt has been blue, green and blue again."
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "shirt": "apron",
+      "hat": "headscarf"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#a9c4d4"
+      },
+      "apron": {
+        "apron": "#a9d0ea",
+        "light": "#c3def0",
+        "dark": "#839ab0"
+      },
+      "headscarf": {
+        "headscarf": "#5b93c6",
+        "light": "#8cb3d7",
+        "dark": "#4c6f97"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "wash",
+  "passes": true,
+  "stands": [16, 19],
+  "talkRange": 64
+}

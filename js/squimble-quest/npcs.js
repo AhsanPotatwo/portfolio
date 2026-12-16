@@ -31,6 +31,13 @@
 //   portrait               the picture in the text box, like "assets/squimble-quest/npcs/baker.png",
 //                          stretched to a square. a sheet of frames plays while the box is open (a
 //                          face talking). without one they get a placeholder face
+//   does                   something to get on with (townsfolk.js): a job or hobby out of FOLK_DOINGS, like "sweep",
+//                          or "stroll", "tag" or "trail". faces is the way it faces while it's at it ("down", "up",
+//                          "left" or "right"), stands how far off the middle of its tile it is, [x, y] px, sells
+//                          what it holds up to show (a FOLK_TOOLS name), trails the npc it tags along behind, and seat how
+//                          high what it's sat on is, art px
+//   passes                 true if nobody bumps into it, so it's never in the way
+//   talkRange              how close you have to be to talk to it, px, or null for the usual (TALK_RANGE)
 //   ai                     an ENEMY_AIS name, same as an enemy's (enemies.js). null just stands
 //                          still. something like wandering around would be a new one there
 //
@@ -65,6 +72,14 @@ const NPC_DEFAULTS = {
   hurtImage: null,
   rollImage: null,
   portrait: null,
+  does: null,
+  faces: 'down',
+  stands: null,
+  sells: null,
+  trails: null,
+  seat: 0,
+  passes: false,
+  talkRange: null,
   ai: null,
   // what it looks like, from parts (looks.js), or null to use image
   look: null,

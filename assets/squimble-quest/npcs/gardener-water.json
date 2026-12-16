@@ -1,0 +1,40 @@
+{
+  "label": "Drizzle",
+  "dialogue": [
+    "A little every day. That is the whole secret."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "straw-hat"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#a9c4d4"
+      },
+      "straw-hat": {
+        "band": "#48a39a",
+        "dark": "#3f7b78"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "water",
+  "passes": true,
+  "faces": "right"
+}
