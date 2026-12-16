@@ -1,0 +1,63 @@
+// checks heldlights.js: each light item has a look whose picture is whole, it's held where an arm reaches and
+// its light's at its lamp on every side, a lantern swings back when they set off and hangs still after they've
+// stopped. run it with node js/squimble-quest/tests/heldlights-check.js
+// no output means it all passed
+const assert = require('assert');
+const { load, asset, assetFolder } = require('./load');
+
+const game = load(['config.js', 'utils.js', 'art.js', 'swings.js', 'guns.js', 'heldlights.js'], {
+  Arrow: class {}, constrain: (v, low, high) => Math.min(high, Math.max(low, v)), radians: (deg) => (deg * Math.PI) / 180, TWO_PI: Math.PI * 2,
+  millis: () => game?.now * 1000, player: null, enemies: [], npcs: [],
+});
+game.now = 0;
+const { HeldLights, HELD_LIGHTS, ART_SCALE, PLAYER } = game;
+
+const lights = assetFolder('items').filter(([, item]) => item.heldLight);
+assert.deepStrictEqual(lights.map(([name]) => name).sort(), ['flashlight', 'lantern', 'torch']);
+for (const [name, item] of lights) {
+  const look = HELD_LIGHTS[item.heldLight];
+  assert(look && item.light, `${name} has a look and a light`);
+  for (const row of look.rows) {
+    assert.strictEqual(row.length, look.rows[0].length, `${name}'s rows are the same length`);
+    for (const letter of row) assert(letter === '.' || look.colours[letter], `${name} has no colour ${letter}`);
+  }
+  if (look.fire) assert(asset(`particles/${look.fire}.json`).shape === 'fire', `${name} burns a fire`);
+}
+
+const holder = (name, item = { name, heldLight: name }) => ({ x: 0, y: 0, h: 56, w: 28, settings: PLAYER, velocity: { x: 0, y: 0 }, facing: { x: 0, y: 1 }, aimAngle: Math.PI / 2, walking: false, walkedFor: () => 0, heldItem: () => item });
+assert.strictEqual(HeldLights.at({ ...holder('torch'), heldItem: () => ({ name: 'sword' }) }), null, 'a sword gives no light');
+for (const [name] of lights) {
+  for (const [fx, fy] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1]]) {
+    const c = Object.assign(holder(name), { facing: { x: fx, y: fy }, aimAngle: Math.atan2(fy, fx) });
+    HeldLights.at(c);
+    game.now += 1;
+    const at = HeldLights.at(c);
+    const where = `${name} facing ${fx}, ${fy}`;
+    assert(at.out === 1 && Math.hypot(at.x, at.y) < 16, `${where} is in reach`);
+    assert(Math.hypot(at.lamp.x / ART_SCALE - at.x, at.lamp.y / ART_SCALE - at.y) < 14, `${where} shines from its lamp`);
+    if (fx) assert(Math.sign(at.lamp.x) === fx, `${where} is in front of them`);
+  }
+}
+
+// a lantern, setting off to the right, stopping, then left hanging
+const c = holder('lantern');
+game.player = c;
+const run = (seconds) => {
+  let [low, high] = [0, 0];
+  for (let t = 0; t < seconds; t += 1 / 60) {
+    game.now += 1 / 60;
+    HeldLights.update(1 / 60);
+    low = Math.min(low, c.lightOut.angle);
+    high = Math.max(high, c.lightOut.angle);
+  }
+  return [low, high];
+};
+run(0.5);
+assert.strictEqual(c.lightOut.angle, 0, 'it hangs straight down');
+c.velocity.x = 170;
+assert(run(0.3)[0] < -0.2, 'thrown back as they set off');
+run(2);
+c.velocity.x = 0;
+assert(run(0.3)[1] > 0.1, 'and forward as they stop');
+run(5);
+assert.strictEqual(c.lightOut.angle, 0, 'then it hangs still');

@@ -40,7 +40,9 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Tiles, dual grid, liquids | `tiles.js`, `tileeditor.js`, `dualgrid.js`, `wakes.js`, `surface.js` |
 | Plants (grass, flowers, shrubs) | `plants.js`, kinds are objects with a `plant` setting |
 | Trees | objects with `tree` on (objects.js): a sheet leaning further each frame, `Plants.swayFrame()` |
-| Butterflies, birds, fireflies | `critters.js`, on any outside map with plants |
+| Lily pads | `lilypads.js`, objects with a `pads` setting |
+| Butterflies, birds, fireflies, birdsong, crickets | `critters.js`, on any outside map with plants |
+| Torches, lanterns and flashlights in the hand | `heldlights.js`, an item's `heldLight` |
 | Characters, AI | `character.js`, `player.js`, `enemies.js`, `npc.js`, `pathfinding.js` |
 | Combat | `weapons.js`, `swings.js`, `poses.js`, `guns.js`, `weaponeditor.js`, `items.js`, `itemglow.js` |
 | Inventory, chests | `inventory.js`, `storageeditor.js`, `interact.js` |

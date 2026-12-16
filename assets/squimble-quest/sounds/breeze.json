@@ -1,0 +1,12 @@
+{
+  "wave": "pink",
+  "pitch": 1200,
+  "attack": 0,
+  "sustain": 5000,
+  "decay": 0,
+  "tremolo": 45,
+  "tremoloSpeed": 0.2,
+  "lowPass": 40,
+  "highPass": 22,
+  "range": 20
+}

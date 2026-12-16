@@ -1,11 +1,13 @@
 // checks critters.js and trees: butterflies get to a flower and land, and leave when someone comes up,
 // birds come down, peck about near where they landed and all go when someone's near, none of them are about
-// on a map with no plants, a tree leans with the gusts and goes see-through only while you're behind it.
+// on a map with no plants, birds sing from the trees by day and crickets chirp at night but not in an area of
+// its own or right by you, a tree leans with the gusts and goes see-through only while you're behind it.
 // run it with node js/squimble-quest/tests/critters-check.js
 // no output means it all passed
 const assert = require('assert');
 const { load, asset } = require('./load');
 
+const heard = [];
 const game = load(['config.js', 'utils.js', 'objects.js', 'plants.js', 'critters.js'], {
   console,
   DataFiles: { register() {} },
@@ -15,6 +17,8 @@ const game = load(['config.js', 'utils.js', 'objects.js', 'plants.js', 'critters
   placeOf: () => 'outside',
   worldOf: () => ({ weather: [] }),
   Lighting: { darkness: 0 },
+  playSound: (name, at) => heard.push([name, at]),
+  areaAmount: (area, x) => (x < area.right ? 1 : 0),
   fireNoise: (x) => 0.5 + 0.5 * Math.sin(x),
   player: { x: 5000, y: 5000, w: 32, h: 64 }, enemies: [], npcs: [],
 });
@@ -22,7 +26,7 @@ const { Critters, Plants, CRITTERS, TILE } = game;
 for (const name of ['daisies', 'tree']) game.defineObject(name, asset(`objects/${name}.json`));
 
 const view = { left: -400, right: 400, top: -300, bottom: 300 };
-const map = { get: () => ({}), colAt: (x) => Math.floor(x / TILE), rowAt: (y) => Math.floor(y / TILE), isSolid: () => false };
+const map = { get: () => ({}), colAt: (x) => Math.floor(x / TILE), rowAt: (y) => Math.floor(y / TILE), isSolid: () => false, builtObjects: () => [] };
 const plants = Array.from({ length: 40 }, (_, i) => ({ type: 'daisies', col: (i % 10) * 2 - 10, row: Math.floor(i / 10) * 3 - 6 }));
 const run = (seconds, each) => {
   for (let t = 0; t < seconds; t += 1 / 60) {
@@ -77,3 +81,22 @@ const alpha = (x, feet) => Plants.treeAlpha(tree, map, { x, y: feet - 32, h: 64 
 assert.strictEqual(alpha(32, TILE + 4), 1, 'solid while you stand in front of it');
 assert.strictEqual(alpha(300, 0), 1, 'and off to the side');
 assert(Math.abs(alpha(32, -20) - game.PLANTS.seeThrough) < 1e-9, 'see-through while you are behind it');
+
+// what you only hear, with a quiet area on the left half of the map
+Object.assign(game.player, { x: 0, y: 0 });
+map.areas = [{ right: 0 }];
+map.builtObjects = () => [{ type: 'tree', col: 6, row: 0 }, { type: 'tree', col: -6, row: 0 }];
+heard.length = 0;
+run(60);
+assert(heard.length > 4 && heard.every(([name]) => CRITTERS.songs.includes(name)), 'birds sing by day, and crickets don\'t');
+assert(heard.every(([, at]) => at.x > 0), 'nothing sings in an area of its own');
+game.Lighting.darkness = 1;
+run(5);
+heard.length = 0;
+run(30);
+assert(heard.length > 20 && heard.every(([name]) => name === 'cricket'), 'only crickets at night');
+assert(heard.every(([, at]) => at.x > 0), 'nor do they chirp in one');
+for (const c of Critters.crickets) Object.assign(c, { x: 10, y: 10, wait: 0 });
+heard.length = 0;
+run(2);
+assert(!heard.some(([, at]) => at.x === 10), 'they hush when you\'re close');

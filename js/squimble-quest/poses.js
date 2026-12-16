@@ -24,6 +24,8 @@
 //   shoot     the bow's raised and pushed out with one arm while the other draws the string in under the
 //             chin, its elbow back in line with the arrow. letting go, that paw flies back
 //   a gun     held out, kicked back by every shot. both paws on one with a fore (GUN_LOOKS)
+//   a light   a flashlight pointed like a gun, a torch held up or a lantern hung out to one side
+//             (heldlights.js. taking this out, it stays, just with no paw on it)
 // walking, it's the walk's legs under the same body. stood still its feet go apart (the sheet's last frame)
 
 const POSE = {
@@ -115,7 +117,7 @@ function bodyPose(c) {
   const s = c.swinging();
   const gun = c.heldGun();
   const bow = s || gun ? null : bowOut(c);
-  const pose = s?.item ? swingBody(c, s) : gun ? gunBody(c, gun) : bow ? bowBody(c, bow) : null;
+  const pose = s?.item ? swingBody(c, s) : gun ? gunBody(c, gun) : bow ? bowBody(c, bow) : lightBody(c);
   if (!pose) return null;
   const row = artRow({ directions: 4 }, c.facing); // art.js
   // the walk carries on under it
@@ -315,6 +317,12 @@ function gunBody(c, weapon) {
   return { lean: { x: -Math.cos(angle) * kick, y: -Math.sin(angle) * kick * SWING.flat }, paws, wide: since < POSE.braced };
 }
 
+// holding up a light (heldlights.js), the main paw on it and the other hanging
+function lightBody(c) {
+  const light = c.heldLight();
+  return light && { lean: { x: 0, y: 0 }, paws: [{ x: light.x, y: light.y }, null], aside: light.aside };
+}
+
 // ---------- drawing ----------
 
 // c's body in its pose, { body, over } canvases, or null for its normal picture. over is just its arms
@@ -369,7 +377,7 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
     }
     // the side of it that's in shade, as the sheet's own arms are: the one by its body, or its front side on
     const inward = sideOn ? (row === 2 ? 1 : -1) : -Math.sign(x);
-    return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging, level: row === 0 && !pose.bow, pawTo: facingUp ? null : pose.pawTo, stub: facingUp && behind && !hanging && !pose.bow, pawOver: pose.bow, under: pose.bow && row === 0 && i === 1 };
+    return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging, level: row === 0 && !pose.bow, pawTo: facingUp ? null : pose.pawTo, stub: facingUp && behind && !hanging && !pose.bow && !pose.aside, pawOver: pose.bow, under: pose.bow && row === 0 && i === 1 };
   });
   const whole = (v) => Math.round(v * 2) / 2;
   const key = [row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : []), ...(a.pawTo ? [Math.abs(a.pawTo.x) > Math.abs(a.pawTo.y), a.pawTo.x > 0, a.pawTo.y > 0] : [])])].join();

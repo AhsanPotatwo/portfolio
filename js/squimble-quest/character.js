@@ -581,10 +581,10 @@ class Character {
   // bow, or still in its weapon's cooldown and combo window, so it doesn't flick round between hits),
   // otherwise the way it's walking, so it never walks backwards. standing still it faces its aim,
   // apart from the player, who stays facing the last way they went (standingFacesAim, player.js). with a gun
-  // in its paws (poses.js) it always faces where that points, or it'd be holding it out behind its back
+  // or a flashlight in its paws (poses.js) it always faces where that points, or it'd be holding it out behind its back
   turn(move) {
     // EXPERIMENT(attack-poses): take out the hasPaws() bit
-    const fighting = (hasPaws(this) && this.heldGun()) || this.swing || this.charge !== null || this.attackBuffer > 0 || this.comboLeft > 0;
+    const fighting = (hasPaws(this) && (this.heldGun() || (typeof HeldLights !== 'undefined' && HeldLights.aims(this)))) || this.swing || this.charge !== null || this.attackBuffer > 0 || this.comboLeft > 0;
     if (!fighting && (move.x || move.y)) this.facing = directionFromAngle(Math.atan2(move.y, move.x));
     else if (!fighting && !this.standingFacesAim) this.facing = this.shownFacing;
     this.shownFacing = this.facing;
@@ -673,7 +673,7 @@ class Character {
   }
 
   // the item type in its hand (items.js), or null. only drawn while it's attacking with it (swings.js), or
-  // if it's a gun, but its light always shines (lighting.js).
+  // if it's a gun or a light (heldlights.js), and its light always shines (lighting.js).
   // a kind's own weapon (like the grunt's claws) isn't an item
   heldItem() {
     return null;
@@ -766,6 +766,8 @@ class Character {
     if (bow && !this.bowBehind()) this.drawBowHeld(bow);
     const gun = this.heldGun();
     if (gun && !gunBehind(this)) this.drawGunHeld(gun);
+    const light = this.heldLight();
+    if (light && !light.behind) this.drawLightHeld(light);
     this.drawPawsOver();
   }
 
@@ -816,6 +818,20 @@ class Character {
     translate(0, this.sunkBy(this.h));
     hideBehindWalls(this, TILE * 2); // swings.js
     drawGun(this, gun); // guns.js
+    pop();
+  }
+
+  // the flashlight, torch or lantern it's holding up (HeldLights.at() in heldlights.js), or null
+  heldLight() {
+    return typeof HeldLights !== 'undefined' ? HeldLights.at(this) : null;
+  }
+
+  // that in its hand, like a gun
+  drawLightHeld(light) {
+    push();
+    translate(0, this.sunkBy(this.h));
+    hideBehindWalls(this, TILE * 2); // swings.js
+    HeldLights.draw(this, light);
     pop();
   }
 
@@ -888,6 +904,8 @@ class Character {
     // a gun aimed up the screen is behind them (drawHeld() draws it in front otherwise)
     const gun = this.heldGun();
     if (gun && gunBehind(this)) this.drawGunHeld(gun);
+    const light = this.heldLight();
+    if (light?.behind) this.drawLightHeld(light);
     // worldMap is the game's (sketch.js), fine for drawing since that's only ever this computer's
     const down = this.sunkBy(h);
     if (down) drawInLiquid(this.liquid, this.x, bottom, w, this.sink * h, down, draw, worldMap);
@@ -928,7 +946,7 @@ class Character {
   // the ones this near the screen (sketch.js)
   drawnReach() {
     const size = characterDrawnSize(this.settings);
-    const held = Math.max(this.swinging()?.weapon.reach ?? 0, this.charge !== null || this.heldGun() ? TILE : 0);
+    const held = Math.max(this.swinging()?.weapon.reach ?? 0, this.charge !== null || this.heldGun() || this.heldLight() ? TILE : 0);
     return Math.max(this.w, this.h, size?.w ?? 0, size?.h ?? 0) + held + TILE;
   }
 }

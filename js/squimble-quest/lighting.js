@@ -591,7 +591,7 @@ const GlowMarks = {
   // a light's halo (drawHalo()), and its window's view (drawWindowView()), with room to spare
   markHalo(l, cell) {
     const r = l.glowSize + l.length / 2 + 2 * cell;
-    this.mark('glow', l.x - r, l.y - l.z - r, r * 2, r * 2);
+    this.mark('glow', l.x - r, l.y - (l.up ?? l.z) - r, r * 2, r * 2);
   },
   markView(l, cell) {
     if (l.window) this.mark('emit', l.x - l.length / 2 - 2 * cell, l.y - l.z - 2 * cell, l.length + 4 * cell, l.z + 4 * cell);
@@ -1032,11 +1032,11 @@ const Lighting = {
     ctx.restore();
   },
 
-  // the halo round a light (along a bar), up where it hangs, fading out smoothly
+  // the halo round a light (along a bar), up where it hangs (or where it's drawn, up), fading out smoothly
   drawHalo(ctx, l) {
     if (l.glow <= 0 || l.glowSize <= 0) return;
     const brightest = Math.max(...l.rgb, 0.001);
-    fillLightShape(ctx, l.x, l.y - l.z, l.glowSize, l.length, l.angle, (t) => rgbText(l.rgb.map((c) => (c / brightest) * l.glow * lightFade(t))), 6);
+    fillLightShape(ctx, l.x, l.y - (l.up ?? l.z), l.glowSize, l.length, l.angle, (t) => rgbText(l.rgb.map((c) => (c / brightest) * l.glow * lightFade(t))), 6);
   },
 
   // the glowing tiles (their "light"): a light pixel per tile, blurred by their reach. ones reaching

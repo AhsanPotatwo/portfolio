@@ -403,17 +403,30 @@ const LIGHT_SOURCES = {
   }),
   // what characters hold and wear, from their feet line (as far back as the middle of their shadow's
   // thickness, so two people side by side throw each other's straight along the ground). a beam points
-  // where they aim, starting a little in front, never inside a wall or a solid thing (a light in one
-  // isn't shadowed by it, nearBoxes(): facing down a one-row lane, it shone through the wall below)
+  // where they aim, starting a little in front. one held up where you can see it (heldlights.js) shines from
+  // there instead. never inside a wall or a solid thing (a light in one isn't shadowed by it, nearBoxes():
+  // facing down a one-row lane, it shone through the wall below)
   held: (map) => [player, ...enemies, ...npcs].flatMap((c) => {
     if (c.dead) return [];
-    const items = [c.heldItem(), ...c.worn()].filter(Boolean);
-    return items.flatMap((item) => lightSpots(item.light).map((spot) => {
+    const held = c.heldItem();
+    const up = c.heldLight();
+    return [held, ...c.worn()].filter(Boolean).flatMap((item) => lightSpots(item.light).map((spot) => {
       const light = placedLight(LIGHT_TYPES[spot.light], spot);
       const feet = c.y + c.h / 2 - LIGHTING.thickness / 2;
-      let ahead = light.cone < 360 ? 10 : 0;
-      while (ahead > 0 && map.isSolid(map.colAt(c.x + Math.cos(c.aimAngle) * ahead), map.rowAt(feet + Math.sin(c.aimAngle) * ahead))) ahead -= 2;
-      return lightFrom(light, c.x + Math.cos(c.aimAngle) * ahead, feet + Math.sin(c.aimAngle) * ahead, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });
+      const at = item === held ? up : null;
+      const ahead = light.cone < 360 ? 10 : 0;
+      const dx = at ? at.lamp.x : Math.cos(c.aimAngle) * ahead;
+      const dy = at ? at.down : Math.sin(c.aimAngle) * ahead;
+      let k = 5;
+      while (k > 0 && map.isSolid(map.colAt(c.x + (dx * k) / 5), map.rowAt(feet + (dy * k) / 5))) k--;
+      const l = lightFrom(light, c.x + (dx * k) / 5, feet + (dy * k) / 5, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });
+      // its halo's on the lamp, and it's only as bright as it's been brought up
+      if (at) {
+        l.up = l.y - c.y - at.lamp.y - c.sunkBy(c.h);
+        l.rgb = l.rgb.map((v) => v * at.out);
+        l.glow *= at.out;
+      }
+      return l;
     }));
   }),
   // people and arrows on fire (fire.js), flickering in their fire's bright band, laser bolts (guns.js)

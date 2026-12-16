@@ -24,8 +24,10 @@
 //   surface.js    liquids' surfaces a picture px at a time: foam at the shore, glints, wakes and ripples
 //   fire.js       fire: one sheet of it over the map, a cell a picture px, rising and spreading like a sand game
 //   plants.js     grass, flowers and shrubs: stems that sway, part round legs, get cut, burn and grow back
-//   critters.js   butterflies, birds and fireflies, only for show
+//   lilypads.js   lily pads: pushed aside by waders, rocking on their wakes, drifting home
+//   critters.js   butterflies, birds and fireflies, and the birdsong and crickets you only hear, only for show
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
+//   heldlights.js flashlights, torches and lanterns in the hand, where their light shines from
 //   items.js      item kinds and their weapons, from items/
 //   tilemap.js    a tile map: storing, drawing, resizing, collision
 //   maps.js       start map, visited maps
@@ -106,9 +108,8 @@ let warmingUp = false;
 function setup() {
   const canvas = createCanvas(GAME_W, GAME_H);
   canvas.parent('sqCanvas');
-  // as often as the screen shows a new picture. p5 stops at 60 a second unless it's told not to, which on a
-  // 144 hz screen was 72 at most. everything moves by dt, so it's the same speed at any rate
-  frameRate(1000);
+  // 60 a second at most, however fast the screen is. everything moves by dt, so it's the same speed at any rate
+  frameRate(60);
   // draws at the resolution it's shown at, now and whenever that changes (full screen, resizing the
   // window, browser zoom)
   new ResizeObserver(fitResolution).observe(canvas.elt.parentElement);
@@ -213,6 +214,13 @@ async function loadGame() {
   await Promise.all([picturesLoaded(), Promise.race([Promise.all(fonts), new Promise((done) => setTimeout(done, 3000))])]);
   // and for pictures the wrong size (mapcheck.js)
   checkArtSizes();
+
+  // long sounds take a moment to work out (sound.js), which would be a stutter once it's going, so the map's
+  // loops and birdsong (critters.js) are done now and kept
+  const look = lookOf(worldMap); // worlds.js
+  const loops = [look.sound, look.sound2, look.sound3, ...worldMap.sounds.filter((block) => block.activate === 'loop').map((block) => block.sound)];
+  for (const name of loops) if (SOUNDS[name]) Sound.render(SOUNDS[name], true);
+  for (const name of CRITTERS.songs) if (SOUNDS[name]) Sound.render(SOUNDS[name]);
 
   // the game's first frames are slow (the light's set up, the tiles are drawn), so they're done here where
   // they can't be seen. paused, so nothing moves or makes a sound yet
@@ -516,6 +524,7 @@ function draw() {
   if (!paused) Fires.update(dt, worldMap, gameCamera.view());
   // grass and the like sways, and feels everything that's just moved, swung, flown or burnt (plants.js)
   if (!paused) Plants.update(dt, worldMap, gameCamera.view());
+  if (!paused) LilyPads.update(dt, worldMap, gameCamera.view()); // lilypads.js
   if (!paused) Critters.update(dt, worldMap, gameCamera.view()); // critters.js
   // the map's and its areas' flashes of lightning and background sounds (atmosphere.js), going by
   // where the player's feet are, or the middle of the screen in the editor. their weather is
@@ -524,6 +533,7 @@ function draw() {
     Atmosphere.update(worldMap, dt, Editor.active ? gameCamera : { x: player.x, y: player.y + feetBelowCentre(PLAYER) });
     Particles.update(dt, worldMap, waders([player, ...enemies, ...npcs])); // surface.js
     Wakes.update(dt); // wakes.js
+    HeldLights.update(dt); // heldlights.js
     Lighting.update(dt, worldMap); // lighting.js
     DamageNumbers.update(dt);
     Remains.update(dt); // character.js
@@ -612,6 +622,7 @@ function draw() {
       ...Fires.people(),
       // grass, in bands by where it stands
       ...Plants.things(worldMap),
+      ...LilyPads.things(),
       ...Critters.things(view),
     ];
     things.sort((a, b) => a.y - b.y);

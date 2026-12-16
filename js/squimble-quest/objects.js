@@ -57,6 +57,9 @@
 //                   that people walk through, instead of a picture. its own settings, only the ones that
 //                   differ from PLANT_DEFAULTS in plants.js, like objects/tall-grass.json, or null. the
 //                   editor paints them with the brush like tiles
+//   pads            lily pads that float and get pushed about (lilypads.js), a list like
+//                   [{ "x": 0, "y": -8, "r": 7, "turn": 90, "flower": true }], or null. its image is only for the
+//                   editor then
 //
 // the editor's Objects tab picks it up by itself. its New, Edit and right click open the object box
 // (ObjectEditor in objecteditor.js), which makes and changes them, pictures and lights too, and its Export
@@ -86,6 +89,7 @@ const OBJECT_DEFAULTS = {
   fireY: 0,
   storage: null,
   plant: null,
+  pads: null,
   // light and shadow (lightshadows.js explains them): the light it gives off, its shadow ("sprite",
   // "box", a list of boxes or "none"; null is sprite for standing ones), how tall it is for a box
   // shadow, and a picture of just its parts that glow in the dark, matching image

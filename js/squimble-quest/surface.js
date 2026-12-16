@@ -487,7 +487,7 @@ const Surface = {
       const level = Math.max(...l.rgb);
       const ax = Math.round(l.x / ART_SCALE);
       const ay = Math.round(l.y / ART_SCALE);
-      const up = Math.round(l.z / ART_SCALE);
+      const up = Math.round((l.up ?? l.z) / ART_SCALE);
       const big = l.radius >= R.big ? 1 : 0;
       const half = l.length ? Math.round((l.length / 2 / ART_SCALE) * Math.abs(Math.cos(l.angle))) : big;
       if (level <= 0 || !near(ax, ay, half, up)) continue;
@@ -761,6 +761,7 @@ const Surface = {
   // quieter and higher than someone stepping in (Character.inLiquid() in character.js)
   plop(liquid, x, y, size, map) {
     this.ringAt(liquid, x, y, size);
+    if (typeof LilyPads !== 'undefined') LilyPads.landed(x, y, size); // lilypads.js
     for (const effect of liquid.dropParticles ?? []) Particles.burst(effect, x, y); // particles.js
     const sounds = liquid.splashSounds ?? [];
     const sound = sounds[Math.floor(Math.random() * sounds.length)];

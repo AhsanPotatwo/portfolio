@@ -1027,7 +1027,7 @@ function gunSprite(look, angle, flip) {
   const key = `${look}${turn}${flip}`;
   let sprite = GUN_SPRITES.get(key);
   if (sprite) return sprite;
-  const { rows, colours, grip } = GUN_LOOKS[look] ?? MUZZLE_FLASHES[look];
+  const { rows, colours, grip } = GUN_LOOKS[look] ?? MUZZLE_FLASHES[look] ?? HELD_LIGHTS[look]; // heldlights.js
   const a = (turn / GUN.turns) * Math.PI * 2;
   const cos = Math.cos(a);
   const sin = Math.sin(a);

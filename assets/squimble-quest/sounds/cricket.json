@@ -1,0 +1,11 @@
+{
+  "wave": "sine",
+  "pitch": 4300,
+  "sustain": 13,
+  "decay": 14,
+  "repeats": 4,
+  "gap": 11,
+  "volume": 22,
+  "range": 13,
+  "doppler": 0
+}

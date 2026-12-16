@@ -1,7 +1,9 @@
 // little animals on outside maps with plants: butterflies going from flower to flower, birds that come down
-// to peck about and fly off when anyone's near, and fireflies over the grass after dark. they're only for
-// show: nothing can hit them, they aren't saved, and the editor hides them. no flowers on a map, no
-// butterflies, and no plants at all, none of them
+// to peck about and fly off when anyone's near, and fireflies over the grass after dark. some you only hear:
+// birds singing in the trees by day, and crickets in the grass at night that hush as you come up. they're only
+// for show: nothing can hit them, they aren't saved, and the editor hides them. no flowers on a map, no
+// butterflies, no trees, no birdsong, and no plants at all, none of them. nothing sings in an area with a look
+// of its own (atmosphere.js), so a graveyard's quiet
 //
 // shortcut: they ignore walls and the weather. worth doing if a map with plants gets either
 
@@ -25,6 +27,24 @@ const CRITTERS = {
   birdSpeed: 210,
   // fireflies a second over a screen of plants on a dark night
   fireflies: 5,
+  // birdsong (sounds/): how many sing at once, what they sing, how loud, how many times one does before it stops,
+  // the seconds between, and the seconds till another starts up somewhere else
+  singers: 2,
+  songs: ['bird-call', 'bird-warble', 'bird-trill', 'dove'],
+  songVolume: 0.6,
+  phrases: [2, 5],
+  singEvery: [3, 6.5],
+  singerEvery: [4, 14],
+  // crickets: how many, how loud, the seconds between chirps (each its own), how near someone gets before one
+  // hushes, how long for, and its chance of stopping for that long after any chirp anyway
+  crickets: 4,
+  cricketVolume: 0.35,
+  chirpEvery: [0.7, 1.15],
+  hush: 80,
+  hushFor: [3, 7],
+  rests: 0.05,
+  // how near and far from you what you hear is, px
+  heard: [110, 420],
 };
 
 // their pictures, a picture px a letter. wings open, half shut and shut, and a bird standing, pecking and
@@ -59,10 +79,13 @@ const Critters = {
   flowersIn: null,
   // seconds till more birds come
   wait: 3,
+  // the ones you hear: { x, y, rate, wait (seconds till it's next), ... }
+  singers: [],
+  crickets: [],
 
   // every frame the game runs (sketch.js), after the plants, which know what's growing on map
   update(dt, map, view) {
-    if (this.map !== map) Object.assign(this, { map, butterflies: [], birds: [], wait: 3 });
+    if (this.map !== map) Object.assign(this, { map, butterflies: [], birds: [], wait: 3, singers: [], crickets: [] });
     const plants = Plants.index?.map === map ? Plants.index.plants : [];
     if (Editor.active || !plants.length || !PLACES[placeOf(map)].weather) return;
     const people = [player, ...enemies, ...npcs].map((c) => ({ x: c.x, y: c.y + c.h / 2 }));
@@ -71,6 +94,8 @@ const Critters = {
     if (this.flowersIn !== plants) Object.assign(this, { flowersIn: plants, flowers: plants.filter((obj) => OBJECT_TYPES[obj.type].plant.grows === 'flowers') });
     this.flutter(dt, this.flowers, people, night > 0.6);
     this.flockAbout(dt, map, view, plants, people, night > 0.4);
+    this.sing(dt, map, night > 0.4);
+    this.chirp(dt, map, plants, people, night > 0.4);
     if (night > 0.5 && Plants.shown.length && Math.random() < CRITTERS.fireflies * Math.min(1, Plants.shown.length / 120) * dt) {
       const bed = Plants.shown[Math.floor(Math.random() * Plants.shown.length)];
       Particles.burst('fireflies', (bed.x0 + Math.random() * 16) * ART_SCALE, bed.y1 * ART_SCALE);
@@ -199,6 +224,63 @@ const Critters = {
       // short grass or bare ground, not anything that would hide them
       if (!tile || tile.liquid || map.isSolid(col, row) || plants.some((p) => p.col === col && p.row === row && OBJECT_TYPES[p.type].plant.height[1] > CRITTERS.hides)) continue;
       this.birds.push({ x: to.x, y: to.y, z: 190, to, way, state: 'down', left: 1 + i * 0.12, t: i * 0.07, hop: 0, pecks: 0, next: 1, nerve: randomBetween(0, 0.25), colours });
+    }
+  },
+
+  // ---------- ones you only hear ----------
+
+  // somewhere in list (objects) to hear one from, near enough to you and not in an area of its own, or null
+  spotIn(list, map) {
+    const [from, to] = CRITTERS.heard;
+    const spots = list.map((obj) => ({ x: (obj.col + OBJECT_TYPES[obj.type].width / 2) * TILE, y: (obj.row + OBJECT_TYPES[obj.type].height) * TILE })).filter(({ x, y }) => {
+      const far = Math.hypot(x - player.x, y - player.y);
+      return far > from && far < to && !map.areas?.some((area) => areaAmount(area, x, y) > 0); // atmosphere.js
+    });
+    return spots[Math.floor(Math.random() * spots.length)] ?? null;
+  },
+
+  hear(sound, { x, y, rate }, volume, map) {
+    playSound(sound, { x, y, map }, null, { rate, volume, channel: 'world' }); // sound.js
+  },
+
+  // each sings the same thing a few times over from its tree, then another starts up somewhere else
+  sing(dt, map, asleep) {
+    while (this.singers.length < CRITTERS.singers) this.singers.push({ wait: randomBetween(1, CRITTERS.singerEvery[0]), left: 0 });
+    if (asleep) return;
+    for (const s of this.singers) {
+      s.wait -= dt;
+      if (s.wait > 0) continue;
+      if (s.left <= 0) {
+        const at = this.spotIn(map.builtObjects().filter((obj) => OBJECT_TYPES[obj.type].tree), map);
+        s.wait = 1;
+        if (!at) continue;
+        Object.assign(s, at, { song: CRITTERS.songs[Math.floor(Math.random() * CRITTERS.songs.length)], rate: randomBetween(0.9, 1.1), left: Math.round(randomBetween(...CRITTERS.phrases)) });
+      }
+      // never quite the same twice
+      this.hear(s.song, { ...s, rate: s.rate * randomBetween(0.985, 1.015) }, CRITTERS.songVolume * randomBetween(0.75, 1), map);
+      s.left--;
+      s.wait = randomBetween(...(s.left > 0 ? CRITTERS.singEvery : CRITTERS.singerEvery));
+    }
+  },
+
+  // each chirps away at its own speed and note, till someone's too close
+  chirp(dt, map, plants, people, awake) {
+    if (!awake) {
+      this.crickets = [];
+      return;
+    }
+    const far = CRITTERS.heard[1] * 1.3;
+    this.crickets = this.crickets.filter((c) => Math.hypot(c.x - player.x, c.y - player.y) < far);
+    if (this.crickets.length < CRITTERS.crickets) {
+      const at = this.spotIn(plants, map);
+      if (at) this.crickets.push({ ...at, rate: randomBetween(0.88, 1.1), every: randomBetween(...CRITTERS.chirpEvery), wait: randomBetween(0, 3) });
+    }
+    for (const c of this.crickets) {
+      if (this.near(people, c.x, c.y, CRITTERS.hush)) c.wait = Math.max(c.wait, randomBetween(...CRITTERS.hushFor));
+      c.wait -= dt;
+      if (c.wait > 0) continue;
+      this.hear('cricket', c, CRITTERS.cricketVolume, map);
+      c.wait = Math.random() < CRITTERS.rests ? randomBetween(...CRITTERS.hushFor) : c.every * randomBetween(0.96, 1.04);
     }
   },
 

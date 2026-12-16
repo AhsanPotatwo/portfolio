@@ -1,1 +1,6 @@
-{}
+{
+  "sound": "breeze",
+  "soundVolume": 40,
+  "sound2": "leaves",
+  "sound2Volume": 40
+}

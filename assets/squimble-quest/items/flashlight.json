@@ -3,5 +3,6 @@
   "category": "tool",
   "colour": "#c8ccd8",
   "light": "flashlight",
+  "heldLight": "flashlight",
   "image": "assets/squimble-quest/items/flashlight.png"
 }

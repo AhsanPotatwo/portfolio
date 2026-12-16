@@ -670,6 +670,7 @@ const Fires = {
     const who = [player, ...enemies, ...npcs].filter((c) => !c.dead); // sketch.js
     for (const c of who) {
       if (c.burning) this.stepPerson(c);
+      if (c.lightOut) HeldLights.stepFire(c); // heldlights.js
       const feet = c.y + c.h / 2;
       if (Math.abs(c.velocity.x) > 1) field.push(c.x, feet, FIRE.reach, c.velocity.x * 0.25);
       this.swingThrough(field, map, c);
@@ -940,14 +941,13 @@ const Fires = {
     return [...map, ...this.people()].sort((p, q) => p.y - q.y);
   },
 
-  // burning people's sheets (stepPerson()) as things to sort in, just in front of them, each
+  // burning people's sheets (stepPerson()), and their torches' (heldlights.js), as things to sort in, just in front of them, each
   // { y, draw(ctx) }
   people() {
     return [player, ...enemies, ...npcs].flatMap((c) => {
-      const field = c.burning?.field;
-      if (!field || c.dead) return [];
+      if (c.dead) return [];
       const o = this.originOf(c);
-      return field.picturesOf(null).map((pic) => ({ y: pic.y + o.y * ART_SCALE, box: firePictureBox(pic, o.x, o.y), draw: (ctx = drawingContext) => drawFirePicture(pic, ctx, o.x, o.y) }));
+      return [c.burning?.field, HeldLights.fireOf(c)].filter(Boolean).flatMap((field) => field.picturesOf(null)).map((pic) => ({ y: pic.y + o.y * ART_SCALE, box: firePictureBox(pic, o.x, o.y), draw: (ctx = drawingContext) => drawFirePicture(pic, ctx, o.x, o.y) }));
     });
   },
 

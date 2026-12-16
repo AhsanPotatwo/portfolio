@@ -23,6 +23,12 @@ const SOUND_CAPTIONS = {
   'grass-rustle': 'Rustling',
   'grass-cut': 'Grass cut',
   wade: 'Wading',
+  // always somewhere about outside (critters.js), so they'd never be off the screen
+  'bird-call': '',
+  'bird-warble': '',
+  'bird-trill': '',
+  dove: '',
+  cricket: '',
   splash: 'Splash',
   'lava-splash': 'Lava splash',
 };

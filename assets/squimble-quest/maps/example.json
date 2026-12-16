@@ -1003,5 +1003,8 @@
   "areas": [
     { "atmosphere": "graveyard", "col": -24, "row": 4, "cols": 18, "rows": 12, "shape": "box", "fade": 3, "strength": 100 }
   ],
-  "sounds": []
+  "sounds": [
+    { "sound": "water-lapping", "col": 15, "row": -11, "activate": "loop" },
+    { "sound": "fire", "col": -20, "row": -6, "activate": "loop" }
+  ]
 }

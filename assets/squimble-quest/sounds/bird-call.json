@@ -1,0 +1,18 @@
+{
+  "wave": "sine",
+  "pitch": 3500,
+  "vibrato": 0.1,
+  "vibratoSpeed": 9,
+  "repeatPitch": -2.5,
+  "lastNote": 1.3,
+  "attack": 40,
+  "sustain": 260,
+  "decay": 110,
+  "repeats": 2,
+  "gap": 90,
+  "reverb": 22,
+  "reverbSize": 45,
+  "volume": 30,
+  "range": 22,
+  "doppler": 0
+}

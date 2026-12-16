@@ -1,0 +1,19 @@
+{
+  "wave": "sine",
+  "pitch": 470,
+  "slide": 6,
+  "slideAccel": -40,
+  "pitchScatter": 1.2,
+  "attack": 70,
+  "sustain": 190,
+  "decay": 170,
+  "repeats": 5,
+  "gap": 95,
+  "scatter": 15,
+  "hiss": 5,
+  "lowPass": 52,
+  "reverb": 25,
+  "volume": 75,
+  "range": 26,
+  "doppler": 0
+}

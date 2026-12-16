@@ -1,0 +1,14 @@
+{
+  "wave": "sine",
+  "pitch": 4100,
+  "slide": -95,
+  "sustain": 24,
+  "decay": 20,
+  "repeats": 13,
+  "gap": 26,
+  "reverb": 22,
+  "reverbSize": 45,
+  "volume": 26,
+  "range": 22,
+  "doppler": 0
+}

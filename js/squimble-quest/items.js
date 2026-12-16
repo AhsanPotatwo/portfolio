@@ -117,6 +117,8 @@ const ITEM_DEFAULTS = {
   wornImage: null,
   // the light it gives whoever holds or wears it, a lights/ name (lightkinds.js)
   light: null,
+  // how it looks held up with that light coming out of it, a HELD_LIGHTS name (heldlights.js), or null to not show
+  heldLight: null,
   // dropped in a liquid it floats (wood), rather than sinking to the bottom (Drops in inventory.js)
   floats: false,
 };

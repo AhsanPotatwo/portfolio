@@ -659,7 +659,9 @@ class TileMap {
   drawObjects(camera) {
     const view = camera.view();
     for (const obj of this.builtObjects()) {
-      if (!OBJECT_TYPES[obj.type].standing && !OBJECT_TYPES[obj.type].plant) this.drawObject(obj, view);
+      const { standing, plant, pads } = OBJECT_TYPES[obj.type];
+      // pads are sorted in too (lilypads.js)
+      if (!standing && !plant && !pads) this.drawObject(obj, view);
     }
   }
 
