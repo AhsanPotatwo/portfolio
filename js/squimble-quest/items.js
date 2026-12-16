@@ -98,7 +98,7 @@ const RARITIES = {
   legendary: { label: 'Legendary', colour: '#ffa726', sparkles: 3, image: null },
   mythical:  { label: 'Mythical',  colour: '#ff4fd8', sparkles: 4, image: null },
 };
-// gives each one a name for prepareArt()'s warnings (preload() in sketch.js loads the glow pictures)
+// gives each one a name for prepareArt()'s warnings (setup() in sketch.js loads the glow pictures)
 for (const [name, rarity] of Object.entries(RARITIES)) rarity.name = name;
 
 const ITEM_DEFAULTS = {

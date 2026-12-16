@@ -148,7 +148,7 @@ class Player extends Character {
 const PLAYER_LOOK_STORAGE_KEY = 'sq-player-look';
 
 // PLAYER.look (config.js, looks.js) from this browser if one's been picked, then gives PLAYER its
-// picture from it (preload() in sketch.js)
+// picture from it (setup() in sketch.js)
 function loadPlayerLook() {
   try {
     PLAYER.look = JSON.parse(localStorage.getItem(PLAYER_LOOK_STORAGE_KEY)) ?? PLAYER.look;

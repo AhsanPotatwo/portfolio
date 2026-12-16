@@ -75,6 +75,45 @@ function pictureProblem(setting) {
   return null;
 }
 
+// how many picture files have been asked for and how many are in (or failed), and what's waiting for the
+// rest (picturesLoaded())
+const PICTURES = { asked: 0, done: 0, waiting: [] };
+
+// a picture file as a p5 image, 1 x 1 until it's in, then onLoad(img), or onFail(). every picture in the
+// game's folders comes through here instead of p5's loadImage(), which downloads each file twice (once to
+// see if it's a gif)
+function loadPicture(path, onLoad, onFail) {
+  const img = createImage(1, 1);
+  const file = new Image();
+  PICTURES.asked++;
+  const done = () => {
+    PICTURES.done++;
+    if (PICTURES.done === PICTURES.asked) PICTURES.waiting.splice(0).forEach((resolve) => resolve());
+  };
+  file.onload = () => {
+    img.width = img.canvas.width = file.width;
+    img.height = img.canvas.height = file.height;
+    img.drawingContext.drawImage(file, 0, 0);
+    img.setModified(true);
+    onLoad?.(img);
+    done();
+  };
+  file.onerror = () => {
+    onFail?.();
+    done();
+  };
+  file.src = path;
+  return img;
+}
+
+// a promise for when every picture asked for so far is in or has failed
+function picturesLoaded() {
+  return new Promise((resolve) => {
+    if (PICTURES.done === PICTURES.asked) resolve();
+    else PICTURES.waiting.push(resolve);
+  });
+}
+
 // loaded pictures by setting (as text), so the same picture is only loaded once however many things use
 // it. mapcheck.js's Art report looks through it for sheets that don't divide up
 const ART_CACHE = new Map();
@@ -95,7 +134,7 @@ function getArt(setting, kind = 'picture', name = '') {
   }
   const art = { ...PICTURE_DEFAULTS, ...(typeof setting === 'string' ? { image: setting } : setting), still: null, kind, name };
   art.scale ??= ART_SCALE; // config.js
-  art.img = loadImage(art.image, undefined, () => {
+  art.img = loadPicture(art.image, undefined, () => {
     artProblem(kind, name, art.image, "couldn't load, so it's drawn without it"); // utils.js
     art.img = null;
   });
@@ -268,8 +307,7 @@ function uiArt(name, part) {
   return getArt(setting, 'ui', part === undefined ? name : `${name}.${part}`);
 }
 
-// starts loading every UI_ART and button style picture, from preload() (sketch.js), so the ui doesn't
-// draw shapes for a moment first
+// starts loading every UI_ART and button style picture, from setup() (sketch.js), which waits for them
 function loadUiArt() {
   for (const [name, setting] of Object.entries(UI_ART)) {
     if (setting && typeof setting === 'object' && !('image' in setting)) {

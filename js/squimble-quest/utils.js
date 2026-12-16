@@ -148,7 +148,7 @@ function artProblem(kind, name, file, problem) {
 // makes the p5 colours once, instead of on every draw, and starts loading every picture setting
 // (PICTURE_SETTINGS in art.js), its weapon's too, so they're there by the time they're drawn. objects,
 // enemies, npcs and items run it once their files have loaded (their DataFiles.register() calls), and
-// preload() (sketch.js) runs it for the rarities and the player. tiles do their own thing in setTile()
+// setup() (sketch.js) runs it for the rarities and the player. tiles do their own thing in setTile()
 // (tiles.js). kind is only for the warnings.
 //
 // type.img is its image's first frame facing down (artStill()), for things that show a still picture:

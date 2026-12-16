@@ -14,7 +14,7 @@ const warnings = [];
 const bursts = [];
 class Path2D { lineTo() {} moveTo() {} arc() {} ellipse() {} bezierCurveTo() {} closePath() {} }
 const game = load(['config.js', 'utils.js', 'datafiles.js', 'particles.js', 'surface.js', 'fire.js'], {
-  console: { warn: (w) => warnings.push(w) }, Path2D, radians: (d) => (d * Math.PI) / 180, loadImage: () => ({}),
+  console: { warn: (w) => warnings.push(w) }, Path2D, radians: (d) => (d * Math.PI) / 180, loadPicture: () => ({}),
   player: null, enemies: [], npcs: [], arrows: [], deltaTime: 16, OBJECT_TYPES: {}, ARROW: { stickTime: 4 },
 });
 const { Fires, Burning, FIRE, FireField, PARTICLE_EFFECTS, defineParticles, paintParticles, ART_SCALE, TILE } = game;

@@ -13,8 +13,8 @@
 //   style         a BUTTON_STYLES name (config.js) like 'danger', or your own changes like
 //                 { fill: '#ff00ff', radius: 0 }. anything you don't set comes from
 //                 BUTTON_STYLES.default. if you'll reuse a style, add it to BUTTON_STYLES
-//   image         a picture instead of a box. load it in preload() (sketch.js), like
-//                 swordImg = loadImage('assets/squimble-quest/sword.png'). without a w and h it uses
+//   image         a picture instead of a box. load it in setup() (sketch.js), like
+//                 swordImg = loadPicture('assets/squimble-quest/sword.png'). without a w and h it uses
 //                 the picture's size. small pixel art scales up nice and crisp
 //   hoverImage    picture while the mouse is over it (optional)
 //   pressedImage  picture while it's held down (optional)

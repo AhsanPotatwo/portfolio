@@ -11,7 +11,7 @@ const { load, assetFolder } = require('./load');
 const warnings = [];
 // the canvas bits particles.js touches when it loads. nothing gets drawn here
 class Path2D { lineTo() {} moveTo() {} arc() {} ellipse() {} bezierCurveTo() {} closePath() {} }
-const game = load(['utils.js', 'datafiles.js', 'particles.js'], { console: { warn: (w) => warnings.push(w) }, Path2D, radians: (d) => (d * Math.PI) / 180, loadImage: () => ({}), ART_SCALE: 2 });
+const game = load(['utils.js', 'datafiles.js', 'particles.js'], { console: { warn: (w) => warnings.push(w) }, Path2D, radians: (d) => (d * Math.PI) / 180, loadPicture: () => ({}), ART_SCALE: 2 });
 const { ParticleSystem, PARTICLE_EFFECTS, PARTICLE_CHAIN_DEPTH, defineParticles, particleRgb } = game;
 
 // every effect file loads, with no typo'd settings
@@ -153,7 +153,7 @@ assert(puffed.list.some((p) => p.effect === PARTICLE_EFFECTS.smoke), "anything l
 // pixel wisps (wispRuns()): a whole one is a solid lump round its middle, it loses px as it fades and
 // is gone at the end, and never shows a little plus on its own (it'd read as a sparkle). they use
 // surface.js's hash, so they get a sandbox of their own with it
-const wisps = load(['config.js', 'utils.js', 'datafiles.js', 'particles.js', 'surface.js'], { Path2D, radians: (d) => (d * Math.PI) / 180, loadImage: () => ({}) });
+const wisps = load(['config.js', 'utils.js', 'datafiles.js', 'particles.js', 'surface.js'], { Path2D, radians: (d) => (d * Math.PI) / 180, loadPicture: () => ({}) });
 const wispPixels = (r, gone, seed, time = 0) => {
   const on = new Set();
   wisps.wispRuns(r, r * 1.1, gone, seed, time, (dx, dy, length) => {

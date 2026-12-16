@@ -276,7 +276,7 @@ function artSizeProblems() {
   return problems;
 }
 
-// the wrong sizes, in the console, once the pictures have had time to load (setup() in sketch.js)
+// the wrong sizes, in the console, once the pictures are in (loadGame() in sketch.js)
 function checkArtSizes() {
   for (const { kind, name, file, problem } of artSizeProblems()) console.warn(`The ${kind} "${name}": ${file} ${problem}`);
 }

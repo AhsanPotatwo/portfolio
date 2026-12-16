@@ -278,7 +278,7 @@ function recolouredImage(part, picked, armless = false) {
 // EXPERIMENT(attack-poses): take out armless and posed, here and in recolouredImage()
 function lookSheet(look, armless = false) {
   const parts = LOOK_SLOTS.map((slot) => PART_TYPES[look.parts?.[slot]]).filter((part) => part?.img);
-  // loadImage() gives back a 1 x 1 picture until it's loaded
+  // loadPicture() (art.js) gives back a 1 x 1 picture until it's loaded
   if (parts.length === 0 || parts.some((part) => part.img.width <= 1)) return null;
   const posed = armless ? parts.find((part) => part.armless) : null;
   if (armless && !(posed?.armlessImg?.width > 1)) return null;
@@ -353,12 +353,12 @@ DataFiles.register('part', {
   // the pictures start loading now, and lookSheet() waits for them
   loaded: () => {
     for (const part of Object.values(PART_TYPES)) {
-      part.img = part.image ? loadImage(part.image, undefined, () => {
+      part.img = part.image ? loadPicture(part.image, undefined, () => {
         artProblem('part', part.name, part.image, "couldn't load, so it's left out"); // utils.js
         part.img = null;
       }) : null;
       // EXPERIMENT(attack-poses): take it out
-      part.armlessImg = part.armless ? loadImage(part.armless.image, undefined, () => {
+      part.armlessImg = part.armless ? loadPicture(part.armless.image, undefined, () => {
         artProblem('part', part.name, part.armless.image, "couldn't load, so its arms hang by its sides"); // utils.js
         part.armlessImg = null;
       }) : null;

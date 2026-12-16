@@ -98,19 +98,8 @@ let npcs = [];
 let arrows = [];
 // false until the tiles and maps have loaded, and a loading screen shows until then
 let mapsReady = false;
-
-// p5 waits for anything loaded in here before it runs setup(), so pictures for buttons go here too.
-// the data files (tiles, items, enemies...) load in setup() instead, along with the maps
-function preload() {
-  // the rarity glow pictures and colours (itemglow.js), the player's pictures (PLAYER in config.js)
-  // and the ui's (UI_ART, BUTTON_STYLES), so they're there from the first frame (art.js)
-  prepareArt(RARITIES, 'rarity');
-  prepareArt({ player: PLAYER }, 'player');
-  // its look over those, as picked in this browser (player.js)
-  loadPlayerLook();
-  loadUiArt();
-  TitleScreen.loadArt(); // titlescreen.js
-}
+// true for the frames loadGame() draws behind the loading screen, which are paused
+let warmingUp = false;
 
 function setup() {
   const canvas = createCanvas(GAME_W, GAME_H);
@@ -146,6 +135,17 @@ function setup() {
     if (EditHistory.notKept.size > 0) e.preventDefault();
   });
 
+  // starts loading the rarity glow pictures (itemglow.js), the player's (PLAYER in config.js), the ui's
+  // (UI_ART, BUTTON_STYLES) and the title screen's. loadGame() waits for them (art.js)
+  prepareArt(RARITIES, 'rarity');
+  prepareArt({ player: PLAYER }, 'player');
+  // its look over those, as picked in this browser (player.js)
+  loadPlayerLook();
+  loadUiArt();
+  TitleScreen.loadArt(); // titlescreen.js
+  // the graphics card makes its shadow program while the files come in (lightgl.js)
+  if (LIGHTING.gpuShadows) ShadowGL.start();
+
   player = new Player(0, 0);
   gameCamera = new Camera();
   gameCamera.follow(player);
@@ -155,56 +155,77 @@ function setup() {
   // E or I opens it (it's hidden until then)
   InventoryScreen.init(player);
 
-  // every kind of data (DATA_KINDS in datafiles.js) loads at once, then the maps, since loading a map
-  // checks its tiles, sounds and characters exist. then it starts on START_MAP (maps.js). this isn't
-  // in preload() because there a missing file would stop the game starting, but here it just gets
-  // skipped
-  // a loading screen over the game until then (js/loading-screen.js), filling as each kind finishes
-  const loading = LoadingScreen.show(canvas.elt.parentElement, { theme: 'squimble', text: 'Loading…' });
-  const kinds = Object.keys(DATA_KINDS).filter((kind) => kind !== 'map');
-  let loadedKinds = 0;
-  const kindLoaded = () => loading.progress(++loadedKinds / (kinds.length + 1));
-  Promise.all(kinds.map((kind) => DataFiles.load(kind).then(kindLoaded))).then(() => {
-    loading.text('Loading maps…');
-    return DataFiles.load('map');
-  }).then(() => {
-    kindLoaded();
-    player.giveStartingItems();
-    // the editor starts with the first tile picked, which exists now
-    Editor.checkSelected();
-    // no map files loaded, so use the blank stand-in map (maps.js)
-    if (Object.keys(MAPS).length === 0) {
-      console.warn('No map files could be loaded, so the game is on a blank stand-in map.');
-      addMap(FALLBACK_MAP, buildFallbackMap);
-    }
-
-    let first = START_MAP;
-    if (!MAPS[first]) {
-      first = Object.keys(MAPS)[0];
-      console.warn(`START_MAP is "${START_MAP}", but that map didn't load. Starting on "${first}" instead.`);
-    }
-    loadMap(first);
-    // console warnings for broken warp links (warps.js), and pictures the wrong size once they've had a
-    // few seconds to load (mapcheck.js)
-    checkAllWarps();
-    setTimeout(checkArtSizes, 3000);
-    mapsReady = true;
-    // over the game till Play (titlescreen.js)
-    TitleScreen.open();
-    loading.hide();
-  });
-
   // turns dev mode back on if it was on last time
   Debug.init();
   Editor.init();
   Dialogue.init();
   DeathScreen.init(player);
 
+  loadGame();
+
   // to add ui: UI.add(new Button({ x: 20, y: 20, w: 120, h: 40, label: 'Play', onClick: () => { ... } }));
   // see the guide in button.js
 
   // phones and tablets get a message instead (squimble-quest.css), so don't run the game
   if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) noLoop();
+}
+
+// every kind of data (DATA_KINDS in datafiles.js) loads at once, then the maps, since loading a map
+// checks its tiles, sounds and characters exist. then it starts on START_MAP (maps.js), behind the
+// loading screen (gameLoading in squimble-quest.html) till every picture's in, so nothing's ever seen as
+// its placeholder. a file that's missing just gets skipped
+async function loadGame() {
+  // the bar's first half is the data files, and its second the pictures, which they ask for
+  let data = true;
+  const bar = setInterval(() => {
+    const { asked, done } = data ? DataFiles.files : PICTURES;
+    gameLoading.progress((data ? 0 : 0.5) + (done / asked) / 2);
+  }, 100);
+
+  await Promise.all(Object.keys(DATA_KINDS).filter((kind) => kind !== 'map').map((kind) => DataFiles.load(kind)));
+  await DataFiles.load('map');
+  data = false;
+  player.giveStartingItems();
+  // the editor starts with the first tile picked, which exists now
+  Editor.checkSelected();
+  // no map files loaded, so use the blank stand-in map (maps.js)
+  if (Object.keys(MAPS).length === 0) {
+    console.warn('No map files could be loaded, so the game is on a blank stand-in map.');
+    addMap(FALLBACK_MAP, buildFallbackMap);
+  }
+
+  let first = START_MAP;
+  if (!MAPS[first]) {
+    first = Object.keys(MAPS)[0];
+    console.warn(`START_MAP is "${START_MAP}", but that map didn't load. Starting on "${first}" instead.`);
+  }
+  loadMap(first);
+  // console warnings for broken warp links (warps.js)
+  checkAllWarps();
+
+  // the pictures, and the fonts the game draws with, though it doesn't wait long for those
+  const fonts = [GAME_FONT, ITEM_CARD.font].map((font) => document.fonts.load(`20px "${font}"`).catch(() => {}));
+  await Promise.all([picturesLoaded(), Promise.race([Promise.all(fonts), new Promise((done) => setTimeout(done, 3000))])]);
+  // and for pictures the wrong size (mapcheck.js)
+  checkArtSizes();
+
+  // the game's first frames are slow (the light's set up, the tiles are drawn), so they're done here where
+  // they can't be seen. paused, so nothing moves or makes a sound yet
+  mapsReady = true;
+  warmingUp = true;
+  redraw();
+  redraw();
+  warmingUp = false;
+  // looking away while it loaded doesn't count as pausing
+  PauseMenu.away = false;
+  // anything only asked for once it was drawn
+  await picturesLoaded();
+  // over the game till Play (titlescreen.js), drawn once so it's there as the loading screen fades
+  TitleScreen.open();
+  redraw();
+  clearInterval(bar);
+  gameLoading.progress(1);
+  gameLoading.hide();
 }
 
 // makes the canvas draw at about the resolution it's shown at: its width on the page times the
@@ -441,7 +462,7 @@ function updatePlaying(dt, aim) {
 }
 
 function draw() {
-  // the loading screen covers it till then (setup())
+  // the loading screen covers it till then (loadGame())
   if (!mapsReady) return;
 
   // how long the last frame took in seconds, capped (MAX_DT in config.js)
@@ -470,14 +491,14 @@ function draw() {
   // would become just a menu over a world that keeps going, with your player standing still like the
   // inventory does. the editor opening would need the same, or to only work alone. any other box open
   // while playing (dev mode's Player look, player.js) pauses it the same way, so typing doesn't walk
-  const paused = !Editor.active && (PauseMenu.active || FormBox.active);
+  const paused = !Editor.active && (PauseMenu.active || FormBox.active || warmingUp);
   // cars drive on, stopping at red lights and for each other, before anything reads where they are
   // this frame (soundblocks.js). in the editor too, honking at nobody
   if (!paused) SoundBlocks.drive(worldMap, dt, Editor.active ? [] : [player, ...enemies, ...npcs]);
   if (Editor.active) {
     Editor.update(worldMap, gameCamera, aim, dt);
   } else if (paused) {
-    FormBox.update();
+    if (!warmingUp) FormBox.update();
   } else {
     updatePlaying(dt, aim);
   }

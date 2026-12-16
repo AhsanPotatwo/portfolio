@@ -155,15 +155,19 @@
   </footer>
 
   <script src="js/main.js"></script>
-  <!-- same p5 build as wizard battles, so the browser can reuse the cached copy -->
-  <script src="js/wizard-battles/p5.min.js"></script>
-  <!-- the game. config first because the others use its settings, sketch last because it uses all of them -->
+  <!-- up straight away, before the game's scripts are in. loadGame() (sketch.js) fills it and takes it away -->
   <script src="js/loading-screen.js"></script>
+  <script>const gameLoading = LoadingScreen.show(document.getElementById('sqCanvas'), { theme: 'squimble' });</script>
+  <!-- the game. config first because the others use its settings, sketch last because it uses all of them -->
   <script src="js/squimble-quest/config.js"></script>
   <script src="js/squimble-quest/utils.js"></script>
   <!-- pictures for everything: loading, sheets of frames, drawing (after utils.js) -->
   <script src="js/squimble-quest/art.js"></script>
   <script src="js/squimble-quest/datafiles.js"></script>
+  <!-- the data files start downloading while the rest of the scripts do, not after them -->
+  <script>for (const kind of Object.keys(DATA_KINDS)) DataFiles.fetch(kind).catch(() => {});</script>
+  <!-- same p5 build as wizard battles, so the browser can reuse the cached copy -->
+  <script src="js/wizard-battles/p5.min.js"></script>
   <script src="js/squimble-quest/input.js"></script>
   <script src="js/squimble-quest/camera.js"></script>
   <script src="js/squimble-quest/tiles.js"></script>

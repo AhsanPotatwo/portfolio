@@ -345,7 +345,7 @@ function registerMap(name, data) {
 // ---------- the maps folder ----------
 
 // every map in maps/index.json loads once at the start, after everything else since a map checks its
-// tiles, sounds and characters exist (datafiles.js, setup() in sketch.js). they're added in the
+// tiles, sounds and characters exist (datafiles.js, loadGame() in sketch.js). they're added in the
 // index's order, so dev mode's M goes through them in that order. a map that fails gets skipped with a
 // console warning
 DataFiles.register('map', { define: registerMap });

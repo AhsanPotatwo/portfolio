@@ -1,7 +1,7 @@
 // the title screen: the logo, three buttons, and a few squimbles pottering about in a field. it's a screen of
 // its own, only pictures (assets/squimble-quest/title/) and the player's own look for the squimbles, and the
-// game isn't running or drawn while it's up. Play shuts a hole the shape of a squimble's head on one of them,
-// and it opens again on the player.
+// game isn't running or drawn while it's up. Play shuts the screen down to a squimble's face and then to
+// black, and the game opens out from the player's head.
 //
 // the buttons' words are pictures too, in the logo's letters, since live text is blurry that close to pixel
 // art. a new button needs a word-<name>.png (dark on clear, 14 art px tall, its capitals the top 10).
@@ -36,17 +36,35 @@ const TITLE = {
   click: { word: 'click-to-play', x: 188, w: 104 },
   // how tall a word's capitals are, which is what's put in the middle of a button
   capitals: 10,
-  // the hole (seconds): how long it takes to shut round one's face, stay there, shut, and open on the game
-  shut: 0.6,
-  stare: 0.45,
-  blink: 0.12,
-  open: 0.6,
+  // leaving it (seconds): the screen shuts to a face, which looks at you, then shuts to black. after a moment
+  // of that the game opens to the player's head, stays there, and opens the rest of the way
+  shut: 0.8,
+  stare: 0.5,
+  blink: 0.15,
+  black: 0.3,
+  open: 0.7,
+  // how big each of the face's px is when it's shut to, in game px
+  facePx: 14,
   dark: '#1c120b',
 };
 
-// a squimble's head from the front, the first and last art px of each row of its sheet from row 2 down. the
-// hole's this shape
-const TITLE_HEAD = [[3, 18], [3, 18], [1, 20], [1, 20], [1, 20], [1, 20], [1, 20], [2, 19], [1, 20], [1, 20], [1, 20], [2, 19], [3, 18]];
+// a squimble's head from the front, an art px a letter, from its sheet's row 2 down: # is the hole the
+// screen shuts to, and o its eyes and mouth, which are dark too on the way out of the title screen
+const TITLE_HEAD = [
+  '...##.##########.##...',
+  '...################...',
+  '.####################.',
+  '.####################.',
+  '.####################.',
+  '.####################.',
+  '.######o######o######.',
+  '..##################..',
+  '.####################.',
+  '.#########oo#########.',
+  '.#######oo##oo#######.',
+  '..##################..',
+  '...################...',
+];
 
 function titleArt(name) {
   return getArt(`assets/squimble-quest/title/${name}.png`, 'title screen', name); // art.js
@@ -93,20 +111,19 @@ const TitleScreen = {
   at: 0,
   under: -1,
   // the squimbles, each { x, y (its feet, art px), facing, to (where it's walking, or null), walked (seconds),
-  // rest (seconds till it's off again) }, and the one the hole shuts on
+  // rest (seconds till it's off again) }
   squimbles: [],
-  star: null,
   // seconds since Play was picked, and since the game started till the hole's open, or null
   leaving: null,
   opening: null,
 
-  // its pictures, from preload() (sketch.js) so they're there with the first frame
+  // its pictures, from setup() (sketch.js)
   loadArt() {
     const words = [...TITLE.buttons, TITLE.click].map(({ word }) => `word-${word}`);
     for (const name of ['back', 'front', 'logo', ...TITLE.trees.map(([picture]) => picture), ...TITLE.clouds.map((c) => c.picture), ...words]) titleArt(name);
   },
 
-  // from setup() (sketch.js), once everything's loaded
+  // from loadGame() (sketch.js), once everything's loaded
   open() {
     if (!TITLE.show) return;
     this.active = true;
@@ -147,7 +164,7 @@ const TitleScreen = {
 
     if (this.leaving !== null) {
       this.leaving += dt;
-      if (this.leaving > TITLE.shut + TITLE.stare + TITLE.blink + 0.1) this.start();
+      if (this.leaving > TITLE.shut + TITLE.stare + TITLE.blink) this.start();
     } else if (here) this.menu();
   },
 
@@ -176,7 +193,6 @@ const TitleScreen = {
 
   // squimble c stands about, then goes somewhere nobody else is or is going, then stands about
   walk(c, dt) {
-    if (c === this.star) return;
     if (!c.to) {
       c.rest -= dt;
       if (c.rest > 0) return;
@@ -205,9 +221,6 @@ const TitleScreen = {
   play() {
     if (this.leaving !== null) return;
     this.leaving = 0;
-    // whoever's nearest the middle stops and looks at you
-    this.star = this.squimbles.reduce((a, b) => (Math.abs(b.x - 240) < Math.abs(a.x - 240) ? b : a));
-    Object.assign(this.star, { to: null, facing: { x: 0, y: 1 } });
     uiSound('ui-respawn');
   },
 
@@ -255,45 +268,51 @@ const TitleScreen = {
     drawCharacter(settings, x, feet - PLAYER.height / 2, { facing: c.facing, state: c.to ? 'walk' : 'idle', time: c.walked }); // character.js
   },
 
-  // the hole: shutting on the star's face, or opening from the player's (sketch.js). a head's rows with the dark
-  // drawn round them, px game px to each of its art px
+  // the screen shutting to a face (in the middle of it), or the game opening from the player's head (sketch.js)
   drawHole(dt) {
-    const widest = GAME_W / 8;
-    let x;
-    let y;
-    let px;
+    const { shut, stare, blink, black, open, facePx } = TITLE;
     // from one size to another by the same share every moment, so it doesn't rush at the end
     const between = (a, b, t) => a * (b / a) ** easeInOut(constrain(t, 0, 1));
     if (this.leaving !== null) {
       const t = this.leaving;
-      // 1 px for 1 of its px fits it round a real head
-      px = t < TITLE.shut + TITLE.stare ? between(widest, ART_SCALE, t / TITLE.shut) : ART_SCALE * Math.max(0, 1 - (t - TITLE.shut - TITLE.stare) / TITLE.blink);
-      x = Math.round(this.star.x) * ART_SCALE;
-      y = (Math.round(this.star.y) - 23.5) * ART_SCALE;
+      // from so close up that its eyes are just off the sides of the screen
+      const px = t < shut + stare ? between(GAME_W / 6, facePx, t / shut) : facePx * Math.max(0, 1 - (t - shut - stare) / blink);
+      this.drawHead(GAME_W / 2, GAME_H / 2, px, true);
     } else if (this.opening !== null) {
-      // the first frame of the game can be a long one
+      // a slow frame doesn't skip any of it
       this.opening += Math.min(dt, 1 / 30);
-      if (this.opening >= TITLE.open) {
+      const t = this.opening - black;
+      if (t >= blink + stare + open) {
         this.opening = null;
         return;
       }
-      px = between(ART_SCALE, widest, this.opening / TITLE.open);
-      x = Math.round(player.x - gameCamera.x) + GAME_W / 2;
-      // a head's middle, 23.5 art px up from the feet
-      y = Math.round(player.y + player.h / 2 - gameCamera.y) + GAME_H / 2 - 23.5 * ART_SCALE;
-    } else return;
+      // 1 px for 1 of its px fits it round the real head, whose middle's 23.5 art px up from its feet
+      const px = t < blink ? ART_SCALE * Math.max(0, t / blink) : between(ART_SCALE, GAME_W / 8, (t - blink - stare) / open);
+      this.drawHead(
+        Math.round(player.x - gameCamera.x) + GAME_W / 2,
+        Math.round(player.y + player.h / 2 - gameCamera.y) + GAME_H / 2 - 23.5 * ART_SCALE, px, false);
+    }
+  },
+
+  // dark all over but for TITLE_HEAD, its middle at x, y and px game px to each of its art px, with its face
+  // dark too or not
+  drawHead(x, y, px, face) {
     noStroke();
     fill(TITLE.dark);
-    const row = (i) => constrain(Math.round(y + (i - TITLE_HEAD.length / 2) * px), 0, GAME_H);
-    rect(0, 0, GAME_W, row(0));
-    rect(0, row(TITLE_HEAD.length), GAME_W, GAME_H - row(TITLE_HEAD.length));
-    TITLE_HEAD.forEach(([from, to], i) => {
-      const left = constrain(Math.round(x + (from - 11) * px), 0, GAME_W);
-      const right = constrain(Math.round(x + (to + 1 - 11) * px), 0, GAME_W);
-      const h = row(i + 1) - row(i);
+    // on the art grid, so there's never a line of light between two rows (onArtGrid() in art.js)
+    const across = (i) => constrain(onArtGrid(x + (i - TITLE_HEAD[0].length / 2) * px), 0, GAME_W);
+    const down = (i) => constrain(onArtGrid(y + (i - TITLE_HEAD.length / 2) * px), 0, GAME_H);
+    rect(0, 0, GAME_W, down(0));
+    rect(0, down(TITLE_HEAD.length), GAME_W, GAME_H - down(TITLE_HEAD.length));
+    TITLE_HEAD.forEach((row, i) => {
+      const h = down(i + 1) - down(i);
       if (h <= 0) return;
-      if (left > 0) rect(0, row(i), left, h);
-      if (right < GAME_W) rect(right, row(i), GAME_W - right, h);
+      for (const { 0: dark, index } of row.matchAll(face ? /[.o]+/g : /[.]+/g)) {
+        // the ones at the ends go on to the edge of the screen
+        const left = index === 0 ? 0 : across(index);
+        const right = index + dark.length === row.length ? GAME_W : across(index + dark.length);
+        if (right > left) rect(left, down(i), right - left, h);
+      }
     });
   },
 };

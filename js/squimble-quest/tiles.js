@@ -250,7 +250,7 @@ const TILE_TYPES = {};
 // you pass in `picture` (a p5 image, like one just chosen in the tile editor). gives back a promise
 // that finishes when the texture has loaded or failed, so the game can wait for it
 //
-// multiplayer: this calls p5 (color(), loadImage()), so a server without p5 couldn't load tiles. the
+// multiplayer: this calls p5 (color(), loadPicture() in art.js), so a server without p5 couldn't load tiles. the
 // rules only need the settings, so the colour and pictures would go in a drawing-only step after.
 // prepareArt() (utils.js) does the same for the other catalogues
 function setTile(settings, picture = null) {
@@ -269,7 +269,7 @@ function setTile(settings, picture = null) {
   if (picture || !type.texture) return extras;
   // it's just its colour until the texture loads
   return Promise.all([extras, new Promise((done) => {
-    loadImage(texturePath(type), (img) => {
+    loadPicture(texturePath(type), (img) => {
       useTexture(type, img);
       done();
     }, () => {
@@ -300,7 +300,7 @@ const TILE_PICTURES = {};
 
 function tilePicture(file, tileName) {
   TILE_PICTURES[file] ??= new Promise((done) => {
-    loadImage(TILE_IMAGE_FOLDER + file, done, () => {
+    loadPicture(TILE_IMAGE_FOLDER + file, done, () => {
       artProblem('tile', tileName, TILE_IMAGE_FOLDER + file, "couldn't load, so that picture's left out"); // utils.js
       done(null);
     });

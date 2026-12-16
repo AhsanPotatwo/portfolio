@@ -19,7 +19,7 @@
 //
 // to add a new kind of data: a folder name in DATA_KINDS, then DataFiles.register() in the file that
 // owns it (see the bottom of enemies.js for a short one), and DataFiles.load() for it gets called when
-// the game starts (setup() in sketch.js)
+// the game starts (loadGame() in sketch.js)
 
 const DATA_FOLDER = 'assets/squimble-quest/';
 
@@ -49,6 +49,10 @@ const DataFiles = {
   // so Export can tell what's changed
   saved: {},
 
+  // each kind's files on their way, as { names, results }, and how many files that is (fetch())
+  fetched: {},
+  files: { asked: 0, done: 0 },
+
   // how a kind's files get used:
   //   define(name, settings)  adds one to the game from its file. it can give back a promise, like a
   //                           tile waiting for its picture, and loading waits for those
@@ -59,6 +63,25 @@ const DataFiles = {
     this.kinds[kind] = handlers;
   },
 
+  // starts downloading a kind's index.json and every file in it, once. load() does it too, but the game
+  // asks for them all while its scripts are still coming in (squimble-quest.html), so they're mostly here by then
+  fetch(kind) {
+    const folder = DATA_FOLDER + DATA_KINDS[kind];
+    const get = (file) => {
+      this.files.asked++;
+      return fetchJson(folder + file).finally(() => this.files.done++); // utils.js
+    };
+    return this.fetched[kind] ??= get('index.json').then((names) => {
+      if (!Array.isArray(names) || names.some((name) => typeof name !== 'string')) {
+        throw new Error('it should be a list of names, like ["grunt", "dummy"]');
+      }
+      return Promise.all(names.map((name) => get(`${name}.json`).catch((err) => {
+        console.warn(`Couldn't load "${folder}${name}.json": ${err.message}.`);
+        return null;
+      }))).then((results) => ({ names, results }));
+    });
+  },
+
   // loads every file listed in a kind's index.json, all at once, and defines them in the index's order.
   // gives back a promise that finishes when it's done. problems (a missing file, a bad index) are just
   // console warnings and never stop the game, like they always have been
@@ -67,27 +90,18 @@ const DataFiles = {
     const { define, loaded, toData } = this.kinds[kind];
     this.listed[kind] = new Set();
     this.saved[kind] = {};
-    return fetchJson(`${folder}index.json`) // utils.js
-      .then((names) => {
-        if (!Array.isArray(names) || names.some((name) => typeof name !== 'string')) {
-          throw new Error('it should be a list of names, like ["grunt", "dummy"]');
-        }
-        const files = names.map((name) => fetchJson(`${folder}${name}.json`).catch((err) => {
-          console.warn(`Couldn't load "${folder}${name}.json": ${err.message}.`);
+    return this.fetch(kind)
+      .then(({ names, results }) => Promise.all(results.map((settings, i) => {
+        const name = names[i];
+        this.listed[kind].add(name);
+        if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+          if (settings) console.warn(`"${folder}${name}.json" should be { } with settings in, so it's been left out.`);
           return null;
-        }));
-        return Promise.all(files).then((results) => Promise.all(results.map((settings, i) => {
-          const name = names[i];
-          this.listed[kind].add(name);
-          if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
-            if (settings) console.warn(`"${folder}${name}.json" should be { } with settings in, so it's been left out.`);
-            return null;
-          }
-          const done = define(name, settings);
-          if (toData) this.saved[kind][name] = this.text(toData(name));
-          return done;
-        })));
-      })
+        }
+        const done = define(name, settings);
+        if (toData) this.saved[kind][name] = this.text(toData(name));
+        return done;
+      })))
       .catch((err) => console.warn(`Couldn't load "${folder}index.json": ${err.message}.`))
       .then(() => loaded?.());
   },

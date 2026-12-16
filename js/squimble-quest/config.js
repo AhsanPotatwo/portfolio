@@ -302,7 +302,7 @@ const LIQUID = {
 };
 
 const PLAYER = {
-  // for warnings about its pictures (prepareArt() in utils.js, from preload() in sketch.js)
+  // for warnings about its pictures (prepareArt() in utils.js, from setup() in sketch.js)
   name: 'player',
   // its pictures (art.js: a file, or a sheet of frames and directions), or null for the placeholder
   // rectangle. drawn at their own size with their bottom middle on the feet (drawCharacter() in

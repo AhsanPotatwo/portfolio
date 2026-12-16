@@ -205,7 +205,11 @@ DataFiles.register('light', {
   define: defineLight,
   // every light kind can be placed on its own (lightMarkers()). it has to be before the maps load,
   // since they drop objects that don't exist (mapfile.js), and lights load before maps
-  loaded: () => Object.keys(LIGHT_TYPES).forEach(lightMarker),
+  loaded: () => {
+    Object.keys(LIGHT_TYPES).forEach(lightMarker);
+    // stained glass, so it's in before the light first shines (lightGobo() in lightwindows.js)
+    for (const type of Object.values(LIGHT_TYPES)) getArt(type.glass, 'light', type.name);
+  },
   names: () => Object.keys(LIGHT_TYPES),
   toData: (name) => typeToData(LIGHT_TYPES[name], LIGHT_DEFAULTS), // utils.js
 });

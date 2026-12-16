@@ -318,7 +318,7 @@ function defineParticles(name, settings) {
     effect.shape = 'square';
   }
   if (effect.picture && !(effect.picture in PARTICLE_PICTURES)) {
-    PARTICLE_PICTURES[effect.picture] = loadImage(PARTICLE_PICTURE_FOLDER + effect.picture, undefined, () => {
+    PARTICLE_PICTURES[effect.picture] = loadPicture(PARTICLE_PICTURE_FOLDER + effect.picture, undefined, () => {
       artProblem('particle effect', name, PARTICLE_PICTURE_FOLDER + effect.picture, "couldn't load, so it's plain colour"); // utils.js
       PARTICLE_PICTURES[effect.picture] = null;
     });

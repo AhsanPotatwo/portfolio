@@ -19,7 +19,7 @@ const asked = [];
 const nothing = () => {};
 const gameUi = ['the hotbar'];
 const game = load(['config.js', 'utils.js', 'titlescreen.js'], {
-  Button, UI: { elements: gameUi, add(el) { this.elements.push(el); return el; }, draw: nothing, hovered: null }, VOICES: {}, hudMessage: null,
+  Button, onArtGrid: (v) => Math.round(v / 2) * 2, UI: { elements: gameUi, add(el) { this.elements.push(el); return el; }, draw: nothing, hovered: null }, VOICES: {}, hudMessage: null,
   PauseMenu: { active: false }, player: { can: () => false }, playSound: nothing, uiSound: nothing, getArt: (file) => { asked.push(file); return null; },
   artLoaded: () => false, OBJECT_TYPES: {}, drawCrosshair: nothing, drawCharacter: nothing, lerp: (a, b, t) => a + (b - a) * t, noStroke: nothing, fill: nothing, rect: nothing, background: nothing,
   constrain: (v, low, high) => Math.min(high, Math.max(low, v)),
@@ -62,6 +62,19 @@ for (let i = 0; i < 60; i++) {
 }
 assert(walked > 20 && walked < 60 * TITLE.squimbles - 20, 'they walk some of the time and stand about the rest');
 TitleScreen.buttons[0].click();
-assert(!TitleScreen.star.to && TitleScreen.star.facing.y === 1, 'one stops and looks at you');
+// the face is as wide in every row, and the same both sides like a squimble's
+const { TITLE_HEAD } = game;
+for (const row of TITLE_HEAD) assert(row.length === 22 && row === [...row].reverse().join(''), `"${row}" is 22 px and even`);
+// how much of the screen's dark, the head's px at 0, 10 and big enough that none of it's on screen
+const dark = (px, face) => {
+  let area = 0;
+  game.rect = (x, y, w, h) => { area += w * h; };
+  TitleScreen.drawHead(480, 270, px, face);
+  game.rect = nothing;
+  return area;
+};
+assert.strictEqual(dark(0, true), 960 * 540, 'it shuts all the way to black, once over');
+assert.strictEqual(dark(160, true), 0, 'and starts off with none of it on screen');
+assert.strictEqual(dark(10, true) - dark(10, false), 8 * 100, 'the face is its two eyes and mouth');
 run(5);
 assert(!TitleScreen.active && UI.elements === gameUi, 'Play goes to the game, with its ui back');

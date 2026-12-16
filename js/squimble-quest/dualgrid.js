@@ -75,7 +75,8 @@ function cutDualTileset(sheet, label) {
   pieces.whole = [pieces[0b1111]];
   const middle = DUAL_TILESET_LAYOUT.indexOf(0b1111);
   pieces.wholeSpots = [[middle % 4, Math.floor(middle / 4)]];
-  sheet.loadPixels();
+  // reading a picture's px is slow, so only for the ones with extra rows
+  if (sheet.height > sheet.width) sheet.loadPixels();
   for (let y = 4 * size; y < sheet.height; y += size) {
     for (let x = 0; x < sheet.width; x += size) {
       // a see-through middle means an empty spot. pixelDensity is 1 for loaded pictures
