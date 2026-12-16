@@ -489,6 +489,8 @@ const KEYS = {
   inventory: ['KeyE', 'KeyI'],
   // drop the held item (inventory.js)
   drop: ['KeyQ'],
+  // presses the picked button on the title screen, and so does interact (titlescreen.js)
+  confirm: ['Enter', 'Space'],
   // full screen on and off (toggleFullscreen() in sketch.js). holding Escape leaves it too
   fullscreen: ['KeyF'],
   // opens the pause menu in the game (pausemenu.js), and in the editor drops the selection or what's

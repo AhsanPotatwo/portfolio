@@ -73,6 +73,7 @@
 //   access.js     accessibility settings that draw: sound captions (after sound.js)
 //   pausemenu.js  the pause menu: sound, screen, accessibility and assist settings, and keys (after formbox.js)
 //   deathscreen.js the placeholder death screen: "You died" and Respawn (after button.js)
+//   titlescreen.js the title screen: the logo, the buttons and some squimbles in a field (after button.js, uilook.js)
 //   inspector.js  the texture inspector: what tile, picture and dual grid piece is drawn where (U)
 //   artguide.js   Help > Art guide: making tiles, walls, objects and characters, drawn with the real art
 //   debug.js      dev mode (` or Ctrl + D)
@@ -108,6 +109,7 @@ function preload() {
   // its look over those, as picked in this browser (player.js)
   loadPlayerLook();
   loadUiArt();
+  TitleScreen.loadArt(); // titlescreen.js
 }
 
 function setup() {
@@ -187,6 +189,8 @@ function setup() {
     checkAllWarps();
     setTimeout(checkArtSizes, 3000);
     mapsReady = true;
+    // over the game till Play (titlescreen.js)
+    TitleScreen.open();
     loading.hide();
   });
 
@@ -448,6 +452,9 @@ function draw() {
   // before anything else uses the mouse, so clicking on the ui doesn't also count as a click in the game
   UI.update();
   if (Input.wasPressed('fullscreen')) toggleFullscreen();
+  // the title screen has the whole screen, and the game waits (titlescreen.js)
+  TitleScreen.skip();
+  if (TitleScreen.active) return TitleScreen.frame(dt);
 
   // the mouse in world positions
   const aimScreen = Input.aimPoint();
@@ -628,4 +635,6 @@ function draw() {
   } else {
     drawClickToPlay();
   }
+  // the hole the title screen leaves by, opening on the player
+  TitleScreen.drawHole(dt);
 }

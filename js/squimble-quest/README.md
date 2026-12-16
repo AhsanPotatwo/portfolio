@@ -10,6 +10,7 @@ Maps load with `fetch`, so serve the portfolio root, e.g. `py -m http.server 876
 
 ## Keys
 
+- on the title screen, click a button, or **left / right** then **Enter**. **B** and **`** skip it (`TITLE.show` in `titlescreen.js` turns it off)
 - **Esc** pause menu (volumes, sound/screen/assist settings, key changes, saved in `sq-settings`)
 - **E / I** inventory, **Q** drop, **Shift** roll (with the quick charm), **F** full screen
 - in the inventory: drag a stack to move it all, right drag for half, **Shift** drag for one, and the wheel while dragging for more or fewer
@@ -45,6 +46,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Effects | `particles.js`, `atmosphere.js`, `worlds.js`, `lighting.js` (split by topic, file map in its header) |
 | UI | `ui.js`, `button.js`, `uilook.js`, `textfield.js`, `formbox.js`, `hud.js`, `pausemenu.js`, `access.js` |
 | Editor | `editor.js`, `editormenu.js`, `edittools.js`, `edithistory.js`, `mapcheck.js`, `artguide.js` (Help > Art guide) |
+| Title screen | `titlescreen.js`, pictures in `assets/squimble-quest/title/` |
 | Dev mode | `debug.js` |
 
 ## Rules to keep

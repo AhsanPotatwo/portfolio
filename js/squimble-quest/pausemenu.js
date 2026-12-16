@@ -79,9 +79,9 @@ const PauseMenu = {
   // sketch.js opens the menu
   away: false,
 
-  // not in the editor, or with the menu already open (resuming would open it again)
+  // not in the editor, on the title screen, or with the menu already open (resuming would open it again)
   leave() {
-    if (GAME_SETTINGS.pauseWhenAway && !this.active && !Editor.active) this.away = true;
+    if (GAME_SETTINGS.pauseWhenAway && !this.active && !Editor.active && !TitleScreen.active) this.away = true;
   },
 
   // puts the saved settings in place. runs at the start of setup(), before the keys are listened for
@@ -229,8 +229,9 @@ const PauseMenu = {
     // builds it again (onUpdate)
     const style = uiStyle(); // uilook.js
     FormBox.open({
-      title: 'Paused',
-      confirmLabel: 'Resume',
+      // the title screen's Settings button opens it too (titlescreen.js)
+      title: TitleScreen.active ? 'Settings' : 'Paused',
+      confirmLabel: TitleScreen.active ? 'Done' : 'Resume',
       cancelLabel: null,
       // UI_ART.panel (config.js), like the inventory screen, or the ui's look
       art: 'panel',
