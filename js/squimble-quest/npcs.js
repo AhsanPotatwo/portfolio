@@ -50,6 +50,8 @@ const NPC_DEFAULTS = {
   feetWidth: 24,
   feetHeight: 14,
   speed: 80,
+  // how much of a shove it takes, same as an enemy's (enemies.js). 0 so you can't hose them around the map
+  knockbackTaken: 0,
   // Character needs these, even though nothing hurts npcs yet
   maxHealth: 100,
   weapon: null,
