@@ -1,0 +1,15 @@
+{
+  "colour": "#d8403a",
+  "standing": true,
+  "plant": {
+    "grows": "flowers",
+    "count": 4,
+    "height": [7, 11],
+    "thick": 1,
+    "heads": ["poppy"],
+    "headColours": [
+      ["#f0645a", "#d8403a", "#a82c32", "#3a2430"]
+    ],
+    "headParticles": "petals"
+  }
+}

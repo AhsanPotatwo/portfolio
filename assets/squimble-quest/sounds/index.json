@@ -65,5 +65,7 @@
   "ui-resume",
   "storage-open",
   "storage-close",
-  "ui-respawn"
+  "ui-respawn",
+  "grass-rustle",
+  "grass-cut"
 ]

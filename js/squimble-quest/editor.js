@@ -1290,7 +1290,7 @@ const Editor = {
       const w = type.width * TILE;
       const h = type.height * TILE;
       const art = getArt(type.image, 'object', type.name);
-      this.drawGhost(type, x, y, w, h, px, () => drawArt(art, x + w / 2, y + h, { time: millis() / 1000 }));
+      this.drawGhost(type, x, y, w, h, px, () => (type.plant ? Plants.drawStill(type, x + w / 2, y + h) : drawArt(art, x + w / 2, y + h, { time: millis() / 1000 })));
       return;
     }
 
@@ -1599,14 +1599,15 @@ class EditorMinimap extends UIElement {
 // what the status bar says clicking does, from the tool and what's picked
 function statusHint() {
   const s = Editor.selected;
-  const tile = s.kind === 'tile';
+  // plants paint like tiles (edittools.js)
+  const tile = s.kind === 'tile' || (s.kind === 'object' && OBJECT_TYPES[s.name]?.plant);
   if (Editor.choosingStart) return 'Click where to start playing   ·   Right click: stop';
   if (EditTools.pasting) return 'Click: paste here   ·   Right click or Esc: stop pasting';
   const hints = {
     paint: `Click: ${s.kind === 'voice' ? `give an NPC ${s.name}` : s.name === 'area' ? 'drag out an area' : `${tile ? 'paint' : 'place'} ${s.name}`}${tile ? '   ·   Shift + drag: rectangle' : ''}`,
     erase: 'Drag: erase   ·   Shift + drag: rectangle',
-    fill: tile ? `Click: fill with ${s.name}` : 'Fill needs a tile picked',
-    rect: tile ? `Drag: a rectangle of ${s.name}` : 'Rectangle needs a tile picked',
+    fill: tile ? `Click: fill with ${s.name}` : 'Fill needs a tile or a plant picked',
+    rect: tile ? `Drag: a rectangle of ${s.name}` : 'Rectangle needs a tile or a plant picked',
     select: 'Drag: select   ·   Ctrl + C copy   ·   Ctrl + X cut   ·   Del clear',
     pick: 'Click: pick what\'s there',
   };

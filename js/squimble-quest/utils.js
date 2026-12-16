@@ -152,7 +152,7 @@ function artProblem(kind, name, file, problem) {
 // (tiles.js). kind is only for the warnings.
 //
 // type.img is its image's first frame facing down (artStill()), for things that show a still picture:
-// icons, the editor's palette, particles cut from it. drawing it in the world goes through getArt()
+// icons, the editor's palette, particles cut from it (a plant's is drawn, plants.js). drawing it in the world goes through getArt()
 function prepareArt(types, kind) {
   for (const type of Object.values(types)) {
     type.fill = color(type.colour);
@@ -161,7 +161,7 @@ function prepareArt(types, kind) {
         if (holder?.[key]) getArt(holder[key], kind, type.name);
       }
     }
-    Object.defineProperty(type, 'img', { get: () => artStill(getArt(type.image, kind, type.name)), configurable: true });
+    Object.defineProperty(type, 'img', { get: () => (type.plant ? Plants.still(type) : artStill(getArt(type.image, kind, type.name))), configurable: true });
   }
 }
 

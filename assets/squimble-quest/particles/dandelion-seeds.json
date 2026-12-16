@@ -1,0 +1,23 @@
+{
+  "count": 6,
+  "countRandom": 2,
+  "area": 5,
+  "speed": 18,
+  "jumpHeight": 12,
+  "gravity": -6,
+  "airDrag": 1.2,
+  "wind": 38,
+  "sway": 16,
+  "hitsWalls": false,
+  "shape": "square",
+  "size": 2,
+  "sizeRandom": 20,
+  "colour": "#ffffff",
+  "colour2": "#e6ebe4",
+  "lifetime": 4.5,
+  "lifetimeRandom": 40,
+  "fadeTime": 1.5,
+  "fadeStyle": "crumbles",
+  "shadow": false,
+  "inLiquid": "floats"
+}

@@ -1,0 +1,15 @@
+{
+  "colour": "#8a6cc8",
+  "standing": true,
+  "plant": {
+    "grows": "flowers",
+    "count": 8,
+    "height": [9, 13],
+    "thick": 1,
+    "heads": ["spike"],
+    "headColours": [
+      ["#b69ae6", "#8f70cc", "#6a4ea6", "#6a4ea6"]
+    ],
+    "headParticles": "petals"
+  }
+}

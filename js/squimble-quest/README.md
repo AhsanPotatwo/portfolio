@@ -38,6 +38,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 |---|---|
 | Maps, warps, ids | `maps.js`, `mapfile.js` (format), `tilemap.js`, `warps.js`, `warpgraph.js` |
 | Tiles, dual grid, liquids | `tiles.js`, `tileeditor.js`, `dualgrid.js`, `wakes.js`, `surface.js` |
+| Plants (grass, flowers, shrubs) | `plants.js`, kinds are objects with a `plant` setting |
 | Characters, AI | `character.js`, `player.js`, `enemies.js`, `npc.js`, `pathfinding.js` |
 | Combat | `weapons.js`, `swings.js`, `poses.js`, `guns.js`, `weaponeditor.js`, `items.js`, `itemglow.js` |
 | Inventory, chests | `inventory.js`, `storageeditor.js`, `interact.js` |
@@ -64,7 +65,8 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 
 - **Tiles, sounds, particles, atmospheres, maps:** make them in the editor and Export, or copy a file and add its name to `index.json`.
 - **Items, enemies, NPCs, objects:** copy a file in their folder (headers of `items.js`, `enemies.js`, `npcs.js`, `objects.js` explain the settings).
-- **A setting:** a line in that kind's settings list (`TILE_BEHAVIOURS`, `HIT_SETTINGS`, `SOUND_SETTINGS`, `PARTICLE_SETTINGS`, `ATMOSPHERE_SETTINGS`, `ENEMY_SPAWN_STATS`, `GAME_SETTINGS`), which also makes its editor row.
+- **Plants:** copy `objects/tall-grass.json` (settings in `PLANT_DEFAULTS`, plants.js), or change one's Plant tab in the object box. A new head is a text grid in `PLANT_HEADS`.
+- **A setting:** a line in that kind's settings list (`PLANT_SETTINGS`, `TILE_BEHAVIOURS`, `HIT_SETTINGS`, `SOUND_SETTINGS`, `PARTICLE_SETTINGS`, `ATMOSPHERE_SETTINGS`, `ENEMY_SPAWN_STATS`, `GAME_SETTINGS`), which also makes its editor row.
 - **An attack type:** a class beside `MeleeSwing`/`Jab`/`Arrow` and a `WEAPON_ATTACKS` line. Hits go through `hitWith()`.
 - **An AI:** a function beside `chasePlayer` plus an `ENEMY_AIS` line.
 - **Something to press E on:** a line in `INTERACTABLES` (interact.js).

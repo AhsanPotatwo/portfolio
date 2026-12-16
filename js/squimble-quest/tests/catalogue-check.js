@@ -11,7 +11,7 @@ const assert = require('assert');
 const { load, asset, assetFolder, ASSETS } = require('./load');
 
 const warnings = [];
-const game = load(['config.js', 'utils.js', 'art.js', 'datafiles.js', 'pathfinding.js', 'weapons.js', 'items.js', 'enemies.js', 'npcs.js', 'objects.js', 'tiles.js'], {
+const game = load(['config.js', 'utils.js', 'art.js', 'datafiles.js', 'pathfinding.js', 'weapons.js', 'items.js', 'enemies.js', 'npcs.js', 'objects.js', 'plants.js', 'tiles.js'], {
   console: { ...console, warn: (warning) => warnings.push(warning) },
 });
 const { ITEM_TYPES, ENEMY_TYPES, NPC_TYPES, OBJECT_TYPES, TILE_DEFAULTS, PLAYER, WEAPON_DEFAULTS, RARITIES, UI_ART, BUTTON_STYLES, PICTURE_SETTINGS, pictureProblem } = game;
@@ -81,6 +81,13 @@ for (const [name, type] of Object.entries(NPC_TYPES)) {
 }
 for (const [name, type] of Object.entries(OBJECT_TYPES)) {
   for (const effect of type.particles ?? []) named(`the object "${name}"`, effect, particles, 'particles');
+  if (type.plant) {
+    const { cutParticles, headParticles, puffParticles, rustle, cutSound, heads, headColours, colours } = type.plant;
+    for (const effect of [cutParticles, headParticles, puffParticles]) named(`the plant "${name}"`, effect, particles, 'particles');
+    for (const sound of [rustle, cutSound]) named(`the plant "${name}"`, sound, sounds, 'sounds');
+    for (const head of heads ?? []) assert(game.PLANT_HEADS[head], `the plant "${name}" has the head "${head}", which isn't in PLANT_HEADS (plants.js)`);
+    for (const list of [colours, ...(headColours ?? [])]) assert(list.length === 4 && list.every((c) => /^#[0-9a-f]{6}$/.test(c)), `the plant "${name}" has four #rrggbb colours in each list`);
+  }
   pictures(`the object "${name}"`, type);
 }
 for (const [name, settings] of tiles) {

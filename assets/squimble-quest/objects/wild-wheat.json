@@ -1,0 +1,17 @@
+{
+  "colour": "#d9b04c",
+  "standing": true,
+  "plant": {
+    "count": 7,
+    "height": [13, 18],
+    "thick": 1,
+    "colours": ["#7d6a2c", "#a08a38", "#c09c44", "#dcbc62"],
+    "heads": ["ear"],
+    "headColours": [
+      ["#f0d888", "#dcb855", "#b88f38", "#b88f38"]
+    ],
+    "cutParticles": "cut-grass",
+    "rustle": "grass-rustle",
+    "tuft": 3
+  }
+}

@@ -658,14 +658,15 @@ class TileMap {
   drawObjects(camera) {
     const view = camera.view();
     for (const obj of this.objects) {
-      if (!OBJECT_TYPES[obj.type].standing) this.drawObject(obj, view);
+      if (!OBJECT_TYPES[obj.type].standing && !OBJECT_TYPES[obj.type].plant) this.drawObject(obj, view);
     }
   }
 
   // standing objects, and the objects moving sound blocks carry (SoundBlocks.carried()), which are
-  // drawn and lit like them but aren't in this.objects, so nothing bumps into them or saves them
+  // drawn and lit like them but aren't in this.objects, so nothing bumps into them or saves them. not
+  // plants, which are drawn all together and take the light of the ground they're on (plants.js)
   standingObjects() {
-    return this.objects.filter((obj) => OBJECT_TYPES[obj.type].standing).concat(SoundBlocks.carried(this));
+    return this.objects.filter((obj) => OBJECT_TYPES[obj.type].standing && !OBJECT_TYPES[obj.type].plant).concat(SoundBlocks.carried(this));
   }
 
   // the tiles solid carried objects (cars) cover now, as world px boxes. characters' feet stop at them
@@ -695,6 +696,8 @@ class TileMap {
       return;
     }
     if (!this.objectOnScreen(obj, view, art)) return;
+    // a plant in a preview (the map's are Plants.things())
+    if (type.plant) return Plants.drawStill(type, x + w / 2, y + h);
     // a lid opening plays from when it opened (StorageObjects.openedAt), anything else from page load
     const time = (millis() - (open ? StorageObjects.openedAt : 0)) / 1000;
     // a turning one (a follow spot) shows the frame pointing where its light does (objectTurn(), lightkinds.js)

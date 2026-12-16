@@ -1,0 +1,15 @@
+{
+  "colour": "#f4efe2",
+  "standing": true,
+  "plant": {
+    "grows": "flowers",
+    "count": 4,
+    "height": [5, 9],
+    "thick": 1,
+    "heads": ["daisy"],
+    "headColours": [
+      ["#ffffff", "#f1ecdf", "#cfcabb", "#f2c233"]
+    ],
+    "headParticles": "petals"
+  }
+}

@@ -116,6 +116,10 @@ const ObjectEditor = {
       { label: 'Down', field: particleYField, tip: 'Moves where they come from down the screen, px. Below 0 is up, like the top of a chimney' },
     ];
 
+    // the Plant tab, only for one that grows (PLANT_SETTINGS in plants.js)
+    const plantFields = draft.plant && PLANT_SETTINGS.map((line) => [line, lightRowField(line, line.from(draft.plant))]); // lighteditor.js
+    const plantRows = (plantFields ?? []).map(([{ label, tip }, field]) => ({ label, field, tip }));
+
     // the Lights tab: which light, add and take away, its kind. then where it is and how it looks
     const lightChoice = new Picker({
       w: 180,
@@ -169,7 +173,8 @@ const ObjectEditor = {
         entry.rows.push({ label: line.label, field: fields[key], tip: line.tip });
       }
     }
-    const coloursOk = () => !fields.colour || HEX_COLOUR.test(fields.colour.value); // textfield.js
+    const coloursOk = () => (!fields.colour || HEX_COLOUR.test(fields.colour.value)) && // textfield.js
+      (plantFields ?? []).every(([line, field]) => !line.colour || HEX_COLOUR.test(field.value));
 
     // copies the fields into the draft, and the draft into the object if it's changed
     let shown = null;
@@ -192,6 +197,7 @@ const ObjectEditor = {
       draft.particleRate = rateField.value / 100;
       draft.particleX = particleXField.value;
       draft.particleY = particleYField.value;
+      if (plantFields && coloursOk()) for (const [line, field] of plantFields) line.into(draft.plant, field.value);
       if (picked && coloursOk()) {
         const kind = LIGHT_TYPES[picked.light];
         const own = { light: picked.light };
@@ -223,6 +229,7 @@ const ObjectEditor = {
       hint: 'Changes show on the map and in the preview as you go',
       confirmLabel: 'Save',
       tabs: [
+        ...(plantRows.length > 0 ? [{ label: 'Plant', rows: plantRows }] : []),
         { label: 'Object', rows: objectRows },
         { label: 'Shadow', rows: shadowRows },
         { label: 'Particles', rows: particleRows },
@@ -269,7 +276,7 @@ const ObjectEditor = {
       const path = draft[setting] && pictureObject(draft[setting]).image;
       if (this.pictures[path]) useChosenPicture(draft[setting], this.pictures[path].img, key);
     }
-    defineObject(key, JSON.parse(JSON.stringify(typeToData({ ...OBJECT_DEFAULTS, ...draft }, OBJECT_DEFAULTS))));
+    defineObject(key, JSON.parse(JSON.stringify(objectToData({ ...OBJECT_DEFAULTS, ...draft }))));
     prepareArt({ [key]: OBJECT_TYPES[key] }, 'object'); // utils.js
     worldMap.updateSolidCells(); // sketch.js, tilemap.js
   },

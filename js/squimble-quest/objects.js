@@ -49,6 +49,10 @@
 //                   isn't. it's its own settings, only the ones that differ from STORAGE_DEFAULTS, like
 //                   objects/chest.json's { "label": "Chest", "slots": 10 }. E opens it beside your
 //                   inventory (StorageObjects in inventory.js)
+//   plant           makes it something that grows (grass, flowers, a shrub): drawn from springy stems
+//                   that people walk through, instead of a picture. its own settings, only the ones that
+//                   differ from PLANT_DEFAULTS in plants.js, like objects/tall-grass.json, or null. the
+//                   editor paints them with the brush like tiles
 //
 // the editor's Objects tab picks it up by itself. its New, Edit and right click open the object box
 // (ObjectEditor in objecteditor.js), which makes and changes them, pictures and lights too, and its Export
@@ -76,6 +80,7 @@ const OBJECT_DEFAULTS = {
   fireX: 0,
   fireY: 0,
   storage: null,
+  plant: null,
   // light and shadow (lightshadows.js explains them): the light it gives off, its shadow ("sprite",
   // "box", a list of boxes or "none"; null is sprite for standing ones), how tall it is for a box
   // shadow, and a picture of just its parts that glow in the dark, matching image
@@ -111,6 +116,19 @@ function defineObject(name, settings) {
   defineType(OBJECT_TYPES, OBJECT_DEFAULTS, 'object', name, settings);
   const type = OBJECT_TYPES[name];
   if (type.storage) type.storage = withDefaults(STORAGE_DEFAULTS, 'storage', name, type.storage);
+  if (type.plant) {
+    type.plant = withDefaults(PLANT_DEFAULTS, 'plant', name, type.plant); // plants.js
+    // it goes back into its file without its name
+    delete type.plant.name;
+  }
+}
+
+// an object kind as its file: only what's different from the defaults, in its plant settings too
+function objectToData(type) {
+  const data = typeToData(type, OBJECT_DEFAULTS); // utils.js
+  // by what's in them, since the object box copies its lists
+  if (data.plant) data.plant = Object.fromEntries(Object.entries(data.plant).filter(([key, value]) => JSON.stringify(value) !== JSON.stringify(PLANT_DEFAULTS[key]))); // plants.js
+  return data;
 }
 
 // ---------- the object files ----------
@@ -123,5 +141,5 @@ DataFiles.register('object', {
   // for the editor's object box (ObjectEditor in objecteditor.js) to export them. lights on their own
   // (light-<name>) aren't files
   names: () => Object.keys(OBJECT_TYPES).filter((name) => !OBJECT_TYPES[name].lightMarker),
-  toData: (name) => typeToData(OBJECT_TYPES[name], OBJECT_DEFAULTS), // utils.js
+  toData: (name) => objectToData(OBJECT_TYPES[name]),
 });

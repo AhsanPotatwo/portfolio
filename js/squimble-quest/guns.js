@@ -207,6 +207,7 @@ class Bullet extends Arrow {
     const rgb = fill?.levels?.slice(0, 3) ?? [128, 128, 128];
     leaveMark(map, this.gun.mark, tip.x, tip.y, this.angle, { obj, rgb: hexToRgb(this.colour) });
     // paint splashes back onto the floor at its foot too
+    if (this.kind === 'paintball') Plants.landed('paint', this.x, this.y, hexToRgb(this.colour)); // plants.js
     if (this.kind === 'paintball') leaveMark(map, 'spatter', this.x - Math.cos(this.angle) * 6, this.y - Math.sin(this.angle) * 6, this.angle + Math.PI, { floor: true, rgb: hexToRgb(this.colour) });
     for (const effect of [this.gun.impact].flat()) Particles.burst(effect, tip.x, this.y, { height: this.height, angle: this.angle + Math.PI, rgb: this.kind === 'gun' ? rgb : hexToRgb(this.colour) });
     const ricochet = this.gun.ricochet && Math.random() < GUN.ricochets;
@@ -230,6 +231,7 @@ class Bullet extends Arrow {
     Particles.burst(this.gun.fizzle, this.x, this.y, { height: this.height, angle: this.angle, rgb });
     if (this.kind === 'paintball') {
       leaveMark(map, 'paint', this.x, this.y, this.angle, { floor: true, rgb });
+      Plants.landed('paint', this.x, this.y, rgb);
       weaponSound(this, this.gun.surfaceSound, this.weapon, 1.15);
     }
   }
@@ -767,6 +769,7 @@ const Water = {
   // puts out fire round world x, y on the floor, steaming if there was any, sometimes a spritz of
   // water if not (height px up, where the drop was)
   douse(map, x, y, height = 0) {
+    Plants.landed('water', x, y); // plants.js
     const hissed = typeof Fires !== 'undefined' && Fires.douse(map, x, y, WATER.douse);
     if (Math.random() < WATER.splashes) Particles.burst(hissed ? 'sizzle-steam' : 'water-spritz', x, y, { height });
   },

@@ -20,6 +20,8 @@
 const SOUND_CAPTIONS = {
   'grass-step': 'Footsteps',
   'dirt-step': 'Footsteps',
+  'grass-rustle': 'Rustling',
+  'grass-cut': 'Grass cut',
   wade: 'Wading',
   splash: 'Splash',
   'lava-splash': 'Lava splash',

@@ -23,6 +23,7 @@
 //   wakes.js      the V behind whoever wades through a liquid
 //   surface.js    liquids' surfaces a picture px at a time: foam at the shore, glints, wakes and ripples
 //   fire.js       fire: one sheet of it over the map, a cell a picture px, rising and spreading like a sand game
+//   plants.js     grass, flowers and shrubs: stems that sway, part round legs, get cut, burn and grow back
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
 //   items.js      item kinds and their weapons, from items/
 //   tilemap.js    a tile map: storing, drawing, resizing, collision
@@ -509,6 +510,8 @@ function draw() {
   if (!WarpGraph.active && !SoundEditor.active && !paused) ParticleEmitters.update(dt, worldMap, gameCamera.view());
   // the map's fire burns and spreads, fed by everything burning (fire.js)
   if (!paused) Fires.update(dt, worldMap, gameCamera.view());
+  // grass and the like sways, and feels everything that's just moved, swung, flown or burnt (plants.js)
+  if (!paused) Plants.update(dt, worldMap, gameCamera.view());
   // the map's and its areas' flashes of lightning and background sounds (atmosphere.js), going by
   // where the player's feet are, or the middle of the screen in the editor. their weather is
   // particles, so it's in ParticleEmitters
@@ -536,6 +539,8 @@ function draw() {
     const view = gameCamera.view();
     // burnt ground, on the tiles under everything else (fire.js)
     Fires.drawScorch(view, worldMap);
+    // the shade under plants, which also draws them ready for their bands to be sorted in below (plants.js)
+    Plants.drawFloor(view, worldMap);
     Particles.drawFloor(view, worldMap);
     // sort by feet so whatever's lower on screen is in front. drops sort by their shadow (even while
     // they're being thrown), and so do arrows and flying particles. drops show in the editor too,
@@ -597,6 +602,8 @@ function draw() {
       // the fire on the map, in bands by where it stands (fire.js)
       ...Fires.things(Particles.fireField, view),
       ...Fires.people(),
+      // grass, in bands by where it stands
+      ...Plants.things(worldMap),
     ];
     things.sort((a, b) => a.y - b.y);
     Particles.drawFlyingWith(things, view, worldMap);

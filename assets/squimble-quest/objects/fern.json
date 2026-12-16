@@ -1,0 +1,11 @@
+{
+  "colour": "#3f8a3f",
+  "standing": true,
+  "plant": {
+    "grows": "fern",
+    "height": [10, 14],
+    "thick": 1,
+    "colours": ["#2a5a30", "#2f6b34", "#3f8a3f", "#53a049"],
+    "rustle": "grass-rustle"
+  }
+}

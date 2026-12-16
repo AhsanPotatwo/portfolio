@@ -1,7 +1,8 @@
 // the map editor's tools (the strip down the left and the Tools menu, editormenu.js), and copying and
 // pasting bits of map.
 //   Paint      click to place what's picked, or drag to paint tiles with the brush. Shift + drag paints
-//              a rectangle of tiles
+//              a rectangle of tiles. plants (grass, flowers, plants.js) paint like tiles in all of these,
+//              on top of the ones there
 //   Erase      drag over the map with the brush. starting on an object, character, item, warp or sound
 //              block removes those, otherwise it empties tiles (so one drag can't take a table and the
 //              floor under it). Shift + drag erases a rectangle the same way
@@ -27,7 +28,7 @@ const EDIT_TOOLS = { maxBrush: 5 };
 // the tools in the order they're shown, each with its name, the KEYS action that picks it (config.js)
 // and what it does (the strip's tips)
 const EDITOR_TOOLS = [
-  { name: 'paint', label: 'Paint', key: 'toolPaint', tip: "Click to place what's picked, or drag to paint tiles. Shift + drag for a rectangle" },
+  { name: 'paint', label: 'Paint', key: 'toolPaint', tip: "Click to place what's picked, or drag to paint tiles and plants. Shift + drag for a rectangle" },
   { name: 'erase', label: 'Erase', key: 'toolErase', tip: 'Drag to remove things, or empty tiles if you start on a bare one. Shift + drag for a rectangle' },
   { name: 'fill', label: 'Fill', key: 'toolFill', tip: 'Click to fill a patch of the same tile with the picked tile' },
   { name: 'rect', label: 'Rectangle', key: 'toolRect', tip: 'Drag a box to fill with the picked tile' },
@@ -87,7 +88,8 @@ const EditTools = {
 
     const tool = Editor.tool;
     const picked = Editor.selected;
-    const tile = picked.kind === 'tile' && TILE_TYPES[picked.name];
+    // plants (plants.js) paint like tiles do, a tile at a time with the brush, Rectangle and Fill
+    const tile = (picked.kind === 'tile' && TILE_TYPES[picked.name]) || (picked.kind === 'object' && OBJECT_TYPES[picked.name]?.plant);
     // a tab that paints (particles) keeps going while the mouse is held, at exactly where it is
     const painter = tool === 'paint' && EDITOR_TABS.find((t) => t.kind === picked.kind)?.paint;
     if (painter) {
@@ -103,9 +105,9 @@ const EditTools = {
         this.drag = { kind: 'select', from: over, to: over };
         return;
       }
-      if (tool === 'fill') return tile ? this.fill(map, over.col, over.row, picked.name) : showMessage('Fill paints tiles, so pick a tile first');
+      if (tool === 'fill') return tile ? this.fill(map, over.col, over.row, picked.name) : showMessage('Fill paints tiles and plants, so pick one first');
       if (tool === 'rect' || (Input.shift && (tool === 'erase' || (tool === 'paint' && tile)))) {
-        if (tool !== 'erase' && !tile) return showMessage('Rectangles paint tiles, so pick a tile first');
+        if (tool !== 'erase' && !tile) return showMessage('Rectangles paint tiles and plants, so pick one first');
         this.drag = { kind: tool === 'erase' ? 'erase' : 'paint', from: over, to: over, things: tool === 'erase' && Editor.thingsAt(map, over.col, over.row) };
         return;
       }
@@ -128,7 +130,7 @@ const EditTools = {
     let removedCharacter = false;
     Editor.forEachTileOnLine(map, this.lastPaint ?? aim, aim, (col, row) => {
       for (const [c, r] of this.brushTiles(col, row)) {
-        if (painting) map.set(c, r, picked.name);
+        if (painting) this.put(map, c, r);
         else if (this.erasingThings) removedCharacter = this.removeThingsAt(map, c, r) || removedCharacter;
         else map.set(c, r, null);
       }
@@ -136,6 +138,13 @@ const EditTools = {
     // removed characters disappear straight away
     if (removedCharacter) spawnCharacters();
     this.lastPaint = aim;
+  },
+
+  // paints what's picked on a tile: the tile, or a plant on it
+  put(map, col, row) {
+    const { kind, name } = Editor.selected;
+    if (kind === 'tile') map.set(col, row, name);
+    else Editor.placeObject(map, name, col, row);
   },
 
   // the tiles the brush covers with its middle on col, row
@@ -165,16 +174,30 @@ const EditTools = {
     return removedCharacter;
   },
 
-  // fills the patch of tiles joined to col, row that are the same as it (empty counts) with `name`
+  // fills the patch of tiles joined to col, row that are the same as it (empty counts) with `name`, or
+  // puts the plant `name` on every one of them
   fill(map, col, row, name) {
     if (!map.inside(col, row)) return;
     const from = map.tiles[map.index(col, row)];
+    if (Editor.selected.kind === 'object') return this.fillPlants(map, col, row, from, name);
     if (from === name) return;
     const todo = [[col, row]];
     while (todo.length > 0) {
       const [c, r] = todo.pop();
       if (!map.inside(c, r) || map.tiles[map.index(c, r)] !== from) continue;
       map.tiles[map.index(c, r)] = name;
+      todo.push([c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]);
+    }
+  },
+
+  fillPlants(map, col, row, from, name) {
+    const todo = [[col, row]];
+    const done = new Set();
+    while (todo.length > 0) {
+      const [c, r] = todo.pop();
+      if (!map.inside(c, r) || done.has(map.index(c, r)) || map.tiles[map.index(c, r)] !== from) continue;
+      done.add(map.index(c, r));
+      Editor.placeObject(map, name, c, r);
       todo.push([c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]);
     }
   },
@@ -211,7 +234,7 @@ const EditTools = {
     }
     if (!box) return;
     if (kind === 'paint') {
-      this.eachTile(box, (col, row) => map.set(col, row, Editor.selected.name));
+      this.eachTile(box, (col, row) => this.put(map, col, row));
     } else if (things) {
       let removedCharacter = false;
       this.eachTile(box, (col, row) => { removedCharacter = this.removeThingsAt(map, col, row) || removedCharacter; });
@@ -370,7 +393,9 @@ const EditTools = {
     if (!over || UI.hovered) return;
     if (this.pasting) return this.drawCopy(over, px);
     const tool = Editor.tool;
-    if (tool === 'paint' && Editor.selected.kind === 'tile' || tool === 'erase') {
+    // a plant's ghost has its own outline (Editor.drawCursor()), so only a bigger brush needs one
+    const { kind, name } = Editor.selected;
+    if (tool === 'paint' && (kind === 'tile' || (OBJECT_TYPES[name]?.plant && kind === 'object' && Editor.brush > 1)) || tool === 'erase') {
       const tiles = this.brushTiles(over.col, over.row);
       const [left, top] = tiles[0];
       const [right, bottom] = tiles.at(-1);

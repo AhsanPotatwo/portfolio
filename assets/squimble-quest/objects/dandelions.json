@@ -1,0 +1,15 @@
+{
+  "colour": "#f2c233",
+  "standing": true,
+  "plant": {
+    "grows": "flowers",
+    "count": 4,
+    "height": [5, 10],
+    "thick": 1,
+    "heads": ["clock", "clock", "dandelion"],
+    "headColours": [
+      ["#ffffff", "#e6ebe4", "#b9c4b4", "#b9c4b4"]
+    ],
+    "puffParticles": "dandelion-seeds"
+  }
+}

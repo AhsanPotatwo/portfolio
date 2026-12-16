@@ -1,0 +1,19 @@
+{
+  "colour": "#d8403a",
+  "standing": true,
+  "plant": {
+    "grows": "shrub",
+    "height": [14, 14],
+    "colours": ["#24552c", "#2f6b34", "#3f8a3f", "#53a049"],
+    "heads": ["clump", "leaves"],
+    "headColours": [
+      ["#f47a70", "#d8403a", "#a02a34", "#a02a34"]
+    ],
+    "tough": 3,
+    "regrow": 40,
+    "cutParticles": "shrub-leaves",
+    "puffParticles": "shrub-leaves",
+    "rustle": "grass-rustle",
+    "stiff": 1.6
+  }
+}

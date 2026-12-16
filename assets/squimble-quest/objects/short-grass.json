@@ -1,0 +1,12 @@
+{
+  "colour": "#5e9a40",
+  "standing": true,
+  "plant": {
+    "count": 5,
+    "height": [4, 7],
+    "thick": 1,
+    "regrow": 20,
+    "tuft": 3,
+    "colours": ["#4c8234", "#5e9a40", "#5e9a40", "#82bf5f"]
+  }
+}

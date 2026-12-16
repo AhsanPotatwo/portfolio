@@ -28,7 +28,7 @@ const game = loadFighting({
   Particles: { burst: (effect) => bursts.push(effect) },
   Surface: { plop: (tile, x, y) => plops.push({ x, y }), ringAt: () => {} },
   Fires: { scorchLayer: () => ({ ctx: { fillRect: (x, y) => painted.push([x, y]), clearRect: (x, y) => washed.push([x, y]) } }), douse: () => false },
-}, ['tilemap.js', 'guns.js']);
+}, ['tilemap.js', 'plants.js', 'guns.js']);
 const { Bullet, Character, PLAYER, TileMap, TILE, ART_SCALE, GUNS, makeWeapon, isGun, weaponFacts, splatPixels } = game;
 const guns = Object.fromEntries(['laser-gun', 'scrap-pistol', 'paintball-gun', 'water-gun'].map((name) => [name, makeWeapon(asset(`items/${name}.json`).weapon, name)]));
 for (const [name, weapon] of Object.entries(guns)) {
