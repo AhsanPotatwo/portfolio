@@ -1,0 +1,16 @@
+{
+  "width": 2,
+  "colour": "#2d7054",
+  "standing": true,
+  "tree": true,
+  "solid": true,
+  "hitbox": [
+    24,
+    12
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/nature/fir.png",
+    "frames": 7,
+    "fps": 0
+  }
+}

@@ -30,6 +30,10 @@
 //                   after you if it follows, or round if it spins. its light spots' x and y are where
 //                   they are when it points right, and turn with it, so the light stays on its lens.
 //                   follow-spot-stand is one, and right clicking one on the map sets which way it rests
+//   tree            its picture is a sheet of it leaning further and further over, with "fps": 0 so it doesn't
+//                   play: the second frame is still air, the first swinging back. it shows how far the same
+//                   gusts that cross the grass have got it (Plants.swayFrame() in plants.js), and goes
+//                   see-through while you're behind it
 //   solid           blocks the player
 //   hitbox          for a solid post (lamp posts, traffic lights): [width, depth] px of the box feet
 //                   stop at, across the middle of its base at the front, so you brush past instead of
@@ -69,6 +73,7 @@ const OBJECT_DEFAULTS = {
   openImage: null,
   standing: false,
   turns: false,
+  tree: false,
   solid: false,
   hitbox: null,
   stopsCars: null,

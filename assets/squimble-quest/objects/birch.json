@@ -1,0 +1,20 @@
+{
+  "width": 2,
+  "colour": "#74a748",
+  "standing": true,
+  "tree": true,
+  "solid": true,
+  "hitbox": [
+    20,
+    12
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/nature/birch.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "particles": [
+    "tree-leaves"
+  ],
+  "particleY": -6
+}

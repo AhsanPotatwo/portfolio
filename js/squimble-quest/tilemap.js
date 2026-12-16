@@ -702,7 +702,7 @@ class TileMap {
     const time = (millis() - (open ? StorageObjects.openedAt : 0)) / 1000;
     // a turning one (a follow spot) shows the frame pointing where its light does (objectTurn(), lightkinds.js)
     // on the art grid (onArtGrid() in art.js): one on its tiles already is, a carried one may not be
-    if (!drawArt(art, onArtGrid(x + w / 2), onArtGrid(y + h), { time, frame: objectTurn(obj)?.frame })) {
+    if (!drawArt(art, onArtGrid(x + w / 2), onArtGrid(y + h), { time, frame: type.tree ? Plants.swayFrame(x + w / 2, y + h, art, this) : objectTurn(obj)?.frame })) {
       // placeholder: a rounded box a bit smaller than its tiles, so it looks like it's sitting on the
       // floor instead of being part of it
       fill(type.fill);

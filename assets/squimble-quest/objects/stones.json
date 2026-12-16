@@ -1,0 +1,9 @@
+{
+  "colour": "#8c939e",
+  "standing": true,
+  "solid": false,
+  "image": {
+    "image": "assets/squimble-quest/objects/nature/stones.png"
+  },
+  "shadowDepth": 8
+}

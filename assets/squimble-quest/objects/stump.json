@@ -1,0 +1,13 @@
+{
+  "colour": "#95643b",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/nature/stump.png"
+  },
+  "shadowDepth": 14,
+  "hitbox": [
+    36,
+    18
+  ]
+}

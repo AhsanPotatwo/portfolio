@@ -24,6 +24,7 @@
 //   surface.js    liquids' surfaces a picture px at a time: foam at the shore, glints, wakes and ripples
 //   fire.js       fire: one sheet of it over the map, a cell a picture px, rising and spreading like a sand game
 //   plants.js     grass, flowers and shrubs: stems that sway, part round legs, get cut, burn and grow back
+//   critters.js   butterflies, birds and fireflies, only for show
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
 //   items.js      item kinds and their weapons, from items/
 //   tilemap.js    a tile map: storing, drawing, resizing, collision
@@ -512,6 +513,7 @@ function draw() {
   if (!paused) Fires.update(dt, worldMap, gameCamera.view());
   // grass and the like sways, and feels everything that's just moved, swung, flown or burnt (plants.js)
   if (!paused) Plants.update(dt, worldMap, gameCamera.view());
+  if (!paused) Critters.update(dt, worldMap, gameCamera.view()); // critters.js
   // the map's and its areas' flashes of lightning and background sounds (atmosphere.js), going by
   // where the player's feet are, or the middle of the screen in the editor. their weather is
   // particles, so it's in ParticleEmitters
@@ -575,7 +577,10 @@ function draw() {
     const object = (o) => {
       const y = (o.row + OBJECT_TYPES[o.type].height) * TILE;
       return { y, draw: () => {
+        // a tree you're behind goes see-through (plants.js)
+        drawingContext.globalAlpha = Editor.active ? 1 : Plants.treeAlpha(o, worldMap, player);
         worldMap.drawObject(o, view);
+        drawingContext.globalAlpha = 1;
         if (!worldMap.standsOnWall(o)) worldMap.drawWallsOver(worldMap.objectBox(o), y);
       } };
     };
@@ -604,6 +609,7 @@ function draw() {
       ...Fires.people(),
       // grass, in bands by where it stands
       ...Plants.things(worldMap),
+      ...Critters.things(view),
     ];
     things.sort((a, b) => a.y - b.y);
     Particles.drawFlyingWith(things, view, worldMap);

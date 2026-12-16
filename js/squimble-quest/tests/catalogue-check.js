@@ -85,7 +85,7 @@ for (const [name, type] of Object.entries(OBJECT_TYPES)) {
     const { cutParticles, headParticles, puffParticles, rustle, cutSound, heads, headColours, colours } = type.plant;
     for (const effect of [cutParticles, headParticles, puffParticles]) named(`the plant "${name}"`, effect, particles, 'particles');
     for (const sound of [rustle, cutSound]) named(`the plant "${name}"`, sound, sounds, 'sounds');
-    for (const head of heads ?? []) assert(game.PLANT_HEADS[head], `the plant "${name}" has the head "${head}", which isn't in PLANT_HEADS (plants.js)`);
+    for (const head of heads ?? []) assert(head === null || game.PLANT_HEADS[head], `the plant "${name}" has the head "${head}", which isn't in PLANT_HEADS (plants.js)`);
     for (const list of [colours, ...(headColours ?? [])]) assert(list.length === 4 && list.every((c) => /^#[0-9a-f]{6}$/.test(c)), `the plant "${name}" has four #rrggbb colours in each list`);
   }
   pictures(`the object "${name}"`, type);

@@ -1,0 +1,14 @@
+{
+  "width": 2,
+  "colour": "#8c939e",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/nature/mossy-rock.png"
+  },
+  "shadowDepth": 16,
+  "hitbox": [
+    60,
+    24
+  ]
+}

@@ -2,9 +2,19 @@
   "width": 2,
   "colour": "#3f7a3a",
   "standing": true,
+  "tree": true,
   "solid": true,
+  "hitbox": [
+    28,
+    14
+  ],
   "image": {
     "image": "assets/squimble-quest/objects/lighting-test/tree.png",
-    "scale": 2
-  }
+    "frames": 7,
+    "fps": 0
+  },
+  "particles": [
+    "tree-leaves"
+  ],
+  "particleY": -6
 }

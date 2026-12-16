@@ -1,0 +1,14 @@
+{
+  "width": 2,
+  "colour": "#95643b",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/nature/log.png"
+  },
+  "shadowDepth": 8,
+  "hitbox": [
+    80,
+    22
+  ]
+}

@@ -41,7 +41,8 @@ const PLANT_DEFAULTS = {
   // dark at the foot to light at the tip
   colours: ['#3d6b2a', '#4c8234', '#5e9a40', '#82bf5f'],
   // what's on the end of each stem, picked between (PLANT_HEADS below), and their colours: a list of
-  // four (light, main, shade, middle) for each colour they come in. a head with none uses colours
+  // four (light, main, shade, middle) for each colour they come in. a head with none uses colours. null in
+  // heads is a bare one, so only some have it
   heads: null,
   headColours: null,
   // hits it takes to cut a stem, and seconds before a cut one starts growing back. 0 can't be cut
@@ -80,6 +81,7 @@ const PLANT_HEADS = {
   poppy: { rows: ['.111.', '12221', '22422', '.333.'] },
   dandelion: { rows: ['.11.', '1221', '.33.'] },
   clock: { rows: ['.111.', '11211', '12321', '.121.'] },
+  cattail: { rows: ['.4.', '.12', '.12', '.12', '.13', '.4.'] },
   ear: { along: 0.42 },
   spike: { along: 0.5 },
   clump: { rows: ['..444...', '.443443.', '43334333', '33333332', '.3323322', '..22.22.'] },
@@ -112,6 +114,11 @@ const PLANTS = {
   breeze: 0.05,
   flutter: 0.16,
   pale: 0.5,
+  // trees: how fast they rock (radians a second), how solid one you're behind is, and px in from its edge
+  // it takes to get there
+  rock: 1.9,
+  seeThrough: 0.3,
+  seeThroughOver: 40,
   // people: how far past their feet (art px) they part it, how much of their speed (px/s) drags it along
   // with them, how quickly stems are trodden down, how far over that is, and seconds they take to get back up
   part: 10,
@@ -356,6 +363,28 @@ const Plants = {
       fireNoise((x - this.clock * PLANTS.gustSpeed * 1.5) * PLANTS.gustAcross * 3, y * PLANTS.gustDown * 2, 92) * 0.2;
     const t = Math.max(0, Math.min(1, (n - 0.42) / 0.36));
     return t * t * (3 - 2 * t);
+  },
+
+  // ---------- trees ----------
+
+  // which frame of a tree's sheet (tree in objects.js) shows for one standing at world px x, y on map: over
+  // with the gust that's on it, and rocking about that on its trunk, more the harder it blows
+  swayFrame(x, y, art, map) {
+    const wind = this.windOn(map);
+    const g = this.windAt(x / ART_SCALE, y / ART_SCALE);
+    const rock = Math.sin(this.clock * PLANTS.rock + x * 0.013 + y * 0.007) * (0.35 + g);
+    return Math.max(0, Math.min(art.frames - 1, Math.round(1 + (g * (art.frames - 3) + rock) * wind)));
+  },
+
+  // how solid to draw object obj: 1, but less for a tree the further in behind it you (the player) are
+  treeAlpha(obj, map, you) {
+    const type = OBJECT_TYPES[obj.type];
+    const foot = (obj.row + type.height) * TILE;
+    const feet = you.y + you.h / 2;
+    if (!type.tree || feet >= foot) return 1;
+    const box = map.objectBox(obj); // tilemap.js
+    const inside = Math.min(you.x - box.x0, box.x1 - you.x, feet - box.y0) / PLANTS.seeThroughOver;
+    return 1 - Math.max(0, Math.min(1, inside)) * (1 - PLANTS.seeThrough);
   },
 
   // someone as what pushes stems aside: { c, x, y (feet, art px), r (how far round), vx, vy (px/s),
