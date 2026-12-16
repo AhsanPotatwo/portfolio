@@ -53,6 +53,8 @@ class TileMap {
     // posts their boxes in world px
     this.postCells = new Set();
     this.posts = [];
+    // the tiles of only low ones arrows fly over (shootOver), which are in solidCells too
+    this.lowCells = new Set();
 
     // where characters start, each { type, col, row, id }: a name from enemies.js or npcs.js, its tile
     // and takeId()'s id, plus whatever was picked in the editor (addSpawn()). the actual characters get
@@ -181,7 +183,7 @@ class TileMap {
       const row = this.rowAt(y1 + (y2 - y1) * (i / steps));
       const type = this.get(col, row);
       if (!type || (type.solid && !type.seeThrough && !this.openGround(col, row))) return false;
-      if (objects && this.solidCells.has(this.index(col, row))) return false;
+      if (objects && this.stopsShots(col, row)) return false;
     }
     return true;
   }
@@ -397,6 +399,7 @@ class TileMap {
   updateSolidCells() {
     this.solidCells.clear();
     this.postCells.clear();
+    this.lowCells.clear();
     this.posts = [];
     for (const obj of this.objects) this.markSolid(obj);
   }
@@ -415,9 +418,17 @@ class TileMap {
         // a whole solid object wins over a post on the same tile
         if (!post) this.postCells.delete(i);
         else if (!this.solidCells.has(i)) this.postCells.add(i);
+        if (!type.shootOver) this.lowCells.delete(i);
+        else if (!this.solidCells.has(i)) this.lowCells.add(i);
         this.solidCells.add(i);
       }
     }
+  }
+
+  // does a solid object on this tile stop arrows and shots?
+  stopsShots(col, row) {
+    const i = this.index(col, row);
+    return this.solidCells.has(i) && !this.lowCells.has(i);
   }
 
   // a post's box in world px: hitbox [width, depth] px, across the middle of its base and back from

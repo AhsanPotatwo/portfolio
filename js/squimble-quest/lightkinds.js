@@ -104,7 +104,8 @@ const LIGHT_DEFAULTS = {
 // a wave: flames are restless noise, neon tubes stutter now and then, a failing lamp drops out
 const LIGHT_FLICKERS = {
   none: () => 1,
-  fire: (t, seed, amount) => 1 - amount * (0.6 * lightNoise(t * 7, seed) + 0.4 * lightNoise(t * 19, seed + 3)),
+  // it swells and sinks as it draws, and the flames licking up make it jump about on top of that
+  fire: (t, seed, amount) => 1 - amount * (0.5 * lightNoise(t * 1.7, seed) + 0.35 * lightNoise(t * 7, seed + 2) + 0.25 * lightNoise(t * 17, seed + 3)),
   candle: (t, seed, amount) => 1 - amount * (0.75 * lightNoise(t * 3, seed) + 0.25 * lightNoise(t * 13, seed + 5)),
   // a tube on a tired transformer: steady with a faint buzz most of the time, then now and then (every
   // few seconds, never on a beat) a stutter of uneven blinks, each dimming it by a different amount,
@@ -159,6 +160,15 @@ function lightNoise(t, seed) {
 // softly and reaches nothing at its edge, so there's no line where it stops
 function lightFade(t) {
   return t >= 1 ? 0 : (1 - t * t) ** 2;
+}
+
+// light l's [r, g, b], t of the way out to its radius. fire's reddens as it goes (LIGHTING.ember), the way it's yellow close
+// to the flames and deep red where it runs out
+function lightAt(l, t) {
+  const k = lightFade(t);
+  if (!l.ember) return l.rgb.map((c) => c * k);
+  const most = Math.max(...l.rgb, 0.001);
+  return l.rgb.map((c) => c * k ** (LIGHTING.emberDark + LIGHTING.ember * (1 - c / most)));
 }
 
 // how bright light that's added up to `light` (0 up to LIGHTING.headroom) looks: as it is up to the
@@ -334,6 +344,7 @@ function lightFrom(type, x, y, { height = type.height, aim = radians(type.aim), 
     glow: type.glow * on,
     glowSize: type.glowSize,
     kind: type,
+    ember: type.flicker === 'fire',
   };
   if (type.window) windowFrom(l, type, on);
   if (type.pool > 0) poolFrom(l, type, random);
@@ -369,6 +380,12 @@ function poolFrom(l, type, random) {
   l.radius = Math.max(type.radius, along + (type.pool / 2) * stretch + 8);
   l.cone = null;
   l.length = 0;
+}
+
+// what colour fire effect e (fire.js) lights things, 0 to 1
+function fireRgb(e) {
+  const bright = hexToRgb(e.colour3); // particles.js
+  return hexToRgb(e.colour2).map((c, i) => (c + (bright[i] - c) * LIGHTING.fireTint) / 255);
 }
 
 // where lights come from, each giving back a list of lightFrom()s on the map in the view (its world
@@ -435,7 +452,7 @@ const LIGHT_SOURCES = {
   burning: () => {
     const light = (x, y, z, e, { radius, strength }, owner, seed, shadows = false) => {
       const level = strength * LIGHT_FLICKERS.fire(Lighting.time, seed, 0.3);
-      return { x, y, z, rgb: hexToRgb(e.colour3).map((c) => (c / 255) * level), flicker: 1, radius, length: 0, angle: 0, cone: null, aim: 0, shadows, owner, glow: 0, glowSize: 0 }; // particles.js
+      return { x, y, z, rgb: fireRgb(e).map((c) => c * level), flicker: 1, radius, length: 0, angle: 0, cone: null, aim: 0, shadows, owner, glow: LIGHTING.fireGlow * level, glowSize: radius * 0.3, ember: true };
     };
     const people = [player, ...enemies, ...npcs].filter((c) => c.burning).map((c, i) => light(c.x, c.y + c.h / 2 - LIGHTING.thickness / 2, LIGHTING.burning.height, c.burning.effect, { ...LIGHTING.burning, strength: LIGHTING.burning.strength * Math.min(1, c.burning.left) }, c, i * 7.3, true));
     const shots = arrows.filter((a) => a.burning && (a.stuck === null || a.stuck < ARROW.stickTime)).map((a, i) => light(a.x, a.y, a.height + 4, a.burning.effect, LIGHTING.burningArrow, null, i * 3.1 + 50));
@@ -474,10 +491,22 @@ const LIGHT_SOURCES = {
     // together shares one light (LIGHTING.fireGroup px squares), as bright as all of it and reaching
     // a bit further, so a burning field isn't hundreds of lights. the brightest cast shadows
     const fires = Fires.lights(view).filter((g) => g.effect).sort((p, q) => q.heat - p.heat);
+    for (const g of fires) {
+      g.level = Math.min(LIGHTING.fireMost, g.heat);
+      g.radius = LIGHTING.fireReach * Math.min(1.5, 0.45 + 0.55 * Math.sqrt(g.reach));
+    }
     fires.forEach((g, i) => {
-      const level = Math.min(LIGHTING.fireMost, g.heat) * LIGHT_FLICKERS.fire(Lighting.time, Math.floor(g.x / LIGHTING.fireGroup) * 3.7 + Math.floor(g.y / LIGHTING.fireGroup), 0.25);
-      const size = 18;
-      lights.push({ x: g.x, y: g.y, z: size / 2, rgb: hexToRgb(g.effect.colour3).map((c) => (c / 255) * level), flicker: 1, radius: size * LIGHTING.particleRadius * LIGHTING.fireRadius * (0.6 + 0.4 * Math.sqrt(g.reach)), length: 0, angle: 0, cone: null, aim: 0, shadows: i < LIGHTING.fireShadowed, owner: null, glow: 0, glowSize: 0 }); // particles.js
+      // all the light there'd be here from every one of them
+      const all = fires.reduce((sum, o) => sum + o.level * lightFade(Math.hypot(o.x - g.x, o.y - g.y) / o.radius), 0);
+      const seed = Math.floor(g.x / LIGHTING.fireGroup) * 3.7 + Math.floor(g.y / LIGHTING.fireGroup);
+      const t = Lighting.time;
+      const flicker = LIGHT_FLICKERS.fire(t, seed, 0.35);
+      const share = Math.min(1, LIGHTING.fireAll / all);
+      const sway = (k) => (lightNoise(t * 2.6, seed + k) - 0.5) * 2 * LIGHTING.fireSway;
+      lights.push({
+        x: g.x + sway(11), y: g.y + sway(17) * 0.5, z: LIGHTING.fireHeight, rgb: fireRgb(g.effect).map((c) => c * g.level * share * flicker), flicker: 1, radius: g.radius * (0.85 + 0.15 * flicker), length: 0, angle: 0, cone: null, aim: 0, shadows: i < LIGHTING.fireShadowed, owner: null,
+        glow: LIGHTING.fireGlow * Math.min(1, g.heat) * share * flicker, glowSize: LIGHTING.fireGlowSize, ember: true,
+      });
     });
     return lights;
   },

@@ -29,7 +29,7 @@
 //   water        (any liquid that isn't hot) puts it out with a hiss of steam, people too
 //   lava         (hot liquids) it burns on
 //   people       walking into it sets them alight, if its Sets alight is ticked
-//   arrows       going through it, they catch it
+//   arrows       going through it, they catch it (or its Carried off fire, if it has one)
 //   air          anyone moving past drags the flames their way. a swing through it stokes it: it
 //                flares up, throws its Sparks and an object's light flares with it (Fires.lightOf())
 //
@@ -42,7 +42,7 @@ const FIRE = {
   // the sheet's steps a second: every cell moves on this often
   steps: 20,
   // how heat cuts into the four bands: anything above each is that band or hotter
-  bands: [0.07, 0.3, 0.55, 0.8],
+  bands: [0.07, 0.3, 0.58, 0.92],
   // how fast flames climb at a Rises of 1 (px a step), how many px tall a fire's heat of 1 reaches
   // for each px it's wide at a Tall of 100%, and the hottest a cell gets
   climb: 0.7,
@@ -68,8 +68,10 @@ const FIRE = {
   // an object's fire flared right up is this much hotter, and its light this much brighter
   flareHot: 0.35,
   flareLight: 0.8,
-  // how tall a band of the sheet is (px) that's sorted in with people as one, by where it stands
+  // how tall a band of the sheet is (px) that's sorted in with people as one, by where it stands. twice that for a
+  // fire more than tallFire blocks up the screen, where it'd be dozens of pictures
   bucket: 4,
+  tallFire: 9,
 
   // a fire particle catching the flammable ground it's on: seconds before it does, and px past its
   // sides that sets someone alight
@@ -94,6 +96,11 @@ const FIRE = {
   // embers and smoke a second, for each px burning
   groundEmbers: 0.025,
   groundSmoke: 0.008,
+  // the most px of a map that burn at once: past half of it, the more there are the slower it spreads, so a field burns as a front
+  // crossing it rather than all of it together, and the most embers and smoke a second off all of them
+  mostGround: 2600,
+  mostEmbers: 18,
+  mostSmoke: 6,
   // the scorch left behind, in blotches (smaller is bigger): char, ash round it, and the rest of it
   // just singed (left as it was)
   char: '#2b221e',
@@ -132,7 +139,7 @@ const FIRE = {
   lightHeat: 6,
   lightEase: 0.25,
   // the most lights the map's fire makes before it groups its heat in bigger squares (lights())
-  mostLights: 24,
+  mostLights: 12,
 
   // water (the water gun, guns.js, douse()): how many px up from where it lands it reaches flames,
   // the chance a drop grows back each burnt px it lands on, seconds an object's fire stays out,
@@ -312,7 +319,7 @@ class FireField {
 
   // the blocks from bx0, by0 to bx1, by1 laid out on one flat grid (kept and reused), a cell more each
   // side and above and `below` more under, so every cell has the ones round it: { x0, y0 (the art px
-  // at its top left), w, h, n, heat, fire, up, colour, base }. only heat is cleared. looking things up
+  // at its top left), w, h, n, heat, fire, up, colour, base, bw, bh (blocks), busy (a 1 for each with fire in) }. only heat is cleared. looking things up
   // on it is much quicker than going block to block
   toGrid(bx0, by0, bx1, by1, below) {
     const x0 = (bx0 << 4) - 1;
@@ -321,6 +328,9 @@ class FireField {
     const h = ((by1 - by0 + 1) << 4) + 1 + below;
     const n = w * h;
     let g = this.grid;
+    // which blocks have fire in, so the rest can be skipped
+    const bw = bx1 - bx0 + 1;
+    const busy = new Uint8Array(bw * (by1 - by0 + 1));
     if (!g || g.heat.length < n) {
       g = this.grid = { heat: new Float32Array(n), fire: new Uint8Array(n), up: new Uint8Array(n), colour: new Uint32Array(n), base: new Int32Array(n) };
     }
@@ -328,6 +338,7 @@ class FireField {
     heat.fill(0, 0, n);
     for (const b of this.blocks.values()) {
       if (b.bx < bx0 || b.bx > bx1 || b.by < by0 || b.by > by1) continue;
+      busy[(b.by - by0) * bw + b.bx - bx0] = 1;
       let at = ((b.by << 4) - y0) * w + (b.bx << 4) - x0;
       for (let i = 0; i < 256; at += w - 16) {
         for (let k = 0; k < 16; k++, i++, at++) {
@@ -337,15 +348,13 @@ class FireField {
         }
       }
     }
-    return Object.assign(g, { x0, y0, w, h, n });
+    return Object.assign(g, { x0, y0, w, h, n, bw, bh: by1 - by0 + 1, busy });
   }
 
   // one step: every cell takes the heat of one just below it (straight below, or one to the side the
   // air's carrying it from), a bit cooler. taking rather than giving means none is left empty where
   // two bits of air would've landed on one cell, so the flames stay whole. it's worked out on a flat
-  // grid over every block with fire and the ones above and beside them it rises into
-  // ponytail: one grid over all of it, so two small fires far apart (only zoomed right out in the
-  // editor) step every empty cell between them. split it into a grid per bunch of blocks if that's slow
+  // grid over every block with fire, though only the ones with fire in and the ones it rises into are gone through
   step() {
     this.glow.clear();
     this.pictures = null;
@@ -363,7 +372,7 @@ class FireField {
     const bx1 = box[2] + 1;
     const by1 = box[3];
     const g = this.toGrid(bx0, by0, bx1, by1, most);
-    const { heat, fire, up, w } = g;
+    const { heat, fire, up, w, busy } = g;
     for (const b of this.blocks.values()) this.spare.push(b);
     this.blocks = new Map();
     // what it'll be, a cell for each one of the blocks (no border)
@@ -381,9 +390,23 @@ class FireField {
     const airs = new Float32Array(bw * (by1 - by0 + 1));
     if (this.air.size) for (let k = 0; k < airs.length; k++) airs[k] += this.air.get(FireField.key(bx0 + (k % bw), by0 + Math.floor(k / bw))) ?? 0;
     const half = FIRE.wander / 2;
+    // the blocks fire could get into: ones with it in, or in one beside or just under them
+    const bh = by1 - by0 + 1;
+    const reached = new Uint8Array(bw * bh);
+    for (let k = 0; k < reached.length; k++) {
+      if (!busy[k]) continue;
+      const x = k % bw;
+      for (let up = 0; up <= 1; up++) for (let dx = -1; dx <= 1; dx++) if (k - up * bw >= 0 && x + dx >= 0 && x + dx < bw) reached[k - up * bw + dx] = 1;
+    }
     for (let y = 0; y < H; y++) {
       const ab = (y >> 4) * bw;
       for (let x = 0, i = (y + 1) * w + 1, o = y * W; x < W; x++, i++, o++) {
+        if (!(x & 15) && !reached[ab + (x >> 4)]) {
+          x += 15;
+          i += 15;
+          o += 15;
+          continue;
+        }
         // which fire's below (or below to a side), for how fast it climbs and leans
         let s = i + w;
         if (!(heat[s] > 0)) {
@@ -420,6 +443,7 @@ class FireField {
     // back into blocks, only where there's fire
     for (let by = by0; by <= by1; by++) {
       for (let bx = bx0; bx <= bx1; bx++) {
+        if (!reached[(by - by0) * bw + bx - bx0]) continue;
         const start = ((by - by0) << 4) * W + ((bx - bx0) << 4);
         let any = false;
         for (let ly = 0, o = start; ly < 16 && !any; ly++, o += W) for (let k = 0; k < 16; k++) if (next.heat[o + k] > 0) any = true;
@@ -464,8 +488,8 @@ class FireField {
   }
 
   // the px on screen to draw, worked out on one flat grid (art px) over the view (world px, a block
-  // round it) or over all of it: { x0, y0, w, h, colour (a px each, 0 for none), base (the FIRE.bucket
-  // row each px is sorted in by, where it stands) }, or null for none. each cell's heat is softened
+  // round it) or over all of it: { x0, y0, w, h, colour (a px each, 0 for none), base (the bucket
+  // row each px is sorted in by, where it stands), runs (the rows of 16 cells with any in, { x, y }) }, or null for none. each cell's heat is softened
   // with the ones round it before it's cut into bands, and a px with nothing beside it or above it but
   // one side (a speck) isn't drawn
   paint(view) {
@@ -481,13 +505,17 @@ class FireField {
     }
     if (bx0 > bx1 || by0 > by1) return null;
     const g = this.toGrid(bx0, by0, bx1, by1, 1);
-    const { x0, y0, w, h, n, heat, fire, up, colour, base } = g;
+    const { x0, y0, w, n, heat, fire, up, colour, base, bw, bh, busy } = g;
     colour.fill(0, 0, n);
+    const bucket = FIRE.bucket * (bh > FIRE.tallFire ? 2 : 1);
     const b0 = FIRE.bands[0];
     const [, b1, b2, b3] = FIRE.bands;
     const tones = Fires.effects.map((e) => [e.colour, e.colour2, e.colour3, e.colour4].map(fireColour));
-    for (let y = 1; y < h - 1; y++) {
-      for (let i = y * w + 1, end = i + w - 2; i < end; i++) {
+    // only the blocks with fire in are gone through, a row of 16 cells at a time: { x, y } of each on the grid
+    const runs = [];
+    for (let k = 0; k < busy.length; k++) if (busy[k]) for (let l = 1; l <= 16; l++) runs.push({ x: ((k % bw) << 4) + 1, y: (Math.floor(k / bw) << 4) + l });
+    for (const { x, y } of runs) {
+      for (let i = y * w + x, end = i + 16; i < end; i++) {
         const hot = heat[i];
         if (hot <= b0 * 0.4) continue;
         const soft = (hot * 2 + heat[i - 1] + heat[i + 1] + heat[i - w] + heat[i + w]) / 6;
@@ -495,7 +523,7 @@ class FireField {
         const tone = tones[fire[i]];
         if (!tone) continue;
         colour[i] = tone[soft > b3 ? 3 : soft > b2 ? 2 : soft > b1 ? 1 : 0];
-        base[i] = Math.floor((y0 + y + up[i]) / FIRE.bucket);
+        base[i] = Math.floor((y0 + y + up[i]) / bucket);
       }
     }
     // then the specks go: px with nothing beside them, or hanging on by one side that isn't below.
@@ -506,14 +534,14 @@ class FireField {
       return sides === 0 || (sides === 1 && !below);
     };
     const look = [];
-    for (let i = w; i < n - w; i++) if (colour[i] && speck(i)) look.push(i);
+    for (const { x, y } of runs) for (let i = y * w + x, end = i + 16; i < end; i++) if (colour[i] && speck(i)) look.push(i);
     while (look.length) {
       const i = look.pop();
       if (!colour[i] || !speck(i)) continue;
       colour[i] = 0;
       look.push(i - 1, i + 1, i - w, i + w);
     }
-    return { x0, y0, w, h, colour, base };
+    return { x0, y0, w, h: g.h, colour, base, runs, bucket };
   }
 
   // paint() as pictures: [{ y (world px it's sorted by), canvas, x, top, w, h (art px), sy (its row
@@ -524,19 +552,20 @@ class FireField {
     const list = (this.pictures = []);
     const g = this.paint(view);
     if (!g) return list;
-    const { x0, y0, w, h, colour, base } = g;
+    const { x0, y0, w, colour, base, runs, bucket } = g;
     // each bucket's box, by its base from the lowest (a cell's base is never above its row's bucket,
     // and at most 255 px under it)
-    const first = Math.floor(y0 / FIRE.bucket);
+    const first = Math.floor(y0 / bucket);
     const boxes = [];
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
+    for (const { x: left, y } of runs) {
+      for (let x = left, i = y * w + left; x < left + 16; x++, i++) {
         if (!colour[i]) continue;
         const box = boxes[base[i] - first];
         if (!box) boxes[base[i] - first] = { base: base[i], left: x, right: x, top: y, bottom: y };
         else {
           if (x < box.left) box.left = x;
           if (x > box.right) box.right = x;
+          if (y < box.top) box.top = y;
           if (y > box.bottom) box.bottom = y;
         }
       }
@@ -548,7 +577,7 @@ class FireField {
       box.sy = height;
       width = Math.max(width, box.right - box.left + 1);
       height += box.bottom - box.top + 1;
-      list.push({ y: (box.base + 1) * FIRE.bucket * ART_SCALE, x: x0 + box.left, top: y0 + box.top, w: box.right - box.left + 1, h: box.bottom - box.top + 1, sy: box.sy });
+      list.push({ y: (box.base + 1) * bucket * ART_SCALE, x: x0 + box.left, top: y0 + box.top, w: box.right - box.left + 1, h: box.bottom - box.top + 1, sy: box.sy });
     }
     if (!height) return list;
     // the canvas and the px under it, kept and only ever grown
@@ -563,8 +592,8 @@ class FireField {
     const stride = canvas.width;
     const px = this.px;
     px.fill(0, 0, height * stride);
-    for (let y = 1; y < h - 1; y++) {
-      for (let x = 1, i = y * w + 1; x < w - 1; x++, i++) {
+    for (const { x: left, y } of runs) {
+      for (let x = left, i = y * w + left; x < left + 16; x++, i++) {
         if (!colour[i]) continue;
         const box = boxes[base[i] - first];
         px[(box.sy + y - box.top) * stride + x - box.left] = colour[i];
@@ -626,10 +655,17 @@ const Fires = {
     const field = this.fieldOf(Particles);
     for (const a of arrows) if (a.burning) this.arrowBurns(a, map, dt); // sketch.js
     field.lag = Math.min(field.lag + dt, 3 / FIRE.steps);
+    // a step's pictures are made the frame after it, so a big fire's not all in one frame in three. the last
+    // ones show till then, unless it's stepping every frame
+    const shown = field.late ? null : field.pictures;
+    if (field.late) field.pictures = null;
+    field.late = false;
     while (field.lag >= 1 / FIRE.steps) {
       field.lag -= 1 / FIRE.steps;
       this.stepMap(field, map, view);
+      field.late = Boolean(shown);
     }
+    if (field.late) field.pictures = shown;
   },
 
   // the particle editor's preview's sheet, fed by its fire particles (ParticleSystem.update())
@@ -687,7 +723,9 @@ const Fires = {
           const y = was.y + ((a.y - a.height - was.y) * k) / n;
           const cell = this.cellAt(field, Math.floor(x / ART_SCALE), Math.floor(y / ART_SCALE));
           if (!cell || cell.heat <= FIRE.arrowCatch) continue;
-          const e = this.effects[cell.fire];
+          const lit = this.effects[cell.fire];
+          // a campfire doesn't spread, but what's lit off it does
+          const e = PARTICLE_EFFECTS[lit.carried] ?? lit;
           a.burning = { effect: e, x: a.x, y: a.y, z: a.height };
           field.push(x, y + a.height, 8, Math.cos(a.angle) * FIRE.kick * 0.4);
           if (e.fireSparks) Particles.burst(e.fireSparks, x, y + a.height, { height: a.height, angle: a.angle }); // particles.js
@@ -888,7 +926,7 @@ const Fires = {
           if (Math.hypot(px + 0.5 - x / ART_SCALE, py + 0.5 - y / ART_SCALE) > ar) continue;
           const col = Math.floor(px / n);
           const row = Math.floor(py / n);
-          const t = g.tiles.get(`${col},${row}`);
+          const t = g.tiles.get(FireField.key(col, row));
           const i = (py - row * n) * n + (px - col * n);
           if (t?.state[i] === 1) {
             t.state[i] = 2;
@@ -1100,14 +1138,15 @@ const Fires = {
   },
 
   // ---------- burning ground ----------
-  // each map's ground, kept only where it's caught: tiles, "col,row" => { col, row, state (a px each:
+  // each map's ground, kept only where it's caught: tiles, FireField.key(col, row) => { col, row, state (a px each:
   // 0 not burnt, 1 burning, 2 burnt), left (seconds it burns on, or till it grows back), full (seconds
-  // it burns in all), fire (which), burning (how many px are) }. regrow is the burnt px in the order
+  // it burns in all), fire (which), burning (how many px are) }, and sparse (0 to 1, how much of its embers and
+  // smoke there's room for, FIRE.mostEmbers). regrow is the burnt px in the order
   // they grow back, and paint the px whose scorch has changed, for drawScorch() to draw
 
   groundOf(map) {
     let g = this.ground.get(map);
-    if (!g) this.ground.set(map, g = { tiles: new Map(), regrow: [], paint: [] });
+    if (!g) this.ground.set(map, g = { tiles: new Map(), regrow: [], paint: [], sparse: 1 });
     return g;
   },
 
@@ -1125,7 +1164,7 @@ const Fires = {
     const tile = map.get(col, row);
     if (!tile?.flammable || !(tile.fuel > 0)) return false;
     const g = this.groundOf(map);
-    const key = `${col},${row}`;
+    const key = FireField.key(col, row);
     let t = g.tiles.get(key);
     const i = (y - row * n) * n + (x - col * n);
     if (t && t.state[i] !== 0) return false;
@@ -1146,7 +1185,7 @@ const Fires = {
     const py = Math.floor(y / ART_SCALE);
     const col = Math.floor(px / n);
     const row = Math.floor(py / n);
-    const t = this.ground.get(map)?.tiles.get(`${col},${row}`);
+    const t = this.ground.get(map)?.tiles.get(FireField.key(col, row));
     const i = (py - row * n) * n + (px - col * n);
     return t?.state[i] === 1 ? this.effects[t.fire[i]] : null;
   },
@@ -1158,13 +1197,25 @@ const Fires = {
     if (!g) return;
     const n = TILE / ART_SCALE;
     const around = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, FIRE.corner], [-1, 1, FIRE.corner], [1, -1, FIRE.corner], [-1, -1, FIRE.corner]];
-    const spreads = FIRE.spread * (4 + 4 * FIRE.corner);
+    let burning = 0;
+    for (const t of g.tiles.values()) burning += t.burning;
+    const room = Math.min(1, Math.max(0, 2 * (1 - burning / FIRE.mostGround)));
+    const spread = FIRE.spread * room;
+    const spreads = spread * (4 + 4 * FIRE.corner);
+    g.sparse = Math.min(1, FIRE.mostEmbers / (burning * FIRE.groundEmbers || 1));
+    const smoke = Math.min(FIRE.groundSmoke, FIRE.mostSmoke / (burning || 1));
     for (const [key, t] of g.tiles) {
       if (!t.burning) {
         if (!t.state.some((s) => s)) g.tiles.delete(key);
         continue;
       }
       const shown = near((t.col + 0.5) * TILE, (t.row + 0.5) * TILE);
+      // a tile's the same 16 x 16 px as a block of the sheet, so its px go straight in, lit as one
+      const block = shown ? field.block(t.col, t.row) : null;
+      let fed = 0;
+      let fx = 0;
+      let fy = 0;
+      let lit = 0;
       for (let i = 0; i < n * n; i++) {
         if (t.state[i] !== 1) continue;
         const x = t.col * n + (i % n);
@@ -1179,16 +1230,26 @@ const Fires = {
           if (v < FIRE.ashCover) g.paint.push(x, y, v < FIRE.charCover ? 1 : 2);
           continue;
         }
-        if (shown && Math.random() < FIRE.groundFeeds) {
+        if (block && Math.random() < FIRE.groundFeeds) {
           // catching, then burning down at the end
           const life = Math.min(1, (t.full[i] - t.left[i]) * 5, t.left[i] * 2.5);
-          field.feed((x + 0.5) * ART_SCALE, (y + 0.5) * ART_SCALE, 1, FIRE.groundHeat * life, t.fire[i]);
+          const h = FIRE.groundHeat * life * (0.8 + 0.4 * Math.random());
+          const was = block.heat[i];
+          if (h > was) {
+            block.fire[i] = t.fire[i];
+            block.up[i] = 0;
+          }
+          block.heat[i] = Math.min(FIRE.hottest, Math.max(h, was) + Math.min(h, was) * FIRE.merge);
+          fed += h;
+          fx += x * h;
+          fy += y * h;
+          lit = t.fire[i];
         }
         // one roll for whether it catches a px round it this step, then which (thousands of px burn)
         let r = Math.random();
         if (r < spreads) {
           for (const [dx, dy, k] of around) {
-            r -= FIRE.spread * k;
+            r -= spread * k;
             if (r < 0) {
               this.catchPx(map, x + dx, y + dy, t.fire[i]);
               break;
@@ -1196,13 +1257,14 @@ const Fires = {
           }
         }
       }
+      if (fed > 0) field.glowAt((fx / fed + 0.5) * ART_SCALE, (fy / fed + 0.5) * ART_SCALE, fed, lit);
       if (shown) {
         const spot = () => ({ x: (t.col + Math.random()) * TILE, y: (t.row + Math.random()) * TILE });
-        if (Math.random() < t.burning * FIRE.groundEmbers * step) {
+        if (Math.random() < t.burning * FIRE.groundEmbers * g.sparse * step) {
           const s = spot();
           if (this.burningAt(map, s.x, s.y)) Particles.burst('embers', s.x, s.y, { height: 6 });
         }
-        if (Math.random() < t.burning * FIRE.groundSmoke * step) {
+        if (Math.random() < t.burning * smoke * step) {
           const s = spot();
           Particles.burst('burn-smoke', s.x, s.y, { height: 10 });
         }

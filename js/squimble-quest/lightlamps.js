@@ -349,27 +349,32 @@ Object.assign(Lighting, {
     this.faceLight(oc, squares, boxes, cell, unlit);
     this.climbedLight(oc, squares, boxes, cell);
     const sc = this.stripsCtx;
-    for (const s of squares) {
+    // the fronts their shadows climb and beams shine on get their light from here on (frontsLit())
+    const none = { x: 0, y: 0 };
+    const groups = squares.map((s) => {
+      const { l } = s;
+      s.near = things.filter((t) => Math.hypot(t.foot.x - l.x, t.foot.y - l.y) < s.reach + t.box.w / 2);
+      return {
+        ox: s.x0 - s.sx * cell, oy: s.y0 - s.sy * cell, area: { x: s.sx, y: s.sy, w: s.size, h: s.size }, owner: l.owner, near: s.near, casters: shade > 0 && l.shadows ? s.near : [],
+        beam: l.cone !== null && !l.pool && !l.window && !(l.length > 0) ? l : null,
+        along: (t) => this.awayFrom(l, t), amount: (t) => facingLamp(l, t), nudge: () => none, soft: s.soft ?? LIGHTING.softness,
+      };
+    });
+    const fronts = this.frontsLit(one.canvas, groups, cell);
+    const order = new Map(things.map((t, i) => [t, i]));
+    for (const [n, s] of squares.entries()) {
       const l = s.l;
       const area = { x: s.sx, y: s.sy, w: s.size, h: s.size };
-      s.near = [];
-      things.forEach((t, i) => {
-        if (Math.hypot(t.foot.x - l.x, t.foot.y - l.y) >= s.reach + t.box.w / 2) return;
-        s.near.push(t);
+      for (const t of s.near) {
+        if (groups[n].got.has(t)) continue;
         // a building's own lights (windows, signs) shine out of it, not onto its wall
-        if (t.shadow === 'box' && t.owner === l.owner) return;
-        this.sample(sc, one.canvas, s.x0 - s.sx * cell, s.y0 - s.sy * cell, cell, t, i, 0, 0, facingLamp(l, t), area);
-      });
+        if (t.shadow === 'box' && t.owner === l.owner) continue;
+        this.sample(sc, one.canvas, s.x0 - s.sx * cell, s.y0 - s.sy * cell, cell, t, order.get(t), 0, 0, facingLamp(l, t), area);
+      }
     }
     this.flushSamples();
     if (shade > 0) {
       const lit = squares.filter((s) => s.l.shadows);
-      // the fronts their shadows climb, from the light at their feet now (frontsLit())
-      const none = { x: 0, y: 0 };
-      const fronts = this.frontsLit(one.canvas, w, h, lit.map((s) => ({
-        ox: s.x0 - s.sx * cell, oy: s.y0 - s.sy * cell, area: { x: s.sx, y: s.sy, w: s.size, h: s.size }, owner: s.l.owner, near: s.near,
-        along: (t) => this.awayFrom(s.l, t), amount: (t) => facingLamp(s.l, t), nudge: () => none, into: (ctx) => into(ctx, s), soft: s.soft ?? LIGHTING.softness,
-      })), cell);
       let any = false;
       const sprites = this.shadowsInto(mask, w, h);
       for (const s of squares) {
@@ -406,8 +411,8 @@ Object.assign(Lighting, {
         if (got) up.push({ rects: faces.get(s), soft: s.soft });
       }
       if (up.length) this.cutShadows(oc, onWalls.done(), all, shade, 0, 0, cell, up.map((u) => ({ ...boundsOf(u.rects), soft: u.soft ?? undefined })), LIGHTING.softness, null, up.flatMap((u) => u.rects));
-      this.frontsShaded(fronts, w, h, shade, cell, f);
     }
+    this.frontsShaded(fronts, shade, cell, f);
     const lc = this.canvases.light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';
@@ -429,9 +434,10 @@ Object.assign(Lighting, {
       if (!owners.has(l.owner) || l.glow <= 0 || l.glowSize <= 0) continue;
       const r = l.glowSize + l.length / 2;
       const x = Math.max(0, Math.floor((l.x - r - f.ox) / cell) - 1);
-      const y = Math.max(0, Math.floor((l.y - l.z - r - f.oy) / cell) - 1);
+      const up = l.up ?? l.z;
+      const y = Math.max(0, Math.floor((l.y - up - r - f.oy) / cell) - 1);
       const w = Math.min(f.cols, Math.ceil((l.x + r - f.ox) / cell) + 1) - x;
-      const h = Math.min(f.rows, Math.ceil((l.y - l.z + r - f.oy) / cell) + 1) - y;
+      const h = Math.min(f.rows, Math.ceil((l.y - up + r - f.oy) / cell) + 1) - y;
       if (w <= 0 || h <= 0 || w + 2 > W) continue;
       if (sx + w + 1 > W) {
         sx = 1;

@@ -10,7 +10,7 @@
   "colour": "#c2361b",
   "colour2": "#f2721f",
   "colour3": "#ffc23d",
-  "colour4": "#fff3c2",
+  "colour4": "#ffe794",
   "size": 24,
   "sizeRandom": 0,
   "lifetime": 4,
@@ -21,6 +21,7 @@
   "shadow": false,
   "hitsWalls": false,
   "tall": 167,
+  "carried": "fire",
   "setsAlight": false,
   "spreads": false
 }

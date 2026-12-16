@@ -6,7 +6,7 @@
   "image": {
     "image": "assets/squimble-quest/objects/nature/log.png"
   },
-  "shadowDepth": 8,
+  "shadowDepth": 14,
   "hitbox": [
     80,
     22

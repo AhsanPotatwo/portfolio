@@ -84,6 +84,18 @@ while (hitShop.update(1 / 60, { ...world, map: street }) && hitShop.stuck === nu
 assert(hitShop.stuck !== null, 'it sticks in a solid object');
 assert(hitShop.x > 3 * TILE - 2 && hitShop.x < 3 * TILE, `right at its edge (x ${hitShop.x})`);
 assert(!street.clearLine(TILE / 2, 2 * TILE, 6 * TILE, 2 * TILE, true) && street.clearLine(TILE / 2, 2 * TILE, 6 * TILE, 2 * TILE), 'no clear shot through it, though you can see past');
+// but not a low one (a campfire), unless something taller's on the tile too
+game.OBJECT_TYPES.camp = { width: 1, height: 1, solid: true, shootOver: true };
+const campsite = new TileMap(0, 0, 12, 4, 'floor');
+campsite.objects.push({ type: 'camp', col: 3, row: 2 });
+campsite.updateSolidCells();
+const overCamp = new Arrow(archer(0), bow, 0);
+while (overCamp.update(1 / 60, { ...world, map: campsite }) && overCamp.stuck === null && !overCamp.sinking);
+assert(overCamp.x > 4 * TILE && campsite.isSolid(3, 2), `it flies over a campfire you can't walk through (x ${overCamp.x})`);
+assert(campsite.clearLine(TILE / 2, 2.5 * TILE, 6 * TILE, 2.5 * TILE, true), 'and an archer can shoot over it');
+campsite.objects.push({ type: 'shop', col: 3, row: 1 });
+campsite.updateSolidCells();
+assert(campsite.stopsShots(3, 2), 'a building on the same tile still stops it');
 game.TILE_TYPES.wall = { solid: true };
 const walled = new TileMap(0, 0, 12, 4, 'floor');
 walled.tiles[walled.index(3, 2)] = 'wall';

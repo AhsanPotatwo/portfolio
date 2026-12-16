@@ -179,6 +179,9 @@ const LIGHTING = {
   // a beam (a light with a cone) lights a face up to its own height and as far again above as it's
   // spread out sideways by then, fading off over this many world px above that (faceLight())
   faceBeamSoft: 16,
+  // and one shining at something standing (a tree) lights a round patch of it, fading off over this many world
+  // px above that (beamUp())
+  beamFade: 56,
   // light pixels towards the sun its light is sampled from, so a character's own shadow (which starts
   // at its feet) doesn't put it in shade
   nudge: 2,
@@ -214,17 +217,31 @@ const LIGHTING = {
   // items on the ground, and glowing particles (their radius is their size times this)
   drop: { radius: 44, strength: 0.55, height: 6 },
   particleRadius: 7,
-  // fire (fire.js): fire particles light this much further than other glowing ones, and people and
-  // arrows on fire light round them this far (px) this brightly
-  fireRadius: 1.6,
-  // fire particles share a light per this many px square, at most this bright (1 is a full light)
+  // light off anything burning (a light whose flicker is fire, and fire.js's) goes redder the further it gets: its
+  // dimmer colours fall off this much faster than its brightest (emberFade()), and all of it this much
+  // faster than a lamp's, so it's a warm pool with the dark close round it
+  ember: 1.3,
+  emberDark: 1.25,
+  // fire (fire.js): its light's colour, this much of the way from its body's to its bright band's, how far its light
+  // gets (px, for a full light) and how high off the ground it is, and people and arrows on fire light
+  // round them this far (px) this brightly
+  fireTint: 0.28,
+  fireReach: 220,
+  fireHeight: 14,
+  // fire particles share a light per this many px square, at most this bright (1 is a full light). lights on top of each
+  // other share their brightness, so a whole field burning is never brighter than fireAll anywhere
   fireGroup: 64,
-  fireMost: 1.6,
+  fireMost: 1.15,
+  fireAll: 1.4,
+  // how far it moves about with the flames, px, and its glow in the air round it: how bright, and how big, px
+  fireSway: 9,
+  fireGlow: 0.24,
+  fireGlowSize: 72,
   // the brightest this many of those cast shadows (the rest just light up), leaving lamps room in
   // maxShadowed
-  fireShadowed: 6,
-  burning: { radius: 150, strength: 0.9, height: 24 },
-  burningArrow: { radius: 60, strength: 0.6 },
+  fireShadowed: 2,
+  burning: { radius: 140, strength: 0.85, height: 24 },
+  burningArrow: { radius: 64, strength: 0.6 },
   // a laser bolt (guns.js) lights round it this far, this brightly
   laserBolt: { radius: 56, strength: 0.7 },
   // a gun's muzzle flash (guns.js) lights round it this far, this brightly, for its moment
@@ -1025,10 +1042,11 @@ const Lighting = {
       beamPath(ctx, l, l.radius + l.length);
       ctx.clip();
     }
+    // a spark's only a few px across, so fewer steps do
     fillLightShape(ctx, l.x, l.y, l.radius, l.length, l.angle, (t) => {
-      const k = lightFade(t) / this.headroom;
-      return rgbTextOf(l.rgb[0] * k, l.rgb[1] * k, l.rgb[2] * k);
-    }, 12);
+      const [r, g, b] = lightAt(l, t);
+      return rgbTextOf(r / this.headroom, g / this.headroom, b / this.headroom);
+    }, l.radius > 24 ? 12 : 4);
     ctx.restore();
   },
 
@@ -1036,7 +1054,7 @@ const Lighting = {
   drawHalo(ctx, l) {
     if (l.glow <= 0 || l.glowSize <= 0) return;
     const brightest = Math.max(...l.rgb, 0.001);
-    fillLightShape(ctx, l.x, l.y - (l.up ?? l.z), l.glowSize, l.length, l.angle, (t) => rgbText(l.rgb.map((c) => (c / brightest) * l.glow * lightFade(t))), 6);
+    fillLightShape(ctx, l.x, l.y - (l.up ?? l.z), l.glowSize, l.length, l.angle, (t) => rgbText(lightAt(l, t).map((c) => (c / brightest) * l.glow)), 6);
   },
 
   // the glowing tiles (their "light"): a light pixel per tile, blurred by their reach. ones reaching

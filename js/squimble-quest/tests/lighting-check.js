@@ -142,6 +142,12 @@ assert.strictEqual(lightTone(0), 0);
 assert.strictEqual(lightTone(LIGHTING.knee), LIGHTING.knee);
 for (let l = 0; l < LIGHTING.headroom; l += 0.05) assert(lightTone(l + 0.05) > lightTone(l), 'brighter light is brighter');
 assert(lightTone(LIGHTING.headroom) < 1 && lightTone(LIGHTING.headroom) > 0.95, 'the most there can be is nearly white');
+// fire's light reddens the further it goes, and a lamp's keeps its colour
+const { lightAt } = game;
+const [close, distant] = [0.1, 0.7].map((t) => lightAt({ rgb: [1, 0.6, 0.2], ember: true }, t));
+assert(distant[1] / distant[0] < (close[1] / close[0]) * 0.8 && distant[2] / distant[1] < close[2] / close[1], 'fire light goes redder further out');
+const steady = lightAt({ rgb: [1, 0.6, 0.2] }, 0.7);
+assert(Math.abs(steady[1] / steady[0] - 0.6) < 1e-9, "a lamp's doesn't");
 assert(lightTone(1) < 1, 'one full light leaves room for another');
 
 // a standing thing's shadow is its picture slanted exactly, lit from in front or behind, and side on its

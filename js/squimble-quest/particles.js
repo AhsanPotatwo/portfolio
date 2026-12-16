@@ -139,6 +139,7 @@ const PARTICLE_SETTINGS = [
 
   // fire (fire.js): the fire shape's flames, and what it does where it burns. its four colours are the
   // Colour tab's, edge to core, and its Size how wide it is
+  { tab: 'Fire', key: 'carried', label: 'Carried off', normal: '', choices: particleEffectChoices, say: sayParticleEffect, art: (name, x, y, size) => drawParticleChoice(name, x, y, size), tip: "Fire: the fire an arrow through it burns with. None is this one. A campfire doesn't spread, but an arrow lit off it can" },
   { tab: 'Fire', key: 'tall', label: 'Tall', normal: 160, min: 30, max: 400, step: 5, unit: '%', tip: "Fire: how tall its flames are for how wide (its Size). Its four colours are the Colour tab's, the edge to the white hot core" },
   { tab: 'Fire', key: 'tongues', label: 'Flames', normal: 3, min: 1, max: 8, tip: 'Fire: how thin the tongues it tears into are. More is more, thinner ones' },
   { tab: 'Fire', key: 'rise', label: 'Rises', normal: 1.6, min: 0.3, max: 4, step: 0.1, unit: ' x', tip: 'Fire: how fast its flames climb. Slow ones are lazy and round, fast ones leap' },

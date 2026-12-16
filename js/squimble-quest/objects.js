@@ -38,6 +38,8 @@
 //   hitbox          for a solid post (lamp posts, traffic lights): [width, depth] px of the box feet
 //                   stop at, across the middle of its base at the front, so you brush past instead of
 //                   bumping its whole tile. null blocks all its tiles. paths still go round it
+//   shootOver       for a low solid thing (a campfire): arrows and shots fly over it (and through its fire)
+//                   rather than stopping at it
 //   stopsCars       a traffic light: [first, last], the frames of its picture (counting from 1) when
 //                   cars stop for it, or null for never. a car stops before the crossing tile just
 //                   past it (SoundBlocks.drive() in soundblocks.js). traffic-light is [6, 12]
@@ -85,6 +87,7 @@ const OBJECT_DEFAULTS = {
   particleX: 0,
   particleY: 0,
   fire: null,
+  shootOver: false,
   fireX: 0,
   fireY: 0,
   storage: null,

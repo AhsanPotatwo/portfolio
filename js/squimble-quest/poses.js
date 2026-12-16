@@ -53,6 +53,8 @@ const POSE = {
   // how far along it that is, and how far either side of there their paws are
   low: 5,
   swung: 4.5,
+  // a torch held up beside them, facing you or away: where its elbow is from the shoulder, out to its side and down
+  raised: [4.5, 4.5],
   grip: 7,
   apart: 4,
   // how wide the shading down its body side is, and on the far arm side on, which is darker
@@ -320,7 +322,7 @@ function gunBody(c, weapon) {
 // holding up a light (heldlights.js), the main paw on it and the other hanging
 function lightBody(c) {
   const light = c.heldLight();
-  return light && { lean: { x: 0, y: 0 }, paws: [{ x: light.x, y: light.y }, null], aside: light.aside };
+  return light && { lean: { x: 0, y: 0 }, paws: [{ x: light.x, y: light.y }, null], aside: light.aside, raised: !light.look.aims && !light.look.hangs && !c.facing.x };
 }
 
 // ---------- drawing ----------
@@ -366,6 +368,10 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
     const elbow = sideOn ? { x: 0, y: 1 } : { x: Math.sign(x), y: 1 };
     // holding something in front of them with their back to you, only their elbows show
     let joint = !hanging && facingUp && behind ? { x: shoulder.x + Math.sign(x) * 2, y: shoulder.y + 4.5, t: 1 } : null;
+    // a torch is held up in a bent arm, the elbow down by their side and the paw pointing up round its handle. straight out
+    // to the side, it looked stuck on the end of a stick
+    const raised = pose.raised && !hanging;
+    if (raised) joint = { x: shoulder.x + Math.sign(x) * POSE.raised[0], y: shoulder.y + POSE.raised[1], t: 1 };
     // drawing a bow, it goes out behind them as the string comes in, in line with the arrow. to the front and
     // back that's out to the side
     if (pose.bow && facingUp && i === 1) joint = { x: joint.x + Math.sign(x) * pose.bow.raised, y: joint.y - 3.5 * pose.bow.raised, t: 1 };
@@ -377,7 +383,7 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
     }
     // the side of it that's in shade, as the sheet's own arms are: the one by its body, or its front side on
     const inward = sideOn ? (row === 2 ? 1 : -1) : -Math.sign(x);
-    return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging, level: row === 0 && !pose.bow, pawTo: facingUp ? null : pose.pawTo, stub: facingUp && behind && !hanging && !pose.bow && !pose.aside, pawOver: pose.bow, under: pose.bow && row === 0 && i === 1 };
+    return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging, level: row === 0 && !pose.bow && !raised, pawTo: raised ? { x: 0, y: -1 } : facingUp ? null : pose.pawTo, stub: facingUp && behind && !hanging && !pose.bow && !pose.aside, pawOver: pose.bow || raised, under: pose.bow && row === 0 && i === 1 };
   });
   const whole = (v) => Math.round(v * 2) / 2;
   const key = [row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : []), ...(a.pawTo ? [Math.abs(a.pawTo.x) > Math.abs(a.pawTo.y), a.pawTo.x > 0, a.pawTo.y > 0] : [])])].join();

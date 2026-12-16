@@ -13,7 +13,8 @@ const game = loadFighting({
   DataFiles: { register() {} },
   Editor: { active: false },
   Particles: { burst: (effect) => bursts.push(effect), fireField: null },
-  Fires: { ground: new WeakMap(), effects: [], burningAt: () => null, catchGround() {}, numberOf: () => 0 },
+  Fires: { ground: new WeakMap(), effects: [], burningAt: () => null, catchGround() {}, numberOf: () => 0, clock: 0 },
+  FireField: { key: (x, y) => `${x},${y}` },
   FIRE: { steps: 20, bands: [0.07, 0.3], scorched: 45 },
   PLACES: { outside: { weather: true } },
   placeOf: () => 'outside',
@@ -62,6 +63,7 @@ const stems = () => Plants.shown.flatMap((bed) => bed.stems);
 const run = (map, seconds, each) => {
   for (let t = 0; t < seconds; t += 1 / 60) {
     each?.(1 / 60);
+    game.Fires.clock += 1 / 60;
     Plants.update(1 / 60, map, view);
   }
 };
@@ -135,7 +137,7 @@ for (const [height, felt] of [[10, true], [200, false]]) {
 map = grow('tall-grass', 1);
 run(map, 0.1);
 let fed = 0;
-game.Particles.fireField = { blocks: new Map([[0, 0]]), cellAt: () => null, feed: () => fed++ };
+game.Particles.fireField = { blocks: { size: 1, has: () => true }, cellAt: () => null, feed: () => fed++, glowAt() {} };
 game.Fires.burningAt = () => ({ spreads: true });
 game.randomBetween = (a, b) => (a + b) / 2;
 run(map, 3);

@@ -3,7 +3,7 @@
   "colour": "#c83a3a",
   "standing": true,
   "solid": true,
-  "shadowDepth": 10,
+  "shadowDepth": 20,
   "image": {
     "image": "assets/squimble-quest/objects/city/food-cart.png"
   },
@@ -11,9 +11,7 @@
     "image": "assets/squimble-quest/objects/city/food-cart-glow.png"
   },
   "light": [
-    {
-      "light": "paper-lantern",
-      "height": 66
-    }
+    { "light": "paper-lantern", "x": -17, "height": 72, "strength": 0.45 },
+    { "light": "paper-lantern", "x": 17, "height": 72, "strength": 0.45 }
   ]
 }

@@ -775,18 +775,20 @@ Object.assign(Lighting, {
     return this.exact ?? false;
   },
 
-  // ---------- shadows up the fronts of things ----------
+  // ---------- light and shadow up the fronts of things ----------
   // a standing object (a house, a crate, a tree) stands across the floor at its feet like a wall's
   // face, so a shadow reaching it climbs its front (layWallShadow()) rather than going on under it out
-  // of sight. its light comes from its feet though (drawThings()), so what each light loses up its
-  // front is added up on f.lost (light px, over the light map) and taken off its light there. done
-  // round laying the floor's shadows: frontsLit() before, as the light at its feet is wanted from
-  // before them, and frontsShaded() after (they share the mask).
+  // of sight, and a beam shining at it (a flashlight) lights a round patch of it. its light comes from its
+  // feet though, the same all the way up (sample(), drawThings()), so one that a shadow or beam does this to gets that
+  // light here instead: its feet's, stretched up its front, less the shadows, in a patch of its own, added onto
+  // f.gained in its slot of the atlas. each one's its own since they overlap on screen: taken off
+  // by where it was on screen, what a tree behind lost came off the one in front too, right down to black.
+  // frontsLit() reads their feet before the floor's shadows are laid, and frontsShaded() does the rest.
   // groups: things lit together on canvas c, each { ox, oy (world px of c's top left), area (light px
-  // of c it has, null for all), owner (the light's, which lights none of these), near (the things),
-  // along(t) (what layShadow() takes), amount(t) (how much its front gets, facing()), nudge(t) (where
-  // its feet's read, nudged()), into(ctx) (ctx to world px there, kept to area; restore() after), soft
-  // (light px its shadows are softened over) }
+  // of c it has, null for all), owner (the light's, which lights none of these), beam (the light, if it's a beam),
+  // near (the things), casters (what of them throws shadows), along(t) (what layShadow() takes), amount(t) (how much its
+  // front gets, facing()), nudge(t) (where its feet's read, nudged()), soft (light px its shadows are
+  // softened over) }. each is given `got`, the things done here, for sample() to leave out
   // shortcut: characters don't take them (others' shadows don't darken them), and a window's patch
   // (drawWindows()) shadows only the floor
 
@@ -805,108 +807,139 @@ Object.assign(Lighting, {
     return spot.x - room < w.x1 && spot.x + t.box.w * spot.k + room > w.x0;
   },
 
-  // the things in groups a shadow climbs, each group's as a Map of group to [{ r, by (its casters) }],
-  // with the light at their feet stretched up their fronts on the fronts canvas (c's px, w x h), as
-  // much as reaches them. null for none
-  frontsLit(c, w, h, groups, cell) {
-    let plan = null;
-    const fc = (this.canvases.fronts ??= lightCanvas()).ctx;
+  // the patches for groups' things (above), each { g, r (the thing), by (what shadows it), beam, row (of the feet
+  // canvas), top (rows down its box its front starts), w, h (light px) }
+  frontsLit(c, groups, cell) {
+    const patches = [];
     for (const g of groups) {
-      const casters = g.near.filter((t) => t.slot && t.shadow === 'sprite' && t.owner !== g.owner);
-      const a = g.area ?? { x: 0, y: 0, w, h };
+      g.got = new Set();
+      const casters = g.casters.filter((t) => t.slot && t.shadow === 'sprite' && t.owner !== g.owner);
       for (const r of g.near) {
         if (!r.front || !r.slot || !r.seen || r.owner === g.owner) continue;
+        // something about as low as the light's lit all over anyway
+        const beam = g.beam && r.shadow === 'sprite' && r.height > g.beam.z * 2 ? g.beam : null;
         const by = casters.filter((t) => t !== r && this.climbs(t, g.along(t), r.front));
-        if (!by.length) continue;
+        if (!by.length && !beam) continue;
         const n = g.nudge(r);
         const { sx, sy } = this.sampledAt(r, g.ox, g.oy, cell, n.x, n.y);
-        const dx = sx - n.x;
-        const left = Math.max(a.x, dx);
-        const right = Math.min(a.x + a.w, dx + r.cols);
-        const top = Math.max(a.y, Math.floor((r.front.face - g.oy) / cell));
-        const bottom = Math.min(a.y + a.h, Math.ceil((r.front.y1 - g.oy) / cell));
-        if (sy < a.y || sy >= a.y + a.h || left >= right || top >= bottom) continue;
-        if (!plan) {
-          plan = new Map();
-          fitCanvas(this.canvases.fronts, w, h);
-          fc.setTransform(1, 0, 0, 1, 0, 0);
-          fc.globalCompositeOperation = 'source-over';
-          fc.clearRect(0, 0, w, h);
-          // a row stretched with smoothing blends in the rows round it
-          fc.imageSmoothingEnabled = false;
-        }
-        fc.globalAlpha = Math.min(1, g.amount(r));
-        fc.drawImage(c, left + n.x, sy, right - left, 1, left, top, right - left, bottom - top);
-        if (!plan.has(g)) plan.set(g, []);
-        plan.get(g).push({ r, by });
+        const a = g.area ?? { x: 0, y: 0, w: c.width, h: c.height };
+        const inset = beam ? 0 : feetInset(r);
+        const left = Math.max(inset, a.x - sx);
+        const right = Math.min(r.cols - inset, a.x + a.w - sx);
+        g.got.add(r);
+        if (sy < a.y || sy >= a.y + a.h || left >= right) continue;
+        const top = Math.max(0, Math.floor((r.front.face - r.box.y) / cell));
+        patches.push({ g, r, by, beam, sx, sy, left, right, inset, row: patches.length, top, w: r.cols, h: Math.min(r.rows, Math.ceil((r.front.y1 - r.box.y) / cell)) - top });
       }
     }
-    fc.globalAlpha = 1;
-    return plan;
+    if (!patches.length) return null;
+    // their feet's rows: averaged as drawThings() does, or a beam's as it is. then each three rows tall, as
+    // stretching one with smoothing blends in the rows round it
+    const rows = (this.canvases.feetRows ??= lightCanvas());
+    const feet = (this.canvases.feet ??= lightCanvas());
+    const W = Math.max(...patches.map((p) => p.w));
+    const H = patches.length;
+    fitCanvas(rows, W, H);
+    fitCanvas(feet, W, H * 3);
+    for (const { ctx, canvas } of [rows, feet]) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    rows.ctx.imageSmoothingEnabled = true;
+    rows.ctx.imageSmoothingQuality = 'high';
+    feet.ctx.imageSmoothingEnabled = false;
+    for (const p of patches) {
+      p.across = p.beam ? p.w : feetAcross(p.r);
+      const k = p.across / (p.w - 2 * p.inset);
+      rows.ctx.drawImage(c, p.sx + p.left, p.sy, p.right - p.left, 1, (p.left - p.inset) * k, p.row, (p.right - p.left) * k, 1);
+    }
+    feet.ctx.drawImage(rows.canvas, 0, 0, W, H, 0, 0, W, H * 3);
+    return patches;
   },
 
-  // frontsLit()'s plan: the casters' shadows up those fronts on the mask (left clear after), softened,
-  // taking shade of the light there, added onto f.lost
-  frontsShaded(plan, w, h, shade, cell, f) {
-    if (!plan) return;
-    const mask = this.canvases.mask;
-    const mc = mask.ctx;
-    let any = false;
-    for (const [g, list] of plan) {
-      const margin = Math.ceil(g.soft * 4 + 1) * cell;
-      g.into(mc);
-      for (const t of new Set(list.flatMap(({ by }) => by))) {
-        const fronts = list.filter(({ by }) => by.includes(t)).map(({ r }) => r.front);
-        any = this.layWallShadow(mc, t, g.along(t), cell, fronts, margin) || any;
-      }
-      mc.restore();
+  // frontsLit()'s patches' light, less what's outside their beam and shade of it under the shadows that climb
+  // them, added onto f.gained
+  frontsShaded(patches, shade, cell, f) {
+    if (!patches) return;
+    const { feet } = this.canvases;
+    const light = (this.canvases.fronts ??= lightCanvas());
+    const mask = (this.canvases.climbs ??= lightCanvas());
+    // px a patch's shadows are laid past it, so softened its edges stay dark
+    const past = (p) => Math.ceil(p.g.soft * 4 + 1);
+    const pad = Math.max(...patches.map(past));
+    if (!f.gained) {
+      f.gained = (this.canvases.gained ??= lightCanvas());
+      fitCanvas(f.gained, this.atlas.width, this.atlasRows);
+      f.gained.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      f.gained.ctx.clearRect(0, 0, f.gained.canvas.width, f.gained.canvas.height);
+      f.gained.ctx.globalCompositeOperation = 'lighter';
     }
-    if (any) {
-      const pass = (this.canvases.lostPass ??= lightCanvas());
-      fitCanvas(pass, w, h);
-      const pc = pass.ctx;
-      pc.setTransform(1, 0, 0, 1, 0, 0);
-      pc.globalCompositeOperation = 'source-over';
-      pc.globalAlpha = 1;
-      pc.clearRect(0, 0, w, h);
-      // the shadows, softened (only round each group's area, the blur's what costs) and as dark as
-      // shade, then the light they take off out of them
-      pc.globalAlpha = shade;
-      for (const g of plan.keys()) {
-        const round = Math.ceil(g.soft * 4);
-        pc.filter = g.soft > 0 ? `blur(${g.soft}px)` : 'none';
-        const a = g.area ?? { x: 0, y: 0, w, h };
-        const x0 = Math.max(0, a.x - round);
-        const y0 = Math.max(0, a.y - round);
-        const x1 = Math.min(w, a.x + a.w + round);
-        const y1 = Math.min(h, a.y + a.h + round);
-        if (x1 > x0 && y1 > y0) pc.drawImage(mask.canvas, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+    packSlots(patches, pad * 2, (batch) => {
+      const w = Math.max(...batch.map((p) => p.sx + p.w)) + pad * 2;
+      const h = Math.max(...batch.map((p) => p.sy + p.h)) + pad * 2;
+      for (const c of [light, mask]) {
+        fitCanvas(c, w, h);
+        c.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        c.ctx.globalCompositeOperation = 'source-over';
+        c.ctx.globalAlpha = 1;
+        c.ctx.clearRect(0, 0, w, h);
       }
-      pc.filter = 'none';
-      pc.globalAlpha = 1;
-      pc.globalCompositeOperation = 'source-in';
-      pc.drawImage(this.canvases.fronts.canvas, 0, 0);
-      pc.globalCompositeOperation = 'source-over';
-      // onto f.lost, black (none lost) till then
-      if (!f.lost) {
-        f.lost = (this.canvases.lost ??= lightCanvas());
-        fitCanvas(f.lost, f.cols, f.rows);
-        f.lost.ctx.setTransform(1, 0, 0, 1, 0, 0);
-        f.lost.ctx.globalAlpha = 1;
-        f.lost.ctx.globalCompositeOperation = 'copy';
-        f.lost.ctx.fillStyle = '#000';
-        f.lost.ctx.fillRect(0, 0, f.cols, f.rows);
+      const lc = light.ctx;
+      const mc = mask.ctx;
+      const softs = new Set();
+      for (const p of batch) {
+        const { g, r } = p;
+        lc.globalAlpha = Math.min(1, g.amount(r));
+        lc.imageSmoothingEnabled = !p.beam;
+        lc.drawImage(feet.canvas, 0, p.row * 3 + 1, p.across, 1, p.sx + pad, p.sy + pad, p.w, p.h);
+        if (!p.by.length) continue;
+        mc.setTransform(1 / cell, 0, 0, 1 / cell, p.sx + pad - r.box.x / cell, p.sy + pad - p.top - r.box.y / cell);
+        for (const t of p.by) if (this.layWallShadow(mc, t, g.along(t), cell, [r.front], past(p) * cell)) softs.add(g.soft);
       }
-      const lc = f.lost.ctx;
-      lc.globalCompositeOperation = 'lighter';
-      for (const g of plan.keys()) {
-        const a = g.area ?? { x: 0, y: 0, w, h };
-        lc.drawImage(pass.canvas, a.x, a.y, a.w, a.h, (g.ox - f.ox) / cell + a.x, (g.oy - f.oy) / cell + a.y, a.w, a.h);
+      for (const p of batch) if (p.beam) this.beamUp(lc, p, p.sx + pad, p.sy + pad, cell);
+      lc.setTransform(1, 0, 0, 1, 0, 0);
+      lc.globalCompositeOperation = 'destination-out';
+      lc.globalAlpha = shade;
+      // one blur for the lot, or one each when they aren't all as soft
+      for (const soft of softs) {
+        lc.filter = soft > 0 ? `blur(${soft}px)` : 'none';
+        if (softs.size === 1) lc.drawImage(mask.canvas, 0, 0, w, h, 0, 0, w, h);
+        else for (const p of batch) if (p.g.soft === soft && p.by.length) lc.drawImage(mask.canvas, p.sx, p.sy, p.w + pad * 2, p.h + pad * 2, p.sx, p.sy, p.w + pad * 2, p.h + pad * 2);
       }
+      lc.filter = 'none';
+      lc.globalAlpha = 1;
       lc.globalCompositeOperation = 'source-over';
+      for (const p of batch) f.gained.ctx.drawImage(light.canvas, p.sx + pad, p.sy + pad, p.w, p.h, p.r.slot.x, p.r.slot.y + p.top, p.w, p.h);
+    });
+  },
+
+  // takes the light off patch p (at x, y on ctx, light px) above where its beam goes: round, as wide up and down as it
+  // is across by the time it's there, about as high up as it's held, fading off over LIGHTING.beamFade past that
+  beamUp(ctx, { beam, r, top, w, h }, x, y, cell) {
+    const spread = Math.tan(Math.min(beam.cone, radians(170)) / 2);
+    const [ux, uy] = [Math.cos(beam.aim), Math.sin(beam.aim)];
+    const dy = r.foot.y - beam.y;
+    const middle = y - top + (r.foot.y - beam.z - r.box.y) / cell;
+    const soft = LIGHTING.beamFade / cell;
+    const fade = ctx.createLinearGradient(0, -soft, 0, 0);
+    fade.addColorStop(0, '#000');
+    fade.addColorStop(0.5, 'rgba(0, 0, 0, 0.7)');
+    fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = fade;
+    for (let c = 0; c < w; c++) {
+      const dx = r.box.x + (c + 0.5) * cell - beam.x;
+      const wide = Math.max(0, dx * ux + dy * uy) * spread;
+      const off = Math.abs(dx * uy - dy * ux);
+      // nothing there to take off
+      if (off > wide + 2 * cell) continue;
+      const line = middle - Math.sqrt(Math.max(0, wide ** 2 - off ** 2)) / cell;
+      if (line <= y) continue;
+      ctx.setTransform(1, 0, 0, 1, 0, line);
+      ctx.fillRect(x + c, y - line, 1, Math.min(line, y + h) - y);
     }
-    mc.setTransform(1, 0, 0, 1, 0, 0);
-    mc.clearRect(0, 0, w, h);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
   },
 
   // where standing things' shadows go for a w x h mask: ShadowGL's stand in when it can, or mask
@@ -1053,14 +1086,14 @@ Object.assign(Lighting, {
     let fronts = null;
     if (ahead > 0) {
       const amount = (t) => ahead * this.facing(t, toward.x, toward.y, Math.sin(radians(elevation)));
+      const group = { ox: f.ox, oy: f.oy, area: { x: 0, y: 0, w: f.cols, h: f.rows }, owner: null, near: things, casters: things, along, amount, nudge: (t) => this.nudged(t, toward, f.cell), soft: LIGHTING.softness };
+      fronts = this.frontsLit(sun.canvas, [group], f.cell);
       things.forEach((t, i) => {
-        if (!t.front) return;
+        if (!t.front || group.got.has(t)) return;
         const n = this.nudged(t, toward, f.cell);
         this.sample(sc, sun.canvas, f.ox, f.oy, f.cell, t, i, n.x, n.y, amount(t));
       });
       this.flushSamples();
-      const group = { ox: f.ox, oy: f.oy, area: null, owner: null, near: things, along, amount, nudge: (t) => this.nudged(t, toward, f.cell), into: (ctx) => { ctx.save(); world(ctx); }, soft: LIGHTING.softness };
-      fronts = this.frontsLit(sun.canvas, f.cols, f.rows, [group], f.cell);
     }
     if (shade > 0) {
       let any = false;
@@ -1082,7 +1115,7 @@ Object.assign(Lighting, {
         for (const t of things) if (!t.blocks) up = this.layWallShadow(onWalls.ctx, t, along(t), f.cell, walls, margin) || up;
         if (up) this.cutShadows(c, onWalls.done(), size, shade, f.ox, f.oy, f.cell, boundsOf(faces), LIGHTING.softness, null, faces);
       }
-      this.frontsShaded(fronts, f.cols, f.rows, shade, f.cell, f);
+      this.frontsShaded(fronts, shade, f.cell, f);
     }
     // sampled a little towards the sun, past the thing's own shadow
     things.forEach((t, i) => {

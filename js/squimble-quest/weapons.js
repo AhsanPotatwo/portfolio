@@ -890,7 +890,7 @@ class Arrow {
     this.stuck = 0;
   }
 
-  // does something stop it with its spot at world x, y? solid objects (buildings, lamp posts, stalls),
+  // does something stop it with its spot at world x, y? solid objects (buildings, lamp posts, stalls, not a low campfire),
   // which you can see past but not shoot through, stop its spot: they're drawn up from their base, so the
   // tip's on them. so do walls (wall()), but one whose top edge its spot has just gone over (over) only
   // once the tip you see, height px up the screen, gets to the wall's top. that's drawn on the wall's
@@ -899,7 +899,7 @@ class Arrow {
   // its spot's on the floor, so it flies on behind a raised wall (openGround() in tilemap.js) till it
   // meets what the wall stands on
   blocked(map, x, y, over = false) {
-    if (map.solidCells?.has(map.index(map.colAt(x), map.rowAt(y)))) return true;
+    if (map.stopsShots?.(map.colAt(x), map.rowAt(y))) return true;
     if (!this.ground(map, x, y)) return false;
     return !over || this.wall(map, x, y - this.height);
   }

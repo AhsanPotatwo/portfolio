@@ -155,7 +155,9 @@ const PLANTS = {
   grow: 6,
   watered: 0.5,
   // fire: seconds a stem burns, plus this for each px it's tall, and how hot it feeds the fire
+  // (its chance a step of an ember too)
   burn: 0.5,
+  embers: 0.008,
   burnTall: 0.05,
   heat: 0.7,
   char: ['#2b221e', '#3a302a', '#4d433c', '#5d5249'],
@@ -736,15 +738,26 @@ const Plants = {
 
   // the fire's steps (FIRE.steps a second, fire.js): stems catch off burning ground or any hot bit of
   // the map's fire at their feet, burn down feeding it, and are left as stubs till the ground's grown back
-  lag: 0,
+  // half a step after the fire's own, so they're not both in the same frame. a tile with nothing burning on it or near its
+  // feet is passed over whole
+  step: 0,
   burn(dt, map) {
     const field = Particles.fireField;
     const ground = Fires.ground.get(map);
-    this.lag = Math.min(this.lag + dt, 3 / FIRE.steps);
+    const step = Math.floor(Fires.clock * FIRE.steps + 0.5);
+    const due = Math.min(3, step - this.step);
+    this.step = step;
     if (!field || (!ground?.tiles.size && !field.blocks.size)) return;
-    while (this.lag >= 1 / FIRE.steps) {
-      this.lag -= 1 / FIRE.steps;
-      for (const bed of this.shown) for (const s of bed.stems) this.burnStem(s, bed, map, field);
+    for (let i = 0; i < due; i++) {
+      for (const bed of this.shown) {
+        const key = FireField.key(bed.col, bed.row);
+        if (!bed.alight && !ground?.tiles.get(key)?.burning && !field.blocks.has(key)) continue;
+        bed.alight = false;
+        for (const s of bed.stems) {
+          this.burnStem(s, bed, map, field);
+          if (s.fire > 0) bed.alight = true;
+        }
+      }
     }
   },
 
@@ -770,8 +783,9 @@ const Plants = {
     s.len = Math.min(s.len, 0.15 + 0.85 * (s.fire / s.burnsFor));
     const tall = s.h * s.len;
     const f = Fires.numberOf(s.effect);
-    for (let up = tall; up > 0; up -= 4) field.feed((s.x + s.bx * up * (up / s.h)) * ART_SCALE, y - up * ART_SCALE, 1, PLANTS.heat, f, y);
-    if (Math.random() < 0.02) Particles.burst('embers', x, y, { height: tall * ART_SCALE });
+    for (let up = tall; up > 0; up -= 4) field.feed((s.x + s.bx * up * (up / s.h)) * ART_SCALE, y - up * ART_SCALE, 1, PLANTS.heat, f, y, false);
+    field.glowAt(x, y, (PLANTS.heat * tall) / 4, f);
+    if (Math.random() < PLANTS.embers * (Fires.ground.get(map)?.sparse ?? 1)) Particles.burst('embers', x, y, { height: tall * ART_SCALE });
   },
 
   burntOut(s, bed) {

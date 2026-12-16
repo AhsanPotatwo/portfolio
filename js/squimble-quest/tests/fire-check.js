@@ -133,7 +133,7 @@ for (let i = 0; i < 8; i++) {
   stepMap(1);
   for (const a of game.arrows) a.x += 20;
 }
-assert(through.burning?.effect === PARTICLE_EFFECTS['campfire-fire'], 'an arrow through it catches fire');
+assert(through.burning?.effect === PARTICLE_EFFECTS.fire, 'an arrow through a campfire carries off fire that spreads');
 assert.strictEqual(over.burning, null, 'one high over it does nothing');
 game.arrows.length = 0;
 field.clear();
@@ -218,6 +218,17 @@ ground = stone;
 for (let k = 0; k < 4; k++) stepMap(FIRE.steps * 20);
 assert.strictEqual(burnt(), 0, 'and grows back');
 assert(!Fires.catchGround(map, 2000, 2000, PARTICLE_EFFECTS.fire), "stone doesn't catch");
+// a whole field of it burns as a front, never all at once
+ground = grass;
+for (let x = -400; x < 400; x += 16) for (let y = -400; y < 400; y += 16) Fires.catchGround(map, x, y, PARTICLE_EFFECTS.fire);
+let most = 0;
+for (let k = 0; k < FIRE.steps * 12; k++) {
+  stepMap(1);
+  most = Math.max(most, burning());
+}
+assert(most > FIRE.mostGround / 4 && most < FIRE.mostGround * 1.15, `a field burning is kept to about ${FIRE.mostGround} px at once (${most})`);
+ground = stone;
+for (let k = 0; k < 4; k++) stepMap(FIRE.steps * 20);
 // water (the water gun, guns.js): puts out burning ground where it lands, leaving it burnt, and the
 // flames standing there; more of it grows burnt ground back. an object's fire goes out (its light
 // too) and catches again later. soaked people go out and won't catch till they've dried

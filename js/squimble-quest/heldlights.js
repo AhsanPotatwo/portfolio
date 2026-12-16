@@ -2,8 +2,8 @@
 // comes from, rather than it shining out of whoever's got it. poses.js puts their paw on it, the way it does
 // for guns, and LIGHT_SOURCES.held (lightkinds.js) shines from its lamp:
 //   flashlight  points where they aim, so they face that way too (Character.turn()), like with a gun
-//   torch       held up out to one side (in front, side on), with a real little fire on it (FireField in
-//               fire.js) that streams back as they move
+//   torch       held up beside their head, elbow down (POSE.raised in poses.js), or out in front side on, with a real
+//               little fire on it (FireField in fire.js) that streams back as they move
 //   lantern     hangs off their paw and swings: thrown back as they set off, forward as they stop, and a
 //               bit with every step. its light swings with it
 //
@@ -27,17 +27,17 @@ const HELD_LIGHTS = {
   torch: {
     // a fire particle effect (fire.js), how many art px wide it burns and how hot
     fire: 'campfire-fire',
-    wide: 4,
-    heat: 0.5,
+    wide: 5,
+    heat: 0.6,
     rows: [
-      '...........gG',
-      'bbBbbbBbbBbgG',
-      'BBBBBBBBBBBgG',
-      '...........GG',
+      '..............gG',
+      'bbBbbbBbbbBbbBgG',
+      'BBBBBBBBBBBBBBgG',
+      '..............GG',
     ],
     colours: { b: '#a5673a', B: '#70452a', g: '#cdb787', G: '#a08a5c' },
-    grip: [2, 1],
-    lamp: [13, 1.5],
+    grip: [5, 1],
+    lamp: [16, 1.5],
   },
   lantern: {
     hangs: true,
@@ -62,10 +62,10 @@ const HELD_LIGHTS = {
 const HELD_LIGHT = {
   // where the paw holds a torch or lantern, art px from their middle (down is +), out to their main paw's side
   // facing you or away, and in front side on
-  front: { torch: [11, 3], lantern: [11, -2] },
+  front: { torch: [13, -2], lantern: [11, -2] },
   side: { torch: [9, 2], lantern: [10, -2] },
   // degrees a torch leans out from straight up, facing you or away, and forward side on
-  lean: 20,
+  lean: 8,
   leanSide: 45,
   // how far in front of their feet a light held facing you (or behind, facing away) is over the floor, px
   ahead: 8,

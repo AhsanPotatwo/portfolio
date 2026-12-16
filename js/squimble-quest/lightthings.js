@@ -2,6 +2,16 @@
 // silhouettes, the light sampled at their feet, and each one's own light, rim light, glow and halos
 // drawn over them (drawThings()). loose() and cutOut() keep arrows, swings and drops out of the glow
 
+// how many px thing t's light at its feet is averaged into (drawThings()), and how far in from its sides it's read: a
+// building's from inside its base's (LIGHTING.frontInset)
+function feetAcross(t) {
+  return t.shadow === 'box' ? Math.max(2, Math.min(64, Math.round(t.cols / 6))) : 2;
+}
+
+function feetInset(t) {
+  return t.shadow === 'box' ? Math.min(LIGHTING.frontInset, Math.floor(t.cols / 4)) : 0;
+}
+
 Object.assign(Lighting, {
   // what sketch.js draws in among the things that isn't one: arrows, swings and shots being drawn,
   // drops and remains. no silhouettes, so drawThings() cuts them out of the glow and glowing paint
@@ -152,6 +162,8 @@ Object.assign(Lighting, {
         drawGlow: glowArt ? () => drawArt(glowArt, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectTurn(obj)?.frame }) : null,
         flicker: firstLight.get(obj)?.flicker ?? 1,
         rowMiddle: middles.get(obj),
+        // see-through while you're behind it, so what's behind it keeps that much of its own light
+        alpha: type.tree && map === worldMap && !Editor.active ? Plants.treeAlpha(obj, map, player) : 1,
       });
     }
     // the same order sketch.js draws them in
@@ -386,16 +398,13 @@ Object.assign(Lighting, {
     // the light map: the rest are about for their shadows
     const lit = things.filter((t) => t.slot && t.seen && t.shadow !== 'none');
     const row = new Map(things.map((t, i) => [t, i]));
-    const across = (t) => (t.shadow === 'box' ? Math.max(2, Math.min(64, Math.round(t.cols / 6))) : 2);
-    // a building's from inside its base's sides (LIGHTING.frontInset)
-    const inset = (t) => (t.shadow === 'box' ? Math.min(LIGHTING.frontInset, Math.floor(t.cols / 4)) : 0);
     const rows = (this.canvases.averageRows ??= lightCanvas());
     fitCanvas(rows, 64, things.length);
     const wc = rows.ctx;
     wc.clearRect(0, 0, rows.canvas.width, rows.canvas.height);
     wc.imageSmoothingEnabled = true;
     wc.imageSmoothingQuality = 'high';
-    for (const t of lit) wc.drawImage(strips, inset(t), row.get(t), t.cols - 2 * inset(t), 1, 0, row.get(t), across(t), 1);
+    for (const t of lit) wc.drawImage(strips, feetInset(t), row.get(t), t.cols - 2 * feetInset(t), 1, 0, row.get(t), feetAcross(t), 1);
     ac.imageSmoothingEnabled = false;
     ac.drawImage(rows.canvas, 0, 0, 64, things.length, 0, 0, 64, things.length * 3);
     // no darker than the darkest it gets (build() puts that on the light map before the things)
@@ -404,31 +413,12 @@ Object.assign(Lighting, {
     ac.fillRect(0, 0, 64, things.length * 3);
     ac.globalCompositeOperation = 'source-over';
     tc.imageSmoothingEnabled = true;
-    for (const t of lit) tc.drawImage(average.canvas, 0, row.get(t) * 3 + 1, across(t), 1, t.slot.x, t.slot.y, t.cols, t.rows);
+    for (const t of lit) tc.drawImage(average.canvas, 0, row.get(t) * 3 + 1, feetAcross(t), 1, t.slot.x, t.slot.y, t.cols, t.rows);
     tc.imageSmoothingEnabled = false;
-    // less what the lights lost up their fronts under shadows climbing them (f.lost, frontsShaded()),
-    // no more than they have there (darken) and never below the darkest it gets. black (none lost)
-    // everywhere else, so every other thing's light is left as it was
-    const climbed = f.lost ? lit.filter((t) => t.front) : [];
-    if (climbed.length) {
-      const lost = (this.canvases.lostAtlas ??= lightCanvas());
-      fitCanvas(lost, W, H);
-      const xc = lost.ctx;
-      xc.setTransform(1, 0, 0, 1, 0, 0);
-      xc.globalAlpha = 1;
-      xc.globalCompositeOperation = 'copy';
-      xc.fillStyle = '#000';
-      xc.fillRect(0, 0, W, H);
-      xc.globalCompositeOperation = 'source-over';
-      for (const t of climbed) xc.drawImage(f.lost.canvas, (t.box.x - f.ox) / cell, (t.box.y - f.oy) / cell, t.cols, t.rows, t.slot.x, t.slot.y, t.cols, t.rows);
-      xc.globalCompositeOperation = 'darken';
-      xc.drawImage(thing.canvas, 0, 0, W, H, 0, 0, W, H);
-      xc.globalCompositeOperation = 'source-over';
-      tc.globalCompositeOperation = 'difference';
-      tc.drawImage(lost.canvas, 0, 0, W, H, 0, 0, W, H);
-      tc.globalCompositeOperation = 'lighten';
-      tc.fillStyle = this.stored(LIGHTING.floor);
-      for (const t of climbed) tc.fillRect(t.slot.x, t.slot.y, t.cols, t.rows);
+    // and the light that isn't the same all the way up them: under shadows climbing them, and beams (frontsLit())
+    if (f.gained) {
+      tc.globalCompositeOperation = 'lighter';
+      tc.drawImage(f.gained.canvas, 0, 0, W, H, 0, 0, W, H);
       tc.globalCompositeOperation = 'source-over';
     }
     // a building's front is its bottom shadowHeight px, and above that is roof, which gets the sky. a
@@ -543,7 +533,9 @@ Object.assign(Lighting, {
       if (t.seen && t.shadow !== 'none') {
         lc.setTransform(1, 0, 0, 1, 0, 0);
         lc.globalCompositeOperation = 'source-over';
+        lc.globalAlpha = t.alpha ?? 1;
         lc.drawImage(thing.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
+        lc.globalAlpha = 1;
         t.rim = null;
         // walls in front of it hide its light too (the light map's opaque, so this replaces it)
         lc.globalCompositeOperation = 'source-over';
@@ -561,7 +553,9 @@ Object.assign(Lighting, {
           if (!GlowMarks.any(which, bx, by, (t.cols + 2) * cell, (t.rows + 2) * cell)) continue;
           c.setTransform(1, 0, 0, 1, 0, 0);
           c.globalCompositeOperation = 'destination-out';
+          c.globalAlpha = t.alpha ?? 1;
           c.drawImage(this.atlas.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
+          c.globalAlpha = 1;
         }
       }
       // glowing paint goes over it in its lit colours, as bright as its light is now (off by day for
