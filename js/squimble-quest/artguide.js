@@ -851,6 +851,7 @@ function openArtGuide() {
         { height: 4 * 70, draw: drawTilesetLayout }, // tileeditor.js
         { height: 290, draw: drawTilesetParts },
         { text: 'A tileset is 4 pieces across, so 64 px wide makes 16 px pieces. Rows under the 4 x 4 are extra whole pieces the middle of the ground picks between, so put flowers and stones there, not in the 4 x 4, or they\'d be on every edge too. Keep each one inside one quarter of its piece.' },
+        { text: 'Dirt\'s paler, trodden patches are a tileset of their own, dirt-worn. A tile\'s Worn setting (Dual grid tab) names the one that shows away from its edges, and grass on it gets a lip of shade.' },
         { heading: 'Edges that line up' },
         { height: 120, draw: drawPieceRules },
         { text: 'An edge must leave every side at the same spot in every piece, halfway, or seams show where pieces meet. Keep the very middle row and column of the 4 x 4 plain too: a wall can make an edge stop there.' },

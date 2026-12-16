@@ -1009,8 +1009,8 @@ function objectFrame(obj, art, map) {
 // scales the chunks on screen. two layers a chunk: the tiles plus what shows under the dual grid
 // pieces' edges, then the pieces, so liquids' surfaces still go between (surface.js). animated tiles
 // are left out and drawn as they are each frame.
-// a chunk's painted again when any tile it reads (its own and one round it, for the corners on its
-// edges) has changed, or any tile kind's look has (the tile editor), so nothing has to tell it
+// a chunk's painted again when any tile it reads (its own and two round it, for the corners on its
+// edges and what's worn there, wornAt() in dualgrid.js) has changed, or any tile kind's look has (the tile editor), so nothing has to tell it
 const TileCache = {
   size: 16,
   // chunks kept when they're off screen, at most, the ones seen longest ago go first
@@ -1043,7 +1043,7 @@ const TileCache = {
   looks() {
     const now = [];
     for (const type of Object.values(TILE_TYPES)) {
-      now.push(type.name, type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.variantImgs, type.frameImgs);
+      now.push(type.name, type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.worn, type.variantImgs, type.frameImgs);
     }
     if (now.length !== this.seen.length || now.some((v, i) => v !== this.seen[i])) {
       this.seen = now;
@@ -1056,8 +1056,8 @@ const TileCache = {
   readNames(map, c, into) {
     const n = this.size;
     let i = 0;
-    for (let row = c.row - 1; row <= c.row + n; row++) {
-      for (let col = c.col - 1; col <= c.col + n; col++) {
+    for (let row = c.row - 2; row <= c.row + n + 1; row++) {
+      for (let col = c.col - 2; col <= c.col + n + 1; col++) {
         into[i++] = map.inside(col, row) ? map.tiles[map.index(col, row)] : null;
       }
     }

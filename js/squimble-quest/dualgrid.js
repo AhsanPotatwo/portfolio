@@ -13,6 +13,7 @@
 //                        texture inspector (inspector.js) asks it what it would draw. liquids' surfaces
 //                        (surface.js) draw it into a mask of their own to find the ground's real edge
 //   dualUnder()          the normal tile that shows under the pieces' edges at a corner
+//   wornAt()             whether soft ground (dirt) is trodden there, which draws its `worn` tile over it
 
 // the pieces left to right, top row first. each is 4 bits saying which of the corner's tiles are this
 // tile: up left, up right, down left, down right. so 0b0011 (the bottom two) is a top edge piece.
@@ -152,6 +153,44 @@ function dualUnder(map, col, row) {
 // thousands of times a frame when zoomed out
 const dualAround = [null, null, null, null];
 
+// where `type`'s worn tile (tiles.js) shows on it. spread is how many tiles wide the patches are, and
+// share how much of the open ground is worn (0 to 1)
+const WORN = { spread: 3, share: 0.68 };
+
+// is the ground at tile col, row worn? only away from its edges, so a path is palest down its middle and
+// darker along the grass, with gaps so it isn't a stripe. it goes by the tiles round it and where it is,
+// so it never changes by itself
+function wornAt(map, col, row, type) {
+  for (let r = row - 1; r <= row + 1; r++) {
+    for (let c = col - 1; c <= col + 1; c++) if (map.get(c, r) !== type) return false;
+  }
+  // smooth noise: a number at every `spread` tiles, blended between
+  const x = col / WORN.spread;
+  const y = row / WORN.spread;
+  const c = Math.floor(x);
+  const r = Math.floor(y);
+  const at = (dc, dr) => (tileHash(c + dc, r + dr) % 1000) / 1000;
+  return lerp(lerp(at(0, 0), at(1, 0), x - c), lerp(at(0, 1), at(1, 1), x - c), y - r) < WORN.share;
+}
+
+// how far down the shade under ground lying on soft ground goes (grass on dirt), in px of a 16 px piece
+const LIP = { drop: 2, colour: 'rgba(62, 34, 18, 0.38)' };
+
+// draws something (`draw`) with its own shape in shade just under it, kept inside the box x, y, w, h so
+// none lands on the tiles round it. piece is how big a whole piece is on screen
+function drawWithLip(x, y, w, h, piece, draw) {
+  const ctx = drawingContext;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+  ctx.clip();
+  ctx.shadowColor = LIP.colour;
+  // a canvas shadow's offset ignores the canvas's scale, so it goes on here
+  ctx.shadowOffsetY = (LIP.drop / 16) * piece * ctx.getTransform().d;
+  draw();
+  ctx.restore();
+}
+
 // draws the dual grid piece (or pieces) at the top left corner of tile col, row. x(half) and y(half)
 // say where each half tile edge lands on screen (from drawTiles() in tilemap.js), so the pieces line
 // up exactly with the normal tiles. it works in screen positions, so only drawTiles() should call it.
@@ -215,11 +254,26 @@ function drawDualCorner(map, col, row, x, y, found = null, part = 'all') {
     }
     // whole ones pick a variant by where they are (tileHash() in tiles.js), so it never changes
     const whole = type.dualTiles.whole;
-    const variant = (bits) => (bits === 0b1111 ? tileHash(col, row) % whole.length : null);
+    // its trodden patches: the worn tile's own pieces go over this one's
+    const worn = type.worn ? TILE_TYPES[type.worn]?.dualTiles : null;
+    let trod = 0;
+    for (let i = 0; worn && i < 4; i++) {
+      if (dualAround[i] === type && wornAt(map, col - 1 + (i % 2), row - 1 + Math.floor(i / 2), type)) trod |= 0b1000 >> i;
+    }
+    // at a patch's edge it's the plain one, or the patch would cut a stone in half
+    const plain = trod !== 0 && trod !== 0b1111;
+    const variant = (bits) => (bits !== 0b1111 ? null : plain ? 0 : tileHash(col, row) % whole.length);
     const pieceFor = (bits) => (bits === 0b1111 ? whole[variant(bits)] : type.dualTiles[bits]);
+    // ground lying on soft ground (grass on dirt) has a lip of shade under it
+    const lip = !found && type !== lowest && lowest.worn;
+    const put = (x0, y0, w, h, ...from) => {
+      const piece = from.shift();
+      if (lip) drawWithLip(x0, y0, w, h, ys[2] - ys[0], () => image(piece, x0, y0, w, h, ...from));
+      else image(piece, x0, y0, w, h, ...from);
+    };
     if (!cut) {
       if (found) found.push({ type, quarters: [0, 1, 2, 3], bits: which, variant: variant(which) });
-      else image(pieceFor(which), xs[0], ys[0], xs[2] - xs[0], ys[2] - ys[0]);
+      else put(xs[0], ys[0], xs[2] - xs[0], ys[2] - ys[0], pieceFor(which));
     } else {
       // only the quarters that aren't cut, each from the matching quarter of its own piece
       for (let i = 0; i < 4; i++) {
@@ -233,8 +287,13 @@ function drawDualCorner(map, col, row, x, y, found = null, part = 'all') {
         const across = i % 2;
         const down = Math.floor(i / 2);
         const half = piece.width / 2;
-        image(piece, xs[across], ys[down], xs[across + 1] - xs[across], ys[down + 1] - ys[down], across * half, down * half, half, half);
+        put(xs[across], ys[down], xs[across + 1] - xs[across], ys[down + 1] - ys[down], piece, across * half, down * half, half, half);
       }
+    }
+    if (trod) {
+      const nth = plain ? null : tileHash(col, row) % worn.whole.length;
+      if (found) found.push({ type: TILE_TYPES[type.worn], quarters: [0, 1, 2, 3], bits: trod, variant: nth });
+      else image(plain ? worn[trod] : worn.whole[nth], xs[0], ys[0], xs[2] - xs[0], ys[2] - ys[0]);
     }
     type = next;
   }

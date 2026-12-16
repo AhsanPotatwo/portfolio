@@ -1,5 +1,6 @@
 {
   "colour": "#a47148",
   "dualGrid": true,
-  "texture": "dirt_tileset.png"
+  "texture": "dirt_tileset.png",
+  "worn": "dirt-worn"
 }

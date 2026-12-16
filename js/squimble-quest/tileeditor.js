@@ -180,9 +180,17 @@ const TileEditor = {
       label: (name) => name,
       art: (name, x, y, size) => drawTypeArt(TILE_TYPES[name], x, y, size, size), // editor.js
     });
+    const wornPicker = new Picker({
+      w: 180,
+      choices: [...new Set([null, ...dualNames, type?.worn ?? null])],
+      value: type?.worn ?? null,
+      label: (name) => name ?? 'none',
+      art: (name, x, y, size) => TILE_TYPES[name] && drawTypeArt(TILE_TYPES[name], x, y, size, size), // editor.js
+    });
     const blendRows = [
       { label: 'Blends', field: blendPicker, tip: 'Which dual grid tiles (like grass) round off onto this one' },
       { label: 'Ticked', field: blendTiles, tip: 'Unticked ones stop in a straight line at its edge. Good for planks and walls' },
+      { label: 'Worn', field: wornPicker, tip: 'For soft ground like dirt: the dual grid tile that shows in trodden patches away from its edges. Grass on it gets a lip of shade too' },
     ];
 
     // TILE_BEHAVIOURS' tabs and then Dual grid, split into pages of TILE_EDITOR_ROWS
@@ -220,6 +228,7 @@ const TileEditor = {
       };
       for (const row of behaviourRows) settings[row.key] = row.scale ? row.field.value / row.scale : row.field.value;
       settings.blendsWith = blendPicker.value ? null : blendTiles.value;
+      settings.worn = wornPicker.value;
       return settings;
     };
     // what the map is showing (the settings as text so changes are easy to spot, and the picture), and
@@ -608,6 +617,7 @@ function renameTile(oldName, newName) {
   swapTileInMaps(oldName, newName);
   for (const other of Object.values(TILE_TYPES)) {
     if (other.blendsWith?.includes(oldName)) other.blendsWith = other.blendsWith.map((name) => (name === oldName ? newName : name));
+    if (other.worn === oldName) other.worn = newName;
   }
   Editor.renamed('tile', oldName, newName); // editor.js
 }
@@ -624,6 +634,7 @@ function deleteTile(name, replacement) {
   swapTileInMaps(name, replacement ?? null);
   for (const other of Object.values(TILE_TYPES)) {
     if (other.blendsWith?.includes(name)) other.blendsWith = other.blendsWith.filter((other2) => other2 !== name);
+    if (other.worn === name) other.worn = null;
   }
   Editor.renamed('tile', name, replacement); // editor.js
 }

@@ -50,6 +50,17 @@ for (const i of [1, 2, 3]) assert.strictEqual(quarterBits(0b0111, 0b1000, i), 0b
 assert.strictEqual(quarterBits(0b0001, 0b1110, 3), 0b1111);
 assert.strictEqual(quarterBits(0b0000, 0b1110, 3), 0b0000);
 
+// wornAt(): never beside anything else, and some but not all of open ground
+const { wornAt } = load(['tiles.js', 'dualgrid.js'], { DataFiles: { register() {} }, lerp: (a, b, t) => a + (b - a) * t });
+const dirt = {};
+const open = { get: (col) => (col < 0 ? null : dirt) };
+let trodden = 0;
+for (let row = 0; row < 40; row++) {
+  assert.ok(!wornAt(open, 0, row, dirt), 'worn at the edge');
+  for (let col = 1; col <= 40; col++) trodden += wornAt(open, col, row, dirt);
+}
+assert.ok(trodden > 800 && trodden < 1500, `${trodden} of 1600 open tiles are worn`);
+
 // every dual grid tileset (tiles/dual-grid/), drawn at every corner the game can draw: each quarter
 // the tile, ground, or a wall it doesn't blend onto (quarterBits()). every lump of it has to join on
 // to a quarter that's the tile, and every see-through gap to a quarter that's ground, or it's a stray

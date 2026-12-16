@@ -77,6 +77,10 @@ const TILE_DEFAULTS = {
   // the dual grid tiles that round off onto this one, like ["grass"]. null means all of them and []
   // means none. the rest stop in a straight line at its edge (looks better on planks and walls)
   blendsWith: null,
+  // a dual grid tile's: the dual grid tile that shows where it's trodden, like "dirt-worn", in patches
+  // away from its edges (wornAt() in dualgrid.js). other ground lying on it (grass) gets a lip of shade
+  // too. null for neither
+  worn: null,
   // the particle effects it keeps making, like ["lava-bubbles", "lava-smoke"] (particles/), or null
   // for none. each one bursts its rate (its Keep going tab) times a second on each tile on screen,
   // times particleRate (0.5 is half as often) (ParticleEmitters in particles.js)
