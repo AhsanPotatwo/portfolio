@@ -61,6 +61,12 @@ assert(Math.min(...low.map(([, y]) => y)) < -lamp.radius, "a light below the top
 // from the sun, pushed the same way for every corner, and kept to the longest shadow
 const sunny = boxShadow(box, null, { x: 0, y: 100 });
 assert(Math.max(...sunny.map(([, y]) => y)) === 32 + LIGHTING.longestShadow);
+// standing things' shadows: as long as they really are while short, longer the lower the light, but never past
+// so many times their height, or so many px, even from a light no higher than they are
+const { shadowLength } = game;
+assert(Math.abs(shadowLength(0.2, 50) - 0.2) < 0.01, 'a short shadow is its real length');
+assert(shadowLength(1, 50) < shadowLength(2, 50) && shadowLength(2, 50) < LIGHTING.sunShadow, 'and grows as the sun goes down, up to its limit');
+assert(shadowLength(Infinity, 110, LIGHTING.lampShadow, LIGHTING.lampShadowMost) * 110 <= LIGHTING.lampShadowMost + 1e-9, "a lamp post's from a fire stops at lampShadowMost");
 assert.strictEqual(convexHull([[0, 0], [1, 0], [1, 1], [0, 1], [0.5, 0.5]]).length, 4, "the hull leaves out points inside");
 // on a low wall's top (base 16 up) the same box's shadow is shorter: z - 16 over z - h
 const onTop = boxShadow(box, { ...lamp, z: 64 }, null, 16);

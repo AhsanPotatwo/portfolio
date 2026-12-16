@@ -236,9 +236,25 @@ class Bullet extends Arrow {
     }
   }
 
-  // the shot isn't drawn till it's past the gun's muzzle, so it comes out of the barrel
+  // still in the gun's barrel, where it isn't drawn
+  inBarrel() {
+    return this.travelled < this.barrel();
+  }
+
+  barrel() {
+    return gunLength(this.weapon) + gunOut(this.angle);
+  }
+
+  // a laser's light, so it has none. the stream's is all its bits'
+  shadowLines() {
+    if (this.kind === 'laser' || this.done || this.inBarrel() || this.height <= 1 || this.over) return [];
+    if (this.kind === 'water') return Water.bits(this).map(([a, b, t, drop]) => ({ from: this.shadowSpot(a.x, a.floor, a.floor - a.y), to: drop.shadowSpot(b.x, b.floor, b.floor - b.y), thick: Water.rows(t).length * ART_SCALE, owner: this }));
+    const at = this.shadowSpot(this.x, this.y);
+    return [{ from: at, to: at, thick: ART_SCALE * 2, owner: this }];
+  }
+
   draw() {
-    if (this.done || this.travelled < gunLength(this.weapon) + gunOut(this.angle)) return;
+    if (this.done || this.inBarrel()) return;
     if (this.kind === 'water') return Water.draw(this);
     const ctx = drawingContext;
     const tipX = this.x;
@@ -246,7 +262,7 @@ class Bullet extends Arrow {
     const cos = Math.cos(this.angle);
     const sin = Math.sin(this.angle);
     // a dot of shadow on the floor under a falling shot, so you can see it drop
-    if (this.kind !== 'laser' && this.height > 1 && !this.over) {
+    if (this.kind !== 'laser' && this.height > 1 && !this.over && !this.lit()) {
       ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
       ctx.fillRect(Math.round(this.x / ART_SCALE) * ART_SCALE, Math.round(this.y / ART_SCALE) * ART_SCALE, ART_SCALE * (this.kind === 'paintball' ? 2 : 1), ART_SCALE);
     }
@@ -820,32 +836,43 @@ const Water = {
   // squirting, back to the nozzle too. too far from the one ahead, or broken off near the end, it's
   // just a drop. world positions
   draw(drop) {
+    for (const [a, b, t, from] of this.bits(drop)) this.drawBit(a, b, t, from);
+  },
+
+  // its bits of the stream, each what drawBit() takes
+  bits(drop) {
+    const bits = [];
     const t = drop.travelled / drop.weapon.reach;
     const at = { x: drop.x, y: drop.y - drop.height, floor: drop.y };
     const owner = drop.owner;
     if (owner.stream === drop && !owner.dead && millis() - owner.shotAt < WATER.gap * 1000) {
       const bore = gunBore(owner, drop.weapon);
       const down = feetBelowCentre(owner.settings);
-      this.drawBit({ ...bore, floor: gunMuzzle(owner, drop.weapon).y + down }, at, 0, drop);
+      bits.push([{ ...bore, floor: gunMuzzle(owner, drop.weapon).y + down }, at, 0, drop]);
     }
     const ahead = drop.prev && !drop.prev.done ? { x: drop.prev.x, y: drop.prev.y - drop.prev.height, floor: drop.prev.y } : null;
     // the further past breakUp, the more of it's come apart
     const apart = t > WATER.breakUp && arrowHash(7, drop.seed) < (t - WATER.breakUp) / (1 - WATER.breakUp); // weapons.js
-    if (ahead && !apart && Math.hypot(ahead.x - at.x, ahead.y - at.y) <= WATER.breaks) this.drawBit(at, ahead, t, drop.prev);
-    else this.drawBit({ ...at, y: at.y - ART_SCALE }, at, 1, drop);
+    if (ahead && !apart && Math.hypot(ahead.x - at.x, ahead.y - at.y) <= WATER.breaks) bits.push([at, ahead, t, drop.prev]);
+    else bits.push([{ ...at, y: at.y - ART_SCALE }, at, 1, drop]);
+    return bits;
+  },
+
+  // the rows it's drawn in across it, t of the way along
+  rows(t) {
+    return t >= 1 ? ['body'] : t < WATER.thick[0] ? ['under', 'body', 'top'] : t < WATER.thick[1] ? ['body', 'top'] : ['body'];
   },
 
   // the stream from a to b ({ x, y, floor }: where it's drawn and the floor under it), t of the way
   // along (0 to 1): three px thick near the gun, thinning, and its shadow on the floor under it, for
   // drop (the one at b). t of 1 is a lone drop, lit on top
   drawBit(a, b, t, drop) {
-    if (drop.height > 1 && !drop.over) pixelLine(a.x, a.floor, b.x, b.floor, () => WATER_COLOURS.shadow, true);
+    if (drop.height > 1 && !drop.over && !drop.lit()) pixelLine(a.x, a.floor, b.x, b.floor, () => WATER_COLOURS.shadow, true);
     // across it: down the screen for a stream going across, sideways for one going up or down it. by
     // the way the drop flies, not this short bit, which wobbles and would flip it into spikes
     const across = Math.abs(Math.cos(drop.angle)) >= Math.abs(Math.sin(drop.angle)) ? [0, ART_SCALE] : [ART_SCALE, 0];
-    const rows = t >= 1 ? ['body'] : t < WATER.thick[0] ? ['under', 'body', 'top'] : t < WATER.thick[1] ? ['body', 'top'] : ['body'];
     const offsets = { under: 1, body: 0, top: -1 };
-    for (const row of rows) {
+    for (const row of this.rows(t)) {
       const [ox, oy] = across.map((n) => n * offsets[row]);
       pixelLine(a.x + ox, a.y + oy, b.x + ox, b.y + oy, () => WATER_COLOURS[row]);
     }
@@ -1005,6 +1032,17 @@ function gunMuzzle(owner, weapon) {
   return { x: owner.x + Math.cos(angle) * reach, y: owner.y + Math.sin(angle) * reach, side: Math.cos(angle) < 0 ? 1 : -1 };
 }
 
+// how far a gun's moved over, world px, so its barrel's on the aim line through its owner's middle: all the
+// way pointed up or down the screen, where a barrel beside it had the shot come out beside them (and swap
+// sides as they turned), none pointed sideways, where the barrel's above the paw
+function gunAside(owner, weapon) {
+  const { grip, bore } = GUN_LOOKS[GUNS[weapon.attack].look];
+  const cos = Math.cos(owner.aimAngle);
+  const sin = Math.sin(owner.aimAngle);
+  const v = (bore[1] - grip[1]) * ART_SCALE * (cos < 0 ? -1 : 1) * sin * sin;
+  return { x: sin * v, y: -cos * v };
+}
+
 // where the end of a gun's barrel (its bore in GUN_LOOKS) is drawn now, world px, settled (drawGun())
 function gunBore(owner, weapon) {
   const { grip, bore } = GUN_LOOKS[GUNS[weapon.attack].look];
@@ -1012,9 +1050,10 @@ function gunBore(owner, weapon) {
   const u = (bore[0] - grip[0]) * ART_SCALE;
   const v = (bore[1] - grip[1]) * ART_SCALE * (Math.cos(a) < 0 ? -1 : 1);
   const hold = gunHold(owner, weapon);
+  const aside = gunAside(owner, weapon);
   return {
-    x: owner.x + Math.cos(a) * hold + u * Math.cos(a) - v * Math.sin(a),
-    y: owner.y + Math.sin(a) * hold + u * Math.sin(a) + v * Math.cos(a),
+    x: owner.x + aside.x + Math.cos(a) * hold + u * Math.cos(a) - v * Math.sin(a),
+    y: owner.y + aside.y + Math.sin(a) * hold + u * Math.sin(a) + v * Math.cos(a),
   };
 }
 
@@ -1079,7 +1118,8 @@ function gunAt(owner, weapon) {
   const flip = Math.cos(owner.aimAngle) < 0;
   const angle = owner.aimAngle + radians(gun.climb) * k * (flip ? 1 : -1);
   const out = gunHold(owner, weapon) - gun.kick * 2 * k;
-  return { x: Math.round((Math.cos(angle) * out) / ART_SCALE), y: Math.round((Math.sin(angle) * out) / ART_SCALE), angle, flip, since, fore: GUN_LOOKS[gun.look].fore };
+  const aside = gunAside(owner, weapon);
+  return { x: Math.round((Math.cos(angle) * out + aside.x) / ART_SCALE), y: Math.round((Math.sin(angle) * out + aside.y) / ART_SCALE), angle, flip, since, fore: GUN_LOOKS[gun.look].fore };
 }
 
 // a gun's muzzle flash, its grip at art px gx, gy

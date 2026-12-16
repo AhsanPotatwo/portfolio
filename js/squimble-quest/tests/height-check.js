@@ -184,6 +184,8 @@ assert(!Lighting.climbs(card, { x: 0.5, y: -2 }, { ...face, x0: 400, x1: 464 }),
 // it, twice its size, starts
 const lit = { slot: { x: 0, y: 0 }, shadow: 'sprite', foot: { x: 32, y: 100 }, box: { x: 16, y: 20, w: 32 }, shift: { x: 0, y: 0 }, thick: 4, depth: 0, width: 32, cols: 16, rows: 40, top: 0, height: 60 };
 const bulb = { x: 32, y: 200, z: 100 };
+// as long as it really is, not eased up to a limit (shadowLength(), in lighting-check.js)
+Object.assign(game.LIGHTING, { lampShadow: 1e9, lampShadowMost: 1e9 });
 let seen = null;
 Lighting.layShadow({
   getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),

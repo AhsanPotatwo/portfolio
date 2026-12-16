@@ -291,7 +291,7 @@ function shaftBlocks(l, g, at, things) {
   // each box's x0, x1, y0, y1 (its back and feet), height, in a row
   const boxes = [];
   for (const t of things) {
-    if (t.owner === l.owner || (t.shadow !== 'sprite' && !t.blocks)) continue;
+    if (t.held || t.owner === l.owner || (t.shadow !== 'sprite' && !t.blocks)) continue;
     const half = t.width / 2;
     const back = t.foot.y - Math.max(t.depth || 0, LIGHTING.thickness);
     const up = t.height - (t.top || 0);
@@ -554,15 +554,16 @@ Object.assign(Lighting, {
       let any = false;
       const sprites = this.shadowsInto(mask, w, h);
       for (const s of shadowed) {
-        const away = { x: s.p.D.x * s.p.k, y: s.p.D.y * s.p.k };
         into(sprites.ctx, s);
         // its slot's all that's used of it (into())
         const patchBox = { x0: f.ox + s.x * cell, y0: f.oy + s.y * cell, x1: f.ox + (s.x + s.w) * cell, y1: f.oy + (s.y + s.h) * cell };
         for (const t of things) {
           if (t.owner === s.l.owner || t.blocks) continue;
-          const most = Math.min(1, LIGHTING.longestShadow / Math.max(1, s.p.k * t.height));
-          any = this.layShadow(sprites.ctx, t, { x: away.x * most, y: away.y * most }, cell, patchBox) || any;
+          const k = shadowLength(s.p.k, t.height);
+          any = this.layShadow(sprites.ctx, t, { x: s.p.D.x * k, y: s.p.D.y * k }, cell, patchBox) || any;
         }
+        const k = shadowLength(s.p.k, 0);
+        any = this.layShots(sprites.ctx, f.shots, () => ({ x: s.p.D.x * k, y: s.p.D.y * k }), cell, patchBox) || any;
         sprites.ctx.restore();
       }
       // all of it: it's the sun straight through the glass, and Shadows % of it left the glass's panes

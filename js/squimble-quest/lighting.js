@@ -214,6 +214,12 @@ const LIGHTING = {
   lowest: 10,
   // the longest a shadow gets, px
   longestShadow: 360,
+  // and times as long as its thing is tall, eased up to rather than stopped at (shadowLength()): the sun's,
+  // and a lamp's, which is also kept under lampShadowMost px. by its real length a lamp post's at sunset was
+  // a faint line across half the screen. buildings block a lamp for as far as it goes
+  sunShadow: 1.3,
+  lampShadow: 2.5,
+  lampShadowMost: 160,
   // items on the ground, and glowing particles (their radius is their size times this)
   drop: { radius: 44, strength: 0.55, height: 6 },
   particleRadius: 7,
@@ -634,6 +640,8 @@ const Lighting = {
   stats: { lights: 0, shadowed: 0, things: 0, ms: 0 },
   // true shows just the light map (Shift + J in dev mode), the easiest way to see what it's doing
   onlyLight: false,
+  // are shots' shadows laid with everything else's now (layShots())? if not they draw a plain one (weapons.js)
+  casting: false,
   // set if something went wrong, which turns it off until the page reloads rather than break the game
   broken: false,
   // the sky outside, whatever Sky % is, for windows (windowFrom()): { sky, sun (or null), toward (the
@@ -737,6 +745,7 @@ const Lighting = {
   draw(camera, map) {
     this.frame = null;
     const a = this.settings(map);
+    this.casting = Boolean(a) && a.lightShadows > 0;
     if (!a) return;
     const started = performance.now();
     try {
@@ -746,6 +755,7 @@ const Lighting = {
       // never let an experiment stop the game
       console.warn(`Lighting stopped working, so it's off until the page reloads: ${err.stack ?? err}`);
       this.broken = true;
+      this.casting = false;
       this.frame = null;
     }
     this.stats.ms = performance.now() - started;
@@ -854,7 +864,7 @@ const Lighting = {
     const right = ox + cols * cell;
     const bottom = oy + rows * cell;
     const margin = cell * 2;
-    for (const t of things) t.seen = t.box.x - margin < right && t.box.x + t.box.w + margin > ox && t.box.y - margin < bottom && t.box.y + t.box.h + margin > oy;
+    for (const t of things) t.seen = !t.held && t.box.x - margin < right && t.box.x + t.box.w + margin > ox && t.box.y - margin < bottom && t.box.y + t.box.h + margin > oy;
     const { light, final, glow, emit } = this.canvases;
     for (const c of [light, glow, emit]) fitCanvas(c, cols, rows);
     fitCanvas(final, cols * f.sharp, rows * f.sharp);
@@ -880,6 +890,7 @@ const Lighting = {
     ];
     const plain = lights.filter((l) => !own.includes(l));
     const boxes = shadowBoxes(map, reach);
+    f.shots = scene ? [] : arrows.flatMap((s) => s.shadowLines()); // weapons.js
     this.stats = { lights: lights.length, shadowed: own.length, things: things.length, ms: this.stats.ms };
     this.markBodies(f, things, own, lights, sky, flash, reachSky, inWorld);
     this.drawSilhouettes(things, cell);

@@ -771,6 +771,31 @@ class Character {
     this.drawPawsOver();
   }
 
+  // only the weapon or light in its hands, with no slash or paws, for its shadow (Lighting.things()). a
+  // gun or light held behind it is drawn with its body already (drawBody())
+  drawWeapon() {
+    const swing = this.swinging();
+    const bow = this.bowHeld();
+    const gun = this.heldGun();
+    const light = this.heldLight();
+    if (swing) {
+      push();
+      translate(0, this.sunkBy(this.h));
+      drawSwungWeapon(swing); // swings.js
+      pop();
+    }
+    if (bow) this.drawBowHeld(bow);
+    if (gun && !gunBehind(this)) this.drawGunHeld(gun);
+    if (light && !light.behind) this.drawLightHeld(light);
+  }
+
+  // how far from its middle that can reach, px, or 0 with nothing out
+  weaponReach() {
+    if (this.dead) return 0;
+    const out = this.swinging()?.weapon.reach ?? 0;
+    return out || this.bowHeld() || this.heldGun() || this.heldLight() ? out + TILE * 2 : 0;
+  }
+
   // the bow in its hands (bowOut() in poses.js), or null, and the same only when it's aimed up the screen,
   // behind them like a gun is
   // EXPERIMENT(attack-poses): take out the bowOut() line, and bowBehind() and what uses it

@@ -95,7 +95,7 @@ Object.assign(Lighting, {
   // silhouette's shadow blocks all the light), thick (front to back, px:
   // layShadow()), box (world px, on the light grid), cols, rows, shadow ('sprite', 'box' or 'none'),
   // roofAt (where its front's sides stop and roof starts), gable (px its front rises above that in
-  // the middle), drawBody(), drawGlow(), flicker }. characters are who's about,
+  // the middle), held (true for the weapon in someone's hands, only about for its shadow), drawBody(), drawGlow(), flicker }. characters are who's about,
   // and an object's flicker is its first light's, from the frame's lights
   things(map, area, cell, characters, lights) {
     const list = [];
@@ -122,6 +122,10 @@ Object.assign(Lighting, {
       const corner = c.pictureCorner();
       const shift = corner ? { x: off(corner.x), y: off(corner.y) } : { x: 0, y: 0 };
       add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, top: 0, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });
+      // and what's in its hands, only for its shadow: standing up from its feet like its body, so the two
+      // make the one shape
+      const reach = c.weaponReach();
+      if (reach > 0) add(c, c.x, c.y + c.h / 2, reach * 2, reach + c.h / 2, 6, { held: true, height: size?.h ?? c.h, width: size?.w ?? c.w, top: 0, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawWeapon(), drawGlow: null, flicker: 1, shift });
     }
     const huge = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
     const standing = map.standingObjects();
@@ -179,7 +183,7 @@ Object.assign(Lighting, {
     const shade = f.settings.lightShadows > 0;
     const sunUp = shade && (sky.sun || (flash > 0 && reachSky > 0));
     const angle = sky.sun ? sky.angle : radians(inWorld.sunFrom);
-    const per = 1 / Math.tan(radians(sky.sun ? sky.elevation : 70));
+    const per = shadowLength(1 / Math.tan(radians(sky.sun ? sky.elevation : 70)), 0);
     const away = { x: -Math.cos(angle), y: -Math.sin(angle) };
     const windows = shade && lights.some((l) => l.window);
     const shadowed = shade ? own.filter((l) => l.shadows) : [];
@@ -194,7 +198,7 @@ Object.assign(Lighting, {
       // its base, swept along its shadow, and room all round for softening, and for the tilt up and down
       // the screen its sides can have
       const room = 12 * f.cell;
-      const tilt = t.box.w / 2 + t.depth + room;
+      const tilt = t.box.w / 2 + (t.depth ?? 0) + room;
       const x0 = t.box.x + Math.min(0, away.x * reach) - room;
       const x1 = t.box.x + t.box.w + Math.max(0, away.x * reach) + room;
       const y0 = (t.blocks ? t.box.y : t.foot.y) + Math.min(0, away.y * reach) - tilt;
@@ -525,7 +529,7 @@ Object.assign(Lighting, {
     for (const t of things) {
       paintLoose(t.foot.y);
       cutLoose(t.foot.y);
-      if (!t.slot) continue;
+      if (!t.slot || t.held) continue;
       const at = place(t);
       const w = t.cols * k;
       const h = t.rows * k;

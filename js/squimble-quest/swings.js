@@ -396,7 +396,6 @@ function drawSwing(s, behind = false) {
   const tucked = picture ? tuckedAbove(s, picture, pose) : null;
   const cutOff = s instanceof Jab && s.item.hands === 2 && hasPaws(owner) && owner.facing.x === 0 && owner.facing.y < 0;
   if (picture && (isBehind === behind || tucked !== null)) {
-    const { hand, along } = weaponAt(s, picture, pose);
     push();
     hideBehindWalls(owner, r, pose.down);
     translate(at.x, at.y);
@@ -405,10 +404,25 @@ function drawSwing(s, behind = false) {
       drawingContext.rect(-r * 2, behind ? (tucked ?? 0) - r * 4 : tucked, r * 4, r * 4);
       drawingContext.clip();
     }
-    drawingContext.globalAlpha *= pose.alpha;
-    drawGunSprite(turnedPicture(picture, Math.atan2(along.y, along.x), s.backhand, Math.hypot(along.x, along.y)), hand.x, hand.y); // guns.js
+    putWeapon(s, picture, pose);
     pop();
   }
+}
+
+// swing s's weapon where it is, from its owner's middle
+function putWeapon(s, picture, pose) {
+  const { hand, along } = weaponAt(s, picture, pose);
+  drawingContext.globalAlpha *= pose.alpha;
+  drawGunSprite(turnedPicture(picture, Math.atan2(along.y, along.x), s.backhand, Math.hypot(along.x, along.y)), hand.x, hand.y); // guns.js
+}
+
+// only that, in world positions, for its shadow (Character.drawWeapon())
+function drawSwungWeapon(s) {
+  const picture = heldPicture(s.item);
+  if (!picture) return;
+  const at = snapBox(Math.round(s.owner.x), Math.round(s.owner.y), 0, 0);
+  translate(at.x, at.y);
+  putWeapon(s, picture, heldPose(s, picture.length));
 }
 
 // where swing s's weapon is drawn: hand, the end of its handle in whole art px from its owner's middle,

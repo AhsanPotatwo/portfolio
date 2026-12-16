@@ -223,6 +223,14 @@ function rowMiddles(objects) {
   return middles;
 }
 
+// px along the ground a px of height's shadow goes for something h px tall, from how far it really would
+// (per, Infinity from a light no higher than it): the same while it's short, easing up to `times` its height,
+// or `most` px if that's less, so it still grows as the sun goes down but never into a streak
+function shadowLength(per, h, times = LIGHTING.sunShadow, most = LIGHTING.longestShadow) {
+  const limit = Math.min(times, most / Math.max(1, h));
+  return limit * Math.tanh(per / limit);
+}
+
 // the shadow of a box from a light, as a list of points round it on the ground (convex, including the
 // box's own footprint). from a point light at x, y, z (z LIGHTING.overWall or more above the box: the
 // top's corners are pushed out from the light until they hit the ground; lower, the shadow runs out
@@ -690,6 +698,49 @@ Object.assign(Lighting, {
     return any;
   },
 
+  // the shadows of shots in the air (arrows, bullets, the water gun's stream) on ctx in world positions: each a
+  // line { from, to ({ x, y (its spot on the floor), h (px up) }), thick (px), owner }, each end going as far
+  // from its spot as anything that high does. alongOf(h): what layShadow() takes, for something h tall.
+  // shortcut: only on the floor, not up walls
+  layShots(ctx, shots, alongOf, cell, clip, owner = null) {
+    if (!shots.length) return false;
+    if (!this.solid) {
+      this.solid = lightCanvas();
+      fitCanvas(this.solid, 4, 4);
+      this.solid.ctx.fillRect(0, 0, 4, 4);
+    }
+    const lands = ({ x, y, h }) => {
+      const along = alongOf(h);
+      const a = (typeof along === 'function' ? along(x, y) : along) ?? { x: 0, y: 0 };
+      return { x: x + a.x * h, y: y + a.y * h };
+    };
+    const base = ctx.getTransform();
+    const op = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'lighter';
+    let any = false;
+    for (const s of shots) {
+      if (owner && s.owner === owner) continue;
+      const p = lands(s.from);
+      const q = lands(s.to);
+      const pad = s.thick + 8 * cell;
+      if (Math.max(p.x, q.x) + pad < clip.x0 || Math.min(p.x, q.x) - pad > clip.x1 || Math.max(p.y, q.y) + pad < clip.y0 || Math.min(p.y, q.y) - pad > clip.y1) continue;
+      const long = Math.hypot(q.x - p.x, q.y - p.y);
+      const [ux, uy] = long > 0.01 ? [(q.x - p.x) / long, (q.y - p.y) / long] : [1, 0];
+      // no shorter than it's thick, round its middle
+      const len = Math.max(long, s.thick);
+      const x = (p.x + q.x) / 2 - (ux * len - uy * s.thick) / 2;
+      const y = (p.y + q.y) / 2 - (uy * len + ux * s.thick) / 2;
+      ctx.save();
+      ctx.transform((ux * len) / 4, (uy * len) / 4, (-uy * s.thick) / 4, (ux * s.thick) / 4, x, y);
+      ctx.drawImage(this.solid.canvas, 0, 0, 4, 4, 0, 0, 4, 4);
+      ctx.restore();
+      any = true;
+    }
+    ctx.setTransform(base);
+    ctx.globalCompositeOperation = op;
+    return any;
+  },
+
   // thing t's shadow up the faces of walls (faces: boxes, world px) it falls on, on ctx in world
   // positions. a face stands across the shadow's way, so what of it would lie on past a face's foot
   // stands up the face instead, as high as it had height left on reaching it: its picture upright
@@ -1052,7 +1103,7 @@ Object.assign(Lighting, {
     c.fillStyle = this.stored(colour);
     c.fillRect(0, 0, f.cols, f.rows);
     // a px of height pushes a shadow this far along the ground, away from the sun
-    const per = 1 / Math.tan(radians(elevation));
+    const per = shadowLength(1 / Math.tan(radians(elevation)), 0);
     const away = { x: -Math.cos(angle) * per, y: -Math.sin(angle) * per };
     const size = { w: f.cols, h: f.rows };
     const m = mask.ctx;
@@ -1103,6 +1154,7 @@ Object.assign(Lighting, {
         if (t.blocks) continue;
         any = this.layShadow(into.ctx, t, along(t), f.cell, mapBox) || any;
       }
+      any = this.layShots(into.ctx, f.shots, () => away, f.cell, mapBox) || any;
       const faces = this.faceRects(boxes, mapBox, f.ox, f.oy, 0, 0, f.cell);
       if (any) this.cutShadows(c, into.done(), size, shade, f.ox, f.oy, f.cell, null, LIGHTING.softness, [...this.wallTops(boxes, mapBox, f.ox, f.oy, 0, 0, f.cell), ...faces]);
       // and up the faces they reach (layWallShadow())
@@ -1140,7 +1192,8 @@ Object.assign(Lighting, {
     const away = (x, y) => {
       const ground = Math.hypot(x - l.x, y - l.y);
       if (ground < 3) return null;
-      const length = l.z > t.height + 1 ? Math.min(ground / (l.z - t.height), LIGHTING.longestShadow / t.height) : LIGHTING.longestShadow / t.height;
+      const per = l.z > t.height + 1 ? ground / (l.z - t.height) : Infinity;
+      const length = t.blocks ? Math.min(per, LIGHTING.longestShadow / t.height) : shadowLength(per, t.height, LIGHTING.lampShadow, LIGHTING.lampShadowMost);
       return { x: ((x - l.x) / ground) * length, y: ((y - l.y) / ground) * length };
     };
     // which light, for shadowFrom()
@@ -1153,8 +1206,8 @@ Object.assign(Lighting, {
     const straight = Math.min(1, (p.D.x * Math.cos(l.aim) + p.D.y * Math.sin(l.aim) - LIGHTING.windowGrazing) / full);
     const w = straight * Math.min(1, Math.max(...Lighting.outside.sun) / full);
     if (!(w > 0)) return away;
-    const most = Math.min(1, LIGHTING.longestShadow / Math.max(1, p.k * t.height));
-    const sun = { x: p.D.x * p.k * most, y: p.D.y * p.k * most };
+    const k = shadowLength(p.k, t.height);
+    const sun = { x: p.D.x * k, y: p.D.y * k };
     const turned = (x, y) => {
       const a = away(x, y) ?? { x: 0, y: 0 };
       return { x: a.x + (sun.x - a.x) * w, y: a.y + (sun.y - a.y) * w };

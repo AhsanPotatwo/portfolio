@@ -387,6 +387,7 @@ Object.assign(Lighting, {
           if (t.owner === l.owner || t.shadow !== 'sprite') continue;
           any = this.layShadow(sprites.ctx, t, this.awayFrom(l, t), cell, square) || any;
         }
+        any = this.layShots(sprites.ctx, f.shots, (height) => this.awayFrom(l, { height: Math.max(1, height) }), cell, square, l.owner) || any;
         sprites.ctx.restore();
       }
       const box = (s) => ({ x0: s.x0, y0: s.y0, x1: s.x0 + s.size * cell, y1: s.y0 + s.size * cell });

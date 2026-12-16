@@ -807,6 +807,8 @@ class Arrow {
       if (typeof Surface !== 'undefined') Surface.ringAt(wading, owner.x, this.y, owner.w * 0.8); // surface.js
     }
     this.height = this.startHeight;
+    // the bottom of whoever shot it, where their shadow starts (shadowSpot())
+    this.footY = owner.y + owner.h / 2;
     this.seed = Math.floor(Math.random() * 1e6);
     // caught fire going through one: { effect, state } (fire.js), or null
     this.burning = null;
@@ -975,7 +977,7 @@ class Arrow {
     // over a wall's top its spot's under the wall, so no shadow or reflection
     if (this.height > 1 && !this.over) {
       this.drawReflection();
-      drawArrowShadow(this);
+      if (!this.lit()) drawArrowShadow(this);
     }
     // its picture, tip on the tip, looping from when it was first drawn
     this.firstDrawn ??= millis();
@@ -994,6 +996,38 @@ class Arrow {
       drawArrowSprite(this.angle, this.weapon.colour, tipX, tipY);
     }
     pop();
+  }
+
+  // is its shadow laid with everything else's (Lighting.layShots()), away from the sun and lamps like its
+  // shooter's? not with the lighting off, or in the weapon editor's preview
+  lit() {
+    return typeof Lighting !== 'undefined' && Lighting.casting && !this.owner.inPreview;
+  }
+
+  // the lines that shadow's made of, as layShots() takes. none on the floor, or over a wall's top
+  shadowLines() {
+    if (this.sinking || this.height <= 1 || this.over) return [];
+    const back = this.shadowSpot(this.x - Math.cos(this.angle) * ARROW.length, this.y - Math.sin(this.angle) * ARROW.length);
+    return [{ from: back, to: this.shadowSpot(this.x, this.y), thick: ART_SCALE, owner: this }];
+  }
+
+  // px of its way it's still in what shot it (a gun's barrel, guns.js)
+  barrel() {
+    return 0;
+  }
+
+  // where its shadow's cast from for a spot on the floor under it: { x, y, h (px up) }. its shooter's shadow
+  // is their picture stood up from their feet, weapon and all, so it starts as part of that and comes to its
+  // own spot by the end of its way, a straight line between. where it's seen (y - h) is the same throughout
+  shadowSpot(x, y, h = this.height) {
+    const out = this.barrel();
+    const flown = Math.max(0, this.travelled - out);
+    // how far its spot was from their feet as it came out, less the further it's flown. down the screen it's
+    // sooner its own, or it'd be hidden under the shot all the way
+    const off = this.footY - (this.y - Math.sin(this.angle) * flown);
+    const t = (flown / Math.max(1, this.weapon.reach - out)) * (off < 0 ? 4 : 1);
+    const up = Math.max(0, h + off * Math.max(0, 1 - t));
+    return { x, y: y - h + up, h: up };
   }
 
   // its parts' colours as [r, g, b]: the head its weapon's colour, the shaft and feathers ARROW's
@@ -1129,10 +1163,9 @@ function arrowHash(i, seed) {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
-// ---------- an arrow's shadow (temporary) ----------
+// ---------- an arrow's plain shadow ----------
 //
-// shortcut: a stand-in until there's a proper shadow system. to take it out, delete this section and
-// its one call in Arrow.draw().
+// for when there's no lighting to lay it a real one (Arrow.lit()): the lighting off, or a preview
 //
 // it's a dash on the floor under the middle of the arrow, a picture px thick. the arrow is drawn
 // height px up the screen from the floor, so a shadow the same shape as the arrow lines up end to end
