@@ -163,7 +163,7 @@ function shadowBoxes(map, area) {
     }
     open = now;
   }
-  for (const obj of map.objects) {
+  for (const obj of map.builtObjects?.() ?? map.objects) {
     const type = OBJECT_TYPES[obj.type];
     if (!type) continue;
     for (const box of objectBoxes(obj, type)) {

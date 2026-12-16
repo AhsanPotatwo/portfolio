@@ -20,6 +20,34 @@ function drawHud(p) {
   }
 }
 
+// a piece drawn by draw() in box (screen positions, and whatever sticks out `over` px round it), kept as a
+// picture and only drawn again when `key` (everything it looks different for) changes. a hundred little
+// rects a frame is more than a whole map's tiles cost
+const HUD_KEPT = new Map();
+function keptPiece(name, { x, y, w, h }, over, key, draw) {
+  const density = pixelDensity();
+  // from an even px, so it's on whole real px however the canvas is scaled (fitResolution(), sketch.js)
+  const left = Math.floor((x - over) / 2) * 2;
+  const top = Math.floor((y - over) / 2) * 2;
+  const wide = Math.ceil((x + w + over - left) * density);
+  const high = Math.ceil((y + h + over - top) * density);
+  let kept = HUD_KEPT.get(name);
+  if (!kept || kept.g.width !== wide || kept.g.height !== high) {
+    kept?.g.remove();
+    HUD_KEPT.set(name, kept = { g: lightGraphics(wide, high), key: null }); // lighting.js
+  }
+  const full = `${density} ${x} ${y} ${key}`;
+  if (kept.key !== full) {
+    kept.key = full;
+    const ctx = kept.g.drawingContext;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, wide, high);
+    ctx.setTransform(density, 0, 0, density, -left * density, -top * density);
+    drawingInto(kept.g, draw); // lighting.js
+  }
+  drawingContext.drawImage(kept.g.canvas, left, top, wide / density, high / density);
+}
+
 // where a HUD block sits on screen, { x, y, w, h }, from its anchor (config.js)
 function hudBox({ anchor, x, y, w, h }) {
   const across = anchor.includes('left') ? x : anchor.includes('right') ? GAME_W - w - x : (GAME_W - w) / 2 + x;
@@ -30,10 +58,21 @@ function hudBox({ anchor, x, y, w, h }) {
 // the player's health: a gold locket with the heart in it, clasped onto the left end of a corked glass
 // vial of health, marked along its bottom every piece.segment like a measuring glass, the health just
 // lost draining away (trailHealth, character.js), and the numbers in the ui's pixel digits (UI_LETTERS,
-// uilook.js). below piece.low the heart beats. h is odd in ui pixels, so the heart sits in the middle
+// uilook.js). below piece.low the heart beats. it's kept as a
+// picture till something about it changes (keptPiece()). h is odd in ui pixels, so the heart sits in the middle
 // of the locket and the vial has as much room above it as below. UI_ART's playerHealth (the locket, vial
 // and cork), playerHealthBack and playerHealthFill replace the drawn ones
-function drawHealthPiece({ x, y, w, h }, piece, p) {
+function drawHealthPiece(box, piece, p) {
+  const beat = p.health > 0 && p.health <= p.maxHealth * piece.low && (millis() / 1000) % piece.beat < 0.12;
+  const draw = () => drawHealth(box, piece, p, beat);
+  // its own art can move, so that's drawn every frame
+  if (['playerHealth', 'playerHealthBack', 'playerHealthFill'].some((name) => uiArt(name))) return draw();
+  // the bar's filled to whole ui px (share() in drawHealth()), so it's the same picture between two
+  const px = (health) => Math.round(((box.w - box.h - UI_PX * 8) * Math.max(0, health / p.maxHealth)) / UI_PX);
+  keptPiece('health', box, UI_PX * 2, [GAME_SETTINGS.uiColours, p.maxHealth, Math.ceil(p.health), p.health > 0, px(p.health), px(p.trailHealth), p.trailHealth > 0, beat].join(), draw);
+}
+
+function drawHealth({ x, y, w, h }, piece, p, beat) {
   const c = uiLook(); // uilook.js
   const u = UI_PX;
   const snap = (v) => Math.round(v / u) * u;
@@ -95,8 +134,6 @@ function drawHealthPiece({ x, y, w, h }, piece, p) {
   if (!framed) drawBits(locketBits(h / u), x, y, { o: c.outline, l: c.accentLight, a: c.accent, e: c.accentEdge, w: c.well });
   // in the locket's middle with as much room above as below (its tip a half pixel low, since its lobes
   // carry its weight). a beat lights it up for a moment
-  const low = p.health > 0 && p.health <= p.maxHealth * piece.low;
-  const beat = low && (millis() / 1000) % piece.beat < 0.12;
   const heart = beat ? { o: c.outline, f: c.healthLight, l: c.key, d: c.health } : { o: c.outline, f: c.health, l: c.healthLight, d: deep(c.health, 0.3) };
   const size = bitsSize(UI_BITS.heart);
   drawBits(UI_BITS.heart, x + snap((h - size.w) / 2), y + Math.ceil((h - size.h) / 2 / u) * u, heart);

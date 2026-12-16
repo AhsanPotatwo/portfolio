@@ -54,6 +54,9 @@ const Critters = {
   map: null,
   butterflies: [],
   birds: [],
+  // the map's flowering plants, out of the list they were found in (Plants.index)
+  flowers: [],
+  flowersIn: null,
   // seconds till more birds come
   wait: 3,
 
@@ -64,7 +67,9 @@ const Critters = {
     if (Editor.active || !plants.length || !PLACES[placeOf(map)].weather) return;
     const people = [player, ...enemies, ...npcs].map((c) => ({ x: c.x, y: c.y + c.h / 2 }));
     const night = Lighting.darkness;
-    this.flutter(dt, plants.filter((obj) => OBJECT_TYPES[obj.type].plant.grows === 'flowers'), people, night > 0.6);
+    // found once, and again if what's planted changes
+    if (this.flowersIn !== plants) Object.assign(this, { flowersIn: plants, flowers: plants.filter((obj) => OBJECT_TYPES[obj.type].plant.grows === 'flowers') });
+    this.flutter(dt, this.flowers, people, night > 0.6);
     this.flockAbout(dt, map, view, plants, people, night > 0.4);
     if (night > 0.5 && Plants.shown.length && Math.random() < CRITTERS.fireflies * Math.min(1, Plants.shown.length / 120) * dt) {
       const bed = Plants.shown[Math.floor(Math.random() * Plants.shown.length)];

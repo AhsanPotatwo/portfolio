@@ -92,8 +92,12 @@ const PLANT_HEADS = {
 const PLANTS = {
   // the least art px down the screen a band of them is, so a crowd doesn't cut them into slivers
   band: 4,
-  // tiles of them on screen past which they're only drawn again every other frame
+  // times a second they're moved by the wind and drawn again, and drawn with lots of them (tiles) on screen.
+  // the frames between put the same picture down, so a faster screen doesn't cost more
+  steps: 30,
+  draws: 60,
   lots: 220,
+  drawsLots: 30,
   // how tall the floor looks next to how wide, for stems leaning up and down the screen
   flat: 0.6,
   // a stem's springiness: how fast one 1 art px tall would swing (taller is slower, by the square root,
@@ -105,14 +109,15 @@ const PLANTS = {
   // the furthest over it goes (1 is flat on the floor)
   most: 0.96,
   // the wind: art px a second gusts go along, how big they are across and down (smaller is bigger), how
-  // far they lean a stem, the lean it has between them, how much each stem flutters by itself, and how
-  // strong one is before the paler side shows
+  // far they lean a stem, the lean it has between them, how much each stem flutters by itself and how
+  // fast (radians a second), and how strong one is before the paler side shows
   gustSpeed: 46,
   gustAcross: 0.0105,
   gustDown: 0.017,
   gust: 0.3,
   breeze: 0.05,
   flutter: 0.16,
+  flutters: 3.6,
   pale: 0.5,
   // trees: how fast they rock (radians a second), how solid one you're behind is, and px in from its edge
   // it takes to get there
@@ -178,14 +183,19 @@ const FERN_FRONDS = [
   [-0.5, 0.6, 12, 1.3], [0.5, 0.6, 12, 1.3],
 ];
 
+// nobody's near most beds, and a step or a redraw a hair early still counts, so a 60 hz screen's frames
+// (never exactly 1/60 s) don't miss every other one
+const NOBODY = [];
+const PLANT_SLACK = 0.004;
+
 const Plants = {
-  // seconds they've been going, while the game does, and frames
+  // seconds they've been going, while the game does
   clock: 0,
-  frame: 0,
   // each placed plant's stems, by its object (makeBed()), and the ones on screen this frame
   beds: new WeakMap(),
   shown: [],
-  // which tiles each kind of plant is on, for the map it was worked out on: { map, objects, length, kinds }
+  // the map's plants, back to front, and which sides of each have more of it (makeBed()): { map, objects,
+  // length, plants, beside }
   index: null,
   // where everything that pushes them was last frame: characters { x, y, walked }, shots { x, y, h }
   was: new WeakMap(),
@@ -193,15 +203,16 @@ const Plants = {
   // the picture they're all drawn in (paint())
   canvas: null,
   bands: [],
-  // the shade's part of it, and the frame it was last drawn and how many plants were in it
+  // the shade's part of it, when it was last drawn (clock) and the view it was drawn for
   floor: null,
   drawnAt: -1,
-  drawnOf: 0,
+  drawnFor: null,
+  // the next one while it's being drawn, a bit each frame (startPicture()), or null
+  next: null,
 
   // every frame the game runs, the editor too (sketch.js), after the characters, arrows and fire
   update(dt, map, view) {
     this.clock += dt;
-    this.frame++;
     // the editor shows the design, so everything's grown back
     if (Editor.active !== this.wasEditing) this.beds = new WeakMap();
     this.wasEditing = Editor.active;
@@ -210,10 +221,16 @@ const Plants = {
     const wind = this.windOn(map);
     const people = [player, ...enemies, ...npcs].map((c) => this.walker(c, dt)); // sketch.js
     for (const bed of this.shown) {
-      const near = people.filter((p) => p.x + p.r > bed.x0 && p.x - p.r < bed.x1 && p.y + p.r > bed.y0 && p.y - p.r < bed.y1);
-      // only the wind on it: every other frame will do, half of them each frame
+      let near = NOBODY;
+      for (const p of people) {
+        if (p.x + p.r > bed.x0 && p.x - p.r < bed.x1 && p.y + p.r > bed.y0 && p.y - p.r < bed.y1) near = near === NOBODY ? [p] : [...near, p];
+      }
+      // only the wind on it: a few times a second will do, each at its own turn so they're not all in the
+      // same frame
       bed.owed = Math.min(MAX_DT, bed.owed + dt);
-      if (!near.length && dt < 0.02 && (bed.col + bed.row + this.frame) % 2) continue;
+      const tick = Math.floor((this.clock + PLANT_SLACK) * PLANTS.steps + bed.turn);
+      if (near === NOBODY && tick === bed.tick) continue;
+      bed.tick = tick;
       this.moveBed(bed, bed.owed, wind, near);
       bed.owed = 0;
     }
@@ -232,24 +249,26 @@ const Plants = {
   find(map, view) {
     const list = map.objects;
     if (Editor.active || this.index?.map !== map || this.index.objects !== list || this.index.length !== list.length) {
+      const plants = list.filter((obj) => OBJECT_TYPES[obj.type].plant).sort((a, b) => a.row - b.row || a.col - b.col);
       const kinds = new Map();
-      for (const obj of list) {
-        if (!OBJECT_TYPES[obj.type].plant) continue;
+      for (const obj of plants) {
         if (!kinds.has(obj.type)) kinds.set(obj.type, new Set());
         kinds.get(obj.type).add(obj.row * 4096 + obj.col);
       }
+      const beside = plants.map(({ type, col, row }) => [[0, -1], [1, 0], [0, 1], [-1, 0]].reduce((sides, [dx, dy], i) => sides | (kinds.get(type).has((row + dy) * 4096 + col + dx) ? 1 << i : 0), 0));
       if (this.index?.map !== map) this.drawnAt = -1;
-      this.index = { map, objects: list, length: list.length, kinds, plants: list.filter((obj) => OBJECT_TYPES[obj.type].plant) };
+      this.index = { map, objects: list, length: list.length, plants, beside };
     }
     this.shown = [];
-    for (const obj of this.index.plants) {
+    const { plants } = this.index;
+    for (let i = 0; i < plants.length; i++) {
+      const obj = plants[i];
       const x = obj.col * TILE;
       const y = obj.row * TILE;
-      if (x > view.right + TILE || x < view.left - TILE * 2 || y > view.bottom + TILE * 2 || y < view.top - TILE * 2) continue;
+      if (y > view.bottom + TILE * 2) break;
+      if (x > view.right + TILE || x < view.left - TILE * 2 || y < view.top - TILE * 2) continue;
       const type = OBJECT_TYPES[obj.type];
-      const here = this.index.kinds.get(obj.type);
-      let beside = 0;
-      [[0, -1], [1, 0], [0, 1], [-1, 0]].forEach(([dx, dy], i) => { if (here.has((obj.row + dy) * 4096 + obj.col + dx)) beside |= 1 << i; });
+      const beside = this.index.beside[i];
       let bed = this.beds.get(obj);
       if (!bed || bed.type !== type || bed.beside !== beside || bed.col !== obj.col || bed.row !== obj.row) {
         bed = this.makeBed(type, obj.col, obj.row, beside);
@@ -257,7 +276,6 @@ const Plants = {
       }
       this.shown.push(bed);
     }
-    this.shown.sort((a, b) => a.row - b.row || a.col - b.col);
   },
 
   // a plant's stems on its tile: { type, plant, col, row, beside, stems (back to front), tall (its
@@ -330,7 +348,7 @@ const Plants = {
     stems.sort((a, b) => a.y - b.y || a.x - b.x);
     // room for a head on the end, or leaves
     const tall = Math.max(2, ...stems.map((s) => s.h)) + (P.grows === 'blades' ? 2 : 6);
-    return { type, plant: P, col, row, beside, stems, tall, x0: left, y0: top, x1: left + n, y1: top + n, colours: this.coloursOf(type), seen: this.clock, owed: 0 };
+    return { type, plant: P, col, row, beside, stems, tall, x0: left, y0: top, x1: left + n, y1: top + n, colours: this.coloursOf(type), seen: this.clock, owed: 0, tick: -1, turn: roll(0, 9) };
   },
 
   // a kind's colours as px numbers, worked out once: { stem, floor (the dark
@@ -424,7 +442,7 @@ const Plants = {
       s.pale = g * wind;
       const tall = Math.max(5, s.h);
       const soft = (wind / P.stiff) * Math.min(1, tall / 12);
-      const flutter = (fireNoise(this.clock * 2.6 + s.seed, s.seed * 1.7, 93) - 0.5) * PLANTS.flutter * (0.3 + g);
+      const flutter = Math.sin(this.clock * PLANTS.flutters * (0.8 + (s.seed % 10) * 0.04) + s.seed) * 0.3 * PLANTS.flutter * (0.3 + g);
       // slow to start getting back up, then quicker
       const down = s.trod * (2 - s.trod) * PLANTS.trodden;
       let wx = s.nx * (1 - down) + s.lx * down + (PLANTS.breeze + PLANTS.gust * g + flutter) * soft;
@@ -793,28 +811,47 @@ const Plants = {
   // anything standing). each band is a strip as wide as they are, stacked down the one picture, with
   // the shade in the first strip
   drawFloor(view, map) {
-    // a screen full of it is drawn every other frame, and the picture put down again in between
-    const lots = this.shown.length > PLANTS.lots;
-    if (lots && this.drawnAt === this.frame - 1 && this.bands.length && this.drawnOf === this.shown.length) {
-      this.stamp(this.floor.x, this.floor.y, this.floor.w, this.floor.h, 0);
-      return;
+    // drawn so many times a second, and the same picture put down again in between while the next is
+    // drawn a bit at a time, so no one frame has all of it to do
+    const often = this.shown.length > PLANTS.lots ? PLANTS.drawsLots : PLANTS.draws;
+    const since = this.clock - this.drawnAt;
+    // the picture goes a tile past the screen (find()), so walking along the next one's always soon enough
+    const was = this.drawnFor;
+    const still = !Editor.active && this.drawnAt >= 0 && this.bands.length &&
+      ['left', 'right', 'top', 'bottom'].every((side) => Math.abs(view[side] - was[side]) < TILE * 0.75);
+    if (!still || !this.shown.length) {
+      this.drawnAt = this.clock;
+      this.bands = [];
+      this.next = null;
+      if (!this.shown.length) return;
+      this.startPicture(view, map);
+      this.drawBeds(Infinity);
+      this.showPicture();
+    } else {
+      // as far through it as the time till it's wanted
+      const due = since * often + PLANT_SLACK * often;
+      if (!this.next && due > 0) this.startPicture(view, map);
+      if (due >= 1) {
+        this.drawBeds(Infinity);
+        this.showPicture();
+        this.drawnAt = this.clock;
+      } else if (this.next) this.drawBeds(Math.floor(this.next.shown.length * due));
     }
-    this.drawnAt = this.frame;
-    this.drawnOf = this.shown.length;
-    this.bands = [];
-    if (!this.shown.length) return;
+    this.stamp(this.floor.x, this.floor.y, this.floor.w, this.floor.h, 0);
+  },
+
+  // lays out a picture of the ones on screen now (this.next), with nothing but the dark floor in it yet
+  startPicture(view, map) {
     const n = TILE / ART_SCALE;
     let x0 = Infinity;
     let x1 = -Infinity;
     let y0 = Infinity;
     let y1 = -Infinity;
-    let tall = 0;
     for (const bed of this.shown) {
       x0 = Math.min(x0, bed.x0);
       x1 = Math.max(x1, bed.x1);
       y0 = Math.min(y0, bed.y0);
       y1 = Math.max(y1, bed.y1);
-      tall = Math.max(tall, bed.tall);
     }
     // stems lean out past their tiles, and a little down over the floor in front
     x0 -= n + 4;
@@ -826,27 +863,26 @@ const Plants = {
     let h = floorH;
     // which band each row of stems goes in
     const bandOf = new Uint16Array(floorH);
-    this.bands = cuts.map((top, i) => {
+    const bands = cuts.map((top, i) => {
       const end = cuts[i + 1] ?? y0 + floorH;
       bandOf.fill(i, top - y0, end - y0);
-      const band = { y: top * ART_SCALE, end: end * ART_SCALE, x: x0, top: top - tall, w, h: tall + end - top + below, sy: h };
-      h += band.h;
-      return band;
+      return { y: top * ART_SCALE, end: end * ART_SCALE, x: x0, from: top, to: end, tall: 0, w };
     });
-    if (!this.canvas || this.canvas.width < w || this.canvas.height < h) {
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(w, this.canvas?.width ?? 0);
-      canvas.height = Math.max(h, this.canvas?.height ?? 0);
-      this.canvas = canvas;
-      this.img = canvas.getContext('2d').createImageData(canvas.width, canvas.height);
+    // each as tall as the tallest plant in it, and none for the ones with nothing in
+    for (const bed of this.shown) {
+      for (let i = bandOf[bed.y0 - y0]; i <= bandOf[Math.min(floorH - 1, bed.y1 + 1 - y0)]; i++) bands[i].tall = Math.max(bands[i].tall, bed.tall);
+    }
+    for (const band of bands) {
+      Object.assign(band, { top: band.from - band.tall, h: band.tall ? band.tall + band.to - band.from + below : 0, sy: h });
+      h += band.h;
+    }
+    if (!this.img || this.img.width < w || this.img.height < h) {
+      this.img = new ImageData(Math.max(w, this.img?.width ?? 0), Math.max(h, this.img?.height ?? 0));
       this.px = new Uint32Array(this.img.data.buffer);
     }
-    const stride = this.canvas.width;
+    const stride = this.img.width;
     const px = this.px;
     px.fill(0, 0, h * stride);
-    const shade = (PLANTS.shade << 24) >>> 0;
-    const pen = PLANT_PEN;
-    Object.assign(pen, { px, stride, x0, w });
     // thick grass with more all round it is dark right across under it, a run of them along a row at once
     const deep = (bed) => bed?.beside === 15 && bed.plant.grows === 'blades' && bed.plant.height[0] >= PLANTS.thickFrom;
     for (let i = 0; i < this.shown.length; i++) {
@@ -859,11 +895,23 @@ const Plants = {
       }
       for (let y = bed.y0 - y0; y < bed.y1 - y0; y++) px.fill(bed.colours.floor, y * stride + bed.x0 - x0, y * stride + end.x1 - x0);
     }
-    for (const bed of this.shown) {
+    this.next = { x0, y0, w, h, floorH, bands, bandOf, shown: this.shown, view: { ...view }, done: 0 };
+  },
+
+  // draws the next picture's plants up to number `to`
+  drawBeds(to) {
+    const { x0, y0, w, floorH, bands, bandOf, shown } = this.next;
+    const px = this.px;
+    const stride = this.img.width;
+    const shade = (PLANTS.shade << 24) >>> 0;
+    const pen = PLANT_PEN;
+    Object.assign(pen, { px, stride, x0, w });
+    for (; this.next.done < Math.min(to, shown.length); this.next.done++) {
+      const bed = shown[this.next.done];
       const { colours } = bed;
       const { grows } = bed.plant;
       for (const s of bed.stems) {
-        const band = this.bands[bandOf[Math.max(0, Math.min(floorH - 1, s.y - y0))]];
+        const band = bands[bandOf[Math.max(0, Math.min(floorH - 1, s.y - y0))]];
         pen.y0 = band.top;
         pen.at = band.sy * stride;
         pen.h = band.h;
@@ -888,16 +936,28 @@ const Plants = {
         }
       }
     }
+  },
+
+  // the next picture's the one that shows now
+  showPicture() {
+    const { x0, y0, w, h, floorH, bands, view } = this.next;
+    this.next = null;
+    this.drawnFor = view;
+    this.canvas ??= document.createElement('canvas');
+    if (this.canvas.width < w || this.canvas.height < h) {
+      this.canvas.width = this.img.width;
+      this.canvas.height = this.img.height;
+    }
     this.canvas.getContext('2d').putImageData(this.img, 0, 0, 0, 0, w, h);
+    this.bands = bands;
     this.floor = { x: x0, y: y0, w, h: floorH };
-    this.stamp(x0, y0, w, floorH, 0);
   },
 
   // the bands as things to sort in with everyone (sketch.js), each { y, draw() }, with the walls in
   // front of them drawn back over (tilemap.js). a band goes by its top, so whatever's flying about in
   // the middle of one (cut grass, flames) is over it
   things(map) {
-    return this.bands.map((b) => ({ y: b.y, draw: () => {
+    return this.bands.filter((b) => b.h).map((b) => ({ y: b.y, draw: () => {
       this.stamp(b.x, b.top, b.w, b.h, b.sy);
       map.drawWallsOver({ x0: b.x * ART_SCALE, y0: b.top * ART_SCALE, x1: (b.x + b.w) * ART_SCALE, y1: b.end }, b.end - 1);
     } }));

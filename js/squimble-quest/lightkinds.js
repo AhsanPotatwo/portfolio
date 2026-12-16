@@ -375,7 +375,7 @@ function poolFrom(l, type, random) {
 // box, with margin). sketch.js's globals are fine here since it's only for show
 const LIGHT_SOURCES = {
   // the map's objects and what its moving sound blocks carry (soundblocks.js)
-  objects: (map) => map.objects.concat(map.sounds ? SoundBlocks.carried(map) : []).flatMap((obj) => {
+  objects: (map) => (map.builtObjects?.() ?? map.objects).concat(map.sounds ? SoundBlocks.carried(map) : []).flatMap((obj) => {
     const type = OBJECT_TYPES[obj.type];
     const spots = lightSpots(type?.light);
     if (spots.length === 0) return [];

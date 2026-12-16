@@ -106,6 +106,9 @@ let warmingUp = false;
 function setup() {
   const canvas = createCanvas(GAME_W, GAME_H);
   canvas.parent('sqCanvas');
+  // as often as the screen shows a new picture. p5 stops at 60 a second unless it's told not to, which on a
+  // 144 hz screen was 72 at most. everything moves by dt, so it's the same speed at any rate
+  frameRate(1000);
   // draws at the resolution it's shown at, now and whenever that changes (full screen, resizing the
   // window, browser zoom)
   new ResizeObserver(fitResolution).observe(canvas.elt.parentElement);

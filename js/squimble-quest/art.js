@@ -117,6 +117,8 @@ function picturesLoaded() {
 // loaded pictures by setting (as text), so the same picture is only loaded once however many things use
 // it. mapcheck.js's Art report looks through it for sheets that don't divide up
 const ART_CACHE = new Map();
+// the same by the setting itself, since making its text for every thing drawn every frame adds up
+const ART_BY_SETTING = new WeakMap();
 
 // the loaded picture for a setting: { img, frames, fps, loop, directions, mirror, scale, edge, kind,
 // name } with img a p5 image (1 x 1 until it's loaded, null if it failed), or null for no picture.
@@ -124,6 +126,14 @@ const ART_CACHE = new Map();
 // report (the first thing to ask for it)
 function getArt(setting, kind = 'picture', name = '') {
   if (!setting) return null;
+  const known = typeof setting === 'object' ? ART_BY_SETTING.get(setting) : undefined;
+  if (known !== undefined) return known;
+  const art = findArt(setting, kind, name);
+  if (typeof setting === 'object') ART_BY_SETTING.set(setting, art);
+  return art;
+}
+
+function findArt(setting, kind, name) {
   const key = typeof setting === 'string' ? setting : JSON.stringify(setting);
   if (ART_CACHE.has(key)) return ART_CACHE.get(key);
   const problem = pictureProblem(setting);

@@ -844,6 +844,8 @@ const Lighting = {
     const world = (ctx) => ctx.setTransform(1 / cell, 0, 0, 1 / cell, -ox / cell, -oy / cell);
 
     const lights = sourced.filter((l) => {
+      // one that's off (a street lamp by day) lights nothing, so its shadows aren't worked out either
+      if (!l.window && !(l.glow > 0) && !l.rgb.some((c) => c > 0)) return false;
       const reach = l.radius + l.length / 2;
       return l.x + reach > span.left && l.x - reach < span.right && l.y + reach > view.top && l.y - reach < span.bottom + l.z;
     });

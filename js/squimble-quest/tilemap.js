@@ -107,6 +107,7 @@ class TileMap {
       return;
     }
     if (this.inside(col, row)) this.tiles[this.index(col, row)] = name;
+    this.edits = (this.edits ?? 0) + 1;
   }
 
   // swaps any old tile names (a tile that's been renamed, or deleted with another to replace it,
@@ -657,16 +658,37 @@ class TileMap {
   // sketch.js)
   drawObjects(camera) {
     const view = camera.view();
-    for (const obj of this.objects) {
+    for (const obj of this.builtObjects()) {
       if (!OBJECT_TYPES[obj.type].standing && !OBJECT_TYPES[obj.type].plant) this.drawObject(obj, view);
     }
+  }
+
+  // the objects that can do more than grow: all but the plants with no light, particles or fire of their own.
+  // a map can have a thousand of those and a few dozen of these, and lights, shadows, particles and fire all
+  // go through them every frame. found once a frame
+  builtObjects() {
+    const kept = this.builtKept;
+    const frame = globalThis.frameCount;
+    if (frame !== undefined && kept?.frame === frame && kept.objects === this.objects && kept.length === this.objects.length) return kept.list;
+    const list = this.objects.filter((obj) => {
+      const type = OBJECT_TYPES[obj.type];
+      return !type?.plant || type.light || type.particles || type.fire || type.solid;
+    });
+    this.builtKept = { frame, objects: this.objects, length: this.objects.length, list };
+    return list;
   }
 
   // standing objects, and the objects moving sound blocks carry (SoundBlocks.carried()), which are
   // drawn and lit like them but aren't in this.objects, so nothing bumps into them or saves them. not
   // plants, which are drawn all together and take the light of the ground they're on (plants.js)
+  // they're found once a frame, as drawing and lighting ask for them a few times each
   standingObjects() {
-    return this.objects.filter((obj) => OBJECT_TYPES[obj.type].standing && !OBJECT_TYPES[obj.type].plant).concat(SoundBlocks.carried(this));
+    const kept = this.standingKept;
+    const frame = globalThis.frameCount;
+    if (frame !== undefined && kept?.frame === frame && kept.objects === this.objects && kept.length === this.objects.length) return kept.list;
+    const list = this.builtObjects().filter((obj) => OBJECT_TYPES[obj.type].standing && !OBJECT_TYPES[obj.type].plant).concat(SoundBlocks.carried(this));
+    this.standingKept = { frame, objects: this.objects, length: this.objects.length, list };
+    return list;
   }
 
   // the tiles solid carried objects (cars) cover now, as world px boxes. characters' feet stop at them
@@ -702,7 +724,7 @@ class TileMap {
     const time = (millis() - (open ? StorageObjects.openedAt : 0)) / 1000;
     // a turning one (a follow spot) shows the frame pointing where its light does (objectTurn(), lightkinds.js)
     // on the art grid (onArtGrid() in art.js): one on its tiles already is, a carried one may not be
-    if (!drawArt(art, onArtGrid(x + w / 2), onArtGrid(y + h), { time, frame: type.tree ? Plants.swayFrame(x + w / 2, y + h, art, this) : objectTurn(obj)?.frame })) {
+    if (!drawArt(art, onArtGrid(x + w / 2), onArtGrid(y + h), { time, frame: objectFrame(obj, art, this) })) {
       // placeholder: a rounded box a bit smaller than its tiles, so it looks like it's sitting on the
       // floor instead of being part of it
       fill(type.fill);
@@ -824,10 +846,11 @@ class TileMap {
     return behind && behind.top === row + 1 ? Math.min(row + behind.up, behind.foot - 1) : row;
   }
 
-  // a Map by tile index (index()) kept as this[name] till the next frame (p5's frameCount), for what's
-  // worked out about tiles, so the editor's changes still show straight away
+  // a Map by tile index (index()) kept as this[name] for what's worked out about tiles: till a tile
+  // changes, or only the next frame (p5's frameCount) in the editor, which can change tile kinds too
   forFrame(name) {
-    const frame = globalThis.frameCount;
+    const playing = typeof Editor !== 'undefined' && !Editor.active;
+    const frame = playing ? -1 - (this.edits ?? 0) : globalThis.frameCount;
     if (frame === undefined || this.frames?.[name] !== frame) {
       this[name] = new Map();
       (this.frames ??= {})[name] = frame;
@@ -849,6 +872,14 @@ class TileMap {
     let foot = foots.get(i);
     if (foot === undefined) foots.set(i, (foot = this.workOutFrontFoot(col, row)));
     return foot;
+  }
+
+  // is there any wall on the map with an upright front? most outside maps have none, and then nothing's
+  // ever behind one
+  hasFronts() {
+    const kept = this.forFrame('fronts');
+    if (!kept.has('any')) kept.set('any', this.tiles.some((name) => tileHeight(TILE_TYPES[name]) > 0 || wallFace(TILE_TYPES[name])));
+    return kept.get('any');
   }
 
   workOutFrontFoot(col, row) {
@@ -874,6 +905,7 @@ class TileMap {
   // two for every particle every frame). for something small (a particle) to be drawn behind or in
   // front of by where it stands, px by px (ParticleSystem.meetWalls() in particles.js)
   frontsIn(x0, y0, x1, y1, out) {
+    if (!this.hasFronts()) return;
     for (let row = this.rowAt(y0); row * TILE < y1; row++) {
       for (let col = this.colAt(x0); col * TILE < x1; col++) {
         if (!this.get(col, row)?.solid) continue;
@@ -890,6 +922,7 @@ class TileMap {
   // past a wall's end is inside it). whole tiles, tiles side by side the same are one box, with their foot
   wallsInFront(box, feetY) {
     const found = [];
+    if (!this.hasFronts()) return found;
     const c1 = Math.ceil(box.x1 / TILE);
     for (let row = Math.floor(box.y0 / TILE); row < box.y1 / TILE; row++) {
       const y0 = Math.max(row * TILE, box.y0);
@@ -945,6 +978,14 @@ class TileMap {
     ctx.restore();
     pop();
   }
+}
+
+// the frame of its sheet object obj on map shows, or undefined for one that plays by the clock: a tree's
+// is how far it's blown (plants.js), a turning one's the way its light points (lightkinds.js)
+function objectFrame(obj, art, map) {
+  const type = OBJECT_TYPES[obj.type];
+  if (type.tree) return Plants.swayFrame((obj.col + type.width / 2) * TILE, (obj.row + type.height) * TILE, art, map);
+  return objectTurn(obj)?.frame;
 }
 
 // ---------- the tile layer, painted once ----------
@@ -1030,12 +1071,16 @@ const TileCache = {
           this.chunks.set(key, c);
         }
         c.used = this.frame;
-        const now = this.readNames(map, c, c.check);
-        if (c.version !== this.version || c.res !== this.res || now.some((name, i) => name !== c.names[i])) {
+        // outside the editor only set() changes tiles, and counts each one
+        const asWas = !Editor.active && c.edits === (map.edits ?? 0) && c.version === this.version && c.res === this.res;
+        const now = asWas ? c.names : this.readNames(map, c, c.check);
+        if (!asWas && (c.version !== this.version || c.res !== this.res || now.some((name, i) => name !== c.names[i]))) {
           c.check = c.names;
           c.names = now;
           this.paint(map, c);
         }
+        // (the editor's tools can change tiles without set())
+        c.edits = Editor.active ? -1 : map.edits ?? 0;
         list.push(c);
       }
     }

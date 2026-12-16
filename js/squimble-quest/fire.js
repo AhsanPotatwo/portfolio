@@ -652,7 +652,7 @@ const Fires = {
     this.feedParticles(field, Particles, near);
     // objects' fires, standing on the object's base so they're drawn in front of it. one with a light
     // of its own (a campfire's, lights/) lights by that, which casts its own shadows
-    for (const obj of map.objects) {
+    for (const obj of map.builtObjects?.() ?? map.objects) {
       const type = OBJECT_TYPES[obj.type];
       const e = PARTICLE_EFFECTS[type?.fire];
       if (!isFire(e)) continue;

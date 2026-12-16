@@ -1187,7 +1187,7 @@ const ParticleEmitters = {
         }
       }
     }
-    for (const obj of map.objects) {
+    for (const obj of map.builtObjects?.() ?? map.objects) {
       const type = OBJECT_TYPES[obj.type];
       if (!type?.particles) continue;
       const x = (obj.col + type.width / 2) * TILE + type.particleX;

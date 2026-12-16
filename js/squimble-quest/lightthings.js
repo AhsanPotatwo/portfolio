@@ -135,6 +135,7 @@ Object.assign(Lighting, {
       const tall = shadow === 'box' ? objectHeight(type) : size?.h ?? 0;
       const front = shadow !== 'none' && tall > 0 && !map.standsOnWall(obj) ? { face: y - tall, y1: y } : null;
       add(obj, x, y, w, h, 2, {
+        map,
         front,
         height: (size?.h ?? type.height * TILE) - roof,
         width: size?.w ?? type.width * TILE,
@@ -178,12 +179,14 @@ Object.assign(Lighting, {
         continue;
       }
       const reach = Math.min(LIGHTING.longestShadow, per * t.height);
-      // its box, swept along its shadow, and room all round for the tilts and softening
-      const room = t.box.w + 12 * f.cell;
+      // its base, swept along its shadow, and room all round for softening, and for the tilt up and down
+      // the screen its sides can have
+      const room = 12 * f.cell;
+      const tilt = t.box.w / 2 + t.depth + room;
       const x0 = t.box.x + Math.min(0, away.x * reach) - room;
       const x1 = t.box.x + t.box.w + Math.max(0, away.x * reach) + room;
-      const y0 = t.box.y + Math.min(0, away.y * reach) - room;
-      const y1 = t.box.y + t.box.h + Math.max(0, away.y * reach) + room;
+      const y0 = (t.blocks ? t.box.y : t.foot.y) + Math.min(0, away.y * reach) - tilt;
+      const y1 = t.foot.y + Math.max(0, away.y * reach) + tilt;
       t.body = (sunUp && x1 > map.x0 && x0 < map.x1 && y1 > map.y0 && y0 < map.y1) ||
         shadowed.some((l) => Math.hypot(t.foot.x - l.x, t.foot.y - l.y) < l.radius + l.length / 2 + t.box.w / 2);
     }
@@ -248,7 +251,7 @@ Object.assign(Lighting, {
     };
     this.atlasFrame = (this.atlasFrame ?? 0) + 1;
     drawingInto(this.atlas, () => {
-      for (const t of things) if (t.slot && t.body) into(this.atlas, t, () => { push(); t.drawBody(); pop(); });
+      for (const t of things) if (t.slot && t.body && !this.stampBody(t, cell)) into(this.atlas, t, () => { push(); t.drawBody(); pop(); });
     });
     drawingInto(this.glowAtlas, () => {
       for (const t of things) if (t.slot && t.seen && t.drawGlow) into(this.glowAtlas, t, () => { push(); t.drawGlow(); pop(); });
@@ -259,10 +262,37 @@ Object.assign(Lighting, {
     cc.setTransform(1, 0, 0, 1, 0, 0);
     cc.globalAlpha = 1;
     cc.globalCompositeOperation = 'copy';
-    cc.drawImage(this.atlas.canvas, 0, 0);
+    cc.drawImage(this.atlas.canvas, 0, 0, W, this.atlasRows, 0, 0, W, this.atlasRows);
     cc.globalCompositeOperation = 'destination-in';
-    for (let i = 0; i < 3; i++) cc.drawImage(core.canvas, 0, 0);
+    // the atlas seven more times, not core onto itself three: a canvas drawn onto itself is copied whole
+    // first, which was up to a millisecond a frame
+    for (let i = 0; i < 7; i++) cc.drawImage(this.atlas.canvas, 0, 0, W, this.atlasRows, 0, 0, W, this.atlasRows);
     cc.globalCompositeOperation = 'source-over';
+  },
+
+  // an object that's only its picture, straight into its slot of the atlas: the same px as its own
+  // drawing code, without all the saving and clipping that takes. false if it's more than that
+  stampBody(t, cell) {
+    const obj = t.owner;
+    const type = OBJECT_TYPES[obj.type];
+    if (obj instanceof Character || !type || InventoryScreen.storage === obj || type.lightMarker || obj.marks) return false;
+    const art = getArt(type.image, 'object', type.name);
+    if (!artLoaded(art) || art.directions !== 1 || art.scale !== ART_SCALE) return false;
+    const { w, h } = frameSize(art);
+    const x = onArtGrid(t.foot.x);
+    const y = onArtGrid(t.foot.y);
+    const frame = objectFrame(obj, art, t.map) ?? artFrame(art, millis() / 1000); // tilemap.js
+    // whole px of the atlas, like snapBox()
+    const left = t.slot.x - (t.box.x + t.shift.x) / cell;
+    const top = t.slot.y - (t.box.y + t.shift.y) / cell;
+    const x0 = Math.round((x - Math.round((w * art.scale) / 2)) / cell + left);
+    const x1 = Math.round((x - Math.round((w * art.scale) / 2) + w * art.scale) / cell + left);
+    const y0 = Math.round((y - h * art.scale) / cell + top);
+    const y1 = Math.round(y / cell + top);
+    const ctx = this.atlas.drawingContext;
+    const s = art.img.canvas.width / art.img.width;
+    ctx.drawImage(art.img.canvas, s * frame * w, 0, s * w, s * h, x0, y0, x1 - x0, y1 - y0);
+    return true;
   },
 
   // the samples so far onto StripGL's canvas, before what they read changes. the sources are sent to
@@ -357,11 +387,17 @@ Object.assign(Lighting, {
     const lit = things.filter((t) => t.slot && t.seen && t.shadow !== 'none');
     const row = new Map(things.map((t, i) => [t, i]));
     const across = (t) => (t.shadow === 'box' ? Math.max(2, Math.min(64, Math.round(t.cols / 6))) : 2);
-    ac.imageSmoothingEnabled = true;
-    ac.imageSmoothingQuality = 'high';
     // a building's from inside its base's sides (LIGHTING.frontInset)
     const inset = (t) => (t.shadow === 'box' ? Math.min(LIGHTING.frontInset, Math.floor(t.cols / 4)) : 0);
-    for (const t of lit) for (let k = 0; k < 3; k++) ac.drawImage(strips, inset(t), row.get(t), t.cols - 2 * inset(t), 1, 0, row.get(t) * 3 + k, across(t), 1);
+    const rows = (this.canvases.averageRows ??= lightCanvas());
+    fitCanvas(rows, 64, things.length);
+    const wc = rows.ctx;
+    wc.clearRect(0, 0, rows.canvas.width, rows.canvas.height);
+    wc.imageSmoothingEnabled = true;
+    wc.imageSmoothingQuality = 'high';
+    for (const t of lit) wc.drawImage(strips, inset(t), row.get(t), t.cols - 2 * inset(t), 1, 0, row.get(t), across(t), 1);
+    ac.imageSmoothingEnabled = false;
+    ac.drawImage(rows.canvas, 0, 0, 64, things.length, 0, 0, 64, things.length * 3);
     // no darker than the darkest it gets (build() puts that on the light map before the things)
     ac.globalCompositeOperation = 'lighten';
     ac.fillStyle = this.stored(LIGHTING.floor);
@@ -424,7 +460,13 @@ Object.assign(Lighting, {
     rc.globalCompositeOperation = 'destination-out';
     for (const t of rims) rc.drawImage(core, t.slot.x, t.slot.y, t.cols, t.rows, t.slot.x - t.rim.sx, t.slot.y - t.rim.sy, t.cols, t.rows);
     rc.globalCompositeOperation = 'destination-in';
-    if (rims.length) rc.drawImage(core, 0, 0);
+    if (rims.length) {
+      rc.drawImage(core, 0, 0);
+      // onto their light, so each is put down once
+      tc.globalCompositeOperation = 'lighter';
+      tc.drawImage(rim.canvas, 0, 0, W, H, 0, 0, W, H);
+      tc.globalCompositeOperation = 'source-over';
+    }
     rc.globalCompositeOperation = 'source-over';
     // glowing paint blooms a light pixel out round itself, the corners too, fainter, so a lone glowing
     // pixel blooms round instead of into a plus (which reads as a sparkle)
@@ -502,11 +544,7 @@ Object.assign(Lighting, {
         lc.setTransform(1, 0, 0, 1, 0, 0);
         lc.globalCompositeOperation = 'source-over';
         lc.drawImage(thing.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
-        if (t.rim) {
-          lc.globalCompositeOperation = 'lighter';
-          lc.drawImage(rim.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
-          t.rim = null;
-        }
+        t.rim = null;
         // walls in front of it hide its light too (the light map's opaque, so this replaces it)
         lc.globalCompositeOperation = 'source-over';
         for (const r of hidden.get(t) ?? []) {
