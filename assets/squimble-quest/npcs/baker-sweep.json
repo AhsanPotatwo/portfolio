@@ -2,7 +2,8 @@
   "folder": "Market/Working",
   "label": "Dusty",
   "dialogue": [
-    "Flour gets everywhere. I sweep, it lands. We have an understanding."
+    "Flour gets everywhere. I sweep, it lands. We have an understanding.",
+    "Everybody goes quiet when I walk in lately. I expect it's the flour."
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

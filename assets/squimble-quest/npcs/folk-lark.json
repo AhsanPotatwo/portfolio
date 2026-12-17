@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Lark",
   "dialogue": [
-    "I know all the words to this one! There are no words! I still know them!"
+    "I know all the words to this one! There aren't any words! I still know them!",
+    "Dum de dum, CHEESE, la la, mind my elbow! Everybody!"
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",

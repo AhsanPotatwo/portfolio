@@ -2,7 +2,8 @@
   "folder": "Market/Chatting",
   "label": "Sorrel",
   "dialogue": [
-    "We meet here every week and never once remember why."
+    "We meet here every week and never once remember why.",
+    "Somebody said book club. I've never seen a book."
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

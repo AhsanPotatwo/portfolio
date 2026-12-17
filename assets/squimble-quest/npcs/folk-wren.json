@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Wren",
   "dialogue": [
-    "If you stand by the fountain and shut your eyes it sounds like rain, but friendly."
+    "If you stand by the fountain and shut your eyes it sounds like rain, but friendly.",
+    "Don't stand too close, mind. Then it's just rain."
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

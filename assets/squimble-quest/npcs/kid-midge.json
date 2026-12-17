@@ -2,7 +2,9 @@
   "folder": "Market/Children",
   "label": "Midge",
   "dialogue": [
-    "I'm not it! I'm NOT it!"
+    "I'm not it! I'm NOT it!",
+    "Who is it, then?",
+    "...Oh no."
   ],
   "voice": "little-voice",
   "width": 24,

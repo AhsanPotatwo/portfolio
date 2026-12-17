@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Pebble",
   "dialogue": [
-    "I have one coin and eleven things I want."
+    "I have one coin and eleven things I want.",
+    "I did the sums. Then I did them again in case they came out nicer."
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

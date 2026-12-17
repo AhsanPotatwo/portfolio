@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Reedy",
   "dialogue": [
-    "Duck count is up to seven. Good year."
+    "I know every duck on that pond. I've given them all names.",
+    "They've given me one too. It's Quack."
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

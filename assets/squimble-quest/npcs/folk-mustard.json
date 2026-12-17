@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Mustard",
   "dialogue": [
-    "Keep to the right and everyone gets there."
+    "Keep to the right and everyone gets there.",
+    "I'm not in charge. I just noticed nobody was."
   ],
   "voice": "old-voice",
   "colour": "#fff8c8",

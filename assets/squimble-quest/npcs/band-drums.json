@@ -2,7 +2,8 @@
   "folder": "Market/Band",
   "label": "Thud",
   "dialogue": [
-    "Can't stop. If I stop, it all stops."
+    "Can't stop. If I stop, it all stops.",
+    "I've needed the loo since the first song."
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

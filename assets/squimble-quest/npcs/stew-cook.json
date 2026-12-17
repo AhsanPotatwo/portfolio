@@ -2,8 +2,9 @@
   "folder": "Market/Working",
   "label": "Ladle",
   "dialogue": [
-    "Stew! It has everything in it. Please do not ask for a list.",
-    "Come back when it has had another hour. It always needs another hour."
+    "Stew! It's got everything in it. Please don't ask for a list.",
+    "There was a ball in there earlier. I've taken it out. Mostly.",
+    "Come back in an hour. It always needs another hour."
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

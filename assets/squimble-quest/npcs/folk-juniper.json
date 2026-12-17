@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Juniper",
   "dialogue": [
-    "Evening is best, when the lanterns come on."
+    "Evening's best, when the lanterns come on. Everybody looks lovely by lantern.",
+    "I once had a wonderful chat with a hat stand."
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",

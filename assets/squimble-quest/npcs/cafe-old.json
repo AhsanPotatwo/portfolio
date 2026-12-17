@@ -2,7 +2,8 @@
   "folder": "Market/Cafe and benches",
   "label": "Grumble",
   "dialogue": [
-    "Too loud. Too busy. Same table every day for thirty years."
+    "Too loud. Too busy. Same table every day for thirty years.",
+    "And before you ask, I haven't lost anything, and I don't need ten of anything fetched."
   ],
   "voice": "old-voice",
   "colour": "#fff8c8",

@@ -2,7 +2,8 @@
   "folder": "Market/Cafe and benches",
   "label": "Butter",
   "dialogue": [
-    "We brought far too much. That was the plan."
+    "We brought far too much. That was the plan.",
+    "I'm Butter and that's Jam. Yes, we know. No, we haven't met a Toast. We're keeping an eye out."
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

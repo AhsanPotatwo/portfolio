@@ -2,7 +2,8 @@
   "folder": "Market/Children",
   "label": "Acorn",
   "dialogue": [
-    "I counted nine hats."
+    "I counted nine hats. One of them's lost.",
+    "It's on his head. I'm not telling him, because it's rude to point."
   ],
   "voice": "little-voice",
   "width": 24,

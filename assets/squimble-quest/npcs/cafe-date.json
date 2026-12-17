@@ -2,7 +2,8 @@
   "folder": "Market/Cafe and benches",
   "label": "Blush",
   "dialogue": [
-    "Isn't it lovely here?"
+    "Isn't it lovely here? My date's only a little bit late. Two hours.",
+    "I did say to meet at the fountain. But then I saw this place does cheese."
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",

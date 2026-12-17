@@ -2,7 +2,8 @@
   "folder": "Market/Stallholders",
   "label": "Toffee",
   "dialogue": [
-    "One lolly each! Well. One at a time."
+    "One lolly each! Well. One at a time.",
+    "Every child in town loves me. So does the dentist."
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",

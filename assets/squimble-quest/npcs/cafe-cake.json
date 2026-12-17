@@ -2,8 +2,9 @@
   "folder": "Market/Cafe and benches",
   "label": "Frost",
   "dialogue": [
-    "I am just having a small one.",
-    "This is my third small one."
+    "I'm just having a small one.",
+    "This is my third small one.",
+    "If you add them up it's a big one, so I don't add them up."
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",

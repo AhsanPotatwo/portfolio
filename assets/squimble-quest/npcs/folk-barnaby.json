@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Barnaby",
   "dialogue": [
-    "Forty years I have walked this square. They moved the well once. Once."
+    "Forty years I've walked this square. They moved the well once. Once.",
+    "I still go round where it used to be. Out of respect."
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

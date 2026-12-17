@@ -2,7 +2,8 @@
   "folder": "Market/Children",
   "label": "Nub",
   "dialogue": [
-    "You can't catch me. Nobody can. Well, Bean can."
+    "You can't catch me. Nobody can.",
+    "Well, Bean can. And Midge. And my nan, and she's got a stick."
   ],
   "voice": "little-voice",
   "width": 24,

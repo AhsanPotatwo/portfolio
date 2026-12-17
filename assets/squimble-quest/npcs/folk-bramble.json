@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Bramble",
   "dialogue": [
-    "Mm. Nice day for it."
+    "Mm. Nice day for it.",
+    "You can ask me again if you like. I'll only say it's a nice day for it."
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

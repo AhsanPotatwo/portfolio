@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Biscuit",
   "dialogue": [
-    "Do I smell cake? I definitely smell cake."
+    "Do I smell cake? I definitely smell cake.",
+    "Lemon. Two layers. Candles, not lit yet. Honestly, this nose is wasted on me."
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",

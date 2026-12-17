@@ -2,7 +2,8 @@
   "folder": "Market/Children",
   "label": "Bean",
   "dialogue": [
-    "Can't talk! Running!"
+    "Can't talk! Running!",
+    "I forgot what from!"
   ],
   "voice": "little-voice",
   "width": 24,

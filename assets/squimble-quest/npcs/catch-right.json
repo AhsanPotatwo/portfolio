@@ -2,7 +2,8 @@
   "folder": "Market/Children",
   "label": "Flop",
   "dialogue": [
-    "I have dropped it twice. We don't count those."
+    "I've dropped it twice. We don't count those.",
+    "We don't count the one that went in the stew either."
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

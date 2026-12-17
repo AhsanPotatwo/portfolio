@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Fern",
   "dialogue": [
-    "Have you sat under the big oak yet? You should. It likes company."
+    "Have you sat under the big oak yet? You should. It likes company.",
+    "Moss only sat down for a minute. That was in spring."
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

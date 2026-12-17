@@ -2,7 +2,9 @@
   "folder": "Market/Band",
   "label": "Reed",
   "dialogue": [
-    "Hang on. My bit is coming up."
+    "Hang on. My bit's coming up.",
+    "...",
+    "That was it. Did you like it?"
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

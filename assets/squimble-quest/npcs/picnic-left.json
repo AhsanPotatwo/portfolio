@@ -2,7 +2,8 @@
   "folder": "Market/Cafe and benches",
   "label": "Jam",
   "dialogue": [
-    "Pull up some blanket!"
+    "Pull up some blanket!",
+    "There's sandwiches, spare sandwiches, and a little plate for the ants. They've been very patient."
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",

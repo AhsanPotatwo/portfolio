@@ -2,7 +2,9 @@
   "folder": "Market/Stallholders",
   "label": "Clay",
   "dialogue": [
-    "They all wobble a bit. That is how you know a paw made them."
+    "They all wobble a bit. That's how you know a paw made them.",
+    "You look like somebody who smashes pots to see if there's coins inside.",
+    "There aren't. I've checked. It was a very expensive afternoon."
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

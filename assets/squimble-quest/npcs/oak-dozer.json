@@ -2,7 +2,8 @@
   "folder": "Market/Cafe and benches",
   "label": "Moss",
   "dialogue": [
-    "Zzz... hm? Is it Thursday?"
+    "Zzz... hm? Is it Thursday?",
+    "No? Then you never saw me. Zzz..."
   ],
   "voice": "old-voice",
   "colour": "#fff8c8",

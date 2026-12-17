@@ -2,8 +2,9 @@
   "folder": "Market/Stallholders",
   "label": "Posy",
   "dialogue": [
-    "Every bunch has one flower in it that I grew from a seed.",
-    "I won't say which. You have to love them all."
+    "Flowers! Are they for somebody special, or have you forgotten something?",
+    "Same flowers either way. I just wrap the second sort faster.",
+    "That one's Brian. He doesn't go with anything, bless him."
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",

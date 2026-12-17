@@ -2,7 +2,9 @@
   "folder": "Market/Working",
   "label": "Furrow",
   "dialogue": [
-    "Pumpkins like being talked to. Carrots prefer to be left alone."
+    "Pumpkins like being talked to. Carrots prefer to be left alone.",
+    "That's how I won first prize at the fair. Old Turnip doesn't know it was me.",
+    "We have dinner every Sunday. It's unbearable."
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

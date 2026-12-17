@@ -3,7 +3,8 @@
   "label": "Button",
   "dialogue": [
     "Your move.",
-    "He has been thinking since breakfast."
+    "Been thinking since breakfast, that one.",
+    "Not today's breakfast."
   ],
   "voice": "old-voice",
   "colour": "#fff8c8",

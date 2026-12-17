@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Marrow",
   "dialogue": [
-    "I'm not lost. I'm going the long way."
+    "You haven't seen a hat, have you? Flat one. Means a lot to me.",
+    "I've looked everywhere. I'm sure I had it on when I lost it."
   ],
   "voice": "old-voice",
   "colour": "#fff8c8",

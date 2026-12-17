@@ -2,7 +2,8 @@
   "folder": "Market/Children",
   "label": "Pip",
   "dialogue": [
-    "Are we going to the sweet stall? Are we? Are we?"
+    "Are we going to the sweet stall? Are we? Are we?",
+    "I can stop asking any time I want. I just need a sweet to do it."
   ],
   "voice": "little-voice",
   "width": 24,

@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Clove",
   "dialogue": [
-    "I followed a smell here and the smell was right."
+    "I followed a smell here and the smell was right.",
+    "It isn't always. Yesterday I followed one for an hour and it was me."
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

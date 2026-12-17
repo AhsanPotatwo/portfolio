@@ -2,7 +2,8 @@
   "folder": "Market/Strolling",
   "label": "Sage",
   "dialogue": [
-    "The notice board says someone lost a hat. It also says someone found a hat. Nobody reads both."
+    "The notice board says somebody's lost a hat.",
+    "Nine people have written underneath, and they've all put 'it's on your head'."
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

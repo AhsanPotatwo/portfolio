@@ -2,7 +2,8 @@
   "folder": "Market/Chatting",
   "label": "Hops",
   "dialogue": [
-    "Is it Thursday?"
+    "Is it Thursday?",
+    "I've only had apple juice. Mind you, it was quite old apple juice."
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

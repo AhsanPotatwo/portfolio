@@ -2,7 +2,8 @@
   "folder": "Market/Working",
   "label": "Suds",
   "dialogue": [
-    "This shirt has been blue, green and blue again."
+    "This shirt's been blue, green and blue again. It came in white. Don't say anything.",
+    "If you've lost a sock, I've got it. If you've lost forty-one socks, we should talk."
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",

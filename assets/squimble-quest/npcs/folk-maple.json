@@ -2,7 +2,9 @@
   "folder": "Market/Strolling",
   "label": "Maple",
   "dialogue": [
-    "I only came for bread. That was three hours ago."
+    "I only came for bread. That was three hours ago.",
+    "So far I've got a candle, a duck whistle and a cheese the size of my head.",
+    "Oh no. The bread."
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
