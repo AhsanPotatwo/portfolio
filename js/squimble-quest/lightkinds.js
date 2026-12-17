@@ -179,8 +179,8 @@ function lightTone(light) {
   return knee + (1 - knee) * (1 - Math.exp(-(light - knee) / (1 - knee)));
 }
 
-// the sky through the day: at each hour, the light everywhere (sky) and the sun's colour, 0 to 1. in
-// between they blend
+// the sky through the day: at each hour, the light everywhere (sky) and the sun's colour, 0 to 1 (over 1 for
+// a low sun that's still strong). in between they blend
 const LIGHT_SKY = [
   { hour: 0, sky: [0.08, 0.1, 0.2], sun: [1, 0.55, 0.35] },
   { hour: 5, sky: [0.12, 0.12, 0.25], sun: [1, 0.55, 0.35] },
@@ -193,6 +193,57 @@ const LIGHT_SKY = [
   { hour: 24, sky: [0.08, 0.1, 0.2], sun: [1, 0.55, 0.35] },
 ];
 const MOON_COLOUR = [0.32, 0.4, 0.58];
+
+// the skies a look can be under (Sky colours on the atmosphere box's Light tab). each has hours like
+// LIGHT_SKY's and its moon's colour. lamps, if it has it, turns everything that comes on at night that
+// colour ([r, g, b], 1 is as it was). its hours can have these too:
+//   dark   how far lamps and windows have come on, 0 to 1 (it goes by how dark the sky is otherwise)
+//   haze   [r, g, b] light hanging in the air, strongest on the side the sun's on (drawSkyHaze() in
+//          atmosphere.js)
+//   water  [r, g, b, how much] the sky's colour lying on the water (Surface.sky())
+//   edge   how much the edges of the screen sink into its edgeColour, 0 to 1
+const LIGHT_SKIES = {
+  '': { say: 'plain', hours: LIGHT_SKY, moon: MOON_COLOUR },
+  // a pale pink morning, a cream day, a long gold evening going to rose then violet with the lamps coming on
+  // while it's still light, and a deep blue night that's all lamplight
+  'honey-and-rose': {
+    say: 'honey and rose',
+    moon: [0.3, 0.4, 0.62],
+    lamps: [1.12, 0.84, 0.6],
+    edgeColour: '#1a1238',
+    hours: [
+      { hour: 0, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
+      { hour: 4.8, sky: [0.19, 0.19, 0.37], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.36, water: [0.5, 0.55, 0.66, 0.35] },
+      { hour: 6, sky: [0.58, 0.46, 0.54], sun: [1.5, 0.95, 0.8], dark: 0.5, haze: [0.14, 0.08, 0.08], edge: 0.1, water: [1, 0.76, 0.76, 0.7] },
+      { hour: 7.5, sky: [0.64, 0.56, 0.6], sun: [1.2, 0.95, 0.76], dark: 0, haze: [0.07, 0.05, 0.03], edge: 0, water: [1, 0.8, 0.7, 0] },
+      { hour: 10, sky: [0.72, 0.68, 0.68], sun: [1, 0.94, 0.8], dark: 0, haze: [0, 0, 0], edge: 0, water: [1, 0.8, 0.5, 0] },
+      { hour: 14.5, sky: [0.72, 0.66, 0.66], sun: [1, 0.92, 0.74], dark: 0, haze: [0.01, 0.01, 0], edge: 0, water: [1, 0.8, 0.5, 0] },
+      { hour: 16.4, sky: [0.68, 0.56, 0.58], sun: [1.6, 1.14, 0.64], dark: 0.1, haze: [0.07, 0.04, 0.01], edge: 0, water: [0.96, 0.74, 0.72, 0.25] },
+      { hour: 17.3, sky: [0.73, 0.5, 0.5], sun: [2.6, 1.5, 0.64], dark: 0.45, haze: [0.15, 0.08, 0.02], edge: 0.04, water: [0.96, 0.66, 0.64, 0.78] },
+      { hour: 18, sky: [0.8, 0.53, 0.5], sun: [2.6, 1.1, 0.6], dark: 0.8, haze: [0.19, 0.07, 0.05], edge: 0.12, water: [0.96, 0.6, 0.55, 0.8] },
+      { hour: 18.8, sky: [0.56, 0.4, 0.48], sun: [2, 0.9, 0.7], dark: 1, haze: [0.12, 0.04, 0.06], edge: 0.24, water: [0.86, 0.55, 0.6, 0.66] },
+      { hour: 19.8, sky: [0.29, 0.24, 0.43], sun: [1, 0.6, 0.5], dark: 1, haze: [0.02, 0.01, 0.03], edge: 0.36, water: [0.5, 0.5, 0.62, 0.35] },
+      { hour: 21, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
+      { hour: 24, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
+    ],
+  },
+};
+
+// a sky at an hour, as a function giving what it has for a key there (blended between the hours either
+// side), or null for one it hasn't got
+function skyHour(sky, hour) {
+  const h = ((hour % 24) + 24) % 24;
+  const next = Math.max(1, sky.hours.findIndex((k) => k.hour >= h));
+  const to = sky.hours[next];
+  const from = sky.hours[next - 1];
+  const t = (h - from.hour) / (to.hour - from.hour || 1);
+  return (key) => {
+    const a = from[key];
+    const b = to[key];
+    if (a === undefined) return null;
+    return Array.isArray(a) ? a.map((c, i) => c + (b[i] - c) * t) : a + (b - a) * t;
+  };
+}
 
 // filled in from the light files
 const LIGHT_TYPES = {};
@@ -332,7 +383,7 @@ function lightFrom(type, x, y, { height = type.height, aim = radians(type.aim), 
   }
   const l = {
     x, y, z: height,
-    rgb: type.rgb.map((c) => c * level),
+    rgb: type.rgb.map((c, i) => c * level * (type.night && Lighting.lamps ? Lighting.lamps[i] : 1)),
     flicker: on,
     radius: type.radius,
     length: type.length,

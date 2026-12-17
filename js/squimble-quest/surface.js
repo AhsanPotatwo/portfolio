@@ -195,6 +195,8 @@ const Surface = {
     const left = x(2 * col0);
     const top = y(2 * row0);
     if (this.shallowCanvas) ctx.drawImage(this.shallowCanvas, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
+    const sky = this.sky(map);
+    if (sky) ctx.drawImage(sky, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
     if (mirrored) ctx.drawImage(this.mirrorCanvas, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
     ctx.drawImage(this.canvas, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
     ctx.imageSmoothingEnabled = smooth;
@@ -314,7 +316,7 @@ const Surface = {
     const image = new ImageData(w, h);
     const px = new Uint32Array(image.data.buffer);
     const tones = new Map(this.kinds.map((type) => {
-      const base = hexToRgb(type.colour); // particles.js
+      const base = hexToRgb(MapColours.hex(type.colour)); // particles.js, mapcolours.js
       const top = hexToRgb(type.surfaceColour);
       return [type, type.shallows ? [1, 0.45].map((k) => packColour(mixRgb(base, top, type.shallows * k))) : null];
     }));
@@ -551,6 +553,30 @@ const Surface = {
     this.mirrorMaskCanvas.getContext('2d').putImageData(image, 0, 0);
     this.maskFor = this.water;
     return this.mirrorMaskCanvas;
+  },
+
+  // the sky's colour lying on the water at sunset and sunrise, the size of the layer, or null with none
+  // (water in LIGHT_SKIES, lightkinds.js). under the reflections, and lit with the water after
+  sky(map) {
+    if (typeof Lighting === 'undefined' || !Lighting.frame || Lighting.frame.map !== map) return null;
+    const colours = LIGHT_SKIES[Lighting.frame.settings?.lightSky];
+    const [r, g, b, much] = (colours && skyHour(colours, Lighting.hourOn(map))('water')) ?? [0, 0, 0, 0];
+    if (much < 0.01) return null;
+    const { w, h } = this;
+    this.skyCanvas ??= document.createElement('canvas');
+    if (this.skyCanvas.width !== w || this.skyCanvas.height !== h) Object.assign(this.skyCanvas, { width: w, height: h });
+    const c = this.skyCanvas.getContext('2d');
+    c.globalCompositeOperation = 'copy';
+    c.globalAlpha = 1;
+    c.drawImage(this.mirrorMask(), 0, 0);
+    // twice, as half a pink sky over teal water is grey
+    c.globalCompositeOperation = 'source-over';
+    c.drawImage(this.mirrorMask(), 0, 0);
+    c.globalCompositeOperation = 'source-in';
+    c.globalAlpha = much;
+    c.fillStyle = rgbText([r, g, b]); // lighting.js
+    c.fillRect(0, 0, w, h);
+    return this.skyCanvas;
   },
 
   // how lit the box is (cw x ch tiles from col0, row0) at every tile's corners (lightNear() in
@@ -1025,11 +1051,11 @@ const Surface = {
   // (the ring round waders, drawInLiquid() in character.js)
   palette(type) {
     let palette = this.palettes.get(type);
-    if (palette?.colour === type.colour && palette.surfaceColour === type.surfaceColour) return palette;
-    const base = hexToRgb(type.colour); // particles.js
+    if (palette?.colour === type.colour && palette.surfaceColour === type.surfaceColour && palette.wears === MapColours.name) return palette;
+    const base = hexToRgb(MapColours.hex(type.colour)); // particles.js, mapcolours.js
     const top = hexToRgb(type.surfaceColour);
     const tones = { shade: base.map((v) => v * SURFACE.bankShade), mid: mixRgb(base, top, 0.35), light: mixRgb(base, top, 0.7), foam: top };
-    palette = { colour: type.colour, surfaceColour: type.surfaceColour, base, css: {}, rgb: tones };
+    palette = { colour: type.colour, surfaceColour: type.surfaceColour, wears: MapColours.name, base, css: {}, rgb: tones };
     for (const [name, rgb] of Object.entries(tones)) {
       palette[name] = packColour(rgb);
       palette.css[name] = `rgb(${rgb.map(Math.round).join(', ')})`;

@@ -363,10 +363,20 @@ const Plants = {
     let c = this.colourCache.get(type);
     if (!c) {
       const P = type.plant;
-      const stem = P.colours.map(plantPx);
-      this.colourCache.set(type, c = { stem, floor: ((stem[0] & 0xffffff) | (PLANTS.floor << 24)) >>> 0, char: PLANTS.char.map(plantPx), heads: (P.headColours ?? [P.colours]).map((list) => list.map(plantPx)) });
+      // in the map's colours (mapcolours.js)
+      const px = (colour) => plantPx(MapColours.hex(colour));
+      const stem = P.colours.map(px);
+      this.colourCache.set(type, c = { stem, floor: ((stem[0] & 0xffffff) | (PLANTS.floor << 24)) >>> 0, char: PLANTS.char.map(plantPx), heads: (P.headColours ?? [P.colours]).map((list) => list.map(px)) });
     }
     return c;
+  },
+
+  // the map's colours have changed (MapColours.wear()). on the same map what's growing comes up again in
+  // the new ones. otherwise each map's plants keep the colours they grew in, and how they were left
+  forgetColours(sameMap) {
+    this.colourCache = new WeakMap();
+    this.stills = new WeakMap();
+    if (sameMap) this.beds = new WeakMap();
   },
 
   // ---------- what moves them ----------
@@ -542,7 +552,7 @@ const Plants = {
   rgbOf(bed, s, head = false) {
     const P = bed.plant;
     const list = head && P.headColours ? P.headColours[s.headColour] : P.colours;
-    return hexToRgb(list[head ? 1 : 3]);
+    return hexToRgb(MapColours.hex(list[head ? 1 : 3]));
   },
 
   // someone brushing through: its sound every so often, quieter for anyone else and when they creep

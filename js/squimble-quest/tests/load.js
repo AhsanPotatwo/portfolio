@@ -22,7 +22,8 @@ const ASSETS = `${__dirname}/../../../assets/squimble-quest/`;
 function load(files, fakes = {}) {
   fakes.console ??= console;
   const sandbox = vm.createContext(fakes);
-  const code = files.map((file) => fs.readFileSync(`${__dirname}/../${file}`, 'utf8')).join('\n');
+  // whatever draws asks mapcolours.js for its colours
+  const code = [...new Set(['mapcolours.js', ...files])].map((file) => fs.readFileSync(`${__dirname}/../${file}`, 'utf8')).join('\n');
   const names = [...code.matchAll(/^(?:const|let|class) ([A-Za-z_$][\w$]*)/gm)].map((m) => m[1]);
   vm.runInContext(`${code}\n${names.map((name) => `this.${name} = ${name};`).join('\n')}`, sandbox, { filename: files.join(' + ') });
   return sandbox;

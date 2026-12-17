@@ -3,7 +3,10 @@
 // much sky gets down to the ground; lighting.js does the lighting), what's in its air (dust, drips,
 // bubbles, embers floating all over the screen), a sound looping in the background, fog drifting
 // over it, a second sheet over that (light rippling underwater, cloud shadows, stars), a colour wash
-// over everything, colour drained out, flickering, and dark (or bright) edges.
+// over everything, colour drained out, flickering, and dark (or bright) edges. and an area's whole
+// identity: the few colours its ground, buildings, plants and water are drawn in (Colours,
+// mapcolours.js), and what its mornings, sunsets and nights look like (Sky colours, LIGHT_SKIES in
+// lightkinds.js).
 //
 // a map doesn't usually pick one itself: its world (worlds.js) has a look for its maps outside, one
 // for inside and one for underground, and a map gets the one for where it is (lookNameOf()). so every
@@ -143,6 +146,7 @@ function atmosphereSheetSettings(sheet, label, normal, tip) {
 const ATMOSPHERE_SETTINGS = [
   // light and shadow (lighting.js). the time of day and the sky's colours are the world's
   { tab: 'Light', when: (a, { place }) => place === 'outside', key: 'lightSun', label: 'Sky', normal: 100, min: 0, max: 100, unit: '%', tip: 'How much of the sun, moon and sky get down to the ground, like under trees. Inside and underground none does, only through windows' },
+  { tab: 'Light', when: (a, { place }) => place === 'outside', key: 'lightSky', label: 'Sky colours', normal: '', choices: () => Object.keys(LIGHT_SKIES), say: (name) => LIGHT_SKIES[name]?.say ?? `${name} (missing)`, tip: 'What colours the light goes through in a day: the morning, sunset and night (LIGHT_SKIES in lightkinds.js)' },
   { tab: 'Light', key: 'lightAmbient', label: 'Glow', normal: '#000000', colour: true, tip: "Light everywhere on top of the sky: a room's dim light, a cave's glow, a city's orange night. Black is none, so only lamps light it" },
   { tab: 'Light', key: 'lightShadows', label: 'Shadows', normal: 80, min: 0, max: 100, unit: '%', tip: 'How much light shadows block. 0 turns them off' },
   { tab: 'Light', key: 'lightPlayer', label: 'Your light', normal: 80, min: 0, max: 300, step: 5, unit: 'px', tip: "A faint light round you in the dark, so you can always see yourself and what's next to you. 0 for none" },
@@ -170,6 +174,7 @@ const ATMOSPHERE_SETTINGS = [
   ...atmosphereSheetSettings('fog', 'Fog', { colour: '#dfe6ee', pattern: 'clouds', blend: 'cover', size: 320, cover: 50, softness: 60, speed: 10, direction: 0, layers: 2, churn: 40, breathe: 30 }, 'Fog drifting over the map. 0 is none'),
   ...atmosphereSheetSettings('overlay', 'Overlay', { colour: '#ffffff', pattern: 'ripples', blend: 'glow', size: 160, cover: 30, softness: 40, speed: 6, direction: 45, layers: 1, churn: 50, breathe: 0 }, 'A second sheet over the fog: ripples of light underwater, cloud shadows, stars. 0 is none'),
 
+  { tab: 'Colour', key: 'colours', label: 'Colours', normal: '', choices: () => Object.keys(MAP_COLOURS), say: (name) => MAP_COLOURS[name]?.say ?? `${name} (missing)`, tip: "Pulls the colours of the ground, buildings, plants and water towards a few that go together. Characters keep theirs, so they stand out (MAP_COLOURS in mapcolours.js). An area can't have its own" },
   { tab: 'Colour', key: 'tintAmount', label: 'Tint', normal: 0, min: 0, max: 100, unit: '%', tip: 'A colour over everything: blue underwater, orange in a volcano. 0 is none' },
   { tab: 'Colour', when: atmosphereTinted, key: 'tintColour', label: 'Colour', normal: '#ffffff', colour: true, tip: 'The colour of the tint' },
   { tab: 'Colour', when: atmosphereTinted, key: 'tintMode', label: 'Mode', normal: 'multiply', options: ATMOSPHERE_TINTS, tip: 'Shades darkens towards the tint, brightens lightens, recolours keeps light and dark but swaps the colours' },
@@ -455,11 +460,12 @@ function drawAtmosphereScreen(a, x, y, w, h, strength, flash) {
   // dimmer or none with the pause menu's Flashes turned down (config.js)
   // only as much as the sky reaches here (lookOf()), so inside it comes in through the windows
   const bright = ATMOSPHERE_FLASH.bright * (flash > 0.8 && flash < 0.88 ? 0.3 : flash) * GAME_SETTINGS.flashes * ((a.lightSun ?? 0) / 100);
-  if (edges <= 0 && bright <= 0) return;
+  if (edges <= 0 && bright <= 0 && !a.skyNow) return;
   const ctx = drawingContext;
   ctx.save();
   const density = pixelDensity();
   ctx.setTransform(density, 0, 0, density, 0, 0);
+  if (a.skyNow) drawSkyHaze(ctx, a.skyNow, x, y, w, h);
   if (edges > 0) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = Math.min(1, edges);
@@ -473,6 +479,38 @@ function drawAtmosphereScreen(a, x, y, w, h, strength, flash) {
     ctx.fillRect(x, y, w, h);
   }
   ctx.restore();
+}
+
+// a sky's light in the air and its dark edges (LIGHT_SKIES in lightkinds.js) over the box x, y, w, h: the
+// haze comes in from the side the sun's on and is nearly gone by the other, so at sunset one side of the
+// screen's gold and the other's already evening
+function drawSkyHaze(ctx, { haze, toward, edge, edgeColour }, x, y, w, h) {
+  if (Math.max(...haze) > 0.004) {
+    const ax = (toward.x * w) / 2;
+    const ay = (toward.y * h) / 2;
+    const across = ctx.createLinearGradient(x + w / 2 + ax, y + h / 2 + ay, x + w / 2 - ax, y + h / 2 - ay);
+    for (const [at, k] of [[0, 1], [0.35, 0.62], [0.7, 0.3], [1, 0.18]]) across.addColorStop(at, rgbText(haze.map((c) => c * k))); // lighting.js
+    ctx.globalCompositeOperation = 'screen';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = across;
+    ctx.fillRect(x, y, w, h);
+  }
+  if (edge > 0.004) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = edge;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(atmosphereEdgePicture(edgeColour, 62), x, y, w, h);
+  }
+}
+
+// what drawSkyHaze() draws for look a under world w's sky at hour, or null if its sky has no haze
+function skyInTheAir(a, w, hour) {
+  const colours = LIGHT_SKIES[a.lightSky];
+  const at = colours?.edgeColour ? skyHour(colours, hour) : null;
+  if (!at) return null;
+  // like skyAt()'s (lighting.js), held at the horizon all night
+  const turn = radians(w.sunFrom + 90 - (Math.max(0, Math.min(12, hour - 6)) / 12) * 180);
+  return { haze: at('haze'), edge: at('edge'), edgeColour: colours.edgeColour, toward: { x: Math.cos(turn), y: Math.sin(turn) } };
 }
 
 // one sheet (fog or the overlay): its layers tiled onto a small canvas, then that stretched over the
@@ -780,7 +818,7 @@ const Atmosphere = {
   // over the world (sketch.js), camera is the game's. areas go on top of the map's own
   draw(camera, map) {
     const a = this.showing(map);
-    if (a) drawAtmosphere(a, 0, 0, GAME_W, GAME_H, camera, this.flash);
+    if (a) drawAtmosphere({ ...a, skyNow: a.lightSun > 0 ? skyInTheAir(a, worldOf(map), Lighting.hourOn(map)) : null }, 0, 0, GAME_W, GAME_H, camera, this.flash);
     const areas = this.showingAreas(map);
     if (areas.length === 0) return;
     // what's in the middle of the screen, for areas, which only draw over their part of it
@@ -1607,7 +1645,7 @@ class AtmospherePreview extends UIElement {
           Atmosphere.flash = keep.flash;
         }
       }
-      drawAtmosphere(a, 0, 0, w, h, camera, this.flash);
+      drawAtmosphere({ ...a, skyNow: PLACES[name].sky ? skyInTheAir(a, world, hour) : null }, 0, 0, w, h, camera, this.flash);
       if (f) Lighting.drawGlow(f);
       camera.end();
       pop();

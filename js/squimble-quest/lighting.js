@@ -282,27 +282,27 @@ const LIGHTING = {
 // ---------- the sun and moon ----------
 
 // the hour's sky light, and the sun or moon: { sky, sun, elevation (degrees), angle (radians, the way
-// along the ground towards it) }, sun null when neither's up. a is the atmosphere
+// along the ground towards it), dark (how far lamps are on, null to go by the sky's brightness) }, sun null
+// when neither's up. a is the atmosphere
 function skyAt(a, hour) {
   const h = ((hour % 24) + 24) % 24;
-  const next = LIGHT_SKY.findIndex((k) => k.hour >= h);
-  const to = LIGHT_SKY[Math.max(1, next)];
-  const from = LIGHT_SKY[Math.max(1, next) - 1];
-  const t = (h - from.hour) / (to.hour - from.hour || 1);
-  const mix = (key) => from[key].map((c, i) => c + (to[key][i] - c) * t);
+  const colours = LIGHT_SKIES[a.lightSky] ?? LIGHT_SKIES['']; // lightkinds.js
+  const mix = skyHour(colours, hour);
+  const dark = mix('dark');
   const reach = a.lightSun / 100;
   const sky = mix('sky').map((c) => c * reach);
   // up is 0 at the horizon and 1 at midday (or midnight for the moon)
   const day = h >= 6 && h <= 18;
   const up = Math.sin(Math.PI * (((day ? h : h + 24 - 18) % 24) - (day ? 6 : 0)) / 12);
-  if (up <= 0 || reach <= 0) return { sky, sun: null };
-  const colour = day ? mix('sun') : MOON_COLOUR;
+  if (up <= 0 || reach <= 0) return { sky, sun: null, dark };
+  const colour = day ? mix('sun') : colours.moon;
   // it rises a quarter turn round from where it is at midday and sets a quarter turn the other way
   const through = day ? (h - 6) / 12 : ((h + 6) % 24) / 12;
   const angle = radians(a.lightSunFrom + 90 - through * 180);
   const highest = day ? LIGHTING.sunHighest : LIGHTING.moonHighest;
   return {
     sky,
+    dark,
     sun: colour.map((c) => c * reach * up ** 0.5 * (day ? 1 : 0.6)),
     elevation: Math.max(LIGHTING.lowest, highest * up),
     angle,
@@ -628,6 +628,8 @@ const Lighting = {
   time: 0,
   // how dark the sky is now, 0 (day) to 1 (night or underground), for lights that are only on at night
   darkness: 0,
+  // what colour the look's sky turns what comes on at night (LIGHT_SKIES in lightkinds.js), or null
+  lamps: null,
   // the light map is stored divided by this, to leave room for lights adding up (LIGHTING.headroom).
   // 1 in browsers that can't filter a canvas, which then just go white where lights overlap
   headroom: 1,
@@ -819,10 +821,11 @@ const Lighting = {
     // mode's clock says
     const inWorld = worldOf(map);
     const hour = scene ? scene.hour : this.hourOn(map);
-    const sunAt = { lightSun: a.lightSun, lightSunFrom: inWorld.sunFrom };
+    const sunAt = { lightSun: a.lightSun, lightSunFrom: inWorld.sunFrom, lightSky: a.lightSky };
     const sky = skyAt(sunAt, hour);
     this.frameWorld = { world: inWorld, hour };
-    this.darkness = Math.max(0, Math.min(1, (0.42 - Math.max(...sky.sky)) / 0.2));
+    this.lamps = LIGHT_SKIES[a.lightSky]?.lamps ?? null;
+    this.darkness = sky.dark ?? Math.max(0, Math.min(1, (0.42 - Math.max(...sky.sky)) / 0.2));
     // lightning, which only lights as much of here as the sky reaches, and the windows
     const flash = Atmosphere.flash * ATMOSPHERE_FLASH.bright * GAME_SETTINGS.flashes; // atmosphere.js
     const flashRgb = hexToRgb(inWorld.flashColour).map((c) => (c / 255) * flash);

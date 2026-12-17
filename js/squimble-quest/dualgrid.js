@@ -72,8 +72,10 @@ function cutDualTileset(sheet, label) {
   }
   const size = sheet.width / 4;
   const pieces = [];
+  // remembering where from, to be painted again in a map's colours (mapcolours.js)
+  const cut = (x, y) => Object.assign(sheet.get(x, y, size, size), { cutFrom: { sheet, x, y } });
   DUAL_TILESET_LAYOUT.forEach((which, i) => {
-    pieces[which] = sheet.get((i % 4) * size, Math.floor(i / 4) * size, size, size);
+    pieces[which] = cut((i % 4) * size, Math.floor(i / 4) * size);
   });
   pieces.whole = [pieces[0b1111]];
   const middle = DUAL_TILESET_LAYOUT.indexOf(0b1111);
@@ -83,7 +85,7 @@ function cutDualTileset(sheet, label) {
     for (let x = 0; x < sheet.width; x += size) {
       // a see-through middle means an empty spot. pixelDensity is 1 for loaded pictures
       if (sheet.pixels[((y + size / 2) * sheet.width + x + size / 2) * 4 + 3] > 0) {
-        pieces.whole.push(sheet.get(x, y, size, size));
+        pieces.whole.push(cut(x, y));
         pieces.wholeSpots.push([x / size, y / size]);
       }
     }
@@ -123,7 +125,7 @@ const FIELD_PIECE = 16;
 const FIELD_RAGGED = 0.3;
 const FIELD_FLUTTER = 0.16;
 
-// a field's picture (a p5 image) as { canvas, cells (pieces across), gusts (how many blown squares),
+// a field's picture (a p5 image) as { img, canvas, cells (pieces across), gusts (how many blown squares),
 // moves (1 for each piece with something to blow about) }, or null if it isn't whole squares
 function cutField(img) {
   const n = img.width;
@@ -139,7 +141,7 @@ function cutField(img) {
       moves[Math.floor((Math.floor(px / n) % n) / FIELD_PIECE) * cells + Math.floor((px % n) / FIELD_PIECE)] = 1;
     }
   }
-  return { canvas: img.canvas, cells, gusts: squares - 2, moves };
+  return { img, canvas: img.canvas, cells, gusts: squares - 2, moves };
 }
 
 // where the piece at corner col, row is in field `art`, in pieces across and down

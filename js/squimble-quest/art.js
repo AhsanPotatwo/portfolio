@@ -95,6 +95,8 @@ function loadPicture(path, onLoad, onFail) {
     img.height = img.canvas.height = file.height;
     img.drawingContext.drawImage(file, 0, 0);
     img.setModified(true);
+    // to paint it again from (mapcolours.js)
+    img.file = file;
     onLoad?.(img);
     done();
   };
@@ -126,10 +128,13 @@ const ART_BY_SETTING = new WeakMap();
 // report (the first thing to ask for it)
 function getArt(setting, kind = 'picture', name = '') {
   if (!setting) return null;
-  const known = typeof setting === 'object' ? ART_BY_SETTING.get(setting) : undefined;
-  if (known !== undefined) return known;
-  const art = findArt(setting, kind, name);
-  if (typeof setting === 'object') ART_BY_SETTING.set(setting, art);
+  let art = typeof setting === 'object' ? ART_BY_SETTING.get(setting) : undefined;
+  if (art === undefined) {
+    art = findArt(setting, kind, name);
+    if (typeof setting === 'object') ART_BY_SETTING.set(setting, art);
+  }
+  // an object's is in the map's colours (mapcolours.js)
+  if (kind === 'object') MapColours.dressArt(art);
   return art;
 }
 

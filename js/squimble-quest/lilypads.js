@@ -56,6 +56,12 @@ const PADS = {
 };
 
 const LilyPads = {
+  // the map's colours have changed (MapColours.wear()), so they're drawn again in them
+  forgetColours() {
+    padPictures.clear();
+    padFlowerPicture = null;
+  },
+
   clock: 0,
   // each object's pads (bed()), and the ones on or near the screen this frame, in one list
   beds: new WeakMap(),
@@ -283,6 +289,7 @@ const LilyPads = {
 // a pad r art px from its middle to its edge, turned (one of PADS.turns), as a little canvas with its middle in the
 // middle: 0 floating, 1 with water lapping over its edge, 2 pushed under. made once each
 const padPictures = new Map();
+let padFlowerPicture = null;
 function padPicture(r, turn, look) {
   const step = ((Math.round((turn / TWO_PI) * PADS.turns) % PADS.turns) + PADS.turns) % PADS.turns;
   const key = `${r} ${step} ${look}`;
@@ -314,7 +321,7 @@ function padPicture(r, turn, look) {
       // catching the light at the back left, wherever it's turned to
       if (colour === top && y === -Math.round(ry * 0.35) && x >= -Math.round(r * 0.5) && x < -Math.round(r * 0.5) + Math.max(2, Math.round(r * 0.4))) colour = shine;
       if (!colour) continue;
-      ctx.fillStyle = colour;
+      ctx.fillStyle = MapColours.hex(colour); // mapcolours.js
       ctx.fillRect(cx + x, cy + y, 1, 1);
     }
   }
@@ -322,7 +329,6 @@ function padPicture(r, turn, look) {
   return img;
 }
 
-let padFlowerPicture = null;
 function padFlower() {
   if (padFlowerPicture) return padFlowerPicture;
   const { rows, colours } = PADS.flower;
@@ -332,7 +338,7 @@ function padFlower() {
   const ctx = padFlowerPicture.getContext('2d');
   rows.forEach((row, y) => [...row].forEach((letter, x) => {
     if (letter === '.') return;
-    ctx.fillStyle = colours[letter];
+    ctx.fillStyle = MapColours.hex(colours[letter]);
     ctx.fillRect(x, y, 1, 1);
   }));
   return padFlowerPicture;

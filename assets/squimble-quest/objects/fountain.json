@@ -11,6 +11,17 @@
   },
   "solid": true,
   "shadowDepth": 84,
+  "light": [
+    {
+      "light": "stall-bulb",
+      "colour": "#8fe0d8",
+      "y": -18,
+      "height": 22,
+      "radius": 190,
+      "strength": 0.75,
+      "glow": 0
+    }
+  ],
   "visit": [
     [-96, -30, "right", "idle"],
     [96, -30, "left", "idle"],

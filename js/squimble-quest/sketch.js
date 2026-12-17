@@ -7,6 +7,7 @@
 //   config.js     settings: sizes, speeds, controls, button styles
 //   utils.js      helpers: maths, text, catalogues, loading/downloading files
 //   art.js        pictures for everything: the picture format, sheets of frames, drawing them
+//   mapcolours.js a map's own colours: its tiles, objects, plants and water pulled towards a few that go together
 //   datafiles.js  the data folders: a file per tile, sound, item, enemy... and loading/exporting them
 //   input.js      keyboard and mouse
 //   camera.js     what's on screen, and turning world positions into screen ones and back
@@ -521,6 +522,8 @@ function draw() {
     updatePlaying(dt, aim);
   }
   gameCamera.update(dt);
+  // the colours its art's in, before anything grows or is drawn in them (mapcolours.js)
+  MapColours.wear(Atmosphere.showing(worldMap)?.colours ?? '', worldMap);
   // in the editor too, so the Particles tab can try them out and tiles show theirs while you edit them
   // (particles.js). tiles and objects on screen that keep making particles go first, but not under the
   // full screen editors, where you can't see them

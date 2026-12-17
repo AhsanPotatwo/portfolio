@@ -274,10 +274,10 @@ function setTile(settings, picture = null) {
   // its old value
   Object.assign(type, TILE_DEFAULTS, settings);
   TILE_TYPES[type.name] = type;
-  type.fill = color(type.colour);
+  type.fill = color(MapColours.hex(type.colour)); // mapcolours.js
 
   useTexture(type, picture);
-  const extras = Promise.all([useExtraPictures(type), useField(type)]);
+  const extras = Promise.all([useExtraPictures(type), useField(type)]).then(() => MapColours.dressTile(type));
   // nothing to load
   if (picture || !type.texture) return extras;
   // it's just its colour until the texture loads
@@ -385,6 +385,7 @@ function useTexture(type, img) {
   type.textureImg = img;
   type.img = img && !type.dualGrid ? img : null;
   type.dualTiles = img && type.dualGrid ? cutDualTileset(img, type.texture) : null;
+  MapColours.dressTile(type);
 }
 
 // ---------- the tile files ----------
