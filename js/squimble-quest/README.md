@@ -41,7 +41,8 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Plants (grass, flowers, shrubs) | `plants.js`, kinds are objects with a `plant` setting |
 | Trees | objects with `tree` on (objects.js): a sheet leaning further each frame, `Plants.swayFrame()` |
 | Lily pads | `lilypads.js`, objects with a `pads` setting |
-| Butterflies, birds, fireflies, birdsong, crickets, ducks | `critters.js`, on any outside map with plants (ducks by a `duck-house`) |
+| Butterflies, birds, fireflies, birdsong, crickets | `critters.js`, on any outside map with plants |
+| Ducks | `ducks.js`, on the water by any `duck-house` |
 | Torches, lanterns and flashlights in the hand | `heldlights.js`, an item's `heldLight` |
 | Townsfolk: jobs, hobbies, strolling about, kids playing tag | `townsfolk.js`, an NPC's `does`, and objects' `visit` and `sells` for where strollers go |
 | Characters, AI | `character.js`, `player.js`, `enemies.js`, `npc.js`, `pathfinding.js` |
@@ -52,7 +53,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Sound | `sound.js`, `soundblocks.js`, `soundeditor.js` |
 | Effects | `particles.js`, `atmosphere.js`, `worlds.js`, `lighting.js` (split by topic, file map in its header) |
 | UI | `ui.js`, `button.js`, `uilook.js`, `textfield.js`, `formbox.js`, `hud.js`, `pausemenu.js`, `access.js` |
-| Editor | `editor.js`, `editormenu.js`, `edittools.js`, `edithistory.js`, `mapcheck.js`, `artguide.js` (Help > Art guide) |
+| Editor | `editor.js`, `palette.js` (folders, tile pictures), `editormenu.js`, `edittools.js`, `edithistory.js`, `mapcheck.js`, `artguide.js` (Help > Art guide) |
 | Title screen | `titlescreen.js`, pictures in `assets/squimble-quest/title/` |
 | Dev mode | `debug.js` |
 

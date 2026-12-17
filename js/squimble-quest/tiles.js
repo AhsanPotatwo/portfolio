@@ -33,6 +33,8 @@ const DUAL_TILESET_FOLDER = 'assets/squimble-quest/tiles/dual-grid/';
 
 // every tile starts with these, and they're also the only settings a tile can have
 const TILE_DEFAULTS = {
+  // the folder it's in on the editor's Tiles tab, like "Castle" (editor.js), or null for Unsorted
+  folder: null,
   // what it looks like without a texture (also used in the editor bar for dual grid tiles with no
   // texture). it's pink so a missing colour is obvious, and a texture always covers it anyway
   colour: '#ff00ff',
@@ -137,6 +139,8 @@ const TILE_DEFAULTS = {
   // how clearly whoever and whatever stands by it or in it is mirrored in it, 0 to 1 (surface.js's
   // SURFACE_MIRROR). 0 for none
   reflects: 0.6,
+  // how much lighter it is along the shore where it's shallow, 0 to 1 of the way to surfaceColour. 0 for none
+  shallows: 0,
   // how much it shines (surface.js's SURFACE_LIGHT): its glints, the lights mirrored in it and the sky's
   // light it gives back. 1 is water, lower for dull liquids like mud, 0 for none
   shine: 1,

@@ -24,6 +24,10 @@
 //                   characters behind them are hidden by them and ones in front aren't, sorted by its
 //                   bottom edge. false lies on the floor under everyone (rugs, puddles, the
 //                   placeholder boxes). a standing object's particles sort by where they are too
+//   floats          for something on the water (a boat): the lowest px in each column of its picture is where it
+//                   meets the water, so it's mirrored from there (surface.js)
+//   folder          the folder it's in on the editor's Objects tab, like "Market/Stalls" for Stalls inside Market
+//                   (editor.js), or null for Unsorted
 //   turns           its picture is a sheet of it turned round, frame 0 pointing right then clockwise
 //                   (90° down the screen, like a light's Points), with "fps": 0 so it doesn't play.
 //                   it shows the frame pointing where its first light points: the way it's set, or
@@ -74,6 +78,7 @@
 // ====================================================================================
 
 const OBJECT_DEFAULTS = {
+  folder: null,
   width: 1,
   height: 1,
   // pink so a missing colour is obvious
@@ -81,6 +86,7 @@ const OBJECT_DEFAULTS = {
   image: null,
   openImage: null,
   standing: false,
+  floats: false,
   turns: false,
   tree: false,
   solid: false,

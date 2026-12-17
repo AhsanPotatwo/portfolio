@@ -1,4 +1,5 @@
 {
+  "folder": "Castle",
   "colour": "#3e4150",
   "texture": "castle-wall.png",
   "solid": true,

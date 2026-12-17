@@ -1,0 +1,16 @@
+{
+  "wave": "sine",
+  "pitch": 3100,
+  "slide": 45,
+  "slideAccel": -900,
+  "pitchScatter": 0.8,
+  "attack": 6,
+  "sustain": 45,
+  "decay": 40,
+  "repeats": 3,
+  "gap": 110,
+  "scatter": 20,
+  "volume": 30,
+  "range": 15,
+  "doppler": 0
+}

@@ -23,7 +23,7 @@ Maps load with `fetch`, so the game needs a local server (`npx serve .` or VS Co
 
 1. In the game press **B** for the editor (needs a role that can build, `PLAYER_ROLE` in config.js).
 2. **File > New map**, or just edit the one you're on.
-3. Paint tiles and place things from the palette on the right.
+3. Paint tiles and place things from the palette on the right. Tiles, objects and NPCs are in folders: click one to open or shut it, rest the mouse on a square to see it big, and search finds folder names too (`market flower`).
 4. **Ctrl + S** downloads `name.json`. Put it in this folder and add the name to `index.json`.
 5. Reload, then **M** in dev mode goes through the maps.
 
@@ -46,6 +46,7 @@ Warps link by **name**, so moving one is fine but renaming breaks links to it (t
 
 - **Sound blocks** (Sounds tab): a tile that plays a sound on step, on E, or looping while you're near. The Moving tab makes the sound travel (side to side, past either way, in a circle) for doppler, and Carries takes an object along with it, like a car driving by with its headlights on.
 - **Plants** (Objects tab: `tall-grass`, `short-grass`, `daisies`, `fern`, `shrub`...): they go on top of the ground and paint like tiles, with the brush, Rectangle and Fill. Different kinds can share a tile, so flowers can go in grass. They sway, part as you walk through, get cut and burnt, and grow back. Right click one for its **Plant** tab: height, how thick, stiffness, how long it takes to grow back and its colours.
+- **Ducks**: put a `duck-house` by some water and three ducks and their ducklings live on it.
 - **Townsfolk**: strollers (an NPC whose file has `"does": "stroll"`, like `folk-maple`) find their own way between things with somewhere to stop, like a stall, bench, fountain or stage, so put some of those and a few strollers on any map and it comes to life. Nobody bumps into them.
 - **Trees** (`tree`, `apple-tree`, `blossom-tree`, `birch`, `fir`) sway in the same gusts as the grass and go see-through while you're behind one. Outside maps with flowers get butterflies, and any plants at all bring birds by day and fireflies at night.
 - **Areas** (Triggers tab, **area**, drag): a box or oval with its own atmosphere on top of the map's, e.g. fog over the graveyard.

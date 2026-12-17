@@ -1,7 +1,15 @@
 {
+  "folder": "Market/Pond",
   "width": 4,
   "colour": "#d64b4b",
   "standing": true,
+  "floats": true,
+  "solid": true,
+  "hitbox": [
+    132,
+    20
+  ],
+  "shootOver": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/rowing-boat.png",
     "frames": 4,

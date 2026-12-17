@@ -8,6 +8,7 @@
 //   - the bank's shade: the ground's edge cast a few px down onto the liquid below it, so it's always
 //     right up against the ground, round its corners too. seen through the moving surface, its edge
 //     wavers a px up and down
+//   - the shallows: lighter along the shore, in two steps with a wandering edge (Shallows on its tile)
 //   - foam lapping at the shore: a broken line that comes in to the ground's edge and goes back out,
 //     a bit of shore at a time, so it never reads as an outline
 //   - glints: a short light dash here and there where a wavelet catches the light, gone in a moment.
@@ -19,7 +20,8 @@
 //   - mirroring: whoever and whatever stands at the water's edge or in it (people, lamp posts, trees)
 //     upside down under their feet, drawn by their own code (mirror()). not a true mirror: every row
 //     sliding sideways with the waves, fading into the water further down and breaking into bands
-//     that roll away, like the lights' reflections. under everything else on it
+//     that roll away, like the lights' reflections. under everything else on it. what floats (a boat, ducks)
+//     is mirrored from its own waterline, which curves along its side (upsideDown())
 //   - wakes (wakes.js) and ripples (floor particles with onLiquid and the ripple shape, particles.js)
 //   - splashes where particles land in it (ParticleSystem.fallIn(), particles.js): a little ring
 //     that opens and breaks up, and for ones that spread through it (blood) a cloud of their colour
@@ -45,6 +47,11 @@ const SURFACE = {
   // the liquid's colour
   bank: 3,
   bankShade: 0.82,
+  // how far out from the ground the two steps of shallows reach, picture px, and how far in or out their edges
+  // wander, over about this many px of shore
+  shallows: [5, 11],
+  shallowsWander: 3,
+  shallowsOver: 9,
   // foam laps between these many picture px out from the ground's edge. lapTime is about how many
   // seconds one wave takes, and foam how much of the shore has some at once
   foamNear: 0,
@@ -187,6 +194,7 @@ const Surface = {
     ctx.imageSmoothingEnabled = false;
     const left = x(2 * col0);
     const top = y(2 * row0);
+    if (this.shallowCanvas) ctx.drawImage(this.shallowCanvas, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
     if (mirrored) ctx.drawImage(this.mirrorCanvas, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
     ctx.drawImage(this.canvas, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
     ctx.imageSmoothingEnabled = smooth;
@@ -261,6 +269,71 @@ const Surface = {
     }
     this.kinds = [...kinds];
     this.findEdges();
+    this.findShallows(map, col0, row0, cw, ch);
+  },
+
+  // this.shallowCanvas: the lighter water along the shore, the size of the layer, or null with none. painted again
+  // only when the shore changes
+  findShallows(map, col0, row0, cw, ch) {
+    this.shallowCanvas = null;
+    if (!this.kinds.some((type) => type.shallows)) return;
+    const { w, h, water } = this;
+    const [near, far] = SURFACE.shallows;
+    const most = far + SURFACE.shallowsWander + 1;
+    // how far each px is from the ground, up to most: there and back over it, from its neighbours
+    const off = new Uint8Array(w * h).fill(most);
+    for (let i = 0; i < off.length; i++) if (!water[i]) off[i] = 0;
+    // the ground just outside the box counts too, or the shallows would jump in as it comes on screen
+    const dry = (col, row) => !map.get(col, row)?.liquid;
+    for (let y = 0; y < h; y++) {
+      const row = row0 + Math.floor(y / SURFACE_ART);
+      if (dry(col0 - 1, row)) off[y * w] = Math.min(off[y * w], 1);
+      if (dry(col0 + cw, row)) off[y * w + w - 1] = Math.min(off[y * w + w - 1], 1);
+    }
+    for (let x = 0; x < w; x++) {
+      const col = col0 + Math.floor(x / SURFACE_ART);
+      if (dry(col, row0 - 1)) off[x] = Math.min(off[x], 1);
+      if (dry(col, row0 + ch)) off[(h - 1) * w + x] = Math.min(off[(h - 1) * w + x], 1);
+    }
+    for (let y = 0, i = 0; y < h; y++) {
+      for (let x = 0; x < w; x++, i++) {
+        let v = off[i];
+        if (x > 0 && off[i - 1] + 1 < v) v = off[i - 1] + 1;
+        if (y > 0 && off[i - w] + 1 < v) v = off[i - w] + 1;
+        off[i] = v;
+      }
+    }
+    for (let y = h - 1, i = w * h - 1; y >= 0; y--) {
+      for (let x = w - 1; x >= 0; x--, i--) {
+        let v = off[i];
+        if (x < w - 1 && off[i + 1] + 1 < v) v = off[i + 1] + 1;
+        if (y < h - 1 && off[i + w] + 1 < v) v = off[i + w] + 1;
+        off[i] = v;
+      }
+    }
+    const image = new ImageData(w, h);
+    const px = new Uint32Array(image.data.buffer);
+    const tones = new Map(this.kinds.map((type) => {
+      const base = hexToRgb(type.colour); // particles.js
+      const top = hexToRgb(type.surfaceColour);
+      return [type, type.shallows ? [1, 0.45].map((k) => packColour(mixRgb(base, top, type.shallows * k))) : null];
+    }));
+    const wanders = (length, from, seed) => Float32Array.from({ length }, (_, n) => (surfaceNoise((from + n) / SURFACE.shallowsOver, seed) - 0.5) * SURFACE.shallowsWander);
+    const across = wanders(w, this.ox, 211);
+    const down = wanders(h, this.oy, 212);
+    this.eachWet((i, type) => {
+      if (off[i] >= most) return;
+      const tone = tones.get(type);
+      if (!tone) return;
+      const wander = across[i % w] + down[Math.floor(i / w)];
+      if (off[i] <= near + wander) px[i] = tone[0];
+      else if (off[i] <= far + wander) px[i] = tone[1];
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    canvas.getContext('2d').putImageData(image, 0, 0);
+    this.shallowCanvas = canvas;
   },
 
   // the px that could be bank or foam, so finding them again every frame doesn't mean going over every
@@ -297,7 +370,8 @@ const Surface = {
   // ---------- mirroring ----------
 
   // the things standing on map that could be mirrored in it: everyone (on the game's map) and its
-  // standing objects, each { x, y (its feet, world px), w, h (how big it's drawn), draw() }
+  // standing objects, each { x, y (its feet, world px), w, h (how big it's drawn), draw() }. what floats has flip
+  // (upsideDown()) and left (its picture's left edge, world px) instead of draw, with y where it sits in the water
   standing(map) {
     const list = [];
     // feet (world y) this far up or down the screen could have their reflection on the layer
@@ -315,9 +389,19 @@ const Surface = {
       const type = OBJECT_TYPES[obj.type]; // objects.js
       const foot = (obj.row + type.height) * TILE;
       if (foot < highest || foot > lowest) continue;
-      const size = artDrawnSize(getArt(type.image, 'object', type.name)); // art.js
+      const art = getArt(type.image, 'object', type.name); // art.js
+      const size = artDrawnSize(art);
+      if (type.floats && size) {
+        const { w, h } = frameSize(art);
+        const flip = upsideDown(art.img.canvas, artFrame(art, millis() / 1000) * w, 0, w, h);
+        const x = (obj.col + type.width / 2) * TILE;
+        // only its side shows in the water, not its inside or its top
+        list.push({ x, y: foot - flip.blank * ART_SCALE, w: size.w, h: size.h * 0.55, flip, left: x - size.w / 2 });
+        continue;
+      }
       list.push({ x: (obj.col + type.width / 2) * TILE, y: (obj.row + type.height) * TILE, w: Math.max(type.width * TILE, size?.w ?? 0) + 4, h: Math.max(type.height * TILE, size?.h ?? 0) + 4, draw: () => map.drawObject(obj, everywhere) });
     }
+    if (typeof Ducks !== 'undefined' && map === worldMap) list.push(...Ducks.mirrored()); // ducks.js
     return list;
   },
 
@@ -339,7 +423,8 @@ const Surface = {
     let sx = 0;
     let sy = 0;
     let rowH = 0;
-    for (const t of things) {
+    const drawn = things.filter((t) => !t.flip);
+    for (const t of drawn) {
       t.sw = t.half * 2 + 2;
       t.sh = Math.ceil(t.h / ART_SCALE) + 1;
       if (sx + t.sw > atlas.width) {
@@ -355,7 +440,7 @@ const Surface = {
       const ctx = drawingContext;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, atlas.width, atlas.height);
-      for (const t of things) {
+      for (const t of drawn) {
         if (!t.slot) continue;
         ctx.save();
         ctx.beginPath();
@@ -382,19 +467,23 @@ const Surface = {
     mc.imageSmoothingEnabled = false;
     mc.clearRect(0, 0, w, h);
     for (const t of things) {
-      if (!t.slot) continue;
-      const seed = (t.ax * 7 + t.ay * 13) % 1000;
-      for (let r = 0; r < t.long; r++) {
+      if (!t.slot && !t.flip) continue;
+      // what floats moves about, so its gaps mustn't go by where it is
+      const seed = t.flip ? 0 : (t.ax * 7 + t.ay * 13) % 1000;
+      const left = t.flip ? Math.round(t.left / ART_SCALE) : t.ax - t.half - 1;
+      // an upside down picture starts up where its ends leave the water
+      for (let r = t.flip ? -t.flip.early : 0; r < t.long; r++) {
         // the row r below its feet shows the row r / squash above them
-        const from = t.sh - 1 - Math.floor(r / M.squash);
-        if (from < 0) break;
-        const far = r / t.long;
+        const from = t.flip ? r + t.flip.early : t.sh - 1 - Math.floor(r / M.squash);
+        if (from < 0 || (t.flip && from >= t.flip.canvas.height)) break;
+        const far = Math.max(0, r) / t.long;
         const y = t.ay + r;
         // a gap, more of them further down
         if (far > 0.15 && Math.sin((y / M.crests - now * M.roll) * Math.PI * 2 + seed) < -1 + 2 * far * M.gaps) continue;
         const slide = Math.round(Math.sin(now * M.speed - y * 0.55 + seed) * M.wobble * (0.25 + far));
         mc.globalAlpha = M.strength * (1 - far) ** 0.8;
-        mc.drawImage(atlas.canvas, t.slot.x, t.slot.y + from, t.sw, 1, t.ax - t.half - 1 - this.ox + slide, y - this.oy, t.sw, 1);
+        if (t.flip) mc.drawImage(t.flip.canvas, 0, from, t.flip.canvas.width, 1, left - this.ox + slide, y - this.oy, t.flip.canvas.width, 1);
+        else mc.drawImage(atlas.canvas, t.slot.x, t.slot.y + from, t.sw, 1, left - this.ox + slide, y - this.oy, t.sw, 1);
       }
     }
     // only where the liquid shows, as much as it mirrors
@@ -811,6 +900,7 @@ const Surface = {
   plop(liquid, x, y, size, map) {
     this.ringAt(liquid, x, y, size);
     if (typeof LilyPads !== 'undefined') LilyPads.landed(x, y, size); // lilypads.js
+    if (typeof Ducks !== 'undefined') Ducks.landed(x, y, size); // ducks.js
     for (const effect of liquid.dropParticles ?? []) Particles.burst(effect, x, y); // particles.js
     const sounds = liquid.splashSounds ?? [];
     const sound = sounds[Math.floor(Math.random() * sounds.length)];
@@ -1041,6 +1131,42 @@ const SURFACE_WAYS = [
   { dx: 1, dy: 0, seed: 62 },
   { dx: -1, dy: 0, seed: 93 },
 ];
+
+// the picture at sx, sy, w x h px in canvas, upside down under itself the way still water shows something floating:
+// each column from the lowest px it has, so it follows a boat's side round instead of starting in a straight line
+// below it. { canvas, early (rows it starts above the picture's lowest px), blank (empty rows under that) }. it reads
+// the picture back, which is slow, so each one's only done once
+const flippedPictures = new WeakMap();
+function upsideDown(canvas, sx, sy, w, h) {
+  if (!flippedPictures.has(canvas)) flippedPictures.set(canvas, new Map());
+  const kept = flippedPictures.get(canvas);
+  const key = `${sx} ${sy}`;
+  if (kept.has(key)) return kept.get(key);
+  // off a copy, or the browser moves the picture itself off the graphics card
+  const copy = document.createElement('canvas');
+  copy.width = w;
+  copy.height = h;
+  const ctx = copy.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(canvas, -sx, -sy);
+  const px = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
+  const lowest = Array.from({ length: w }, (_, x) => {
+    for (let y = h - 1; y >= 0; y--) if (px[y * w + x] >>> 24 > 127) return y;
+    return -1;
+  });
+  const bottom = Math.max(0, ...lowest);
+  const early = bottom - Math.min(bottom, ...lowest.filter((y) => y >= 0));
+  const image = new ImageData(w, early + bottom + 1);
+  const out = new Uint32Array(image.data.buffer);
+  lowest.forEach((low, x) => {
+    for (let y = low; y >= 0; y--) out[(low - y + low - bottom + early) * w + x] = px[y * w + x];
+  });
+  const flip = { canvas: document.createElement('canvas'), early, blank: h - 1 - bottom };
+  flip.canvas.width = w;
+  flip.canvas.height = image.height;
+  flip.canvas.getContext('2d').putImageData(image, 0, 0);
+  kept.set(key, flip);
+  return flip;
+}
 
 // people in liquids, as ParticleSystem.update() wants them for shoving floating particles: their feet,
 // speed and the half width of the ring round them (drawInLiquid() in character.js)

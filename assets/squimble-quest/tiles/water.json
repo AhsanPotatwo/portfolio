@@ -1,4 +1,5 @@
 {
+  "folder": "Ground",
   "liquid": true,
   "colour": "#3b7dd8",
   "speed": 0.6,
@@ -8,6 +9,7 @@
   "stepVolume": 0.8,
   "sink": 0.4,
   "clarity": 0.45,
+  "shallows": 0.2,
   "surfaceColour": "#d6ecff",
   "splashParticles": [
     "water-splash"

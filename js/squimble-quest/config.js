@@ -463,6 +463,8 @@ const BUTTON_STYLES = {
     pressOffset: 0,
   },
 };
+// the same with smaller words, to fit beside a heading
+BUTTON_STYLES.editorSmall = { ...BUTTON_STYLES.editor, textSize: 10 };
 
 // ---------- controls ----------
 // the keys for each action, as e.code names. those go by where the key is, not the letter printed on

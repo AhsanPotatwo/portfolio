@@ -443,7 +443,10 @@ const EditTools = {
     drawingContext.globalAlpha *= 0.6;
     copy.tiles.forEach((name, i) => {
       const type = TILE_TYPES[resolveTileName(name)];
-      if (type) drawTypeArt(type, (over.col + (i % copy.cols)) * TILE, (over.row + Math.floor(i / copy.cols)) * TILE, TILE, TILE);
+      const x = (over.col + (i % copy.cols)) * TILE;
+      const y = (over.row + Math.floor(i / copy.cols)) * TILE;
+      // the middle of ground that blends, not its corner (palette.js)
+      if (type && !drawTileSquare(type, x, y, TILE, true)) drawTypeArt(type, x, y, TILE, TILE);
     });
     for (const obj of copy.objects) {
       const type = OBJECT_TYPES[obj.type];

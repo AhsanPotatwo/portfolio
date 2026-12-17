@@ -51,6 +51,7 @@ const ObjectEditor = {
 
     // the Object tab
     const nameField = new TextField({ w: 180, value: state.savedName ?? key });
+    const folderField = new TextField({ w: 180, value: draft.folder ?? '', maxLength: 40, allowed: FOLDER_LETTERS }); // palette.js
     const pictureButton = (setting, label) => new Button({
       w: 180,
       label: `${label}: ${draft[setting] ? pictureFile(draft[setting]) : 'none'}`,
@@ -76,19 +77,24 @@ const ObjectEditor = {
     let exporting = false;
     const objectRows = [
       { label: 'Save as', field: nameField, tip: 'Its name. Saving under a new name makes a new object and leaves this one' },
+      { label: 'Folder', field: folderField, tip: 'Where it is on the Objects tab. A / puts it in a folder inside another, like Market/Stalls. Empty is Unsorted' },
       { label: 'Picture', field: pictureButton('image', 'picture'), tip: 'A png from your computer. Its bottom middle sits on the middle of its base, so a building can be taller than its tiles' },
       { label: 'Glow', field: pictureButton('glowImage', 'glow'), tip: 'The same size as its picture, with only the parts that light up (lit windows, neon) and the rest see-through. They stay bright at night' },
       { label: 'Art px', field: scaleField, tip: 'How many game px each pixel of its pictures is. 2 for art drawn at 16 px a tile, 1 for 32' },
       { label: 'Width', field: widthField, tip: 'How many tiles its base covers across' },
       { label: 'Depth', field: heightField, tip: 'How many tiles its base covers going back. A house\'s roof is part of its picture above that' },
       { label: 'Standing', field: standingField, tip: 'Stands up off the floor, so characters behind it are hidden by it. Untick for rugs and puddles' },
+      { label: '', field: new Button({ w: 180, label: 'Save and export', style: 'editor', onClick: () => { exporting = true; FormBox.confirm(); } }), tip: 'Saves, then downloads its file and any pictures you chose, for objects/' },
+    ];
+
+    // the Blocking tab: what it stops
+    const blockingRows = [
       { label: 'Solid', field: solidField, tip: 'Blocks the player' },
       { label: 'Low', field: shootOverField, tip: 'For a low solid thing: arrows and shots go over it instead of stopping at it, through its fire if it burns one' },
       { label: 'Post width', field: hitWidthField, tip: 'For a solid post (a lamp post): how wide the foot is that you bump into, px, in the middle of its base, so you brush past it instead of its whole tile. 0 blocks its whole base' },
       { label: 'Post depth', field: hitDepthField, tip: 'How deep that foot is, px, back from the front of its base' },
       { label: 'Cars stop', field: stopsFromField, after: 'from frame', tip: 'For a traffic light: while its picture is on these frames (counting from 1), cars going past stop before the crossing tile next to it. 0 for never' },
       { label: '', field: stopsToField, after: 'to frame' },
-      { label: '', field: new Button({ w: 180, label: 'Save and export', style: 'editor', onClick: () => { exporting = true; FormBox.confirm(); } }), tip: 'Saves, then downloads its file and any pictures you chose, for objects/' },
     ];
 
     // the Shadow tab
@@ -181,6 +187,7 @@ const ObjectEditor = {
     // copies the fields into the draft, and the draft into the object if it's changed
     let shown = null;
     const read = () => {
+      draft.folder = cleanFolder(folderField.value);
       draft.width = widthField.value;
       draft.height = heightField.value;
       draft.standing = standingField.value;
@@ -234,6 +241,7 @@ const ObjectEditor = {
       tabs: [
         ...(plantRows.length > 0 ? [{ label: 'Plant', rows: plantRows }] : []),
         { label: 'Object', rows: objectRows },
+        { label: 'Blocking', rows: blockingRows },
         { label: 'Shadow', rows: shadowRows },
         { label: 'Particles', rows: particleRows },
         { label: 'Lights', rows: lightRows },

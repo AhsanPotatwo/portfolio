@@ -1,7 +1,7 @@
 // lily pads: objects (objects.js) with "pads", each pad floating on its own rather than being part of a picture.
 // its stem holds it loosely to where it grew, and the water carries it: shoved aside by whoever wades through
 // (and what they push ahead of them shoves the next one), rocking as their wake goes under, knocked about by
-// swings and by whatever lands in the water, then drifting slowly home. one with nowhere to go is trodden under
+// swings, ducks and whatever lands in the water, then drifting slowly home. one with nowhere to go is trodden under
 // and bobs back up behind them. a swing takes a flower's petals off, and it grows back
 //
 // drawn a picture px at a time like plants, sorted in by where they float, so one in front of you is over the part
@@ -74,7 +74,8 @@ const LilyPads = {
       return !OBJECT_TYPES[obj.type].pads || x > view.right + TILE * 2 || x < view.left - TILE * 3 || y > view.bottom + TILE * 2 || y < view.top - TILE * 3 ? [] : this.bed(obj);
     });
     if (Editor.active || !this.shown.length) return;
-    const people = waders([player, ...enemies, ...npcs]).map((w) => ({ x: w.x / ART_SCALE, y: w.y / ART_SCALE / PADS.flat, vx: w.vx / ART_SCALE, vy: w.vy / ART_SCALE / PADS.flat, r: w.r / ART_SCALE })); // surface.js
+    const ducks = typeof Ducks === 'undefined' ? [] : Ducks.wading(); // ducks.js
+    const people = [...waders([player, ...enemies, ...npcs]), ...ducks].map((w) => ({ x: w.x / ART_SCALE, y: w.y / ART_SCALE / PADS.flat, vx: w.vx / ART_SCALE, vy: w.vy / ART_SCALE / PADS.flat, r: w.r / ART_SCALE })); // surface.js
     const wind = Plants.windOn(map) * PADS.wind; // plants.js
     for (const p of this.shown) this.move(p, dt, map, people, wind);
     this.apart(map);

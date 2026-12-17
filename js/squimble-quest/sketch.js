@@ -26,6 +26,7 @@
 //   plants.js     grass, flowers and shrubs: stems that sway, part round legs, get cut, burn and grow back
 //   lilypads.js   lily pads: pushed aside by waders, rocking on their wakes, drifting home
 //   critters.js   butterflies, birds and fireflies, and the birdsong and crickets you only hear, only for show
+//   ducks.js      ducks and ducklings on the water round a duck house (after critters.js)
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
 //   heldlights.js flashlights, torches and lanterns in the hand, where their light shines from
 //   items.js      item kinds and their weapons, from items/
@@ -55,6 +56,7 @@
 //   soundblocks.js sound blocks: tiles that play a sound, and their settings box (after sound.js)
 //   interact.js   everything you press E on (npcs, warps, chests, sound blocks) and which wins
 //   editor.js     the map editor, from dev mode (after button.js, textfield.js)
+//   palette.js    the editor's palette: its folders, squares and the big picture of what the mouse is on (after editor.js)
 //   edittools.js  the editor's tools (fill, rectangle, select...) and copy and paste (after editor.js)
 //   edithistory.js the editor's undo and redo, and keeping unsaved maps in the browser
 //   editormenu.js the editor's menu bar, tool strip and keys (after edittools.js)
@@ -218,11 +220,11 @@ async function loadGame() {
   checkArtSizes();
 
   // long sounds take a moment to work out (sound.js), which would be a stutter once it's going, so the map's
-  // loops and birdsong (critters.js) are done now and kept
+  // loops, birdsong (critters.js) and quacks (ducks.js) are done now and kept
   const look = lookOf(worldMap); // worlds.js
   const loops = [look.sound, look.sound2, look.sound3, ...worldMap.sounds.filter((block) => block.activate === 'loop').map((block) => block.sound)];
   for (const name of loops) if (SOUNDS[name]) Sound.render(SOUNDS[name], true);
-  for (const name of CRITTERS.songs) if (SOUNDS[name]) Sound.render(SOUNDS[name]);
+  for (const name of [...CRITTERS.songs, 'quack', 'cheep']) if (SOUNDS[name]) Sound.render(SOUNDS[name]);
 
   // the game's first frames are slow (the light's set up, the tiles are drawn), so they're done here where
   // they can't be seen. paused, so nothing moves or makes a sound yet
@@ -529,6 +531,7 @@ function draw() {
   if (!paused) Plants.update(dt, worldMap, gameCamera.view());
   if (!paused) LilyPads.update(dt, worldMap, gameCamera.view()); // lilypads.js
   if (!paused) Critters.update(dt, worldMap, gameCamera.view()); // critters.js
+  if (!paused) Ducks.update(dt, worldMap); // ducks.js
   // the map's and its areas' flashes of lightning and background sounds (atmosphere.js), going by
   // where the player's feet are, or the middle of the screen in the editor. their weather is
   // particles, so it's in ParticleEmitters
@@ -629,6 +632,7 @@ function draw() {
       ...Plants.things(worldMap),
       ...LilyPads.things(),
       ...Critters.things(view),
+      ...Ducks.things(view),
     ];
     things.sort((a, b) => a.y - b.y);
     Particles.drawFlyingWith(things, view, worldMap);

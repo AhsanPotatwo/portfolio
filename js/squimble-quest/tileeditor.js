@@ -72,6 +72,7 @@ const TILE_BEHAVIOURS = [
   { tab: 'Liquid', key: 'sink', label: 'Sink in', after: '% of height', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 90 }), tip: 'Whoever walks in sinks this far, liquid or not (mud, quicksand). 40 is about the waist' },
   { tab: 'Liquid', key: 'clarity', label: 'See through', after: '%', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 100 }), tip: 'How much of the part under shows, wobbling. 0 hides it (lava, mud)' },
   { tab: 'Liquid', key: 'surfaceColour', label: 'Surface', field: (value) => new ColourField({ w: 180, value }), tip: 'The ring round whoever is in it, their wake, and the foam and glints on it' },
+  { tab: 'Liquid', key: 'shallows', label: 'Shallows', after: '%', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 100 }), tip: 'How much lighter it is along the shore. 0 for the same all over' },
   { tab: 'Liquid', key: 'reflects', label: 'Mirrors', after: '%', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 100 }), tip: 'How clearly people, lamp posts and trees by it or in it show upside down in it, wobbling, and lamps, signs and fires shine in it at night (60% and up is all of it). 0 for none' },
   { tab: 'Liquid', key: 'shine', label: 'Shine', after: '%', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 200 }), tip: 'How much it catches the light: glints, lamps and fires mirrored in it at night, and the sky it gives back as it gets dark. Lower for dull liquids like mud, 0 for none' },
   { tab: 'Liquid', key: 'glow', label: 'Glow', field: (value) => new Checkbox({ w: 180, value, label: 'lights up whoever is in it' }), tip: 'For lava: the ring glows, and so does whoever is in it from the surface up' },
@@ -137,6 +138,7 @@ const TileEditor = {
     // the fields are kept in variables instead of reading them from onConfirm's values. typing a new
     // name for a tile that exists renames it when it's saved
     const nameField = new TextField({ w: 180, value: type?.name ?? '', maxLength: 32 });
+    const folderField = new TextField({ w: 180, value: type?.folder ?? '', maxLength: 40, allowed: FOLDER_LETTERS });
     // false is normal and true is dual grid, same as dualGrid in a tile file
     const kindPicker = new Picker({
       w: 180,
@@ -218,6 +220,7 @@ const TileEditor = {
     const settingsNow = () => {
       const settings = {
         name: isNew ? cleanMapName(nameField.value) : type.name,
+        folder: cleanFolder(folderField.value),
         colour: colourField.value.toLowerCase(),
         dualGrid: kindPicker.value,
         texture: texturePicker.value,
@@ -260,6 +263,7 @@ const TileEditor = {
           label: 'Look',
           rows: [
             { label: 'Name', field: nameField, tip: isNew ? 'Letters, numbers, - and _' : 'A new name renames it when you save. Maps keep working' },
+            { label: 'Folder', field: folderField, tip: 'Where it is on the Tiles tab. A / puts it in a folder inside another, like City/Roads. Empty is Unsorted' },
             { label: 'Kind', field: kindPicker },
             { label: 'Colour', field: colourField },
             { label: 'Texture', field: texturePicker },
@@ -278,7 +282,7 @@ const TileEditor = {
         new TilePreview({
           x, y, w, h: h - (isNew ? 32 : 60),
           look: () => ({
-            dualGrid: kindPicker.value, colour: colourField.value, img: picture(), problem: problem(),
+            dualGrid: kindPicker.value, colour: colourField.value, img: picture(), problem: problem(), type,
             // the pictures the 2 x 2 patch shows: the frames as they go, or the variants mixed up
             pictures: [picture(), ...(frameList.value.length ? frameList : variantList).images()].filter(Boolean),
             animated: frameList.value.length > 0, frameTime: frameTimeField.value / 1000,
@@ -417,7 +421,7 @@ class TilePreview extends UIElement {
   }
 
   draw() {
-    const { dualGrid, colour, img, problem, pictures, animated, frameTime } = this.look();
+    const { dualGrid, colour, img, problem, pictures, animated, frameTime, type } = this.look();
     // black until the colour is finished (while you're halfway through typing it)
     const fillColour = HEX_COLOUR.test(colour) ? colour : '#000000';
     // two squares side by side, with room underneath for the problem. it's a multiple of 6 whole px,
@@ -470,7 +474,11 @@ class TilePreview extends UIElement {
     label('On the map', secondLeft);
     backing(secondLeft);
     const pieces = dualGrid && img ? this.piecesOf(img) : null;
-    if (pieces) {
+    if (pieces && type?.fieldArt && type.textureImg === img) {
+      // its pieces are filled from its field, so it's drawn the way the map does it
+      const patch = tilePatch(type); // palette.js
+      drawCrisp(patch, 0, 0, patch.width, patch.height, secondLeft, top, size, size);
+    } else if (pieces) {
       const piece = size / 3;
       DUAL_PREVIEW_PATCH.forEach((row, r) => row.forEach((which, c) => {
         image(pieces[which], secondLeft + c * piece, top + r * piece, piece, piece);

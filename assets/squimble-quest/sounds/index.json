@@ -75,5 +75,7 @@
   "storage-close",
   "ui-respawn",
   "grass-rustle",
-  "grass-cut"
+  "grass-cut",
+  "quack",
+  "cheep"
 ]

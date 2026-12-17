@@ -1,0 +1,19 @@
+{
+  "wave": "voice",
+  "pitch": 255,
+  "slide": -22,
+  "growl": 22,
+  "repeatPitch": -1,
+  "attack": 10,
+  "sustain": 75,
+  "decay": 85,
+  "repeats": 2,
+  "gap": 95,
+  "highPass": 14,
+  "vowel": 1,
+  "vowelSlide": -3,
+  "mouth": 62,
+  "breath": 12,
+  "range": 20,
+  "doppler": 0
+}

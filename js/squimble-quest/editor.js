@@ -300,6 +300,10 @@ const Editor = {
     // goes between those and the inspector
     const gridY = dockY + L.tabHeight + L.searchHeight + L.recentHeight;
     this.palette = add(new PaletteGrid({ x: dockX, y: gridY, w: dockW, h: inspectorY - gridY }));
+    // shuts every folder on the open tab, or opens them all, by its name
+    const foldersButton = (label, any) => add(new EditorButton({ x: dockX + 92, y: dockY + 3, w: 58, h: L.tabHeight - 7, label, style: 'editorSmall', shows: () => this.palette.hasFolders() && !this.search.text && this.palette.anyOpen() === any, onClick: () => this.palette.toggleAll() }));
+    foldersButton('Close all', true);
+    foldersButton('Open all', false);
     // the whole map, small, in the bottom left (View > Minimap). it places itself each frame
     add(new EditorMinimap());
     // the menu bar's open menu, which goes on top of everything when it opens (editormenu.js)
@@ -557,8 +561,10 @@ const Editor = {
   // picks something (from the map, the recent row, the art report...), opens its tab, scrolls it into
   // view, and turns Paint back on if the tool that's on can't use it (edittools.js)
   choose(thing) {
-    this.pick({ kind: thing.kind, name: thing.name });
-    this.showTab(thing.kind);
+    // a light on its own is an object on the map, but it's on the Lights tab
+    const light = thing.kind === 'object' && OBJECT_TYPES[thing.name]?.lightMarker;
+    this.pick({ kind: light ? 'light' : thing.kind, name: thing.name });
+    this.showTab(this.selected.kind);
     this.palette.reveal(thing.name);
     const tileOnly = this.tool === 'fill' || this.tool === 'rect';
     if (['pick', 'erase', 'select'].includes(this.tool) || (tileOnly && thing.kind !== 'tile')) EditTools.setTool('paint');
@@ -2023,162 +2029,6 @@ class CategoryRail extends UIElement {
   }
 }
 
-// the palette grid: one square for each thing in the open tab's catalogue. clicking picks it, right
-// clicking changes a tile (tileeditor.js) or item, and hovering shows its name. the wheel scrolls it
-// instead of zooming (debug.js). it reads the catalogues as it goes, so new tiles show up by themselves
-class PaletteGrid extends UIElement {
-  constructor(options) {
-    super(options);
-    // how many px each tab is scrolled, kept when switching between them
-    this.scroll = {};
-    // the name of the square the mouse is over, or null
-    this.hoveredName = null;
-  }
-
-  // the Weapons tab also has the enemies' own weapons at the end (weaponeditor.js). only ones that
-  // match the search box, if it has anything in it
-  names(tab = Editor.tab) {
-    const names = Object.keys(EDITOR_CATALOGUES[tab]);
-    const all = tab === 'weapon' ? [...names, ...enemyWeaponNames()] : names;
-    return all.filter((name) => Editor.search.matches(name, EDITOR_CATALOGUES[tab][name]?.label));
-  }
-
-  // scrolls the open tab so the square called name shows (after picking it from the map)
-  reveal(name) {
-    const i = this.names().indexOf(name);
-    if (i < 0) return;
-    const L = EDITOR_LAYOUT;
-    const top = L.padding + Math.floor(i / this.columns()) * L.cellSize;
-    const scroll = this.scroll[Editor.tab] ?? 0;
-    this.scroll[Editor.tab] = constrain(scroll, top + L.cellSize + L.padding - this.h, top);
-  }
-
-  columns() {
-    const L = EDITOR_LAYOUT;
-    return Math.floor((this.w - L.padding * 2 - L.scrollbarWidth) / L.cellSize);
-  }
-
-  // the furthest it can scroll with count squares (0 if they all fit)
-  maxScroll(count) {
-    const L = EDITOR_LAYOUT;
-    return Math.max(0, Math.ceil(count / this.columns()) * L.cellSize + L.padding * 2 - this.h);
-  }
-
-  // the top left of square number i on screen, centred in the space next to the scrollbar
-  cell(i) {
-    const L = EDITOR_LAYOUT;
-    const columns = this.columns();
-    const gap = (L.cellSize - L.swatchSize) / 2;
-    const left = this.x + (this.w - L.scrollbarWidth - columns * L.cellSize) / 2;
-    return {
-      x: left + (i % columns) * L.cellSize + gap,
-      y: this.y + L.padding + Math.floor(i / columns) * L.cellSize + gap - (this.scroll[Editor.tab] ?? 0),
-    };
-  }
-
-  update(hovered) {
-    this.hovered = hovered;
-    const tab = Editor.tab;
-    const names = this.names();
-    const size = EDITOR_LAYOUT.swatchSize;
-
-    // used up here so the camera doesn't zoom as well
-    let scroll = this.scroll[tab] ?? 0;
-    if (hovered && Input.wheel !== 0) {
-      scroll += Input.wheel * EDITOR_LAYOUT.scrollRate;
-      Input.wheel = 0;
-    }
-    // kept in range every frame, since a tab can lose squares
-    this.scroll[tab] = constrain(scroll, 0, this.maxScroll(names.length));
-
-    // which square the mouse is over. the gaps don't count
-    const { x, y } = Input.mouse;
-    this.hoveredName = !hovered ? null : names.find((name, i) => {
-      const cell = this.cell(i);
-      return x >= cell.x && x < cell.x + size && y >= cell.y && y < cell.y + size;
-    }) ?? null;
-    if (!this.hoveredName) return;
-    // an enemy's own weapon can't be placed or given, so any click opens it
-    const enemy = tab === 'weapon' && enemyWithWeapon(this.hoveredName);
-    if (enemy) {
-      if (Input.buttonsPressed.has('left') || Input.buttonsPressed.has('right')) editEnemyWeapon(enemy);
-      return;
-    }
-    // Shift + click pins it in the recent row instead
-    if (Input.buttonsPressed.has('left') && Input.shift) return Editor.togglePin({ kind: tab, name: this.hoveredName });
-    if (Input.buttonsPressed.has('left')) Editor.pick({ kind: tab, name: this.hoveredName });
-    if (tab === 'tile' && Input.buttonsPressed.has('right')) TileEditor.open(TILE_TYPES[this.hoveredName]);
-    if (isItemKind(tab) && Input.buttonsPressed.has('right')) Editor.editItem(this.hoveredName);
-    if (isSoundKind(tab) && Input.buttonsPressed.has('right')) SoundEditor.open(this.hoveredName);
-    if (tab === 'particle' && Input.buttonsPressed.has('right')) ParticleEditor.open(this.hoveredName);
-    if ((tab === 'object' || tab === 'light') && Input.buttonsPressed.has('right')) ObjectEditor.open(this.hoveredName); // objecteditor.js
-  }
-
-  draw() {
-    const L = EDITOR_LAYOUT;
-    const C = EDITOR_COLOURS;
-    const names = this.names();
-    const size = L.swatchSize;
-
-    // cut off squares that are scrolled past the edges (the canvas's clip() lasts until restore())
-    drawingContext.save();
-    drawingContext.beginPath();
-    drawingContext.rect(this.x, this.y, this.w, this.h);
-    drawingContext.clip();
-    names.forEach((name, i) => {
-      const { x, y } = this.cell(i);
-      if (y + size < this.y || y > this.y + this.h) return;
-      drawPaletteArt(Editor.tab, name, x, y, size);
-      // a yellow edge for the picked one, and white for the one the mouse is over
-      noFill();
-      if (Editor.isSelected(Editor.tab, name)) {
-        stroke(C.picked);
-        strokeWeight(2);
-      } else {
-        stroke(name === this.hoveredName ? 255 : C.edge);
-        strokeWeight(1);
-      }
-      rect(x, y, size, size);
-    });
-    drawingContext.restore();
-
-    noStroke();
-    if (names.length === 0) {
-      fill(C.dimText);
-      setText(11, BOLD, CENTER, TOP);
-      const empty = isItemKind(Editor.tab) ? `Nothing here yet. Items whose file says "category": "${Editor.tab}" show up here` : 'Nothing here yet';
-      text(Editor.search.text ? this.otherMatches() : empty, this.x + 10, this.y + 22, this.w - 20, this.h - 30);
-    }
-
-    // a scrollbar when they don't all fit
-    const max = this.maxScroll(names.length);
-    if (max > 0) {
-      const trackX = this.x + this.w - L.scrollbarWidth - 3;
-      const track = this.h - 6;
-      const thumb = Math.max(20, track * this.h / (this.h + max));
-      fill(C.well);
-      rect(trackX, this.y + 3, L.scrollbarWidth, track, 2);
-      fill(this.hovered ? '#5d6575' : '#474e5c');
-      rect(trackX, this.y + 3 + (track - thumb) * (this.scroll[Editor.tab] / max), L.scrollbarWidth, thumb, 2);
-    }
-
-    // the hovered square's name in a little box above it (or below it on the top row), on top of
-    // everything
-    if (this.hoveredName) {
-      const cell = this.cell(names.indexOf(this.hoveredName));
-      const name = this.hoveredName;
-      const y = cell.y - 22 < this.y ? cell.y + size + 4 : cell.y - 22;
-      UI.drawOnTop(() => drawTip(name, cell.x + size / 2, y, this.x + 2, this.x + this.w - 2));
-    }
-  }
-}
-
-// while searching and nothing on this tab matches: which tabs have some
-PaletteGrid.prototype.otherMatches = function otherMatches() {
-  const found = EDITOR_TABS.filter(({ kind }) => kind !== Editor.tab && this.names(kind).length > 0).map(({ kind, label }) => `${label} (${this.names(kind).length})`);
-  return found.length > 0 ? `Nothing here matches. Try ${found.join(', ')}` : 'Nothing anywhere matches';
-};
-
 // the search box at the top of the palette: click it (or press / or Ctrl + F) and type, and the
 // palette only shows what has that in its name. it has the typing while it's clicked on, so the
 // editor's keys wait. Enter picks the first match, Escape empties it, and clicking anywhere else lets
@@ -2190,11 +2040,10 @@ class PaletteSearch extends UIElement {
     this.focused = false;
   }
 
-  // does a name (or its label) have the search in it? everything does when it's empty
-  matches(name, label) {
-    if (!this.text) return true;
-    const words = this.text.toLowerCase();
-    return name.toLowerCase().includes(words) || Boolean(label && String(label).toLowerCase().includes(words));
+  // does a name, its label or its folder have every word of the search in it? everything does when it's empty
+  matches(...names) {
+    const all = names.filter(Boolean).join(' ').toLowerCase();
+    return this.text.toLowerCase().split(/[\s-]+/).every((word) => all.includes(word));
   }
 
   focus() {
@@ -2369,6 +2218,8 @@ function drawPaletteArt(kind, name, x, y, size) {
     drawTypeArt(TILE_TYPES[name], x, y, size, size);
     return;
   }
+  // a light on its own, shining (lighteditor.js)
+  if (kind === 'light' && OBJECT_TYPES[name]?.lightMarker) return drawLightChoice(OBJECT_TYPES[name].light, x, y, size);
   noStroke();
   fill(EDITOR_COLOURS.well);
   rect(x, y, size, size);
@@ -2423,10 +2274,11 @@ function drawPaletteArt(kind, name, x, y, size) {
   }
 }
 
-// a tile's, object's or character's picture, or its colour if it doesn't have one. dual grid tiles
-// show their completely filled piece (dualgrid.js)
+// a tile's, object's or character's picture, or its colour if it doesn't have one. ground that blends shows
+// the corner of a patch of it (drawTileSquare(), palette.js)
 function drawTypeArt(type, x, y, w, h, radius = 0) {
-  const img = type.img ?? type.dualTiles?.[0b1111];
+  if (TILE_TYPES[type.name] === type && drawTileSquare(type, x, y, w)) return;
+  const img = type.img;
   if (img) {
     image(img, x, y, w, h);
   } else {

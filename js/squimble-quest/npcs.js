@@ -10,6 +10,7 @@
 //   { "label": "Baker", "dialogue": ["Fresh bread!", "Want some?"], "colour": "#e8c07d" }
 //
 //   label                  their name in the text box
+//   folder                 the folder they're in on the editor's NPCs tab, like "Market/Band" (editor.js)
 //   dialogue               lines shown one after another, E goes to the next one
 //   voice                  the voice (VOICES in sound.js, from voices/) they say their lines
 //                          with, babbling a syllable at a time as the words type out. make one in
@@ -48,6 +49,7 @@
 // ====================================================================================
 
 const NPC_DEFAULTS = {
+  folder: null,
   label: '???',
   dialogue: ['...'],
   voice: null,
