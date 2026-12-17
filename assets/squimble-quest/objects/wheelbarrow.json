@@ -1,0 +1,11 @@
+{
+  "folder": "Market/Farm and garden",
+  "width": 2,
+  "colour": "#a8744a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/wheelbarrow.png"
+  },
+  "solid": true,
+  "hitbox": [60, 16]
+}

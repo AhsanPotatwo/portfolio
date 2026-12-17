@@ -1,0 +1,10 @@
+{
+  "folder": "Market/Farm and garden",
+  "colour": "#f4e8dc",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/picket-right.png"
+  },
+  "solid": true,
+  "hitbox": [32, 8]
+}

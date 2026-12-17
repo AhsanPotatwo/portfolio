@@ -1,0 +1,9 @@
+{
+  "folder": "Market/Farm and garden",
+  "width": 5,
+  "colour": "#3e7034",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/garden-gate.png"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "folder": "Market/Farm and garden",
+  "width": 3,
+  "colour": "#f6c945",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/row-sunflowers.png"
+  },
+  "solid": true,
+  "shootOver": true,
+  "shadowDepth": 26
+}
