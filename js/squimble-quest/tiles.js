@@ -81,6 +81,10 @@ const TILE_DEFAULTS = {
   // away from its edges (wornAt() in dualgrid.js). other ground lying on it (grass) gets a lip of shade
   // too. null for neither
   worn: null,
+  // a dual grid tile's: one big picture of the ground (DUAL_TILESET_FOLDER) its pieces are filled from by
+  // where they are, like "grass_field.png", so its patches run on over lots of tiles and don't repeat for
+  // a long way. cutField() in dualgrid.js says how it's laid out. null for just the tileset's whole pieces
+  field: null,
   // the particle effects it keeps making, like ["lava-bubbles", "lava-smoke"] (particles/), or null
   // for none. each one bursts its rate (its Keep going tab) times a second on each tile on screen,
   // times particleRate (0.5 is half as often) (ParticleEmitters in particles.js)
@@ -247,6 +251,7 @@ const SLIPPERY_GRIP = 10;
 //   variantImgs the variants' pictures that loaded, maybe none (tileImageAt())
 //   frameImgs   the frames' pictures that loaded, maybe none
 //   dualTiles   a dual grid tileset cut into pieces (dualgrid.js), or null
+//   fieldArt    a dual grid tile's field (cutField() in dualgrid.js), or null
 // without an img or dualTiles (no texture, or it hasn't loaded) it's drawn in its colour
 const TILE_TYPES = {};
 
@@ -268,7 +273,7 @@ function setTile(settings, picture = null) {
   type.fill = color(type.colour);
 
   useTexture(type, picture);
-  const extras = useExtraPictures(type);
+  const extras = Promise.all([useExtraPictures(type), useField(type)]);
   // nothing to load
   if (picture || !type.texture) return extras;
   // it's just its colour until the texture loads
@@ -297,6 +302,31 @@ function useExtraPictures(type) {
   });
   return Promise.all(loads);
 }
+
+// its field (cutField() in dualgrid.js), from FIELDS, so it's only loaded once. null until it's in
+function useField(type) {
+  type.fieldArt = null;
+  const file = type.dualGrid ? type.field : null;
+  if (!file) return null;
+  const path = DUAL_TILESET_FOLDER + file;
+  const problem = (words) => artProblem('tile', type.name, path, `${words}, so it's just its tileset`); // utils.js
+  FIELDS[file] ??= new Promise((done) => {
+    loadPicture(path, (img) => {
+      const art = cutField(img);
+      if (!art) problem(`is ${img.width} × ${img.height} px, it has to be 2 or more squares going down`);
+      done(art);
+    }, () => {
+      problem("couldn't load");
+      done(null);
+    });
+  });
+  return FIELDS[file].then((art) => {
+    if (type.dualGrid && type.field === file) type.fieldArt = art;
+  });
+}
+
+// fields by file name, each a promise of its cutField()
+const FIELDS = {};
 
 // variant and frame pictures by file name, each a promise of its p5 image (null if it didn't load), so
 // a picture is only loaded once. the tile editor puts pictures you choose in here too

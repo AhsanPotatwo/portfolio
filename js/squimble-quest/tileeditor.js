@@ -229,6 +229,8 @@ const TileEditor = {
       for (const row of behaviourRows) settings[row.key] = row.scale ? row.field.value / row.scale : row.field.value;
       settings.blendsWith = blendPicker.value ? null : blendTiles.value;
       settings.worn = wornPicker.value;
+      // only set by hand in its file
+      settings.field = type?.field ?? null;
       return settings;
     };
     // what the map is showing (the settings as text so changes are easy to spot, and the picture), and

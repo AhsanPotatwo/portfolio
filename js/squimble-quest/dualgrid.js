@@ -13,6 +13,8 @@
 //                        texture inspector (inspector.js) asks it what it would draw. liquids' surfaces
 //                        (surface.js) ask it too, to find the ground's real edge
 //   dualUnder()          the normal tile that shows under the pieces' edges at a corner
+//   cutField()           reads a field, one big picture of the ground a tile's pieces are filled from
+//   drawField()          fills a piece from it, and drawFieldWind() the bits of it a gust's on
 //   wornAt()             whether soft ground (dirt) is trodden there, which draws its `worn` tile over it
 
 // the pieces left to right, top row first. each is 4 bits saying which of the corner's tiles are this
@@ -94,7 +96,126 @@ function cutDualTileset(sheet, label) {
   pieces.whole.forEach((piece, i) => {
     piece.solid = pieceSolid(size, solidAt(pieces.wholeSpots[i]));
   });
+  // which px are plain ground (the colour in the middle of the whole piece) and not its outline, for
+  // drawField()
+  const colourAt = (px, py) => [0, 1, 2, 3].map((k) => sheet.pixels[(py * sheet.width + px) * 4 + k]).join();
+  const ground = colourAt((middle % 4 + 0.5) * size, (Math.floor(middle / 4) + 0.5) * size);
+  DUAL_TILESET_LAYOUT.forEach((which, i) => {
+    pieces[which].ground = Uint8Array.from({ length: size * size }, (_, k) => (colourAt((i % 4) * size + (k % size), Math.floor(i / 4) * size + Math.floor(k / size)) === ground ? 1 : 0));
+  });
   return pieces;
+}
+
+// ---------- fields ----------
+//
+// with only a tileset, ground's the same few pieces over and over, so a big patch of it is flat. a field
+// is one big picture of it instead, joining up with itself at its edges, and the piece at each corner is
+// cut from it by where it is. it's squares going down, each FIELD_PIECE px a corner:
+//   1  the ground
+//   2  the ground with nothing on it, for a patch's edges and beside walls, which would cut a tuft or a
+//      flower in half
+//   3+ the same ground in a gust, blown further over in each, see-through where nothing's moved
+// tufts and flowers each stay inside one piece, as each piece blows by itself
+
+const FIELD_PIECE = 16;
+// how much earlier or later than the tiles round it one catches a gust, so it isn't in squares, and how
+// much it flutters while it has (both out of a gust's 0 to 1)
+const FIELD_RAGGED = 0.3;
+const FIELD_FLUTTER = 0.16;
+
+// a field's picture (a p5 image) as { canvas, cells (pieces across), gusts (how many blown squares),
+// moves (1 for each piece with something to blow about) }, or null if it isn't whole squares
+function cutField(img) {
+  const n = img.width;
+  const squares = img.height / n;
+  if (n % FIELD_PIECE !== 0 || !Number.isInteger(squares) || squares < 2) return null;
+  const cells = n / FIELD_PIECE;
+  const moves = new Uint8Array(cells * cells);
+  if (squares > 2) {
+    const { data } = img.drawingContext.getImageData(0, 2 * n, n, (squares - 2) * n);
+    for (let i = 3; i < data.length; i += 4) {
+      if (!data[i]) continue;
+      const px = i >> 2;
+      moves[Math.floor((Math.floor(px / n) % n) / FIELD_PIECE) * cells + Math.floor((px % n) / FIELD_PIECE)] = 1;
+    }
+  }
+  return { canvas: img.canvas, cells, gusts: squares - 2, moves };
+}
+
+// where the piece at corner col, row is in field `art`, in pieces across and down
+function fieldSpot(art, col, row) {
+  const wrap = (v) => ((v % art.cells) + art.cells) % art.cells;
+  return [wrap(col), wrap(row)];
+}
+
+// fills the ground of type's piece `bits` at corner col, row from its field, inside its outline, into the
+// box x, y, w, h. quarter is the only one that's drawn (0 to 3), or null for all of it
+function drawField(type, bits, quarter, col, row, x, y, w, h) {
+  const art = type.fieldArt;
+  const [c, r] = fieldSpot(art, col, row);
+  const whole = bits === 0b1111;
+  const size = quarter === null ? FIELD_PIECE : FIELD_PIECE / 2;
+  const ox = quarter === null ? 0 : (quarter % 2) * size;
+  const oy = quarter === null ? 0 : Math.floor(quarter / 2) * size;
+  const ctx = drawingContext;
+  ctx.save();
+  if (!whole) {
+    // in the piece's own px
+    const piece = type.dualTiles[bits];
+    const n = Math.sqrt(piece.ground.length);
+    const matrix = ctx.getTransform();
+    ctx.translate(x - (ox / size) * w, y - (oy / size) * h);
+    ctx.scale(((FIELD_PIECE / size) * w) / n, ((FIELD_PIECE / size) * h) / n);
+    ctx.clip(piece.groundPath ??= groundPath(piece.ground, n));
+    ctx.setTransform(matrix);
+  }
+  const bare = whole && quarter === null ? 0 : art.cells;
+  ctx.drawImage(art.canvas, c * FIELD_PIECE + ox, (r + bare) * FIELD_PIECE + oy, size, size, x, y, w, h);
+  ctx.restore();
+}
+
+// the 1s of an n x n grid as a path, a box for each run of them along a row
+function groundPath(ground, n) {
+  const path = new Path2D();
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const from = x;
+      while (x < n && ground[y * n + x]) x++;
+      if (x > from) path.rect(from, y, x - from, 1);
+    }
+  }
+  return path;
+}
+
+// the field whose tufts can blow about at corner col, row: one that's the same ground all round, with
+// something there that moves. null for none
+function fieldBlownAt(map, col, row) {
+  const type = map.get(col, row);
+  const art = type?.fieldArt;
+  if (!art?.gusts || !type.dualTiles) return null;
+  const [c, r] = fieldSpot(art, col, row);
+  if (!art.moves[r * art.cells + c]) return null;
+  return map.get(col - 1, row - 1) === type && map.get(col, row - 1) === type && map.get(col - 1, row) === type ? art : null;
+}
+
+// the gusts crossing the fields (the ones that sway the plants, plants.js), over the tiles already drawn.
+// blown is a list of [col, row, art] from fieldBlownAt(), only drawn from firstCol, firstRow to lastCol,
+// lastRow, and x(half) and y(half) are as in drawDualCorner()
+function drawFieldWind(map, blown, firstCol, lastCol, firstRow, lastRow, x, y) {
+  const wind = Plants.windOn(map);
+  const ctx = drawingContext;
+  for (const [col, row, art] of blown) {
+    if (col < firstCol || col > lastCol || row < firstRow || row > lastRow) continue;
+    const own = (tileHash(col, row) % 100) / 100;
+    const blow = Plants.windAt((col * TILE) / ART_SCALE, (row * TILE) / ART_SCALE) * wind;
+    const gust = blow * (1 + FIELD_FLUTTER * Math.sin(Plants.clock * PLANTS.flutters + own * 2 * Math.PI)) + (own - 0.5) * FIELD_RAGGED;
+    const n = Math.min(art.gusts, Math.floor(gust * (art.gusts + 1)));
+    if (n < 1) continue;
+    const [c, r] = fieldSpot(art, col, row);
+    const left = x(2 * col - 1);
+    const top = y(2 * row - 1);
+    ctx.drawImage(art.canvas, c * FIELD_PIECE, (r + (n + 1) * art.cells) * FIELD_PIECE, FIELD_PIECE, FIELD_PIECE, left, top, x(2 * col + 1) - left, y(2 * row + 1) - top);
+  }
 }
 
 // 1 for each px of a piece size px across that's solid, at a picture px (ART_SCALE) a pixel, for finding
@@ -276,7 +397,8 @@ function drawDualCorner(map, col, row, x, y, found = null, part = 'all') {
     }
     // at a patch's edge it's the plain one, or the patch would cut a stone in half
     const plain = trod !== 0 && trod !== 0b1111;
-    const variant = (bits) => (bits !== 0b1111 ? null : plain ? 0 : tileHash(col, row) % whole.length);
+    const field = type.fieldArt;
+    const variant = (bits) => (bits !== 0b1111 ? null : plain || field ? 0 : tileHash(col, row) % whole.length);
     const pieceFor = (bits) => (bits === 0b1111 ? whole[variant(bits)] : type.dualTiles[bits]);
     // ground lying on soft ground (grass on dirt) has a lip of shade under it
     const lip = !found && type !== lowest && lowest.worn;
@@ -287,7 +409,11 @@ function drawDualCorner(map, col, row, x, y, found = null, part = 'all') {
     };
     if (!cut) {
       if (found) found.push({ type, quarters: [0, 1, 2, 3], bits: which, variant: variant(which) });
-      else put(xs[0], ys[0], xs[2] - xs[0], ys[2] - ys[0], pieceFor(which));
+      else {
+        const box = [xs[0], ys[0], xs[2] - xs[0], ys[2] - ys[0]];
+        put(...box, pieceFor(which));
+        if (field) drawField(type, which, null, col, row, ...box);
+      }
     } else {
       // only the quarters that aren't cut, each from the matching quarter of its own piece
       for (let i = 0; i < 4; i++) {
@@ -301,7 +427,9 @@ function drawDualCorner(map, col, row, x, y, found = null, part = 'all') {
         const across = i % 2;
         const down = Math.floor(i / 2);
         const half = piece.width / 2;
-        put(xs[across], ys[down], xs[across + 1] - xs[across], ys[down + 1] - ys[down], piece, across * half, down * half, half, half);
+        const box = [xs[across], ys[down], xs[across + 1] - xs[across], ys[down + 1] - ys[down]];
+        put(...box, piece, across * half, down * half, half, half);
+        if (field) drawField(type, bits, i, col, row, ...box);
       }
     }
     if (trod) {

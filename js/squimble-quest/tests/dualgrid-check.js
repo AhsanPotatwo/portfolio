@@ -119,3 +119,25 @@ for (const [name, tile] of assetFolder('tiles')) {
     }
   }
 }
+
+// fields: the sizes cutField() takes, which pieces it says move, and every field file fits its tileset
+const { cutField } = load(['config.js', 'dualgrid.js']);
+const field = (w, h, solid = []) => ({ width: w, height: h, canvas: {}, drawingContext: { getImageData: (x, y, gw, gh) => {
+  const data = new Uint8Array(gw * gh * 4);
+  for (const [px, py] of solid) data[(py * gw + px) * 4 + 3] = 255;
+  return { data };
+} } });
+assert.strictEqual(cutField(field(32, 32)), null, 'a field needs its bare square too');
+assert.strictEqual(cutField(field(40, 80)), null, 'not whole pieces across');
+assert.strictEqual(cutField(field(32, 64)).gusts, 0);
+// a px in the top right piece of the first gust, and one in the bottom left of the second
+const blown = cutField(field(32, 128, [[20, 3], [2, 32 + 17]]));
+assert.strictEqual(blown.gusts, 2);
+assert.deepStrictEqual([...blown.moves], [0, 1, 1, 0], 'pieces that move in any gust');
+for (const [name, { field: file, dualGrid }] of assetFolder('tiles')) {
+  if (!file) continue;
+  assert(dualGrid, `${name} has a field but isn't a dual grid tile`);
+  const { w, h, alpha } = readPng(`${ASSETS}tiles/dual-grid/${file}`);
+  assert(cutField(field(w, h)), `${file} isn't whole squares`);
+  for (let y = 0; y < 2 * w; y++) for (let x = 0; x < w; x++) assert(alpha(x, y) === 255, `${file} has a hole at ${x}, ${y}`);
+}

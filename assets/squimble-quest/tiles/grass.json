@@ -2,6 +2,7 @@
   "colour": "#6fae4f",
   "dualGrid": true,
   "texture": "grass_tileset.png",
+  "field": "grass_field.png",
   "flammable": true,
   "fuel": 4
 }

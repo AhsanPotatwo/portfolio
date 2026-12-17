@@ -613,6 +613,7 @@ class TileMap {
       const back = (v) => Math.floor(v / 4) * 4;
       Surface.draw(this, Math.max(this.left, back(firstCol)), Math.min(this.left + this.cols - 1, back(lastCol) + 3), Math.max(this.top, back(firstRow)), Math.min(this.top + this.rows - 1, back(lastRow) + 3), sx, sy); // surface.js
       TileCache.drawLayer(chunks, 'pieces', sx, sy);
+      for (const c of chunks) drawFieldWind(this, c.blown, firstCol, lastCol + 1, firstRow, lastRow + 1, x, y); // dualgrid.js
       pop();
       return;
     }
@@ -1010,7 +1011,7 @@ function objectFrame(obj, art, map) {
 // tiles' own art resolution, by the same code (paintTiles(), drawDualCorner()), and each frame just
 // scales the chunks on screen. two layers a chunk: the tiles plus what shows under the dual grid
 // pieces' edges, then the pieces, so liquids' surfaces still go between (surface.js). animated tiles
-// are left out and drawn as they are each frame.
+// are left out and drawn as they are each frame, and so is the wind in a field (drawFieldWind() in dualgrid.js).
 // a chunk's painted again when any tile it reads (its own and two round it, for the corners on its
 // edges and what's worn there, wornAt() in dualgrid.js) has changed, or any tile kind's look has (the tile editor), so nothing has to tell it
 const TileCache = {
@@ -1045,7 +1046,7 @@ const TileCache = {
   looks() {
     const now = [];
     for (const type of Object.values(TILE_TYPES)) {
-      now.push(type.name, type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.worn, type.variantImgs, type.frameImgs);
+      now.push(type.name, type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.worn, type.fieldArt, type.variantImgs, type.frameImgs);
     }
     if (now.length !== this.seen.length || now.some((v, i) => v !== this.seen[i])) {
       this.seen = now;
@@ -1103,7 +1104,7 @@ const TileCache = {
     const key = col + ',' + row;
     let c = this.chunks.get(key);
     if (!c) {
-      c = { col, row, names: [], check: [], version: -1, res: 0, base: null, pieces: null, animated: [] };
+      c = { col, row, names: [], check: [], version: -1, res: 0, base: null, pieces: null, animated: [], blown: [] };
       this.chunks.set(key, c);
     }
     c.used = this.frame;
@@ -1158,6 +1159,14 @@ const TileCache = {
     c.version = this.version;
     c.res = res;
     c.animated = [];
+    c.blown = [];
+    // only the corners this chunk has to itself, or ones along its edges would be drawn twice
+    for (let row = c.row; row < c.row + n; row++) {
+      for (let col = c.col; col < c.col + n; col++) {
+        const art = fieldBlownAt(map, col, row); // dualgrid.js
+        if (art) c.blown.push([col, row, art]);
+      }
+    }
     // half tile edges in the chunk's px
     const x = (half) => (half / 2 - c.col) * res;
     const y = (half) => (half / 2 - c.row) * res;

@@ -77,7 +77,8 @@ const TextureInspector = {
         add(`${f.type.name}  ${f.bits.toString(2).padStart(4, '0')}  ${DUAL_PIECE_NAMES[f.bits]}`, C.text, INSPECTOR_COLOURS[n % 4]);
         const notes = [];
         if (f.quarters.length < 4) notes.push(`for ${f.quarters.map((q) => QUARTER_NAMES[q]).join(', ')}`);
-        if (f.variant !== null && f.type.dualTiles.whole.length > 1) notes.push(`variant ${f.variant + 1} of ${f.type.dualTiles.whole.length}`);
+        if (f.type.fieldArt) notes.push(`from ${f.type.field}, ${fieldSpot(f.type.fieldArt, corner.col, corner.row).join(', ')}`);
+        else if (f.variant !== null && f.type.dualTiles.whole.length > 1) notes.push(`variant ${f.variant + 1} of ${f.type.dualTiles.whole.length}`);
         if (notes.length) add(`    ${notes.join(', ')}`, C.dimText);
       });
     }
@@ -141,8 +142,12 @@ const TextureInspector = {
       for (const q of f.quarters) {
         const across = q % 2;
         const down = Math.floor(q / 2);
-        image(piece, x + across * half, y + down * half, half, half, across * size, down * size, size, size);
+        const box = [x + across * half, y + down * half, half, half];
+        image(piece, ...box, across * size, down * size, size, size);
+        if (f.type.fieldArt) drawField(f.type, f.bits, q, corner.col, corner.row, ...box);
       }
+      // a whole one has what grows on it too
+      if (f.type.fieldArt && f.quarters.length === 4) drawField(f.type, f.bits, null, corner.col, corner.row, x, y, view, view);
     }
     // quarters nothing was drawn in, because a wall hides them: crossed out
     stroke(EDITOR_COLOURS.dimText);
