@@ -7,7 +7,7 @@
     "image": "assets/squimble-quest/objects/market/flower-cart.png"
   },
   "solid": true,
-  "shadowDepth": 18,
+  "shadowDepth": 28,
   "hitbox": [
     92,
     24

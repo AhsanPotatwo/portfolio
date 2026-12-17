@@ -7,6 +7,6 @@
     "image": "assets/squimble-quest/objects/market/wash-tub.png"
   },
   "solid": true,
-  "shadowDepth": 14,
-  "hitbox": [50, 18]
+  "shadowDepth": 24,
+  "hitbox": [52, 24]
 }

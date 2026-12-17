@@ -51,6 +51,30 @@ for (const i of [1, 2, 3]) assert.strictEqual(quarterBits(0b0111, 0b1000, i), 0b
 assert.strictEqual(quarterBits(0b0001, 0b1110, 3), 0b1111);
 assert.strictEqual(quarterBits(0b0000, 0b1110, 3), 0b0000);
 
+// the map's edge: ground runs straight off it, so every quarter on the map is whole and none is drawn past it.
+// an empty tile on the map still gets a ragged edge round it
+{
+  const { drawDualCorner } = load(['config.js', 'tiles.js', 'dualgrid.js'], { DataFiles: { register() {} } });
+  const ground = { layer: 1, dualTiles: Object.assign([], { whole: [{}] }) };
+  const inside = (col, row) => col >= 0 && row >= 0 && col < 3 && row < 3;
+  const at = (map, col, row) => {
+    const found = [];
+    drawDualCorner(map, col, row, null, null, found);
+    return found;
+  };
+  const full = { inside, get: (col, row) => (inside(col, row) ? ground : null) };
+  for (let row = 0; row <= 3; row++) {
+    for (let col = 0; col <= 3; col++) {
+      for (const { quarters, bits } of at(full, col, row)) {
+        assert.strictEqual(bits, 0b1111, `a ragged edge at the map's edge, corner ${col}, ${row}`);
+        for (const i of quarters) assert.ok(inside(col - 1 + (i % 2), row - 1 + (i >> 1)), 'ground past the map');
+      }
+    }
+  }
+  const hole = { inside, get: (col, row) => (inside(col, row) && !(col === 1 && row === 1) ? ground : null) };
+  assert.strictEqual(at(hole, 1, 1)[0].bits, 0b1110);
+}
+
 // wornAt(): never beside anything else, and some but not all of open ground
 const { wornAt } = load(['tiles.js', 'dualgrid.js'], { DataFiles: { register() {} }, lerp: (a, b, t) => a + (b - a) * t });
 const dirt = {};

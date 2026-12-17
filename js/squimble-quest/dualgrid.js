@@ -374,13 +374,18 @@ function drawDualCorner(map, col, row, x, y, found = null, part = 'all') {
   let type = lowest;
   while (type) {
     // which quarters this piece covers, and the next layer up. a tile it doesn't blend onto (a wall)
-    // gets cut so the tile still shows (quarterBits())
+    // gets cut so the tile still shows (quarterBits()), and so does anywhere past the map's edge, so
+    // the ground runs straight off it instead of ending in a ragged edge over the background
     let which = 0;
     let cut = 0;
     let next = null;
     for (let i = 0; i < 4; i++) {
       const other = dualAround[i];
-      if (!other) continue;
+      if (!other) {
+        // (the sample maps in the tile guide and the palette have no edge, only get())
+        if (map.inside && !map.inside(col - 1 + (i % 2), row - 1 + Math.floor(i / 2))) cut |= 0b1000 >> i;
+        continue;
+      }
       // 0b1000 >> i is the bit for quarter i
       if (other.dualTiles && other.layer >= type.layer) {
         which |= 0b1000 >> i;

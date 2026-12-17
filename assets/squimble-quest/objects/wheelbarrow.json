@@ -7,5 +7,6 @@
     "image": "assets/squimble-quest/objects/market/wheelbarrow.png"
   },
   "solid": true,
-  "hitbox": [60, 16]
+  "shadowDepth": 24,
+  "hitbox": [64, 24]
 }
