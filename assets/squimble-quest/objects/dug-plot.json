@@ -1,0 +1,9 @@
+{
+  "folder": "Market/Farm and garden",
+  "width": 3,
+  "height": 2,
+  "colour": "#714a30",
+  "image": {
+    "image": "assets/squimble-quest/objects/market/dug-plot.png"
+  }
+}
