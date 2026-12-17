@@ -12,14 +12,14 @@
   },
   "solid": true,
   "shadow": "sprite",
-  "shadowHeight": 140,
-  "shadowDepth": 24,
+  "shadowHeight": 188,
+  "shadowDepth": 56,
   "hitbox": [124, 60],
   "light": [
     {
       "light": "window",
       "x": 0,
-      "height": 90,
+      "height": 140,
       "length": 10
     }
   ]

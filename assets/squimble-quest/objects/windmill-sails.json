@@ -8,5 +8,6 @@
     "frames": 12,
     "fps": 7
   },
-  "shadow": "none"
+  "shadow": "sprite",
+  "shadowDepth": 56
 }
