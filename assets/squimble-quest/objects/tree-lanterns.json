@@ -1,0 +1,29 @@
+{
+  "width": 2,
+  "colour": "#f2b84a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/tree-lanterns.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/tree-lanterns-glow.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "tree": true,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "paper-lantern",
+      "colour": "#ffc46a",
+      "length": 110,
+      "height": 66,
+      "radius": 150,
+      "strength": 0.8,
+      "glow": 0,
+      "shadows": false
+    }
+  ]
+}

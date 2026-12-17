@@ -1,0 +1,29 @@
+{
+  "width": 3,
+  "colour": "#48a39a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/flower-cart.png"
+  },
+  "solid": true,
+  "shadowDepth": 18,
+  "hitbox": [
+    92,
+    24
+  ],
+  "visit": [
+    [
+      -26,
+      24,
+      "up",
+      "browse"
+    ],
+    [
+      26,
+      24,
+      "up",
+      "browse"
+    ]
+  ],
+  "sells": "bouquet"
+}

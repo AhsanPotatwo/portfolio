@@ -1,0 +1,14 @@
+{
+  "width": 2,
+  "colour": "#8fb0c4",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/fish-crates.png"
+  },
+  "solid": true,
+  "shadowDepth": 20,
+  "hitbox": [
+    68,
+    36
+  ]
+}

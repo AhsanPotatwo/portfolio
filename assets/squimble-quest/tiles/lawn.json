@@ -1,0 +1,8 @@
+{
+  "colour": "#6fae4f",
+  "dualGrid": true,
+  "texture": "lawn_tileset.png",
+  "field": "grass_field.png",
+  "flammable": true,
+  "fuel": 4
+}

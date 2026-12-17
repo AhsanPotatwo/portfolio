@@ -1,0 +1,13 @@
+{
+  "colour": "#c8985c",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/basket-bread.png"
+  },
+  "solid": true,
+  "shadowDepth": 8,
+  "hitbox": [
+    30,
+    14
+  ]
+}

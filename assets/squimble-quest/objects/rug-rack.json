@@ -1,0 +1,23 @@
+{
+  "width": 3,
+  "colour": "#c94f4a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/rug-rack.png"
+  },
+  "solid": true,
+  "shadowDepth": 6,
+  "hitbox": [
+    104,
+    12
+  ],
+  "visit": [
+    [
+      0,
+      22,
+      "up",
+      "browse"
+    ]
+  ],
+  "sells": "parcel"
+}

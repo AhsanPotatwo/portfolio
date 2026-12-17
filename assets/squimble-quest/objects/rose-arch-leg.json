@@ -1,0 +1,12 @@
+{
+  "colour": "#3d8f45",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/rose-arch-leg.png"
+  },
+  "solid": true,
+  "hitbox": [
+    24,
+    8
+  ]
+}

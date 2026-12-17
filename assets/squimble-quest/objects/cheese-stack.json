@@ -1,0 +1,13 @@
+{
+  "colour": "#f1c75a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/cheese-stack.png"
+  },
+  "solid": true,
+  "shadowDepth": 10,
+  "hitbox": [
+    36,
+    16
+  ]
+}

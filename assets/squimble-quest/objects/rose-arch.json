@@ -1,0 +1,23 @@
+{
+  "width": 5,
+  "colour": "#3d8f45",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/rose-arch.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/rose-arch-glow.png"
+  },
+  "shadow": "none",
+  "light": [
+    {
+      "light": "paper-lantern",
+      "colour": "#ffc46a",
+      "height": 80,
+      "radius": 110,
+      "strength": 0.7,
+      "glow": 0,
+      "shadows": false
+    }
+  ]
+}

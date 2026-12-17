@@ -1,0 +1,14 @@
+{
+  "width": 2,
+  "colour": "#3d8f45",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/planter-gold.png"
+  },
+  "solid": true,
+  "shadowDepth": 8,
+  "hitbox": [
+    64,
+    16
+  ]
+}

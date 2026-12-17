@@ -723,7 +723,7 @@ const Townsfolk = {
       const col = (i % cols) + map.left;
       const row = Math.floor(i / cols) + map.top;
       if (!open(col, row) || map.warpAt(col, row)) continue;
-      let cost = map.get(col, row).name === 'grass' ? FOLK.ground : 1;
+      let cost = ['grass', 'lawn'].includes(map.get(col, row).name) ? FOLK.ground : 1;
       if (planted.has(i)) cost += FOLK.planted;
       for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (!open(col + x, row + y)) cost += 0.6;
       costs[i] = cost;

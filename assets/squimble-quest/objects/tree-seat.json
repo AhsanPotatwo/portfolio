@@ -1,0 +1,35 @@
+{
+  "width": 4,
+  "height": 2,
+  "colour": "#c8965f",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/tree-seat.png"
+  },
+  "solid": true,
+  "shadowDepth": 20,
+  "hitbox": [
+    112,
+    52
+  ],
+  "visit": [
+    [
+      -30,
+      4,
+      "down",
+      "bench"
+    ],
+    [
+      0,
+      9,
+      "down",
+      "bench"
+    ],
+    [
+      30,
+      4,
+      "down",
+      "bench"
+    ]
+  ]
+}

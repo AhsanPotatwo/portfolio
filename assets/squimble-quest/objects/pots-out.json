@@ -1,0 +1,23 @@
+{
+  "width": 2,
+  "colour": "#c97a4a",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/pots-out.png"
+  },
+  "solid": true,
+  "shadowDepth": 14,
+  "hitbox": [
+    68,
+    26
+  ],
+  "visit": [
+    [
+      0,
+      24,
+      "up",
+      "browse"
+    ]
+  ],
+  "sells": "pot"
+}

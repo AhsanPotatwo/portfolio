@@ -1,0 +1,46 @@
+{
+  "label": "Thimble",
+  "dialogue": [
+    "Don't rush me.",
+    "I had a plan. It was a good one. It will come back."
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b9b4b0"
+      },
+      "flat-cap": {
+        "cap": "#34857e",
+        "light": "#71aaa5",
+        "dark": "#316664"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "sit",
+  "passes": true,
+  "seat": 4,
+  "stands": [
+    0,
+    11
+  ]
+}

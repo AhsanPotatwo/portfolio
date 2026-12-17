@@ -1,0 +1,14 @@
+{
+  "width": 2,
+  "colour": "#ea8440",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/pumpkin-pile.png"
+  },
+  "solid": true,
+  "shadowDepth": 18,
+  "hitbox": [
+    70,
+    30
+  ]
+}

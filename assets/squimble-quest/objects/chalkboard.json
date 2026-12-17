@@ -1,0 +1,12 @@
+{
+  "colour": "#39453f",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/chalkboard.png"
+  },
+  "solid": true,
+  "hitbox": [
+    38,
+    10
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "width": 2,
+  "colour": "#c8965f",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/draughts-table.png"
+  },
+  "solid": true,
+  "shadowDepth": 16,
+  "hitbox": [
+    62,
+    30
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "width": 2,
+  "colour": "#a3b0bd",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/milk-churns.png"
+  },
+  "solid": true,
+  "shadowDepth": 14,
+  "hitbox": [
+    60,
+    22
+  ]
+}

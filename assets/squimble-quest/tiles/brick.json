@@ -1,0 +1,6 @@
+{
+  "colour": "#c09075",
+  "dualGrid": true,
+  "texture": "brick_tileset.png",
+  "field": "brick_field.png"
+}

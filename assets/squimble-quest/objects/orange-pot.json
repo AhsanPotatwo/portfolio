@@ -1,0 +1,13 @@
+{
+  "colour": "#ea8440",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/orange-pot.png"
+  },
+  "solid": true,
+  "shadowDepth": 8,
+  "hitbox": [
+    28,
+    14
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "label": "Button",
+  "dialogue": [
+    "Your move.",
+    "He has been thinking since breakfast."
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#f5dcb4"
+      },
+      "flat-cap": {
+        "cap": "#9c2c32",
+        "light": "#ba6b70",
+        "dark": "#7a272f"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 0
+  },
+  "walkImage": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "directions": 4,
+    "fps": 6
+  },
+  "does": "drink",
+  "passes": true,
+  "seat": 4,
+  "stands": [
+    0,
+    11
+  ]
+}

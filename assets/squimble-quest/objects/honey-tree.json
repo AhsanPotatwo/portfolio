@@ -1,0 +1,20 @@
+{
+  "width": 2,
+  "colour": "#d69a35",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/honey-tree.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "tree": true,
+  "solid": true,
+  "hitbox": [
+    28,
+    14
+  ],
+  "particles": [
+    "honey-leaves"
+  ],
+  "particleY": -10
+}

@@ -400,8 +400,8 @@ function drawDualCorner(map, col, row, x, y, found = null, part = 'all') {
     const field = type.fieldArt;
     const variant = (bits) => (bits !== 0b1111 ? null : plain || field ? 0 : tileHash(col, row) % whole.length);
     const pieceFor = (bits) => (bits === 0b1111 ? whole[variant(bits)] : type.dualTiles[bits]);
-    // ground lying on soft ground (grass on dirt) has a lip of shade under it
-    const lip = !found && type !== lowest && lowest.worn;
+    // ground lying on soft ground (grass on dirt), or on a field, has a lip of shade under it
+    const lip = !found && type !== lowest && (lowest.worn || lowest.field);
     const put = (x0, y0, w, h, ...from) => {
       const piece = from.shift();
       if (lip) drawWithLip(x0, y0, w, h, ys[2] - ys[0], () => image(piece, x0, y0, w, h, ...from));

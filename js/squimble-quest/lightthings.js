@@ -169,7 +169,7 @@ Object.assign(Lighting, {
         gable: type.gable ?? 0,
         drawBody: () => map.drawObject(obj, huge),
         // its fire is the map's (Fires.loose() in drawThings())
-        drawGlow: glowArt ? () => drawArt(glowArt, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectTurn(obj)?.frame }) : null,
+        drawGlow: glowArt ? () => drawArt(glowArt, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectFrame(obj, glowArt, map) }) : null,
         flicker: firstLight.get(obj)?.flicker ?? 1,
         rowMiddle: middles.get(obj),
         // see-through while you're behind it, so what's behind it keeps that much of its own light

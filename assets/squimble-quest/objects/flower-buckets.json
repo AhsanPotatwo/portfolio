@@ -1,0 +1,14 @@
+{
+  "width": 2,
+  "colour": "#e88ba2",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/flower-buckets.png"
+  },
+  "solid": true,
+  "shadowDepth": 20,
+  "hitbox": [
+    70,
+    36
+  ]
+}
