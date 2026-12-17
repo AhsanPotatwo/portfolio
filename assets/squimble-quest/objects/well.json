@@ -6,7 +6,7 @@
     "image": "assets/squimble-quest/objects/market/well.png"
   },
   "solid": true,
-  "shadowDepth": 26,
+  "shadowDepth": 32,
   "hitbox": [64, 34],
   "visit": [
     [-44, 0, "right", "browse"],

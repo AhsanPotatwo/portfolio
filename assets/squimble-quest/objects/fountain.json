@@ -9,7 +9,7 @@
     "fps": 9
   },
   "solid": true,
-  "shadowDepth": 60,
+  "shadowDepth": 84,
   "visit": [
     [-96, -30, "right", "idle"],
     [96, -30, "left", "idle"],
