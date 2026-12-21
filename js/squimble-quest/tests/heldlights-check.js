@@ -39,6 +39,20 @@ for (const [name] of lights) {
   }
 }
 
+// a flashlight's beam comes straight out of its lens every way they aim, and by a wall it's out of it and still in line
+for (let deg = 0; deg < 360; deg += 15) {
+  const c = Object.assign(holder('flashlight'), { aimAngle: (deg * Math.PI) / 180, sunkBy: () => 0 });
+  const { lamp } = HeldLights.at(c);
+  const feet = 26;
+  const map = (wall) => ({ colAt: (x) => x, rowAt: (y) => y, isSolid: (x, y) => y < wall });
+  const aside = (at) => Math.abs(at.x * Math.sin(c.aimAngle) - (at.y + feet) * Math.cos(c.aimAngle));
+  const open = HeldLights.beamStart(c, lamp, feet, map(-999));
+  assert(Math.hypot(open.x - lamp.x, open.y + feet - lamp.y) < 0.01, `the beam starts at the lens aimed ${deg}`);
+  const near = HeldLights.beamStart(c, lamp, feet, map(-10));
+  assert(near.y + feet >= -10 && aside(near) < 0.01, `it's in line with a wall behind aimed ${deg}`);
+  assert(HeldLights.beamStart(c, lamp, feet, map(20)).y + feet >= 20, `it's not in the wall up against it aimed ${deg}`);
+}
+
 // a lantern, setting off to the right, stopping, then left hanging
 const c = holder('lantern');
 game.player = c;

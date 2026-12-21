@@ -69,9 +69,6 @@ const HELD_LIGHT = {
   leanSide: 45,
   // how far in front of their feet a light held facing you (or behind, facing away) is over the floor, px
   ahead: 8,
-  // how far up the screen from there a pointing one's beam starts, px, so it comes out of its lens rather than
-  // off the floor below it. none pointed up the screen, where it does anyway
-  rise: 22,
   // seconds it takes to bring it up from their side
   raise: 0.2,
   // the lantern: swings a second, how quickly it stops, radians a second it's thrown for each px/s they speed up,
@@ -88,7 +85,7 @@ const HELD_LIGHT = {
 
 const HeldLights = {
   // what c's holding up now, or null: { look, x, y (its grip, whole art px from their middle), angle (a pointing one's),
-  // lamp: { x, y } (where its light is, world px from their middle), down (where it's over the floor, px from their feet),
+  // lamp: { x, y } (where its light is, world px from their middle), down (where it's over the floor, px from their feet, not a pointing one's: beamStart()),
   // out (how far up it's been brought, 0 to 1), behind (drawn before their body), aside (held out past their
   // side with their back to you) }
   at(c) {
@@ -108,7 +105,7 @@ const HeldLights = {
       const x = Math.round((Math.cos(angle) * hold) / ART_SCALE);
       const y = Math.round((Math.sin(angle) * hold) / ART_SCALE + lift) - bob;
       const reach = hold + long;
-      return { look, name: type.heldLight, x, y, angle, lamp: { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach }, down: Math.sin(angle) * reach - HELD_LIGHT.rise * Math.min(1, 1 + Math.sin(angle)), out, behind: Math.sin(angle) < -0.4, aside: false };
+      return { look, name: type.heldLight, x, y, angle, lamp: { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach }, out, behind: Math.sin(angle) < -0.4, aside: false };
     }
     const { facing } = c;
     const away = facing.x === 0 && facing.y < 0;
@@ -126,6 +123,21 @@ const HeldLights = {
       lamp = { x: x + Math.cos(angle) * along, y: y + Math.sin(angle) * along };
     }
     return { look, name: type.heldLight, x, y, angle, sway: s.angle, lamp: { x: lamp.x * ART_SCALE, y: lamp.y * ART_SCALE }, down, out, behind: away, aside: away };
+  },
+
+  // where the beam of c's pointing light starts, px from the middle of their feet (world y feet): at its lens
+  // (lamp, from at()) as you see it, not on the floor under it, which had it come out beside it aimed diagonally.
+  // with that in a wall or a solid thing on map, it's as far back along the beam as it takes, and only then lower
+  beamStart(c, lamp, feet, map) {
+    const reach = Math.hypot(lamp.x, lamp.y);
+    const top = c.y + c.sunkBy(c.h) - feet;
+    for (let y = top; y < 0; y += 2) {
+      for (let k = 1; k >= 0; k -= 4 / reach) {
+        const at = { x: lamp.x * k, y: y + lamp.y * k };
+        if (!map.isSolid(map.colAt(c.x + at.x), map.rowAt(feet + at.y))) return at;
+      }
+    }
+    return { x: 0, y: 0 };
   },
 
   // does c have to face the way its light points?

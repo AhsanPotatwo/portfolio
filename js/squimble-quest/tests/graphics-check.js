@@ -1,6 +1,7 @@
 // checks Automatic graphics (graphics.js): a fast computer stays on High wherever it goes, a slow one
 // ends up on the first level that's fast enough, one a level doesn't help goes back to High and stays
-// there, one with no graphics card starts on Lowest, and picking a level by hand turns it off. run it with
+// there, one with no graphics card starts on Lowest and draws fewer px, and picking a level by hand
+// turns it off. run it with
 // node js/squimble-quest/tests/graphics-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -16,7 +17,7 @@ function play(game, seconds, ms) {
   return game.Graphics.found;
 }
 function start(saved = null, card = true) {
-  return load(['config.js', 'graphics.js'], { LIGHTING: { gpu: true }, GLCanvas: { start: () => card }, localStorage: { getItem: () => saved, setItem: (key, name) => { saved = name; } }, fitResolution() {} });
+  return load(['config.js', 'graphics.js'], { LIGHTING: { gpu: true }, GLCanvas: { start: () => card, on: () => card }, localStorage: { getItem: () => saved, setItem: (key, name) => { saved = name; } }, fitResolution() {} });
 }
 
 const FAST = { high: 16.7, medium: 16.7, low: 16.7, lowest: 16.7 };
@@ -43,9 +44,11 @@ for (const [saved, found] of [[null, 'lowest'], ['low', 'lowest'], ['lowest', 'l
   game = start(saved, false);
   game.Graphics.load();
   assert.strictEqual(game.Graphics.found, found, 'no graphics card starts on Lowest');
+  assert.strictEqual(game.Graphics.now.density, 1, 'and draws fewer px, which only helps there');
 }
 
 game = start();
 game.GAME_SETTINGS.graphics = 'low';
 assert.strictEqual(game.Graphics.now, game.GRAPHICS_LEVELS.low, 'a level picked by hand is used');
+assert.strictEqual(game.Graphics.now.density, 2, 'as sharp as the others with a graphics card');
 assert.strictEqual(play(game, 20, { high: 80, medium: 50, low: 30 }), 'high', "and Automatic doesn't run");

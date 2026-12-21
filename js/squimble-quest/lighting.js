@@ -766,7 +766,7 @@ const Lighting = {
     this.frame = null;
     const a = this.settings(map);
     const level = Graphics.now; // graphics.js
-    this.casting = Boolean(a) && a.lightShadows > 0 && level.things;
+    this.casting = Boolean(a) && a.lightShadows > 0 && level.cast;
     if (!a) return;
     const started = performance.now();
     try {
@@ -889,8 +889,17 @@ const Lighting = {
     }
     const sources = scene ? [LIGHT_SOURCES.objects] : Object.values(LIGHT_SOURCES);
     const sourced = [...sources.flatMap((source) => source(map, view)), ...(scene?.lights ?? [])];
-    const around = this.things(map, reach, cell, scene?.characters ?? [player, ...enemies, ...npcs], sourced);
-    const things = level.things ? around : [];
+    const things = this.things(map, reach, cell, scene?.characters ?? [player, ...enemies, ...npcs], sourced);
+    // where only buildings cast a shadow (graphics.js), the rest get a round one at their feet
+    // (footShadows()), and glowing paint goes straight onto the game (drawPaint()), sharper than the
+    // light pixels are there
+    if (!level.cast) {
+      for (const t of things) {
+        if (t.shadow === 'sprite') t.shadow = 'foot';
+        t.paint = t.drawGlow;
+        t.drawGlow = null;
+      }
+    }
     // a thing's light is what's at its feet (sample()), so the light map reaches the feet of everything
     // on screen. a market stall at the bottom with its feet just off screen read past the light map's
     // edge and went dark
@@ -911,7 +920,8 @@ const Lighting = {
     const right = ox + cols * cell;
     const bottom = oy + rows * cell;
     const margin = cell * 2;
-    for (const t of around) t.seen = !t.held && t.box.x - margin < right && t.box.x + t.box.w + margin > ox && t.box.y - margin < bottom && t.box.y + t.box.h + margin > oy;
+    for (const t of things) t.seen = !t.held && t.box.x - margin < right && t.box.x + t.box.w + margin > ox && t.box.y - margin < bottom && t.box.y + t.box.h + margin > oy;
+    f.paint = level.cast ? null : things.filter((t) => t.seen && t.paint);
     const { light, final, glow, emit } = this.canvases;
     for (const c of [light, glow, emit]) fitCanvas(c, cols, rows);
     fitCanvas(final, cols * f.sharp, rows * f.sharp);
@@ -940,7 +950,7 @@ const Lighting = {
     f.shots = scene ? [] : arrows.flatMap((s) => s.shadowLines()); // weapons.js
     this.stats = { lights: lights.length, shadowed: own.length, things: things.length, ms: this.stats.ms };
     this.markBodies(f, things, own, lights, sky, flash, reachSky, inWorld);
-    if (level.things) this.drawSilhouettes(things, cell);
+    this.drawSilhouettes(things, cell);
     // a building in the atlas casts its silhouette (layShadow()), so its block's only for one that isn't
     const cast = new Set(things.filter((t) => t.blocks && t.slot && t.body).map((t) => t.owner));
     const blocks = boxes.filter((b) => !cast.has(b.owner));
@@ -1036,11 +1046,10 @@ const Lighting = {
       lc.fill('evenodd');
     }
 
-    if (!level.things && a.lightShadows > 0) {
+    if (!level.cast && a.lightShadows > 0) {
       world(lc);
-      this.footShadows(lc, around);
+      this.footShadows(lc, things);
     }
-    f.paint = level.things ? null : around.filter((t) => t.seen && t.drawGlow);
 
     // 6. the things, back to front, onto a copy of the light map with its pixels split (f.sharp across,
     // a world px each normally), so a character's light lines up with its picture wherever it stands
@@ -1077,7 +1086,7 @@ const Lighting = {
     // walls are drawn again over what's behind them on the map being played (drawWallsOver() in
     // tilemap.js), and the things' light under them goes the same way (drawThings())
     f.walls = !scene && map === worldMap;
-    if (level.things) this.drawThings(f, things, lights, world, ambient, sky, {
+    this.drawThings(f, things, lights, world, ambient, sky, {
       lc: sharp.ctx,
       gc: (k > 1 ? this.canvases.sharpGlow : glow).ctx,
       ec: (k > 1 ? this.canvases.sharpEmit : emit).ctx,
@@ -1104,7 +1113,7 @@ const Lighting = {
     return f;
   },
 
-  // glowing paint and fire straight onto the game, on levels where things have no light of their own.
+  // glowing paint, what windows show and fire straight onto the game, on levels where only buildings cast shadows.
   // shortcut: it's kept off the box round whoever's in front, and shows through objects in front.
   // cutting it out to the px needs things' silhouettes, which are most of what Low costs
   drawPaint(ctx, f) {
@@ -1129,13 +1138,14 @@ const Lighting = {
     for (const t of f.paint) {
       paint(t.foot.y, t.box, () => {
         ctx.globalAlpha = Math.min(1, t.flicker);
-        t.drawGlow();
+        t.paint();
       });
     }
+    for (const l of f.lights) if (l.window) paint(l.y, { x: l.x - l.length / 2, y: l.y - l.z, w: l.length, h: l.z }, () => this.drawWindowView(ctx, l, f, 0));
     for (const l of Fires.loose(f.view)) paint(l.y, l.box, () => l.draw(ctx));
   },
 
-  // a round shadow at the feet of everything standing, on levels where none are cast (graphics.js)
+  // a round shadow at the feet of everything standing, on levels where only buildings cast one (graphics.js)
   footShadows(ctx, things) {
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';

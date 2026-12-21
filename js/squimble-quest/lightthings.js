@@ -95,7 +95,7 @@ Object.assign(Lighting, {
   // seen from above, px), top (px of its picture that aren't height: its base's), squash (its height
   // over its picture's: a building's, whose roof is drawn above its front), blocks (a building, whose
   // silhouette's shadow blocks all the light), thick (front to back, px:
-  // layShadow()), box (world px, on the light grid), cols, rows, shadow ('sprite', 'box' or 'none'),
+  // layShadow()), box (world px, on the light grid), cols, rows, shadow ('sprite', 'box', 'none' or 'foot': build()),
   // roofAt (where its front's sides stop and roof starts), gable (px its front rises above that in
   // the middle), held (true for the weapon in someone's hands, only about for its shadow), drawBody(), drawGlow(), flicker }. characters are who's about,
   // and an object's flicker is its first light's, from the frame's lights
@@ -276,13 +276,18 @@ Object.assign(Lighting, {
     const cc = core.ctx;
     cc.setTransform(1, 0, 0, 1, 0, 0);
     cc.globalAlpha = 1;
+    // these change the whole canvas, not just where they draw, so they're kept to the rows in use
+    cc.save();
+    cc.beginPath();
+    cc.rect(0, 0, W, this.atlasRows);
+    cc.clip();
     cc.globalCompositeOperation = 'copy';
     cc.drawImage(this.atlas.canvas, 0, 0, W, this.atlasRows, 0, 0, W, this.atlasRows);
     cc.globalCompositeOperation = 'destination-in';
     // the atlas seven more times, not core onto itself three: a canvas drawn onto itself is copied whole
     // first, which was up to a millisecond a frame
     for (let i = 0; i < 7; i++) cc.drawImage(this.atlas.canvas, 0, 0, W, this.atlasRows, 0, 0, W, this.atlasRows);
-    cc.globalCompositeOperation = 'source-over';
+    cc.restore();
   },
 
   // drawSilhouettes() on the graphics card: pictures stay on it, so most things are stamped from there.
@@ -493,13 +498,26 @@ Object.assign(Lighting, {
     // the light map: the rest are about for their shadows
     const lit = things.filter((t) => t.slot && t.seen && t.shadow !== 'none');
     const row = new Map(things.map((t, i) => [t, i]));
-    const rows = (this.canvases.averageRows ??= this.sheet());
-    fitCanvas(rows, 64, things.length);
+    // 2D canvases blend in the rows round it shrinking it all at once too, and things off the screen
+    // have black ones, which turned trees and characters near them black. so there it's stretched to
+    // 16 times the px wanted, then halved 4 times, which only ever blends the 2 px side by side
+    const halves = this.onGpu ? 0 : 4;
+    let rows = (this.canvases.averageRows ??= this.sheet());
+    fitCanvas(rows, 64 << halves, things.length);
     const wc = rows.ctx;
     wc.clearRect(0, 0, rows.canvas.width, rows.canvas.height);
     wc.imageSmoothingEnabled = true;
-    wc.imageSmoothingQuality = 'high';
-    for (const t of lit) wc.drawImage(strips, feetInset(t), row.get(t), t.cols - 2 * feetInset(t), 1, 0, row.get(t), feetAcross(t), 1);
+    wc.imageSmoothingQuality = halves ? 'low' : 'high';
+    for (const t of lit) wc.drawImage(strips, feetInset(t), row.get(t), t.cols - 2 * feetInset(t), 1, 0, row.get(t), feetAcross(t) << halves, 1);
+    for (let h = halves; h > 0; h--) {
+      const half = h % 2 ? this.canvases.averageRows : (this.canvases.averageHalf ??= this.sheet());
+      fitCanvas(half, 64 << halves, things.length);
+      half.ctx.imageSmoothingQuality = 'low';
+      half.ctx.globalCompositeOperation = 'copy';
+      half.ctx.drawImage(rows.canvas, 0, 0, 64 << h, things.length, 0, 0, 32 << h, things.length);
+      half.ctx.globalCompositeOperation = 'source-over';
+      rows = half;
+    }
     ac.imageSmoothingEnabled = false;
     ac.drawImage(rows.canvas, 0, 0, 64, things.length, 0, 0, 64, things.length * 3);
     // no darker than the darkest it gets (build() puts that on the light map before the things)
@@ -570,7 +588,8 @@ Object.assign(Lighting, {
     }
     // fire (fire.js) is glowing paint too, painted
     // in among the things by where it stands, so whatever's in front of it hides it
-    const loose = Fires.loose(f.view);
+    // (drawPaint() does it if there's f.paint)
+    const loose = f.paint ? [] : Fires.loose(f.view);
     let painted = 0;
     const paintLoose = (until) => {
       for (; painted < loose.length && loose[painted].y < until; painted++) {

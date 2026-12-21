@@ -710,6 +710,9 @@ Object.assign(Lighting, {
     const { cell, cols, rows } = f;
     const gc = this.canvases.glow.ctx;
     const levels = 16;
+    // in js every 3rd slice of a spotlight's is enough, as they're wide, and they're most of what a
+    // city's light costs. a window's narrow bars would come out in steps
+    const gpu = ShaftGL.start();
     // each beam's { g, room, box (light px it can reach), slices ({ m, tint, s }), blocks (shaftBlocks()) }
     const beams = [];
     for (const l of lit) {
@@ -726,7 +729,7 @@ Object.assign(Lighting, {
         const from = corners(at(0));
         const to = corners(at(1));
         const far = Math.max(...from.map(([x, y], k) => Math.hypot(to[k][0] - x, to[k][1] - y)));
-        const count = Math.max(4, Math.min(LIGHTING.shaftSlices, Math.ceil(far / cell)));
+        const count = Math.max(4, Math.min(LIGHTING.shaftSlices, Math.ceil(far / (cell * (gpu || !l.pool ? 1 : 3)))));
         // the slices move in straight lines, so all of them are inside the box round the first and last
         const xs = [...from, ...to].map(([x]) => (x - f.ox) / cell);
         const ys = [...from, ...to].map(([, y]) => (y - f.oy) / cell);
@@ -838,7 +841,9 @@ Object.assign(Lighting, {
   // and arches show). a window in a side wall, seen from above, keeps its glow picture
   drawWindowView(ctx, l, f, k = 1) {
     if (!l.window || l.kind.view !== 'outside' || Math.abs(Math.sin(l.angle)) > 0.5) return;
-    const { cell } = f;
+    // (drawPaint() does it if there's f.paint, straight onto the game: k 0)
+    if (f.paint && k) return;
+    const cell = f.paint ? Math.min(f.cell, LIGHTING.cell) : f.cell;
     const w = Math.max(1, Math.round(l.length / cell));
     const h = Math.max(1, Math.round((l.z - l.window.sill) / cell));
     const o = this.outside;
@@ -883,7 +888,7 @@ Object.assign(Lighting, {
     const y = Math.round((l.y - l.z) / cell) * cell;
     // (k: ctx has k of its pixels across a light pixel, the sharp copies in drawThings())
     ctx.save();
-    ctx.setTransform(k / cell, 0, 0, k / cell, (-f.ox * k) / cell, (-f.oy * k) / cell);
+    if (k) ctx.setTransform(k / f.cell, 0, 0, k / f.cell, (-f.ox * k) / f.cell, (-f.oy * k) / f.cell);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = false;

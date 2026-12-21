@@ -483,8 +483,9 @@ const LIGHT_SOURCES = {
       const feet = c.y + c.h / 2 - LIGHTING.thickness / 2;
       const at = item === held ? up : null;
       const ahead = light.cone < 360 ? 10 : 0;
-      const dx = at ? at.lamp.x : Math.cos(c.aimAngle) * ahead;
-      const dy = at ? at.down : Math.sin(c.aimAngle) * ahead;
+      const lens = at?.look.aims ? HeldLights.beamStart(c, at.lamp, feet, map) : null;
+      const dx = lens ? lens.x : at ? at.lamp.x : Math.cos(c.aimAngle) * ahead;
+      const dy = lens ? lens.y : at ? at.down : Math.sin(c.aimAngle) * ahead;
       let k = 5;
       while (k > 0 && map.isSolid(map.colAt(c.x + (dx * k) / 5), map.rowAt(feet + (dy * k) / 5))) k--;
       const l = lightFrom(light, c.x + (dx * k) / 5, feet + (dy * k) / 5, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });

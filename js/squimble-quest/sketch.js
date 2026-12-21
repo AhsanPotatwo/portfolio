@@ -269,9 +269,10 @@ function fitResolution() {
   const step = 1 / ART_SCALE;
   const density = Math.min(Graphics.now.density, Math.max(step, Math.ceil(fit / step - 0.01) * step));
   if (Math.abs(density - pixelDensity()) > 0.001) pixelDensity(density);
-  // pixel for pixel stays sharp even on a half px position. otherwise smooth, since shrinking or
-  // growing it a pixel at a time is what made the uneven pixels
-  canvas.style.imageRendering = Math.abs(fit - density) < 0.01 ? 'pixelated' : 'auto';
+  // pixel for pixel, or each one 2 or 3 across, stays sharp even on a half px position. otherwise
+  // smooth, since shrinking or growing it by anything between is what made the uneven pixels
+  const across = Math.max(1, Math.round(fit / density));
+  canvas.style.imageRendering = Math.abs(fit - density * across) < 0.01 ? 'pixelated' : 'auto';
 }
 
 // full screen on and off, from the button under the game and F. the button took the keyboard, so

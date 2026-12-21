@@ -8,15 +8,17 @@ const GRAPHICS_LEVELS = {
   // shadowed, beams: the most lights with shadows, and beams, at once (LIGHTING.maxShadowed)
   // lightSharp: light map pixels across one light pixel, at most (Lighting.sharpness())
   // plain: no bounce, dark corners or rims (0 for these lightSettings)
-  // things: each thing gets its own light, shadow and glowing paint. without, they're lit like the floor
-  // they're over, with a round shadow at their feet (Lighting.footShadows())
+  // cast: everything casts its own shape as a shadow. without, only buildings do, and the rest have a
+  // round one at their feet (Lighting.footShadows())
   // lightCell: light pixels are at least this big (world px)
   // plants: how often the grass is drawn again, times its usual (PLANTS.draws)
   // density: the most real px a game px is drawn with (fitResolution() in sketch.js)
-  high: { label: 'High', lightEvery: 1, lightMargin: 0, shadowed: Infinity, beams: Infinity, lightSharp: 2, plain: false, things: true, lightCell: 0, plants: 1, density: 4 },
-  medium: { label: 'Medium', lightEvery: 2, lightMargin: 16, shadowed: 12, beams: 12, lightSharp: 2, plain: false, things: true, lightCell: 0, plants: 1, density: 2 },
-  low: { label: 'Low', lightEvery: 3, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 1, plain: true, things: true, lightCell: 0, plants: 0.5, density: 1 },
-  lowest: { label: 'Lowest', lightEvery: 4, lightMargin: 32, shadowed: 0, beams: 0, lightSharp: 1, plain: true, things: false, lightCell: 4, plants: 0.4, density: 1 },
+  // noCard: what's different without a graphics card, where every px drawn costs. with one, a sharp
+  // picture takes no longer than a blurry one, so only these make it blurry
+  high: { label: 'High', lightEvery: 1, lightMargin: 0, shadowed: Infinity, beams: Infinity, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, density: 4 },
+  medium: { label: 'Medium', lightEvery: 2, lightMargin: 16, shadowed: 12, beams: 12, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, density: 2 },
+  low: { label: 'Low', lightEvery: 3, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.5, density: 2, noCard: { density: 1 } },
+  lowest: { label: 'Lowest', lightEvery: 4, lightMargin: 32, shadowed: 0, beams: 0, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.4, density: 2, noCard: { cast: false, lightCell: 4, density: 1 } },
 };
 const GRAPHICS_PLAIN = { lightBounce: 0, lightCorners: 0, lightRim: 0 };
 
@@ -40,7 +42,8 @@ const Graphics = {
   settled: false,
 
   get now() {
-    return GRAPHICS_LEVELS[GAME_SETTINGS.graphics] ?? GRAPHICS_LEVELS[this.found];
+    const level = GRAPHICS_LEVELS[GAME_SETTINGS.graphics] ?? GRAPHICS_LEVELS[this.found];
+    return level.noCard && !(LIGHTING.gpu && GLCanvas.on()) ? { ...level, ...level.noCard } : level;
   },
 
   // starts a level up from where it ended up last time, in case that was a busy moment
