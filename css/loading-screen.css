@@ -31,14 +31,14 @@
   height:auto;
   image-rendering:pixelated;
 }
-/* a leather bar on its edge, filling in yellow blocks */
+/* a bar in the green of the frame round the game, filling in yellow blocks */
 .ls-squimble .ls-bar{
   position:relative;
   width:calc(360 * var(--u));
   height:calc(30 * var(--u));
   padding:calc(6 * var(--u));
-  background:var(--ink);
-  box-shadow:0 calc(6 * var(--u)) 0 #2f1a0c;
+  background:#1f4f3e;
+  box-shadow:0 calc(6 * var(--u)) 0 #163b30;
 }
 .ls-squimble .ls-bar-fill{
   width:calc(var(--progress) * 100%);

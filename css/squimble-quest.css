@@ -10,7 +10,8 @@
    the page is the game's world: it opens in a clearing in the trees, runs over the meadow, and ends at the
    market town's shops after dark. the pictures are the game itself (its camera on a map),
    2 px to an art pixel. everything on top wears the game's own ui: UI_COLOURS.leather in
-   js/squimble-quest/config.js, yellow for whatever's picked, corners with one square notch cut out */
+   js/squimble-quest/config.js, yellow for whatever's picked, corners with one square notch cut out.
+   what frames the page (the header, round the game) is the deep green of the trees' shaded leaves */
 .sq-page{
   --face:       #7d5634;
   --light:      #906541;
@@ -25,6 +26,12 @@
   --accent-edge:#c28a22;
   --accent-text:#4a2a0e;
   --night:      #1b1e33;
+  --forest:      #1f4f3e;
+  --forest-light:#2f6b50;
+  --forest-deep: #163b30;
+  --forest-text: #cfe3b4;
+  /* leaves hanging off an edge, in --forest and --forest-deep with their shadow (96 x 8, 4px a pixel) */
+  --leaves:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 8' shape-rendering='crispEdges'%3E%3Cpath fill='%23143020' fill-opacity='.3' d='M0 0h1v5h-1zM1 0h1v6h-1zM2 0h5v7h-5zM7 0h1v6h-1zM8 0h1v5h-1zM9 0h1v4h-1zM10 0h4v5h-4zM14 0h1v4h-1zM15 0h1v5h-1zM16 0h1v6h-1zM17 0h1v7h-1zM18 0h5v8h-5zM23 0h1v7h-1zM24 0h1v6h-1zM25 0h3v5h-3zM28 0h3v6h-3zM31 0h2v5h-2zM33 0h5v4h-5zM38 0h1v5h-1zM39 0h1v6h-1zM40 0h4v7h-4zM44 0h1v6h-1zM45 0h1v5h-1zM46 0h1v4h-1zM47 0h1v5h-1zM48 0h6v6h-6zM54 0h1v5h-1zM55 0h2v4h-2zM57 0h4v5h-4zM61 0h1v4h-1zM62 0h1v5h-1zM63 0h1v6h-1zM64 0h1v7h-1zM65 0h6v8h-6zM71 0h1v7h-1zM72 0h1v6h-1zM73 0h1v5h-1zM74 0h1v4h-1zM75 0h5v5h-5zM80 0h1v4h-1zM81 0h1v5h-1zM82 0h1v6h-1zM83 0h5v7h-5zM88 0h1v6h-1zM89 0h1v5h-1zM90 0h6v4h-6z'/%3E%3Cpath fill='%23163b30' d='M0 0h1v3h-1zM1 0h1v4h-1zM2 0h5v5h-5zM7 0h1v4h-1zM8 0h1v3h-1zM9 0h1v2h-1zM10 0h4v3h-4zM14 0h1v2h-1zM15 0h1v3h-1zM16 0h1v4h-1zM17 0h1v5h-1zM18 0h5v6h-5zM23 0h1v5h-1zM24 0h1v4h-1zM25 0h3v3h-3zM28 0h3v4h-3zM31 0h2v3h-2zM33 0h5v2h-5zM38 0h1v3h-1zM39 0h1v4h-1zM40 0h4v5h-4zM44 0h1v4h-1zM45 0h1v3h-1zM46 0h1v2h-1zM47 0h1v3h-1zM48 0h6v4h-6zM54 0h1v3h-1zM55 0h2v2h-2zM57 0h4v3h-4zM61 0h1v2h-1zM62 0h1v3h-1zM63 0h1v4h-1zM64 0h1v5h-1zM65 0h6v6h-6zM71 0h1v5h-1zM72 0h1v4h-1zM73 0h1v3h-1zM74 0h1v2h-1zM75 0h5v3h-5zM80 0h1v2h-1zM81 0h1v3h-1zM82 0h1v4h-1zM83 0h5v5h-5zM88 0h1v4h-1zM89 0h1v3h-1zM90 0h6v2h-6z'/%3E%3Cpath fill='%231f4f3e' d='M0 0h1v2h-1zM1 0h1v3h-1zM2 0h5v4h-5zM7 0h1v3h-1zM8 0h1v2h-1zM9 0h1v1h-1zM10 0h4v2h-4zM14 0h1v1h-1zM15 0h1v2h-1zM16 0h1v3h-1zM17 0h1v4h-1zM18 0h5v5h-5zM23 0h1v4h-1zM24 0h1v3h-1zM25 0h3v2h-3zM28 0h3v3h-3zM31 0h2v2h-2zM33 0h5v1h-5zM38 0h1v2h-1zM39 0h1v3h-1zM40 0h4v4h-4zM44 0h1v3h-1zM45 0h1v2h-1zM46 0h1v1h-1zM47 0h1v2h-1zM48 0h6v3h-6zM54 0h1v2h-1zM55 0h2v1h-2zM57 0h4v2h-4zM61 0h1v1h-1zM62 0h1v2h-1zM63 0h1v3h-1zM64 0h1v4h-1zM65 0h6v5h-6zM71 0h1v4h-1zM72 0h1v3h-1zM73 0h1v2h-1zM74 0h1v1h-1zM75 0h5v2h-5zM80 0h1v1h-1zM81 0h1v2h-1zM82 0h1v3h-1zM83 0h5v4h-5zM88 0h1v3h-1zM89 0h1v2h-1zM90 0h6v1h-6z'/%3E%3C/svg%3E") 50% 0 / 384px 32px repeat-x;
   --font-pixel: "Jersey 10", var(--font-sans);
 
   /* the screen px to an art pixel in the clearing and the grass */
@@ -36,8 +43,8 @@
 /* the meadow: the game's own grass, one repeat of it. it's lined up with the clearing's picture (.sq-hero), so
    the grass runs on from one into the other */
 .sq-page main{ background:url("../assets/squimble-quest-page/grass.webp") 50% 0 / calc(768 * var(--art)); }
-/* the scrollbar: a yellow key in a leather well */
-html:has(.sq-page){ --sb-track:#5c3d23; --sb-thumb:#f7c843; --sb-edge:#c28a22; --sb-hover:#ffe48e; --sb-round:0px; }
+/* the scrollbar: a yellow key in the header's green */
+html:has(.sq-page){ --sb-track:#163b30; --sb-thumb:#f7c843; --sb-edge:#c28a22; --sb-hover:#ffe48e; --sb-round:0px; }
 .sq-page ::selection{ background:var(--accent); color:var(--accent-text); }
 .sq-page :focus-visible{ outline-color:var(--cream); }
 
@@ -67,8 +74,17 @@ html:has(.sq-page){ --sb-track:#5c3d23; --sb-thumb:#f7c843; --sb-edge:#c28a22; -
 }
 .sq-svg-defs{ position:absolute; width:0; height:0; overflow:hidden; }
 
-/* nav: a leather strap along the top, the brand in cream with yellow brackets */
-.sq-page .site-header{ background:var(--edge-dark); backdrop-filter:none; border-bottom:4px solid var(--deep); }
+/* nav: the treetops along the top, leaves hanging off the edge over the meadow, the
+   brand in cream with yellow brackets */
+.sq-page .site-header{ background:var(--forest); backdrop-filter:none; border-bottom:0; }
+.sq-page .site-header::after{
+  content:"";
+  position:absolute; top:100%; left:0; right:0;
+  z-index:-1; /* under the phone menu */
+  height:32px;
+  background:var(--leaves);
+  pointer-events:none;
+}
 .sq-page .brand{ color:var(--cream); }
 .sq-page .brand-bracket{ color:var(--accent); }
 .sq-page .nav-link{ color:var(--cream); }
@@ -77,9 +93,9 @@ html:has(.sq-page){ --sb-track:#5c3d23; --sb-thumb:#f7c843; --sb-edge:#c28a22; -
 .sq-page .nav-link::after{ background:var(--accent); }
 .sq-page .nav-toggle span{ background:var(--cream); }
 @media (max-width:820px){
-  .sq-page .nav{ background:var(--edge-dark); border-bottom:4px solid var(--deep); }
-  .sq-page .nav .nav-link + .nav-link{ border-top-color:var(--well); }
-  .sq-page .nav .nav-link.is-active{ background:var(--well); border-left-color:var(--accent); }
+  .sq-page .nav{ background:var(--forest); border-bottom:4px solid var(--forest-deep); }
+  .sq-page .nav .nav-link + .nav-link{ border-top-color:var(--forest-light); }
+  .sq-page .nav .nav-link.is-active{ background:var(--forest-deep); border-left-color:var(--accent); }
 }
 .sq-page .site-footer{ border-top:0; background:var(--night); color:var(--dim); font-weight:600; }
 
@@ -99,7 +115,7 @@ html:has(.sq-page){ --sb-track:#5c3d23; --sb-thumb:#f7c843; --sb-edge:#c28a22; -
 
 /* ---------- hero: a clearing, with the trees and flowers off to the sides so it's calm behind the words ---------- */
 .sq-hero{
-  padding:clamp(32px,4vw,48px) 0 0;
+  padding:clamp(48px,4.4vw,60px) 0 0;
   background:url("../assets/squimble-quest-page/glade.webp") 50% 0 / calc(1280 * var(--art)) no-repeat;
   text-align:center;
 }
@@ -165,13 +181,14 @@ html:has(.sq-page){ --sb-track:#5c3d23; --sb-thumb:#f7c843; --sb-edge:#c28a22; -
   /* it can be wider than the page's container, so this centres it on the page instead */
   margin:0 0 0 calc(50% - var(--sq-game-w) / 2 - var(--sq-pad));
   padding:var(--sq-pad) var(--sq-pad) 8px;
-  background:var(--edge-dark);
-  border-bottom:8px solid var(--deep);
-  transition:background-color .15s ease, border-color .15s ease;
+  background:var(--forest);
+  border-bottom:8px solid var(--forest-deep);
+  box-shadow:inset 0 4px 0 var(--forest-light);
+  transition:background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
 }
 /* the game only hears the keyboard once it's clicked (js/squimble-quest/input.js). the frame turns
    the yellow of whatever's picked in the game to show that, instead of the browser's outline on the canvas */
-.sq-game-frame:focus-within{ background:var(--accent); border-bottom-color:var(--accent-edge); }
+.sq-game-frame:focus-within{ background:var(--accent); border-bottom-color:var(--accent-edge); box-shadow:inset 0 4px 0 #ffe48e; }
 .sq-game-frame:focus-within .sq-game-hint{ color:var(--accent-text); }
 /* while playing, the game draws its own crosshair (ui.js) in place of the cursor */
 .sq-game-stage canvas:focus{ outline:none; cursor:none; }
@@ -201,7 +218,7 @@ html:has(.sq-page){ --sb-track:#5c3d23; --sb-thumb:#f7c843; --sb-edge:#c28a22; -
   padding-left:4px;
   font-family:var(--font-pixel);
   font-size:22px;
-  color:var(--dim);
+  color:var(--forest-text);
   text-align:left;
 }
 .sq-fullscreen-btn{
@@ -212,7 +229,7 @@ html:has(.sq-page){ --sb-track:#5c3d23; --sb-thumb:#f7c843; --sb-edge:#c28a22; -
   border-radius:4px;
   background:var(--cream);
   box-shadow:0 4px 0 var(--key-edge);
-  color:var(--edge-dark);
+  color:var(--forest-deep);
   font-family:var(--font-pixel);
   font-size:22px;
   line-height:1;
@@ -229,7 +246,7 @@ html:has(.sq-page){ --sb-track:#5c3d23; --sb-thumb:#f7c843; --sb-edge:#c28a22; -
 .sq-fullscreen-btn kbd{
   padding:0 6px;
   border-radius:3px;
-  background:var(--edge-dark);
+  background:var(--forest);
   color:var(--cream);
   font-family:inherit;
   font-size:18px;
@@ -243,6 +260,7 @@ html:has(.sq-page){ --sb-track:#5c3d23; --sb-thumb:#f7c843; --sb-edge:#c28a22; -
   padding:0;
   clip-path:none;
   border:0;
+  box-shadow:none;
   background:#000;
 }
 .sq-game-frame:fullscreen .sq-game-stage{ width:min(100vw, calc(100vh * 16 / 9)); }
@@ -316,8 +334,8 @@ html:has(.sq-page){ --sb-track:#5c3d23; --sb-thumb:#f7c843; --sb-edge:#c28a22; -
 .sq-night{
   margin-top:var(--section-pad);
   padding-top:320px;
-  border-top:8px solid var(--deep);
-  background:var(--night) url("../assets/squimble-quest-page/town-night.webp") 50% 0 / max(2560px, 100%) no-repeat;
+  border-top:8px solid var(--forest);
+  background:var(--leaves), var(--night) url("../assets/squimble-quest-page/town-night.webp") 50% 0 / max(2560px, 100%) no-repeat;
 }
 .sq-more{
   display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
