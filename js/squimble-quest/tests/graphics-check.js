@@ -1,0 +1,39 @@
+// checks Automatic graphics (graphics.js): a fast computer stays on High wherever it goes, a slow one
+// ends up on the first level that's fast enough, one a level doesn't help goes back to High and stays
+// there, and picking a level by hand turns it off. run it with
+// node js/squimble-quest/tests/graphics-check.js
+// no output means it all passed
+const assert = require('assert');
+const { load } = require('./load');
+
+// plays for some seconds, with ms(level) being how long a frame takes on each level
+function play(game, seconds, ms) {
+  for (let t = 0; t < seconds * 1000;) {
+    const frame = ms[game.Graphics.found];
+    game.Graphics.watch(frame, true);
+    t += frame;
+  }
+  return game.Graphics.found;
+}
+function start(saved = null) {
+  return load(['config.js', 'graphics.js'], { localStorage: { getItem: () => saved, setItem: (key, name) => { saved = name; } }, fitResolution() {} });
+}
+
+const FAST = { high: 16.7, medium: 16.7, low: 16.7 };
+let game = start();
+assert.strictEqual(play(game, 20, FAST), 'high', 'a fast computer stays on High');
+assert.strictEqual(play(game, 20, { high: 30, medium: 18, low: 17 }), 'medium', 'then goes down when it gets somewhere busy, only as far as it has to');
+assert.strictEqual(play(start(), 20, { high: 80, medium: 50, low: 30 }), 'low', 'a slow one goes all the way down');
+assert.strictEqual(play(start(), 20, { high: 40, medium: 38, low: 25 }), 'low', 'a level that hardly helps is passed by');
+game = start();
+assert.strictEqual(play(game, 20, { high: 33, medium: 33, low: 33 }), 'high', "a browser that's holding the page back keeps High");
+assert.strictEqual(play(game, 20, { high: 60, medium: 30, low: 20 }), 'high', 'and stops trying');
+
+game = start('low');
+game.Graphics.load();
+assert.strictEqual(game.Graphics.found, 'medium', 'the next visit starts a level up from the last');
+
+game = start();
+game.GAME_SETTINGS.graphics = 'low';
+assert.strictEqual(game.Graphics.now, game.GRAPHICS_LEVELS.low, 'a level picked by hand is used');
+assert.strictEqual(play(game, 20, { high: 80, medium: 50, low: 30 }), 'high', "and Automatic doesn't run");

@@ -37,6 +37,8 @@ const LIGHT_GOBOS = new Map();
 function goboFrom(key, make) {
   if (LIGHT_GOBOS.has(key)) return LIGHT_GOBOS.get(key);
   const gobo = make();
+  // it never changes, so it's sent to the graphics card once (glcanvas.js)
+  gobo.canvas.stamp = 0;
   // its pixels (r, g, b, a 0 to 255), read the first time they're wanted
   let pixels = null;
   gobo.pixels = () => (pixels ??= gobo.canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, gobo.w, gobo.h).data);
@@ -658,11 +660,20 @@ Object.assign(Lighting, {
     bc.fillRect(0, 0, bw, bh);
     bc.imageSmoothingEnabled = true;
     bc.imageSmoothingQuality = 'high';
-    // the world as it's drawn so far (the game's canvas, or a preview's), shrunk into bounce px
+    // the world as it's drawn so far (the game's canvas, or a preview's), shrunk into bounce px. on a 2D
+    // canvas first, so if this is on the graphics card only that little has to be sent over
+    const { world } = this.canvases;
+    fitCanvas(world, bw, bh);
+    const wc = world.ctx;
+    wc.setTransform(1, 0, 0, 1, 0, 0);
+    wc.fillStyle = '#000';
+    wc.fillRect(0, 0, bw, bh);
+    wc.imageSmoothingEnabled = true;
+    wc.imageSmoothingQuality = 'high';
     const scale = 1 / (cell * step);
-    bc.setTransform(new DOMMatrix([scale, 0, 0, scale, -f.ox * scale, -f.oy * scale]).multiply(drawingContext.getTransform().inverse()));
-    bc.drawImage(drawingContext.canvas, 0, 0);
-    bc.setTransform(1, 0, 0, 1, 0, 0);
+    wc.setTransform(new DOMMatrix([scale, 0, 0, scale, -f.ox * scale, -f.oy * scale]).multiply(drawingContext.getTransform().inverse()));
+    wc.drawImage(drawingContext.canvas, 0, 0);
+    bc.drawImage(world.canvas, 0, 0, bw, bh, 0, 0, bw, bh);
     bc.globalCompositeOperation = 'multiply';
     bc.drawImage(this.canvases.light.canvas, 0, 0, cols, rows, 0, 0, cols / step, rows / step);
     bc.globalCompositeOperation = 'source-over';
@@ -843,6 +854,7 @@ Object.assign(Lighting, {
     if (!v) views.set(where, (v = { ...lightCanvas(), was: [] }));
     if (now.some((k, i) => k !== v.was[i])) {
       v.was = now;
+      v.canvas.stamp = (v.canvas.stamp ?? 0) + 1;
       fitCanvas(v, w, h);
       const c = v.ctx;
       c.setTransform(1, 0, 0, 1, 0, 0);

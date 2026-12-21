@@ -70,6 +70,7 @@
 //   lightshadows.js what blocks light: walls, buildings and standing things' shadows
 //   lightwindows.js light indoors: windows, spotlight pools, beams in the air
 //   lightgl.js    lighting's WebGL helpers
+//   glcanvas.js   canvases on the graphics card, for lighting
 //   lightlamps.js lights that cast shadows, each on its own slot
 //   lightthings.js standing things' silhouettes and their own light
 //   lighteditor.js the Lights boxes and their preview, View > Tile heights
@@ -79,6 +80,7 @@
 //   storageeditor.js the box for what starts in a chest, opened by right clicking one in the editor
 //   soundeditor.js the sound editor, a full screen synthesiser (after editor.js)
 //   colourblind.js colour blind filters over the whole canvas, picked in the pause menu
+//   graphics.js   graphics levels for slower computers, picked by hand or by how fast it runs
 //   access.js     accessibility settings that draw: sound captions (after sound.js)
 //   pausemenu.js  the pause menu: sound, screen, accessibility and assist settings, and keys (after formbox.js)
 //   deathscreen.js the placeholder death screen: "You died" and Respawn (after button.js)
@@ -137,6 +139,7 @@ function setup() {
   noSmooth();
 
   // the pause menu's saved settings and keys, before the keys are listened for (pausemenu.js)
+  Graphics.load(); // graphics.js
   PauseMenu.load();
   // canvas.elt is the actual <canvas> element
   Input.attach(canvas.elt);
@@ -154,8 +157,8 @@ function setup() {
   loadPlayerLook();
   loadUiArt();
   TitleScreen.loadArt(); // titlescreen.js
-  // the graphics card makes its shadow program while the files come in (lightgl.js)
-  if (LIGHTING.gpuShadows) ShadowGL.start();
+  // the graphics card makes its programs while the files come in (glcanvas.js, or lightgl.js without it)
+  if (!(LIGHTING.gpu && GLCanvas.start()) && LIGHTING.gpuShadows) ShadowGL.start();
 
   player = new Player(0, 0);
   gameCamera = new Camera();
@@ -264,7 +267,7 @@ function fitResolution() {
   const fit = (shown * window.devicePixelRatio) / GAME_W;
   // a hair over a step (a rounded page width) stays on it, rather than drawing a lot more to shrink
   const step = 1 / ART_SCALE;
-  const density = Math.min(4, Math.max(step, Math.ceil(fit / step - 0.01) * step));
+  const density = Math.min(Graphics.now.density, Math.max(step, Math.ceil(fit / step - 0.01) * step));
   if (Math.abs(density - pixelDensity()) > 0.001) pixelDensity(density);
   // pixel for pixel stays sharp even on a half px position. otherwise smooth, since shrinking or
   // growing it a pixel at a time is what made the uneven pixels
@@ -522,6 +525,7 @@ function draw() {
     updatePlaying(dt, aim);
   }
   gameCamera.update(dt);
+  Graphics.watch(deltaTime, !paused && !Editor.active); // graphics.js
   // the colours its art's in, before anything grows or is drawn in them (mapcolours.js)
   MapColours.wear(Atmosphere.showing(worldMap)?.colours ?? '', worldMap);
   // in the editor too, so the Particles tab can try them out and tiles show theirs while you edit them

@@ -24,7 +24,8 @@
 //   lightkinds.js    light kinds (lights/), their settings, flickers, and where lights come from
 //   lightshadows.js  what blocks light: walls, buildings, standing things' shadows (steps 3 and 5)
 //   lightwindows.js  indoors: windows, spotlight pools, beams in the air, bounce and corners
-//   lightgl.js       WebGL helpers: ShaftGL, ShadowGL and StripGL
+//   glcanvas.js      the canvases light's worked out on, on the graphics card (LIGHTING.gpu)
+//   lightgl.js       WebGL helpers: ShaftGL, and without glcanvas.js, ShadowGL and StripGL
 //   lightlamps.js    step 4: lights with shadows, each on its own slot
 //   lightthings.js   steps 2 and 6: silhouettes, and each thing's own light, rim and glow
 //   lighteditor.js   the Lights boxes, their preview, Help > Lights and buildings, View > Tile heights
@@ -78,7 +79,9 @@
 //      (rim light). a building's front gets the light along its base, and its roof gets the sky
 //   7. the light map rolls off towards white (above) and multiplies the world
 // what costs most is the number of canvas calls, a couple of microseconds each (drawImage() most of
-// all), more than the drawing they do. so standing things' shadows, hundreds of copies of silhouettes,
+// all), more than the drawing they do, and as much again in the browser's GPU process. so all of this
+// goes on the graphics card (glcanvas.js), the calls the same but only written down, then drawn
+// together. without WebGL 2 it's on 2D canvases, where standing things' shadows, hundreds of copies of silhouettes,
 // go down on the GPU in one go (ShadowGL), and so does their light at their feet with a crowd about
 // (StripGL); shadows that couldn't land where they're used aren't drawn (layShadow()'s clip); and
 // cutting things out of the glow skips anywhere nothing glows yet (GlowMarks). LIGHTING.gpuShadows
@@ -185,6 +188,9 @@ const LIGHTING = {
   // light pixels towards the sun its light is sampled from, so a character's own shadow (which starts
   // at its feet) doesn't put it in shade
   nudge: 2,
+  // the light map's worked out on the graphics card (glcanvas.js), when there's WebGL 2. off, or
+  // without it, it's on 2D canvases, helped by the two below
+  gpu: true,
   // standing things' shadows go down on the GPU (ShadowGL), when there's WebGL
   gpuShadows: true,
   // and their light's sampled at their feet on the GPU (StripGL) from this many things on: with
@@ -633,13 +639,19 @@ const Lighting = {
   // the light map is stored divided by this, to leave room for lights adding up (LIGHTING.headroom).
   // 1 in browsers that can't filter a canvas, which then just go white where lights overlap
   headroom: 1,
-  // plain canvases (lightCanvas()): the light map and the rolled off one, the glow, the glowing paint,
+  // the context the canvases below are on (GLCanvas.on()), or false if they're 2D ones
+  onGpu: false,
+  // plain canvases (sheet()): the light map and the rolled off one, the glow, the glowing paint,
   // the sun, one light, a shadow mask, the strips each thing's light is sampled into, a thing on its
   // own, a strip averaged, and the silhouettes shrunk a little (core)
   canvases: null,
   // the silhouettes and glowing paint of this frame's things (p5 graphics, drawingInto())
   atlas: null,
   glowAtlas: null,
+  // the canvases the silhouettes and their glowing paint end up on, a slot each: the atlases', or with the
+  // lighting on the graphics card, sheets the atlases are only part of
+  bodies: null,
+  paints: null,
   // what this frame drew, for dev mode's info panel
   stats: { lights: 0, shadowed: 0, things: 0, ms: 0 },
   // true shows just the light map (Shift + J in dev mode), the easiest way to see what it's doing
@@ -709,6 +721,9 @@ const Lighting = {
     return Atmosphere.current(map);
   },
 
+  // how many light maps there have been. a preview's is on the same canvases as the game's
+  built: 0,
+
   // J in dev mode turns it off to see a map plain (debug.js)
   off: false,
 
@@ -747,13 +762,16 @@ const Lighting = {
 
   // the world, in world positions (inside camera.begin/end), after its things are drawn (sketch.js)
   draw(camera, map) {
+    const last = this.frame;
     this.frame = null;
     const a = this.settings(map);
     this.casting = Boolean(a) && a.lightShadows > 0;
     if (!a) return;
     const started = performance.now();
+    const level = Graphics.now; // graphics.js
     try {
-      this.frame = this.build(camera, map, a);
+      if (this.lasts(last, camera, map, level)) this.frame = last;
+      else this.frame = this.build(camera, map, level.plain ? { ...a, ...GRAPHICS_PLAIN } : a, null, level);
       this.compose(this.frame, this.onlyLight);
     } catch (err) {
       // never let an experiment stop the game
@@ -765,13 +783,26 @@ const Lighting = {
     this.stats.ms = performance.now() - started;
   },
 
+  // can the light from a frame or two back be used again? (lower graphics levels)
+  lasts(f, camera, map, level) {
+    if (!f || ++f.age >= level.lightEvery || f.map !== map || f.built !== this.built || Editor.active || Atmosphere.flash > 0) return false;
+    const v = camera.view();
+    return v.left >= f.view.left && v.right <= f.view.right && v.top >= f.view.top && v.bottom <= f.view.bottom;
+  },
+
+  // a canvas to work light out on: on the graphics card, or a 2D one. ones drawn on by anything but the
+  // lighting (a window's view) are always 2D (lightCanvas())
+  sheet() {
+    return Lighting.onGpu ? GLCanvas.sheet() : lightCanvas();
+  },
+
   // the light map f over what's drawn (in world positions), or instead of it (onlyLight)
   compose(f, onlyLight) {
     const ctx = drawingContext;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = onlyLight ? 'source-over' : 'multiply';
-    ctx.drawImage(this.canvases.final.canvas, 0, 0, f.cols * f.sharp, f.rows * f.sharp, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
+    ctx.drawImage(f.lightCanvas, 0, 0, f.cols * f.sharp, f.rows * f.sharp, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
     ctx.restore();
   },
 
@@ -782,17 +813,17 @@ const Lighting = {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     const k = f.sharp;
-    ctx.drawImage(f.emitCanvas, 0, 0, f.cols * k, f.rows * k, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
+    ctx.drawImage(f.emitCanvas, 0, f.emitAt, f.cols * k, f.rows * k, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = Math.min(1, f.settings.lightGlow / 100);
-    ctx.drawImage(f.glowCanvas, 0, 0, f.cols * k, f.rows * k, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
+    ctx.drawImage(f.glowCanvas, 0, f.glowAt, f.cols * k, f.rows * k, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
     ctx.restore();
   },
 
   // how many sharp light map pixels across one of the light map's (step 6): enough that one is a world
   // px at the normal 2 px light pixels. bigger light pixels (Light pixel 4 px) stay at 2, for speed
   sharpness(cell) {
-    return cell >= 2 ? 2 : 1;
+    return cell >= 2 ? Graphics.now.lightSharp : 1;
   },
 
   // an [r, g, b] of light as it's stored in the light map (headroom above)
@@ -803,16 +834,25 @@ const Lighting = {
 
   // works out the light map (steps at the top of the file) and gives back the frame:
   // { settings, cell, ox, oy, cols, rows, view, sun }. scene is for a preview (LightPreview): only the
-  // map's objects' lights plus scene.lights, and scene.characters instead of the game's
-  build(camera, map, a, scene = null) {
-    if (!this.canvases) {
-      this.canvases = Object.fromEntries(['light', 'sharp', 'sharpGlow', 'sharpEmit', 'halos', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'shaft', 'bounce', 'spread', 'corners', 'solids', 'unlit'].map((name) => [name, lightCanvas()]));
-      this.atlas = lightGraphics(1024, 512);
-      this.glowAtlas = lightGraphics(1024, 512);
-      this.headroom = 'filter' in CanvasRenderingContext2D.prototype ? LIGHTING.headroom : 1;
+  // map's objects' lights plus scene.lights, and scene.characters instead of the game's. level is a GRAPHICS_LEVELS one
+  build(camera, map, a, scene = null, level = GRAPHICS_LEVELS.high) {
+    this.built++;
+    const gpu = LIGHTING.gpu && GLCanvas.on();
+    if (!this.canvases || gpu !== this.onGpu) {
+      this.onGpu = gpu;
+      this.canvases = Object.fromEntries(['light', 'sharp', 'sharpGlow', 'sharpEmit', 'halos', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'shaft', 'bounce', 'spread', 'corners', 'solids', 'unlit', 'body', 'paint'].map((name) => [name, this.sheet()]));
+      // the world shrunk, for its bounce (drawBounce())
+      this.canvases.world = lightCanvas();
+      for (const g of [this.atlas, this.glowAtlas]) g?.remove();
+      this.atlas = lightGraphics(1024, gpu ? 128 : 512);
+      this.glowAtlas = lightGraphics(1024, gpu ? 128 : 512);
+      this.headroom = gpu || 'filter' in CanvasRenderingContext2D.prototype ? LIGHTING.headroom : 1;
     }
+    if (gpu) GLCanvas.frame();
     const view = camera.view();
-    this.exact = LIGHTING.gpuShadows && Boolean(ShadowGL.start()) && !ShadowGL.gl.isContextLost();
+    const m = level.lightMargin;
+    Object.assign(view, { left: view.left - m, right: view.right + m, top: view.top - m, bottom: view.bottom + m });
+    this.exact = gpu || LIGHTING.gpuShadows && Boolean(ShadowGL.start()) && !ShadowGL.gl.isContextLost();
     // the look's light pixel, a number, though the picker gives back its words' key
     const cell = Number(a.lightPixel) || LIGHTING.cell;
     // what's around: the lights that reach the view, shadow boxes, and the things standing up
@@ -863,7 +903,7 @@ const Lighting = {
     const oy = Math.floor(view.top / cell) * cell - cell;
     const cols = Math.ceil((span.right - ox) / cell) + 2;
     const rows = Math.ceil((span.bottom - oy) / cell) + 2;
-    const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map, sharp: this.sharpness(cell) };
+    const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map, sharp: this.sharpness(cell), age: 0, built: this.built };
     // things off the light map (most of them, often: the rest are only about for their shadows) get no
     // light of their own worked out, since none of it would show (sample(), drawThings())
     const right = ox + cols * cell;
@@ -890,8 +930,8 @@ const Lighting = {
     const middle = { x: camera.x, y: camera.y };
     const closest = (p, q) => Math.hypot(p.x - middle.x, p.y - middle.y) - Math.hypot(q.x - middle.x, q.y - middle.y);
     const own = [
-      ...lights.filter((l) => l.shadows).sort(closest).slice(0, LIGHTING.maxShadowed),
-      ...lights.filter((l) => !l.shadows && l.cone !== null).sort(closest).slice(0, LIGHTING.maxBeams),
+      ...lights.filter((l) => l.shadows).sort(closest).slice(0, Math.min(LIGHTING.maxShadowed, level.shadowed)),
+      ...lights.filter((l) => !l.shadows && l.cone !== null).sort(closest).slice(0, Math.min(LIGHTING.maxBeams, level.beams)),
     ];
     const plain = lights.filter((l) => !own.includes(l));
     const boxes = shadowBoxes(map, reach);
@@ -953,7 +993,7 @@ const Lighting = {
     sc.globalCompositeOperation = 'source-over';
     sc.globalAlpha = 1;
     sc.clearRect(0, 0, strips.canvas.width, strips.canvas.height);
-    this.stripsGL = things.length >= LIGHTING.gpuStripsFrom ? StripGL.recorder(stripsW, stripsH, ++this.sampleStamp) : null;
+    this.stripsGL = !gpu && things.length >= LIGHTING.gpuStripsFrom ? StripGL.recorder(stripsW, stripsH, ++this.sampleStamp) : null;
     if (this.stripsGL) StripGL.render(false);
     this.stripsCtx = this.stripsGL?.ctx ?? sc;
     this.stripsSize = { w: stripsW, h: stripsH };
@@ -1043,6 +1083,16 @@ const Lighting = {
     fc.drawImage(sharp.canvas, 0, 0, cols * k, rows * k, 0, 0, cols * k, rows * k);
     fc.filter = 'none';
     fc.globalCompositeOperation = 'source-over';
+    // what compose() and drawGlow() draw, each where it is on its canvas. off the graphics card they're all
+    // on the one, one above the other
+    f.lightCanvas = final.canvas;
+    f.emitAt = f.glowAt = 0;
+    if (gpu) {
+      const shown = GLCanvas.present([final.canvas, f.glowCanvas, f.emitCanvas], cols * k, rows * k);
+      f.lightCanvas = f.glowCanvas = f.emitCanvas = shown;
+      f.glowAt = rows * k;
+      f.emitAt = rows * k * 2;
+    }
     return f;
   },
 

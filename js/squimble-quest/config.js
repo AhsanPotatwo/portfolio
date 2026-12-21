@@ -556,12 +556,14 @@ const KEYS = {
   brushBigger:     ['Period'],
 };
 
-// the pause menu's settings (pausemenu.js, which keeps them in localStorage). they're here so the files
-// that use them (camera.js, weapons.js) work without the menu, like in the tests. sound volumes are in
-// Sound.volumes (sound.js) for the same reason
+// they're here so the files that use them (camera.js, weapons.js) work without the menu, like in the
+// tests. sound volumes are in Sound.volumes (sound.js) for the same reason
 // the pause menu's settings (pausemenu.js, whose SETTING_ROWS puts each on a tab), kept in the browser.
 // a new one is a line here, a row there, and whatever reads it. fractions show as % on the menu
 const GAME_SETTINGS = {
+  // ---------- speed ----------
+  // a GRAPHICS_LEVELS name, or 'auto' to go by how fast it runs (graphics.js)
+  graphics: 'auto',
   // ---------- seeing ----------
   // the camera shakes on big hits (Camera.shake())
   screenShake: true,

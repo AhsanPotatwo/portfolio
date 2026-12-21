@@ -839,7 +839,11 @@ const Surface = {
         this.glowed.push(ly * w + lx);
       }
     }
-    if (changed || this.glowed.length) this.glow.getContext('2d').putImageData(this.glowImage, 0, 0);
+    if (changed || this.glowed.length) {
+      this.glow.getContext('2d').putImageData(this.glowImage, 0, 0);
+      // sent to the graphics card again only when it's changed (glcanvas.js)
+      this.glow.stamp = (this.glow.stamp ?? 0) + 1;
+    }
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = 'lighter';

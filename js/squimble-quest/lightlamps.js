@@ -71,7 +71,7 @@ Object.assign(Lighting, {
     }
     // the rows copied out first, a row each: drawing a canvas onto itself copies all of it, every time.
     // one whose row an earlier one's already drawn over reads it off the canvas itself, as it changed
-    const rows = (this.canvases.climbed ??= lightCanvas());
+    const rows = (this.canvases.climbed ??= this.sheet());
     fitCanvas(rows, Math.max(...jobs.map((j) => j.w)), jobs.length);
     const rc = rows.ctx;
     rc.setTransform(1, 0, 0, 1, 0, 0);
@@ -167,7 +167,7 @@ Object.assign(Lighting, {
     let copy = null;
     const copied = () => {
       if (copy) return copy;
-      copy = this.canvases.faces ??= lightCanvas();
+      copy = this.canvases.faces ??= this.sheet();
       fitCanvas(copy, ctx.canvas.width, ctx.canvas.height);
       copy.ctx.setTransform(1, 0, 0, 1, 0, 0);
       copy.ctx.globalCompositeOperation = 'copy';
@@ -319,9 +319,9 @@ Object.assign(Lighting, {
     const beams = squares.filter((s) => s.l.cone !== null && !s.l.pool);
     const bars = oc.createConicGradient ? beams.filter((s) => beamEnds(s.l).length > 1) : [];
     if (bars.length) {
-      this.beamMask ??= lightCanvas();
-      fitCanvas(this.beamMask, w, h);
-      const bc = this.beamMask.ctx;
+      const sides = (this.canvases.beams ??= this.sheet());
+      fitCanvas(sides, w, h);
+      const bc = sides.ctx;
       bc.setTransform(1, 0, 0, 1, 0, 0);
       bc.globalCompositeOperation = 'source-over';
       bc.globalAlpha = 1;
@@ -334,11 +334,11 @@ Object.assign(Lighting, {
     }
     for (const s of beams) {
       into(oc, s);
-      this.cutBeam(oc, s.l, { canvas: this.beamMask?.canvas, x: s.sx, y: s.sy, w: s.size, h: s.size });
+      this.cutBeam(oc, s.l, { canvas: this.canvases.beams?.canvas, x: s.sx, y: s.sy, w: s.size, h: s.size });
       oc.restore();
     }
     // faces start from the light at their foot before any shadows (faceLight())
-    const unlit = this.canvases.unlit ??= lightCanvas();
+    const unlit = this.canvases.unlit;
     if (boxes.some((b) => b.tile && b.face < b.y1)) {
       fitCanvas(unlit, w, h);
       unlit.ctx.setTransform(1, 0, 0, 1, 0, 0);

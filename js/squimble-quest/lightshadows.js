@@ -622,7 +622,7 @@ Object.assign(Lighting, {
     const put = (m, alpha, sx, sy, sw, sh, dy) => {
       ctx.globalAlpha = alpha;
       ctx.setTransform(base.a * m[0] + base.c * m[1], base.b * m[0] + base.d * m[1], base.a * m[2] + base.c * m[3], base.b * m[2] + base.d * m[3], base.a * m[4] + base.c * m[5] + base.e, base.b * m[4] + base.d * m[5] + base.f);
-      ctx.drawImage(this.atlas.canvas, sx, sy, sw, sh, 0, dy, sw, sh);
+      ctx.drawImage(this.bodies, sx, sy, sw, sh, 0, dy, sw, sh);
     };
     // every slice goes the one way, from the light to the middle of its base, and is seen from the
     // one spot: each its own way from its own spot, a light close beside a boulder fanned them out into
@@ -671,7 +671,7 @@ Object.assign(Lighting, {
             if (!landsProjected(m, t.cols, top, above) && !(back && landsProjected(back, t.cols, top, above))) continue;
             ctx.globalAlpha = alpha;
             ctx.setTransform(base);
-            ctx.drawProjected(this.atlas.canvas, t.slot.x, t.slot.y + top, t.cols, above - top, 0, top, m, sweep);
+            ctx.drawProjected(this.bodies, t.slot.x, t.slot.y + top, t.cols, above - top, 0, top, m, sweep);
             any = true;
             continue;
           }
@@ -705,6 +705,7 @@ Object.assign(Lighting, {
       this.solid = lightCanvas();
       fitCanvas(this.solid, 4, 4);
       this.solid.ctx.fillRect(0, 0, 4, 4);
+      this.solid.canvas.stamp = 0;
     }
     const lands = ({ x, y, h }) => {
       const along = alongOf(h);
@@ -787,7 +788,7 @@ Object.assign(Lighting, {
         const x1 = Math.min(x + t.cols * px, c.x1);
         const y1 = Math.min(y + above * px, c.y1);
         if (x0 >= x1 || y0 >= y1) continue;
-        ctx.drawImage(this.atlas.canvas, t.slot.x + (x0 - x) / px, t.slot.y + (y0 - y) / px, (x1 - x0) / px, (y1 - y0) / px, x0, y0, x1 - x0, y1 - y0);
+        ctx.drawImage(this.bodies, t.slot.x + (x0 - x) / px, t.slot.y + (y0 - y) / px, (x1 - x0) / px, (y1 - y0) / px, x0, y0, x1 - x0, y1 - y0);
         any = true;
       }
     }
@@ -883,8 +884,8 @@ Object.assign(Lighting, {
     if (!patches.length) return null;
     // their feet's rows: averaged as drawThings() does, or a beam's as it is. then each three rows tall, as
     // stretching one with smoothing blends in the rows round it
-    const rows = (this.canvases.feetRows ??= lightCanvas());
-    const feet = (this.canvases.feet ??= lightCanvas());
+    const rows = (this.canvases.feetRows ??= this.sheet());
+    const feet = (this.canvases.feet ??= this.sheet());
     const W = Math.max(...patches.map((p) => p.w));
     const H = patches.length;
     fitCanvas(rows, W, H);
@@ -910,13 +911,13 @@ Object.assign(Lighting, {
   frontsShaded(patches, shade, cell, f) {
     if (!patches) return;
     const { feet } = this.canvases;
-    const light = (this.canvases.fronts ??= lightCanvas());
-    const mask = (this.canvases.climbs ??= lightCanvas());
+    const light = (this.canvases.fronts ??= this.sheet());
+    const mask = (this.canvases.climbs ??= this.sheet());
     // px a patch's shadows are laid past it, so softened its edges stay dark
     const past = (p) => Math.ceil(p.g.soft * 4 + 1);
     const pad = Math.max(...patches.map(past));
     if (!f.gained) {
-      f.gained = (this.canvases.gained ??= lightCanvas());
+      f.gained = (this.canvases.gained ??= this.sheet());
       fitCanvas(f.gained, this.atlas.width, this.atlasRows);
       f.gained.ctx.setTransform(1, 0, 0, 1, 0, 0);
       f.gained.ctx.clearRect(0, 0, f.gained.canvas.width, f.gained.canvas.height);
@@ -990,10 +991,10 @@ Object.assign(Lighting, {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   },
 
-  // where standing things' shadows go for a w x h mask: ShadowGL's stand in when it can, or mask
-  // itself. done() gives back what cutShadows() takes them out with
+  // where standing things' shadows go for a w x h mask: mask itself, or if it's a 2D canvas ShadowGL's
+  // stand in when it can. done() gives back what cutShadows() takes them out with
   shadowsInto(mask, w, h) {
-    const gl = LIGHTING.gpuShadows ? ShadowGL.recorder(w, h, this.atlasFrame) : null;
+    const gl = LIGHTING.gpuShadows && !this.onGpu ? ShadowGL.recorder(w, h, this.atlasFrame) : null;
     if (!gl) return { ctx: mask.ctx, done: () => mask };
     return { ctx: gl.ctx, done: () => ({ canvas: ShadowGL.render(), ctx: gl.ctx }) };
   },

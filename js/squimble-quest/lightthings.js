@@ -79,6 +79,8 @@ Object.assign(Lighting, {
       }
       ctx.restore();
     });
+    // it's drawn on more than once a frame
+    if (this.onGpu) GLCanvas.changed(this.cuts.canvas);
     for (const c of ctxs) {
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalAlpha = 1;
@@ -169,6 +171,7 @@ Object.assign(Lighting, {
         gable: type.gable ?? 0,
         drawBody: () => map.drawObject(obj, huge),
         // its fire is the map's (Fires.loose() in drawThings())
+        glowArt,
         drawGlow: glowArt ? () => drawArt(glowArt, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectFrame(obj, glowArt, map) }) : null,
         flicker: firstLight.get(obj)?.flicker ?? 1,
         rowMiddle: middles.get(obj),
@@ -218,6 +221,7 @@ Object.assign(Lighting, {
   // copy shrunk a little (core: each pixel's coverage to the power of 8, so only the ones the thing
   // covers all of are left) that its light goes on, so light never spills onto the ground round it
   drawSilhouettes(things, cell) {
+    if (this.onGpu) return this.stampSilhouettes(things, cell);
     // 2 px apart and in from the edge, so what's worked out round each one a px out (its glow's
     // bloom, drawThings()) never runs into the next
     // tallest first, so each row is things about as tall. packed in the order they're drawn, a tall
@@ -260,24 +264,13 @@ Object.assign(Lighting, {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, W, H);
     }
-    const into = (g, t, draw) => {
-      const ctx = g.drawingContext;
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.beginPath();
-      ctx.rect(t.slot.x, t.slot.y, t.cols, t.rows);
-      ctx.clip();
-      ctx.setTransform(1 / cell, 0, 0, 1 / cell, t.slot.x - (t.box.x + t.shift.x) / cell, t.slot.y - (t.box.y + t.shift.y) / cell);
-      draw();
-      ctx.restore();
-    };
     this.atlasFrame = (this.atlasFrame ?? 0) + 1;
-    drawingInto(this.atlas, () => {
-      for (const t of things) if (t.slot && t.body && !this.stampBody(t, cell)) into(this.atlas, t, () => { push(); t.drawBody(); pop(); });
-    });
-    drawingInto(this.glowAtlas, () => {
-      for (const t of things) if (t.slot && t.seen && t.drawGlow) into(this.glowAtlas, t, () => { push(); t.drawGlow(); pop(); });
-    });
+    const bodies = things.filter((t) => t.slot && t.body);
+    for (const t of bodies) if ((t.stamp = this.stampArt(t))) this.stampBody(this.atlas.drawingContext, t, t.stamp, cell);
+    this.drawSlots(this.atlas, bodies.filter((t) => !t.stamp), 'drawBody', cell);
+    this.drawSlots(this.glowAtlas, things.filter((t) => t.slot && t.seen && t.drawGlow), 'drawGlow', cell);
+    this.bodies = this.atlas.canvas;
+    this.paints = this.glowAtlas.canvas;
     const core = this.canvases.core;
     fitCanvas(core, W, H);
     const cc = core.ctx;
@@ -292,14 +285,105 @@ Object.assign(Lighting, {
     cc.globalCompositeOperation = 'source-over';
   },
 
-  // an object that's only its picture, straight into its slot of the atlas: the same px as its own
-  // drawing code, without all the saving and clipping that takes. false if it's more than that
-  stampBody(t, cell) {
+  // drawSilhouettes() on the graphics card: pictures stay on it, so most things are stamped from there.
+  // only what's drawn by its own code (characters, a chest that's open) goes through the 2D atlases,
+  // which have just those in them, in the same slots, as sending them over is what costs
+  stampSilhouettes(things, cell) {
+    const W = this.atlas.width;
+    const byHeight = [...things].sort((p, q) => q.rows - p.rows);
+    const groups = [[], [], []];
+    for (const t of byHeight) {
+      t.stamp = t.body ? this.stampArt(t) : null;
+      t.glowStamp = t.seen && t.drawGlow && this.stamps(t.glowArt) ? t.glowArt : null;
+      t.byHand = Boolean(t.body && !t.stamp);
+      t.glowByHand = Boolean(t.seen && t.drawGlow && !t.glowStamp);
+      groups[t.byHand || t.glowByHand ? 0 : t.body ? 1 : 2].push(t);
+    }
+    // 2 px apart, as in drawSilhouettes(). what's got no silhouette to draw has an empty slot at the end
+    let y = 1;
+    const ends = groups.map((group) => {
+      let x = 1;
+      let rowH = 0;
+      for (const t of group) {
+        if (x + t.cols + 1 > W) {
+          x = 1;
+          y += rowH + 2;
+          rowH = 0;
+        }
+        t.slot = y + t.rows + 1 > LIGHTING.atlasMost || t.cols + 2 > W ? null : { x, y };
+        x += t.cols + 2;
+        rowH = Math.max(rowH, t.rows);
+      }
+      if (rowH) y += rowH + 2;
+      return Math.min(LIGHTING.atlasMost, y);
+    });
+    this.atlasRows = ends[1];
+    const { body, paint, core } = this.canvases;
+    for (const c of [body, paint, core]) {
+      fitCanvas(c, W, Math.ceil(ends[2] / 64) * 64);
+      c.ctx.clearRect(0, 0, W, c.canvas.height);
+      c.ctx.imageSmoothingEnabled = this.atlas.drawingContext.imageSmoothingEnabled;
+    }
+    for (const [name, sheet, picked, draw] of [['atlas', body, 'byHand', 'drawBody'], ['glowAtlas', paint, 'glowByHand', 'drawGlow']]) {
+      const own = groups[0].filter((t) => t[picked] && t.slot);
+      if (!own.length) continue;
+      if (this[name].height < ends[0]) {
+        this[name].remove();
+        this[name] = lightGraphics(W, Math.ceil(ends[0] / 64) * 64);
+      }
+      const g = this[name];
+      g.drawingContext.setTransform(1, 0, 0, 1, 0, 0);
+      g.drawingContext.clearRect(0, 0, W, g.height);
+      this.drawSlots(g, own, draw, cell);
+      sheet.ctx.drawImage(g.canvas, 0, 0, W, ends[0], 0, 0, W, ends[0]);
+    }
+    for (const t of things) {
+      if (!t.slot) continue;
+      if (t.stamp) this.stampBody(body.ctx, t, t.stamp, cell);
+      if (t.glowStamp) this.stampBody(paint.ctx, t, t.glowStamp, cell);
+    }
+    this.bodies = body.canvas;
+    this.paints = paint.canvas;
+    core.ctx.drawCore(body.canvas, W, this.atlasRows);
+  },
+
+  // things drawn by their own code (draw, 'drawBody' or 'drawGlow') into their slots of graphics g
+  drawSlots(g, things, draw, cell) {
+    const ctx = g.drawingContext;
+    drawingInto(g, () => {
+      for (const t of things) {
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.beginPath();
+        ctx.rect(t.slot.x, t.slot.y, t.cols, t.rows);
+        ctx.clip();
+        ctx.setTransform(1 / cell, 0, 0, 1 / cell, t.slot.x - (t.box.x + t.shift.x) / cell, t.slot.y - (t.box.y + t.shift.y) / cell);
+        push();
+        t[draw]();
+        pop();
+        ctx.restore();
+      }
+    });
+  },
+
+  // can a picture be stamped (stampBody())?
+  stamps(art) {
+    return artLoaded(art) && art.directions === 1 && art.scale === ART_SCALE;
+  },
+
+  // the picture of an object that's only its picture, or null if there's more to it
+  stampArt(t) {
     const obj = t.owner;
     const type = OBJECT_TYPES[obj.type];
-    if (obj instanceof Character || !type || InventoryScreen.storage === obj || type.lightMarker || obj.marks) return false;
+    if (obj instanceof Character || !type || InventoryScreen.storage === obj || type.lightMarker || obj.marks) return null;
     const art = getArt(type.image, 'object', type.name);
-    if (!artLoaded(art) || art.directions !== 1 || art.scale !== ART_SCALE) return false;
+    return this.stamps(art) ? art : null;
+  },
+
+  // object t's picture straight into its slot of the atlas (ctx): the same px as its own drawing code,
+  // without all the saving and clipping that takes
+  stampBody(ctx, t, art, cell) {
+    const obj = t.owner;
     const { w, h } = frameSize(art);
     const x = onArtGrid(t.foot.x);
     const y = onArtGrid(t.foot.y);
@@ -311,10 +395,11 @@ Object.assign(Lighting, {
     const x1 = Math.round((x - Math.round((w * art.scale) / 2) + w * art.scale) / cell + left);
     const y0 = Math.round((y - h * art.scale) / cell + top);
     const y1 = Math.round(y / cell + top);
-    const ctx = this.atlas.drawingContext;
-    const s = art.img.canvas.width / art.img.width;
-    ctx.drawImage(art.img.canvas, s * frame * w, 0, s * w, s * h, x0, y0, x1 - x0, y1 - y0);
-    return true;
+    const { canvas } = art.img;
+    // (it stays the same, so it's only sent to the graphics card once. mapcolours.js moves it on)
+    canvas.stamp ??= 0;
+    const s = canvas.width / art.img.width;
+    ctx.drawImage(canvas, s * frame * w, 0, s * w, s * h, x0, y0, x1 - x0, y1 - y0);
   },
 
   // the samples so far onto StripGL's canvas, before what they read changes. the sources are sent to
@@ -383,7 +468,7 @@ Object.assign(Lighting, {
     const { thing, average, rim, bloom } = this.canvases;
     const strips = this.canvases.strips.canvas;
     const core = this.canvases.core.canvas;
-    const glowAtlas = this.glowAtlas.canvas;
+    const glowAtlas = this.paints;
     // each thing's light, rim and bloom are worked out first, all of them at once, in their slots of
     // the atlas (drawSilhouettes()), then put down back to front. working each one out on a little
     // canvas of its own between putting the last one down had the browser copying canvases over and
@@ -408,7 +493,7 @@ Object.assign(Lighting, {
     // the light map: the rest are about for their shadows
     const lit = things.filter((t) => t.slot && t.seen && t.shadow !== 'none');
     const row = new Map(things.map((t, i) => [t, i]));
-    const rows = (this.canvases.averageRows ??= lightCanvas());
+    const rows = (this.canvases.averageRows ??= this.sheet());
     fitCanvas(rows, 64, things.length);
     const wc = rows.ctx;
     wc.clearRect(0, 0, rows.canvas.width, rows.canvas.height);
@@ -476,7 +561,9 @@ Object.assign(Lighting, {
       bc.globalCompositeOperation = 'lighter';
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         bc.globalAlpha = dx && dy ? 0.15 : 0.3;
-        bc.drawImage(glowAtlas, 0, 0, W, H, dx, dy, W, H);
+        // (only their slots on the graphics card, where it's how many px that costs, not how many calls)
+        if (this.onGpu) for (const { slot: s, cols, rows } of glows) bc.drawImage(glowAtlas, s.x, s.y, cols, rows, s.x + dx, s.y + dy, cols, rows);
+        else bc.drawImage(glowAtlas, 0, 0, W, H, dx, dy, W, H);
       }
       bc.globalAlpha = 1;
       bc.globalCompositeOperation = 'source-over';
@@ -564,7 +651,7 @@ Object.assign(Lighting, {
           c.setTransform(1, 0, 0, 1, 0, 0);
           c.globalCompositeOperation = 'destination-out';
           c.globalAlpha = t.alpha ?? 1;
-          c.drawImage(this.atlas.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
+          c.drawImage(this.bodies, x, y, t.cols, t.rows, at.x, at.y, w, h);
           c.globalAlpha = 1;
         }
       }

@@ -166,6 +166,7 @@ const MapColours = {
     ctx.globalCompositeOperation = 'copy';
     ctx.drawImage(this.name ? this.coloured(sheet.file) : sheet.file, x, y, width, height, 0, 0, width, height);
     ctx.restore();
+    img.canvas.stamp = (img.canvas.stamp ?? 0) + 1; // (glcanvas.js)
     img.setModified?.(true);
   },
 
