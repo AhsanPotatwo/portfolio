@@ -27,6 +27,13 @@
 //                 "shoulderHeight": how far up from its feet they are,
 //                 "bob": [0, 2, ...] how much higher it stands in each frame }
 //               its recolour needs a skin, a shading and an outline, which its arms are drawn in
+//   roll      optional, for a body: its dodge roll (ROLL in config.js), without it, it's squashed down instead:
+//               { "image": the spinning blur, in the same colours and directions, "frames": how many across,
+//                 "streaks": its recolour colours that turn the colours of what it's wearing, in ROLL_CLOTHES order,
+//                 "cuts": for each direction, the rows to leave out of its standing picture to crouch it, in
+//                 px up from its feet, the first to go first,
+//                 "crouches": [rows left out, px its head's forward side on] for the one going into the
+//                 blur, then each one getting up out of it }
 //   colours   optional. which colour group it takes its colours from, normally its slot. parts that
 //             should match each other share one: ears, a nose and the body all use "skin", so picking a
 //             skin colour does all of them. parts in the same group need the same recolour list (copy
@@ -91,6 +98,9 @@ const LOOK_SLOTS = [
   'hat',
 ];
 
+// what counts as clothes on a roll's blur (lookRollArt()), most noticeable first
+const ROLL_CLOTHES = ['shirt', 'hat', 'pants', 'necklace', 'belt', 'shoes', 'glasses'];
+
 const PART_DEFAULTS = {
   slot: null,
   image: null,
@@ -98,6 +108,7 @@ const PART_DEFAULTS = {
   directions: 1,
   recolour: null,
   armless: null, // EXPERIMENT(attack-poses): take it out
+  roll: null,
   // null means its slot
   colours: null,
 };
@@ -264,11 +275,12 @@ function partPx(img) {
 // a #rrggbb colour as a px's number
 const pxNumber = (hex) => parseInt(`ff${hex.slice(1).match(/../g).reverse().join('')}`, 16);
 
-// a part's px (partPx()) recoloured with its colour group's picks (recolourSwaps())
-function recolouredPx(part, picked, armless = false) {
-  const source = partPx(armless ? part.armlessImg : part.img);
+// a part's px (partPx()) recoloured with its colour group's picks (recolourSwaps()). picture is which of its
+// pictures: img, armlessImg or rollImg
+function recolouredPx(part, picked, picture = 'img') {
+  const source = partPx(part[picture]);
   if (!part.recolour) return source;
-  return cached(RECOLOURED, `${part.name} ${armless} ${JSON.stringify(picked)}`, () => {
+  return cached(RECOLOURED, `${part.name} ${picture} ${JSON.stringify(picked)}`, () => {
     const swaps = new Map(Object.entries(recolourSwaps(part.recolour, picked)).map(([from, to]) => [pxNumber(from), pxNumber(to)]));
     return { ...source, px: source.px.map((colour) => swaps.get(colour) ?? colour) };
   });
@@ -300,7 +312,7 @@ function findLookSheet(look, armless) {
   if (armless && !(posed?.armlessImg?.width > 1)) return null;
   return cached(LOOK_IMAGES, `${armless} ${JSON.stringify(look)}`, () => {
     const layers = parts.map((part) => {
-      const source = recolouredPx(part, look.colours?.[partColours(part)] ?? {}, part === posed);
+      const source = recolouredPx(part, look.colours?.[partColours(part)] ?? {}, part === posed ? 'armlessImg' : 'img');
       const { frames, directions } = part === posed ? { frames: part.armless.frames, directions: part.directions } : part;
       return { ...source, frames, directions, w: source.w / frames, h: source.h / directions, across: source.w };
     });
@@ -348,6 +360,82 @@ function lookArt(look, timing = null) {
   return sheet.arts[`${fps} ${loop}`];
 }
 
+// the colour there's most of in a part, as it's recoloured in look
+function mainColour(part, look) {
+  const counts = new Map();
+  for (const px of recolouredPx(part, look.colours?.[partColours(part)] ?? {}).px) if (px) counts.set(px, (counts.get(px) ?? 0) + 1);
+  const [[most]] = [...counts].sort((a, b) => b[1] - a[1]);
+  return `#${[0, 8, 16].map((shift) => ((most >>> shift) & 255).toString(16).padStart(2, '0')).join('')}`;
+}
+
+// px times by for its red, green and blue
+const shaded = (px, by) => ((px & 0xff000000) | by.reduce((sum, much, i) => sum | (Math.min(255, Math.round(((px >>> (i * 8)) & 255) * much)) << (i * 8)), 0)) >>> 0;
+
+// makes the roll's blur round, whatever colours are on it: each column of every ball lit along its top px and
+// darker towards its bottom ones, warmer too so cream doesn't go grey. h is one ball's height
+const BLUR_SHADES = { lit: [1.1, 1.1, 1.1], low: [0.9, 0.83, 0.76], under: [0.76, 0.65, 0.56] };
+function shadeBlur({ px, w: across, h: tall }, h) {
+  const out = px.slice();
+  for (let top = 0; top < tall; top += h) {
+    for (let x = 0; x < across; x++) {
+      const column = [];
+      for (let y = top; y < top + h; y++) if (px[y * across + x]) column.push(y * across + x);
+      column.forEach((i, down) => {
+        const up = column.length - 1 - down;
+        const shade = up < 2 ? 'under' : up < 5 ? 'low' : down < 2 ? 'lit' : null;
+        if (shade) out[i] = shaded(px[i], BLUR_SHADES[shade]);
+      });
+    }
+  }
+  return out;
+}
+
+// a look's body rolling (a part's roll) as a picture to draw, or null if it hasn't got one or it's loading. it
+// lasts the roll and getting up after (ROLL in config.js). it's a spinning blur, so what it's wearing only
+// shows as the colour of its streaks
+function lookRollArt(look) {
+  const part = PART_TYPES[look.parts?.body];
+  if (!(part?.rollImg?.width > 1)) return null;
+  const sheet = lookSheet(look);
+  if (!sheet) return null;
+  return cached(LOOK_IMAGES, `roll ${JSON.stringify(look)}`, () => {
+    const { streaks, cuts, crouches } = part.roll;
+    const picked = { ...look.colours?.[partColours(part)] };
+    const clothes = ROLL_CLOTHES.map((slot) => PART_TYPES[look.parts[slot]]).filter((worn) => worn?.img);
+    streaks.forEach((name, i) => { if (clothes[i]) picked[name] = mainColour(clothes[i], look); });
+    const { directions } = part;
+    const blur = recolouredPx(part, picked, 'rollImg');
+    const ballPx = shadeBlur(blur, blur.h / directions);
+    const frames = part.roll.frames + crouches.length;
+    const [fw, bh, sw, h] = [blur.w / part.roll.frames, blur.h / directions, sheet.img.width / sheet.frames, sheet.img.height / directions];
+    const across = fw * frames;
+    const px = new Uint32Array(across * h * directions);
+    for (let d = 0; d < directions; d++) {
+      // the blur after the first crouch, a row at a time
+      for (let y = 0; y < bh; y++) px.set(ballPx.subarray((d * bh + y) * blur.w, (d * bh + y + 1) * blur.w), ((d + 1) * h - bh + y) * across + fw);
+      // and the crouches from how it stands, clothes and all. left and right (1 and 2) lean from the feet up
+      crouches.forEach(([cut, lean], i) => {
+        const gone = new Set(cuts[d].slice(0, cut));
+        const to = i === 0 ? 0 : part.roll.frames + i;
+        let up = 0;
+        for (let row = 0; row < h; row++) {
+          if (gone.has(row)) continue;
+          const over = Math.round(lean * Math.min(1, Math.max(0, up - 5) / (24 - cut))) * [0, -1, 1, 0][d];
+          for (let x = 0; x < sw; x++) {
+            const colour = sheet.px[((d + 1) * h - 1 - row) * sheet.img.width + x];
+            const at = (fw - sw) / 2 + x + over;
+            if (colour && at >= 0 && at < fw) px[((d + 1) * h - 1 - up) * across + to * fw + at] = colour;
+          }
+          up++;
+        }
+      });
+    }
+    const img = createImage(across, h * directions);
+    img.canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer), across, h * directions), 0, 0);
+    return { ...PICTURE_DEFAULTS, img, frames, fps: frames / (ROLL.time + ROLL.getUp), loop: false, directions, scale: ART_SCALE, still: null, kind: 'look', name: '' };
+  });
+}
+
 // settings (PLAYER, or an npc or enemy type) with look instead of its picture, for a Character or
 // drawCharacter() (character.js). the same settings back if there's no look. hasLook makes it win over
 // the kind's own pictures (characterArt()), and img is its still, for icons and particles (artStill())
@@ -382,6 +470,10 @@ DataFiles.register('part', {
       part.armlessImg = part.armless ? loadPicture(part.armless.image, undefined, () => {
         artProblem('part', part.name, part.armless.image, "couldn't load, so its arms hang by its sides"); // utils.js
         part.armlessImg = null;
+      }) : null;
+      part.rollImg = part.roll ? loadPicture(part.roll.image, undefined, () => {
+        artProblem('part', part.name, part.roll.image, "couldn't load, so it's squashed down while it rolls"); // utils.js
+        part.rollImg = null;
       }) : null;
     }
   },

@@ -15,6 +15,15 @@
     "lunge": 90,
     "shake": 4,
     "hitStop": 0.05,
+    "rollHit": {
+      "damage": 26,
+      "reach": 122,
+      "windup": 0.04,
+      "knockback": 420,
+      "stagger": 0.5,
+      "lunge": 255,
+      "hitStop": 0.07
+    },
     "carrySpeed": 0.95
   },
   "rarity": "common",

@@ -14,8 +14,8 @@
 
 /* ---------- squimble: the squimble quest page's meadow (css/squimble-quest.css) ---------- */
 .ls-squimble{
-  --ink:#1c2618;
-  --cream:#fff8e1;
+  --ink:#4a2c17;
+  --cream:#fbefd6;
   gap:calc(30 * var(--u));
   /* the page's grass tile, 2 design px to its pixel */
   background:#6fae4f url("../assets/squimble-quest-page/meadow.svg") 0 0 / calc(320 * var(--u));
@@ -31,19 +31,19 @@
   height:auto;
   image-rendering:pixelated;
 }
-/* a dark bar on its edge, filling in sand blocks */
+/* a leather bar on its edge, filling in yellow blocks */
 .ls-squimble .ls-bar{
   position:relative;
   width:calc(360 * var(--u));
   height:calc(30 * var(--u));
   padding:calc(6 * var(--u));
   background:var(--ink);
-  box-shadow:0 calc(6 * var(--u)) 0 #0e140c;
+  box-shadow:0 calc(6 * var(--u)) 0 #2f1a0c;
 }
 .ls-squimble .ls-bar-fill{
   width:calc(var(--progress) * 100%);
   height:100%;
-  background:repeating-linear-gradient(90deg, #e6d28e 0 calc(14 * var(--u)), transparent 0 calc(18 * var(--u)));
+  background:repeating-linear-gradient(90deg, #f7c843 0 calc(14 * var(--u)), transparent 0 calc(18 * var(--u)));
   transition:width .3s steps(4);
 }
 .ls-squimble .ls-text{

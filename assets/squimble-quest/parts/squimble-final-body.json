@@ -19,5 +19,17 @@
     "shoulderHeight": 15.5,
     "bob": [0, 2, 0, 2, 0]
   },
+  "roll": {
+    "image": "assets/squimble-quest/parts/squimble-final-roll.png",
+    "frames": 10,
+    "streaks": ["stripe", "horns"],
+    "cuts": [
+      [7, 15, 12, 9, 18, 11, 8, 16, 5, 22],
+      [8, 13, 17, 10, 15, 7, 11, 19, 9, 14],
+      [8, 13, 17, 10, 15, 7, 11, 19, 9, 14],
+      [8, 15, 12, 10, 17, 14, 7, 11, 5, 21]
+    ],
+    "crouches": [[8, 6], [10, 3], [5, 1]]
+  },
   "colours": "squimble"
 }

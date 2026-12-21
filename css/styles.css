@@ -1166,19 +1166,30 @@ html:has(.home){ --sb-track:#1f1a33; --sb-thumb:#ffd166; --sb-edge:#c9962a; --sb
   11%{ translate:0 -3cqi; scale:.96 1.05; }
 }
 
-/* squimble quest card: the squimble quest page's meadow, its logo, and the shore it ends on. everything
-   is in pixels of --px screen px, a whole number so the pixel art stays even (logo.svg is 111 x 16,
-   meadow.svg 160 x 160, shore.svg 85 x 8) */
+/* squimble quest card: a clearing in the game's meadow, calm grass behind the logo and trees and flowers
+   round it. on hover the day runs on to night and the fireflies come out. it's
+   the game itself, a picture 640 x 200 art pixels, and everything's in pixels of --px screen px, a whole
+   number so the pixel art stays even (logo.svg is 111 x 16; the clearing's are half as big) */
 .project-card-squimble{
   position:relative;
   overflow:hidden;
-  background:#6fae4f;
+  background:#6aa84a;
 }
 /* on the link, since cqi on the card itself would measure the card's parent */
 .project-card-squimble .project-card-link{
   --px:max(1px, round(nearest, .56cqi, 1px));
-  background:url("../assets/squimble-quest-page/meadow.svg") 0 0 / calc(160 * var(--px));
+  --glade:50% 0 / calc(320 * var(--px)) no-repeat;
+  background:url("../assets/squimble-quest-page/card-day.webp") var(--glade);
 }
+.project-card-squimble .project-card-link::before{
+  content:"";
+  position:absolute; inset:0;
+  background:url("../assets/squimble-quest-page/card-night.webp") var(--glade);
+  opacity:0;
+  transition:opacity .9s ease;
+}
+.project-card-squimble:hover .project-card-link::before,
+.project-card-squimble:focus-within .project-card-link::before{ opacity:1; }
 /* on a narrow card the WIP ribbon would cover the logo. the "In development" tag under it still says so */
 @container (max-width:380px){
   .project-card-squimble .wip-ribbon{ display:none; }
@@ -1193,21 +1204,6 @@ html:has(.home){ --sb-track:#1f1a33; --sb-thumb:#ffd166; --sb-edge:#c9962a; --sb
 }
 .project-card-squimble:hover .squimble-logo,
 .project-card-squimble:focus-within .squimble-logo{ translate:0 calc(-1 * var(--px)); }
-/* water along the bottom, with the shore tile's sand and wandering edge sitting on its top row */
-.squimble-shore{
-  position:absolute; left:0; right:0; bottom:0;
-  height:calc(5 * var(--px));
-  background:#3b7dd8;
-}
-.squimble-shore::before{
-  content:"";
-  position:absolute;
-  left:0; right:0;
-  bottom:calc(100% - var(--px));
-  height:calc(8 * var(--px));
-  background:url("../assets/squimble-quest-page/shore.svg") 0 0 / calc(85 * var(--px)) 100% repeat-x;
-}
-
 /* squimble sound studio card: the studio's green lcd, edge to edge, dot matrix and all. the whole
    sound is drawn as the studio's scope draws it, and on hover a playhead sweeps it */
 .project-card-studio{

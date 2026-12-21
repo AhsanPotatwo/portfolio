@@ -31,6 +31,17 @@
         "hitStop": 0.13
       }
     ],
+    "rollHit": {
+      "damage": 34,
+      "reach": 78,
+      "arc": 360,
+      "swingTime": 0.34,
+      "cooldown": 0.8,
+      "windup": 0.08,
+      "knockback": 420,
+      "stagger": 0.5,
+      "lunge": 180
+    },
     "comboWindow": 0.5,
     "carrySpeed": 0.8,
     "soundPitch": 0.85

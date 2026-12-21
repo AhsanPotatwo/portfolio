@@ -31,6 +31,6 @@ assert.strictEqual(new Set(said).size, said.length, 'two weapons have the same n
 
 assert.strictEqual(JSON.stringify(cards['speedy-shoes'].rows), '[["Worn on","Feet"]]');
 assert.strictEqual(cards['quick-charm'].kind, 'Rare accessory');
-assert.ok(cards['quick-charm'].notes.some((note) => note.includes('Dodge roll with Shift')), 'the charm says it rolls');
+assert.ok(cards['quick-charm'].notes.some((note) => note === 'Dodge roll again 45% sooner'), 'the charm says what it does');
 assert.ok(cards.flashlight.notes[0].includes('beam'), 'the flashlight is a beam');
 assert.ok(cards.torch.rows.some(([row]) => row === 'Light'), 'the torch says how far it lights');

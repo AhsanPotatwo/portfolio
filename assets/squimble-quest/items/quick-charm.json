@@ -2,7 +2,7 @@
   "label": "Quick Charm",
   "category": "accessory",
   "wear": "accessory",
-  "roll": true,
+  "roll": 0.55,
   "rarity": "rare",
   "colour": "#5fd3c6",
   "image": "assets/squimble-quest/items/quick-charm.png"

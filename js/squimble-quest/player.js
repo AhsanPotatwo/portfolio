@@ -110,6 +110,8 @@ class Player extends Character {
     this.safe = PLAYER.respawnSafeTime;
     this.attackBuffer = 0;
     this.rollBuffer = 0;
+    this.rollCooldown = 0;
+    this.counter = 0;
     this.comboStep = 0;
     // worldMap is the game's (sketch.js)
     // multiplayer: that's this computer's map, not necessarily the one this player died on. it'd want
@@ -134,6 +136,9 @@ class Player extends Character {
     this.pushLocked = false;
     this.stagger = 0;
     this.roll = null;
+    this.gliding = 0;
+    this.breath = ROLL.breaths;
+    this.gettingUp = 0;
     this.squash = 0;
     // forget the tile from the last map, so this one counts as just stepped on
     this.tile = null;

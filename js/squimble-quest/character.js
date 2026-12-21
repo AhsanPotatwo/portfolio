@@ -9,8 +9,7 @@
 //   charge  optional, attack is being held down, for weapons that draw before shooting (a bow with a
 //           chargeTime, updateCharge()). ais leave it out and just keep attacking, which lets go once
 //           it's fully drawn
-//   roll    optional, dodge roll (startRoll()), only while wearing something that lets it
-//           (canRoll()). ais leave it out
+//   roll    optional, dodge roll (startRoll()) as soon as it can (canRoll()). ais leave it out
 // the player's come from the keyboard and mouse (sketch.js) and enemies' come from their ai
 // (enemies.js), so enemies can do anything the player can.
 //
@@ -134,12 +133,21 @@ class Character {
     this.chargeWeapon = null;
     // its weapon's drawSound playing while it draws (Sound.play()'s voice), or null
     this.drawVoice = null;
-    // the dodge roll that's happening ({ angle, time }, time is seconds since it started), or null.
-    // seconds until it can roll again, and seconds a roll it asked for is still waiting (like
-    // attackBuffer)
+    // the dodge roll that's happening (startRoll()), or null: { angle, time (seconds since it started), from
+    // (where, { x, y }), power (how much of a full one), strike (attack out of it), clean (it's dodged something) }. seconds until it
+    // can roll again, and seconds a roll it asked for is still waiting (like attackBuffer)
     this.roll = null;
     this.rollCooldown = 0;
     this.rollBuffer = 0;
+    // how many full rolls it's got breath for (rollPower())
+    this.breath = ROLL.breaths;
+    // how much of a full one the last was (rollPower()), and after one, seconds: its speed's still running on (walk()), it's getting up in its picture, an attack
+    // still counts as out of it, and its next hit's a counter for dodging something (dodged())
+    this.gliding = 0;
+    this.rolledPower = 1;
+    this.gettingUp = 0;
+    this.fromRoll = 0;
+    this.counter = 0;
 
     // getting hit (hitWith() in weapons.js). frozen: seconds it stands still mid-hit (the hit stop).
     // stagger: seconds it can't walk or attack
@@ -174,7 +182,8 @@ class Character {
   //      it left off, and knockback from the hit starts once the freeze is over
   //   3. staggered or being shoved hard (pushedHard()) means no walking. a stagger also cancels a swing
   //      that's still winding up or a roll, and stops attacking
-  //   4. a roll starts if one's been asked for and it can (canRoll()), and moves it along (rollOn())
+  //   4. a roll starts if one's been asked for and it can (canRoll()), and moves it along (rollOn()). an
+  //      attack during it waits for the end of it
   //   5. walking, including any shove (walk(), pushVelocity). not while rolling
   //   6. attacking: a bow with a chargeTime draws and lets go (updateCharge()), anything else attacks
   //      straight away if one's been asked for (attack(), which handles combos). not while rolling
@@ -186,7 +195,8 @@ class Character {
     this.map = world.map;
     // remembered first, so a click during a hit stop or just before the weapon's ready still counts
     if (controls.attack) this.attackBuffer = COMBAT.attackBuffer;
-    if (controls.roll) this.rollBuffer = COMBAT.attackBuffer;
+    if (controls.roll) this.rollBuffer = ROLL.buffer;
+    if (controls.attack && this.roll) this.roll.strike = true;
     if (this.frozen > 0) {
       this.frozen -= dt;
       return;
@@ -199,7 +209,7 @@ class Character {
     if (staggered) this.roll = null;
     if (this.rollBuffer > 0 && this.canRoll(staggered)) this.startRoll(controls.move);
     // before walk(), which keeps the head on the map
-    if (this.roll) this.rollOn(dt, world);
+    if (this.roll) this.rollOn(controls.move, dt, world);
     const move = staggered || this.roll || this.pushedHard() ? STAND_STILL.move : controls.move;
     this.walk(move, dt, world);
     this.aimAt(controls.aim);
@@ -229,9 +239,12 @@ class Character {
     // the trail waits for the hurt flash, then drains down. healing tops it straight up
     if (this.hurtTimer === 0) this.trailHealth = Math.max(this.health, this.trailHealth - this.maxHealth * COMBAT.healthDrain * dt);
     this.trailHealth = Math.max(this.trailHealth, this.health);
-    for (const timer of ['hurtTimer', 'attackCooldown', 'attackBuffer', 'comboLeft', 'stagger', 'rollCooldown', 'rollBuffer', 'invincible', 'safe', 'squash']) {
+    for (const timer of ['hurtTimer', 'attackCooldown', 'attackBuffer', 'comboLeft', 'stagger', 'rollCooldown', 'rollBuffer', 'gliding', 'gettingUp', 'fromRoll', 'counter', 'invincible', 'safe', 'squash']) {
+      // a roll asked for mid-swing waits for the end of it
+      if (this.swing && timer === 'rollBuffer') continue;
       this[timer] = Math.max(0, this[timer] - dt);
     }
+    if (this.breath < ROLL.breaths) this.breath = Math.min(ROLL.breaths, this.breath + dt / (ROLL.breathTime * this.rollWait()));
   }
 
   // who its attacks can hurt. the player and enemies replace this with their own
@@ -270,8 +283,8 @@ class Character {
     const push = PUSH_DIRECTIONS[tile?.pushDirection];
     const pushSpeed = push ? tile.pushSpeed * TILE : 0;
     // changes straight away, except on slippery tiles where it only turns slowly from its old
-    // velocity, which is what makes it slide (SLIPPERY_GRIP in tiles.js)
-    const grip = tile?.slippery ? SLIPPERY_GRIP * (1 - tile.slippery) : Infinity;
+    // velocity, which is what makes it slide (SLIPPERY_GRIP in tiles.js), and running on out of a roll
+    const grip = Math.min(tile?.slippery ? SLIPPERY_GRIP * (1 - tile.slippery) : Infinity, this.gliding > 0 ? ROLL.glideGrip : Infinity);
     this.velocity.x = approach(this.velocity.x, dx * speed + (push ? push.x * pushSpeed : 0), grip, dt);
     this.velocity.y = approach(this.velocity.y, dy * speed + (push ? push.y * pushSpeed : 0), grip, dt);
 
@@ -392,35 +405,109 @@ class Character {
 
   // ---------- dodge rolling ----------
 
-  // only while wearing something that lets it (an item with roll, like the quick charm, items.js), and
-  // not mid-swing, staggered, being shoved hard or already rolling. a press that can't roll yet is
-  // remembered (rollBuffer)
+  // not mid-swing (a windup's fine, it gives that up), staggered, being shoved hard or already rolling. a press
+  // that can't roll yet is remembered (rollBuffer)
   canRoll(staggered) {
-    return this.worn().some((type) => type.roll) && !this.roll && !this.swing && !staggered && this.rollCooldown === 0 && !this.pushedHard();
+    return !this.roll && !(this.swing && !this.swing.windingUp) && !staggered && this.rollCooldown === 0 && !this.pushedHard();
   }
 
-  // a roll (ROLL in config.js) the way it's walking, or the way it's facing if it's standing still
+  // a roll (ROLL in config.js) the way it's walking, or the way it's facing if it's standing still. not as
+  // far if it's short of breath (rollPower())
   startRoll(move) {
     const angle = move.x || move.y ? Math.atan2(move.y, move.x) : this.aimAngle;
-    this.roll = { angle, time: 0 };
-    this.rollCooldown = ROLL.cooldown;
+    this.roll = { angle, time: 0, from: { x: this.x, y: this.y }, power: this.rollPower(), strike: false, clean: false, trail: [] };
+    this.rollCooldown = ROLL.cooldown * this.rollWait();
+    this.breath = Math.max(0, this.breath - 1);
     this.rollBuffer = 0;
+    this.gliding = this.gettingUp = this.fromRoll = 0;
+    this.swing = null;
+    this.rollSound(ROLL.sound);
+    // kicked up behind it
+    this.rollDust(angle + Math.PI);
   }
 
-  // moves it along its roll until ROLL.time is up. slower on the same tiles and with the same weapons
-  // walking is (walk())
-  rollOn(dt, world) {
-    const speed = ROLL.speed * (this.tile ? this.tile.speed : 1) * (this.currentWeapon()?.carrySpeed ?? 1);
-    this.moveBy(world, Math.cos(this.roll.angle) * speed * dt, Math.sin(this.roll.angle) * speed * dt);
+  // moves it along its roll until ROLL.time is up, or it's attacked out of it. slower on the same tiles and
+  // with the same weapons walking is (walk()). it bends round towards move, the way it's being steered
+  rollOn(move, dt, world) {
+    const { time, power } = this.roll;
+    if (move.x || move.y) {
+      const off = Math.atan2(move.y, move.x) - this.roll.angle;
+      const most = ROLL.steer * dt;
+      this.roll.angle += constrain(Math.atan2(Math.sin(off), Math.cos(off)), -most, most);
+    }
+    const { angle } = this.roll;
+    // how much of the way it's gone, hardly slowing until the end
+    const slows = (1 - ROLL.push) / 3;
+    const gone = (seconds) => { const t = Math.min(1, seconds / ROLL.time); return (t - slows * t ** 3) / (1 - slows); };
+    const far = ROLL.distance * power * (this.tile ? this.tile.speed : 1) * (this.currentWeapon()?.carrySpeed ?? 1);
+    const step = far * (gone(time + dt) - gone(time));
+    this.roll.trail.push({ x: this.x, y: this.y, time });
+    this.moveBy(world, Math.cos(angle) * step, Math.sin(angle) * step);
     this.roll.time += dt;
-    if (this.roll.time >= ROLL.time) this.roll = null;
+    if (this.roll.time >= ROLL.time || (this.roll.strike && this.roll.time >= ROLL.attackFrom)) this.endRoll((far / ROLL.time) * (1 - 3 * slows * Math.min(1, this.roll.time / ROLL.time) ** 2) / (1 - slows));
+  }
+
+  // back on its feet, its weapon ready whatever it was doing before. speed is how fast it was going, px/s,
+  // which runs on into walking (walk())
+  endRoll(speed) {
+    const { angle, strike, power } = this.roll;
+    this.roll = null;
+    this.velocity = { x: Math.cos(angle) * speed, y: Math.sin(angle) * speed };
+    this.gliding = ROLL.glide;
+    this.rolledPower = power;
+    this.gettingUp = ROLL.getUp;
+    this.fromRoll = ROLL.attackWindow;
+    this.attackCooldown = 0;
+    if (strike) this.attackBuffer = COMBAT.attackBuffer;
+    this.rollDust(angle);
+    this.rollSound(ROLL.landSound);
+  }
+
+  // an attack just went through it while nothing could hit it (dodging()): it lands on its feet, can roll
+  // again straight away, and its next hit's a counter (attack()). once a roll
+  dodged() {
+    if (this.roll.clean) return;
+    this.roll.clean = true;
+    this.rollCooldown = 0;
+    this.breath = ROLL.breaths;
+    this.counter = ROLL.counterTime;
+    this.rollSound(ROLL.dodgeSound);
+    if (!this.inPreview) DamageNumbers.say(this, 'Dodged', 13, ROLL.counterColour); // weapons.js
+  }
+
+  // is it in the bit of a roll where attacks go through it?
+  dodging() {
+    return !this.dead && this.roll !== null && this.roll.time < ROLL.invincible * this.roll.power;
+  }
+
+  // how much of the usual wait for another roll, and for its breath, it has in what it's wearing (the quick charm)
+  rollWait() {
+    return this.worn().reduce((wait, type) => wait * (type.roll ?? 1), 1);
+  }
+
+  // how much of a full roll it's got the breath for, 1 until it's on its last one
+  rollPower() {
+    return lerp(ROLL.puffed, 1, Math.min(1, this.breath) ** 1.5);
+  }
+
+  // is it a ball, or getting up from one? its hands are full either way, so nothing's drawn in them
+  rolling() {
+    return this.roll !== null || this.gettingUp > 0;
+  }
+
+  // on dry land only, water has its own splashes
+  rollDust(angle) {
+    if (!this.inPreview && !this.tile?.sink) Particles.burst(ROLL.dust, this.x, this.y + this.h / 2, { angle });
+  }
+
+  rollSound([name, rate, volume]) {
+    weaponSound(this, name, { soundPitch: rate, soundVolume: volume, soundWobble: 0.05 }); // weapons.js
   }
 
   // can attacks hit it? not once it's dead, in the invincible start of a roll (ROLL.invincible), or
-  // just after a hit (its hitInvincible) or a respawn (safe). swings and arrows check this (weapons.js), so a swing it rolls
-  // through can still catch it after
+  // just after a hit (its hitInvincible) or a respawn (safe). swings and arrows check this (weapons.js)
   hittable() {
-    return !this.dead && this.invincible === 0 && this.safe === 0 && !(this.roll && this.roll.time < ROLL.invincible);
+    return !this.dead && this.invincible === 0 && this.safe === 0 && !this.dodging();
   }
 
   // cuts down amount (movement along 'x' or 'y') so the feet stop right up against any living
@@ -446,9 +533,10 @@ class Character {
         ? theirs[axis] - (feet[axis] + feet[size])
         : (theirs[axis] + theirs[size]) - feet[axis];
     };
-    // nobody bumps into townsfolk (passes, npcs.js)
+    // nobody bumps into townsfolk (passes, npcs.js), and a roll goes through whoever it's fighting
+    const through = this.roll ? this.targets(world) : [];
     for (const other of this.settings.passes ? [] : world.characters) {
-      if (other !== this && !other.dead && !other.settings.passes) stopAt(other.feetBox());
+      if (other !== this && !other.dead && !other.settings.passes && !through.includes(other)) stopAt(other.feetBox());
     }
     // and solid things moving round the map, like cars (TileMap.movingSolids())
     for (const box of world.map.movingSolids?.() ?? []) stopAt(box);
@@ -590,7 +678,8 @@ class Character {
   turn(move) {
     // EXPERIMENT(attack-poses): take out the hasPaws() bit
     const fighting = ((this.heldGun() || (typeof HeldLights !== 'undefined' && HeldLights.aims(this))) && hasPaws(this)) || this.swing || this.charge !== null || this.attackBuffer > 0 || this.comboLeft > 0;
-    if (!fighting && (move.x || move.y)) this.facing = directionFromAngle(Math.atan2(move.y, move.x));
+    if (this.roll) this.facing = directionFromAngle(this.roll.angle);
+    else if (!fighting && (move.x || move.y)) this.facing = directionFromAngle(Math.atan2(move.y, move.x));
     else if (!fighting && !this.standingFacesAim) this.facing = this.shownFacing;
     this.shownFacing = this.facing;
   }
@@ -603,7 +692,8 @@ class Character {
 
   // swings or shoots towards where it's aiming (its weapon's attack, WEAPON_ATTACKS in weapons.js), if
   // it has a weapon and it's ready. a weapon with a combo does its next hit, or starts over if it
-  // waited too long or changed weapon. power is how far drawn a shot was (chargePower() in
+  // waited too long or changed weapon. just out of a roll it's the weapon's rollHit and then the rest of the
+  // combo, and after dodging something it's a counter (ROLL in config.js). power is how far drawn a shot was (chargePower() in
   // weapons.js), 1 for full, and stray radians a tired arm pulls it off the aim (aimStray())
   attack(world, power = 1, stray = 0) {
     const weapon = this.currentWeapon();
@@ -615,8 +705,16 @@ class Character {
       return;
     }
     this.spendShot();
-    if (weapon !== this.comboWeapon || this.comboLeft <= 0) this.comboStep = 0;
-    const hit = wieldedHit(poweredHit(comboHit(weapon, this.comboStep), power), this.settings); // weapons.js
+    const rolled = this.fromRoll > 0;
+    if (weapon !== this.comboWeapon || this.comboLeft <= 0 || rolled) this.comboStep = 0;
+    let hit = wieldedHit(poweredHit(comboHit(weapon, this.comboStep), power), this.settings); // weapons.js
+    // a short, puffed roll hasn't as much behind it
+    if (rolled) hit = { ...hit, ...weapon.rollHit };
+    if (rolled) hit.lunge *= this.rolledPower * (this.counter > 0 ? ROLL.counterLunge : 1);
+    // and turning back on whoever it rolled past, it isn't still sliding away from them
+    if (rolled && this.counter > 0) this.gliding = 0;
+    if (this.counter > 0) hit = { ...hit, damage: hit.damage * ROLL.counter, stagger: hit.stagger * ROLL.counter, colour: ROLL.counterColour, counter: true };
+    this.fromRoll = this.gettingUp = this.counter = 0;
     this.comboWeapon = weapon;
     this.comboStep++;
     this.comboLeft = hit.cooldown + weapon.comboWindow;
@@ -643,7 +741,9 @@ class Character {
       // an empty bow can't be drawn. once a click, not every frame it's held
       if (controls.attack) this.outOfAmmo();
     } else if (holding && this.attackCooldown === 0) {
-      this.charge = 0;
+      // half drawn already out of a roll (ROLL in config.js)
+      this.charge = this.fromRoll > 0 ? weapon.chargeTime * ROLL.drawn : 0;
+      this.fromRoll = this.gettingUp = 0;
       this.chargeWeapon = weapon;
       this.drawVoice = weaponSound(this, weapon.drawSound, weapon); // weapons.js
     } else if (!holding && this.charge !== null) {
@@ -750,6 +850,7 @@ class Character {
   // what's in its hands that the body's in front of, before drawBody(): a weapon swung up the screen, and
   // the far side of a slash
   drawBehind() {
+    this.drawSmear();
     const swing = this.swinging();
     const bow = this.bowBehind();
     if (bow) this.drawBowHeld(bow);
@@ -838,7 +939,7 @@ class Character {
 
   // the gun it's holding (isGun() in guns.js), always drawn in its hands, or null. not once it's dead
   heldGun() {
-    const weapon = this.dead ? null : this.currentWeapon();
+    const weapon = this.dead || this.rolling() ? null : this.currentWeapon();
     return typeof isGun !== 'undefined' && isGun(weapon) ? weapon : null;
   }
 
@@ -856,8 +957,9 @@ class Character {
     return typeof HeldLights !== 'undefined' ? HeldLights.at(this) : null;
   }
 
-  // that in its hand, like a gun
+  // that in its hand, like a gun. rolling, it still shines but its paws are tucked away
   drawLightHeld(light) {
+    if (this.rolling()) return;
     push();
     translate(0, this.sunkBy(this.h));
     hideBehindWalls(this, TILE * 2); // swings.js
@@ -879,9 +981,11 @@ class Character {
     // EXPERIMENT(attack-poses): take out walkedFrom and walkedFor(), and time is always now - this.shown.since
     // how long it's walked for, whatever else it does on the way, so its legs don't miss a step
     if (!this.walking || this.walkedFrom === undefined) this.walkedFrom = millis();
-    const state = this.dead ? 'death' : this.roll ? 'roll' : this.hurtTimer > 0 ? 'hurt' : this.swing || this.charge !== null ? 'attack' : this.walking ? 'walk' : 'idle';
+    const state = this.dead ? 'death' : this.rolling() ? 'roll' : this.hurtTimer > 0 ? 'hurt' : this.swing || this.charge !== null ? 'attack' : this.walking ? 'walk' : 'idle';
     const now = millis() / 1000;
     if (state !== this.shown?.state || (state === 'attack' && this.swing !== this.shown.swing)) this.shown = { state, swing: this.swing, since: now };
+    // on the roll's own clock, so it's a ball for just as long as it's rolling
+    if (state === 'roll') return { state, time: this.roll?.time ?? ROLL.time + ROLL.getUp - this.gettingUp };
     return { state, time: ATTACK_POSES && state === 'walk' ? this.walkedFor() : now - this.shown.since };
   }
 
@@ -914,7 +1018,7 @@ class Character {
   // the body, what it's wearing and which way it's facing, in world positions (inside camera.begin/end).
   //
   // shortcut: the placeholder rectangle is its hitbox (bodyBox()), so you see exactly what attacks hit,
-  // squashed while rolling. a picture is drawn at its own size instead (drawCharacter()), so with one
+  // squashed while rolling (one with a look rolls up instead, lookRollArt() in looks.js). a picture is drawn at its own size instead (drawCharacter()), so with one
   // you can't see the hitbox. dev mode's Character hitboxes tick shows it (drawHitboxes())
   //
   // just hit, it's squashed wide and short on its feet (COMBAT.squash), and while it can't be hit
@@ -943,13 +1047,42 @@ class Character {
     pop();
   }
 
-  // how it's drawn now, squashed by a hit or a roll: w and h, its feet (bottom), and how stretched that is
+  // the blur of a roll's smeared back over where it's just been (roll.trail), fading as it lands
+  drawSmear() {
+    if (!this.roll || !this.settings.hasLook || !lookRollArt(this.settings.look) || this.sunkBy(this.h)) return;
+    const { trail, time } = this.roll;
+    const { count, gap, alpha } = ROLL.smear;
+    // not while it's still crouching into it, which would only double its face
+    if (time < gap * 2) return;
+    const { w, h, bottom } = this.bodyShape();
+    push();
+    const solid = drawingContext.globalAlpha * alpha * (1 - (time / ROLL.time) ** 3);
+    for (let i = count; i > 0; i--) {
+      const at = trail.findLast((spot) => spot.time <= time - i * gap);
+      if (!at) continue;
+      drawingContext.globalAlpha = solid * (1 - (i - 1) / count);
+      drawCharacter(this.settings, at.x, bottom - h / 2 + at.y - this.y, { w, h, facing: this.facing, state: 'roll', time });
+    }
+    pop();
+  }
+
+  // how it's drawn now, squashed by a hit, a roll or winding up: w and h, its feet (bottom), and how stretched that is
   bodyShape() {
     const body = this.bodyBox();
-    const squash = COMBAT.squash * (this.squash / COMBAT.squashTime);
+    // its roll's drawn that low already
+    const tall = this.roll && this.settings.hasLook && lookRollArt(this.settings.look) ? this.h : body.h;
+    const squash = COMBAT.squash * (this.squash / COMBAT.squashTime) + this.coiled();
     const w = body.w * (1 + squash);
-    const h = body.h * (1 - squash);
+    const h = tall * (1 - squash);
     return { w, h, bottom: body.y + body.h, sx: w / this.settings.width, sy: h / this.settings.height };
+  }
+
+  // how squashed an enemy with a tell (enemies.js) is, crouching down over its windup and springing up out of
+  // it into the blow
+  coiled() {
+    const s = this.settings.tell ? this.swing : null;
+    if (!s) return 0;
+    return s.windingUp ? COMBAT.coil * easeOut(1 + s.time / s.weapon.windup) : -COMBAT.coil * 0.6 * (1 - s.time / s.weapon.swingTime); // swings.js
   }
 
   // see-through every other moment while it can't be hit. inside a push()
@@ -963,12 +1096,9 @@ class Character {
   pictureCorner() {
     const art = characterArt(this.settings, this.shown?.state ?? 'idle');
     if (!artLoaded(art)) return null;
-    const body = this.bodyBox();
-    const squash = COMBAT.squash * (this.squash / COMBAT.squashTime);
+    const { bottom, sx, sy } = this.bodyShape();
     const frame = frameSize(art);
-    const w = frame.w * art.scale * ((body.w * (1 + squash)) / this.settings.width);
-    const h = frame.h * art.scale * ((body.h * (1 - squash)) / this.settings.height);
-    return { x: Math.round(this.x) + Math.round(-w / 2), y: Math.round(body.y + body.h) + Math.round(-h) };
+    return { x: Math.round(this.x) + Math.round((-frame.w * art.scale * sx) / 2), y: Math.round(bottom) + Math.round(-frame.h * art.scale * sy) };
   }
 
   // how far from its middle (x, y) drawing it can reach, world px: its picture or body, its swing or
@@ -1009,7 +1139,7 @@ const CHARACTER_STATES = {
 // uses that instead, played at its own picture's speed for `state` (lookArt()), and has none dead
 function characterArt(settings, state) {
   const setting = settings[CHARACTER_STATES[state]] ?? (state === 'death' ? null : settings.image);
-  if (settings.hasLook) return state === 'death' ? null : lookArt(settings.look, setting);
+  if (settings.hasLook) return state === 'death' ? null : (state === 'roll' && lookRollArt(settings.look)) || lookArt(settings.look, setting);
   return getArt(setting, 'character', settings.name);
 }
 

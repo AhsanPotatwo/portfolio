@@ -24,5 +24,6 @@
   "image": "assets/squimble-quest/enemies/sqwomp.png",
   "walkImage": { "image": "assets/squimble-quest/enemies/sqwomp-walk.png", "frames": 4, "fps": 8 },
   "ai": "smart",
+  "tell": 0.22,
   "attackRange": 36
 }

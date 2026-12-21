@@ -12,7 +12,7 @@ Maps load with `fetch`, so serve the portfolio root, e.g. `py -m http.server 876
 
 - on the title screen, click a button, or **left / right** then **Enter**. **B** and **`** skip it (`TITLE.show` in `titlescreen.js` turns it off)
 - **Esc** pause menu (volumes, sound/screen/assist settings, key changes, saved in `sq-settings`)
-- **E / I** inventory, **Q** drop, **Shift** roll (with the quick charm), **F** full screen
+- **E / I** inventory, **Q** drop, **Space** or **Shift** dodge roll, **F** full screen
 - in the inventory: drag a stack to move it all, right drag for half, **Shift** drag for one, and the wheel while dragging for more or fewer
 - hold the mouse to keep a gun firing
 - **`** or **Ctrl + D** dev mode, then **H** dev menu, **M** next map, **T** teleport, **G** grid, **P** AI routes, **[ ]** shaders, **J** lighting on and off (**Shift + J** just the light)

@@ -31,7 +31,8 @@
 //             inventory screen's slots for that place (EQUIPMENT_SLOTS in inventory.js), shows on
 //             whoever wears it, and enemies can be given it in the editor. on its own it doesn't do
 //             anything, it's settings like roll that do
-//   roll      true if wearing it lets you dodge roll (Shift, ROLL in config.js), like the quick charm
+//   roll      how long you wait between dodge rolls wearing it (ROLL.cooldown and breathTime in config.js are
+//             multiplied by it), like the quick charm's 0.55. null changes nothing
 //   rarity    a RARITIES key, which decides its glow (itemglow.js)
 //   colour    placeholder colour in the hotbar
 //   image     its icon (art.js), like "assets/squimble-quest/items/axe.png": in slots, on the ground,
@@ -108,7 +109,7 @@ const ITEM_DEFAULTS = {
   ammo: null,
   amount: 0,
   wear: null,
-  roll: false,
+  roll: null,
   rarity: 'common',
   colour: '#ff00ff',
   image: null,
@@ -174,7 +175,7 @@ function itemFacts(type, item = null) {
     rows.push(['Light', `${+(light.radius / TILE).toFixed(1)} tiles`]);
     notes.push(light.cone < 360 ? 'A beam that points where you aim' : 'Lights up all round you');
   }
-  if (type.roll) notes.push(`Dodge roll with ${keyName(KEYS.roll[0])}`); // debug.js
+  if (type.roll) notes.push(`Dodge roll again ${Math.round((1 - type.roll) * 100)}% sooner`);
   return { kind: `${rarity} ${type.category === 'quest' ? 'quest item' : type.category}`, rows, notes };
 }
 

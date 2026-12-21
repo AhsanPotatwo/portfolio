@@ -13,7 +13,7 @@
 const TITLE = {
   show: true,
   // all in art px (ART_SCALE), from the top left of a 480 x 270 screen
-  logo: [70, 16],
+  logo: [73, 18],
   clouds: [{ picture: 'cloud-big', y: 66, x: 40, speed: 3 }, { picture: 'cloud-small', y: 84, x: 388, speed: 2 }],
   trees: [['tree-small', 380, 124], ['tree-big', 4, 108]],
   // the squimbles: how many, the field their feet stay in, how far apart they stop, how fast they walk (art

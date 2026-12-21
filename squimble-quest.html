@@ -14,7 +14,7 @@
   <meta property="og:title" content="Squimble Quest - Ahsan">
   <meta property="og:description" content="Squimble Quest - a top-down RPG with quests and combat, built in p5.js. Currently in development.">
   <meta property="og:url" content="https://ahsanpotatwo.github.io/portfolio/squimble-quest.html">
-  <meta property="og:image" content="https://ahsanpotatwo.github.io/portfolio/assets/previews/squimble-quest.jpg?v=2">
+  <meta property="og:image" content="https://ahsanpotatwo.github.io/portfolio/assets/previews/squimble-quest.jpg?v=3">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
@@ -68,24 +68,23 @@
     <section class="sq-hero" id="game">
       <div class="container">
         <h1 class="sq-title"><img src="assets/squimble-quest-page/logo.svg" alt="Squimble Quest" width="111" height="16"></h1>
-        <p class="sq-subtitle">A top-down RPG of quests and combat, with its own map and tile editor</p>
-        <ul class="sq-tags" aria-label="Built with">
-          <li>p5.js</li>
-          <li>JavaScript</li>
-          <li class="sq-tag-wip">In development</li>
-        </ul>
+        <div class="sq-panel sq-plate">
+          <p class="sq-subtitle">A top-down RPG of quests and combat, with its own map and tile editor</p>
+          <ul class="sq-tags" aria-label="Built with">
+            <li>p5.js</li>
+            <li>JavaScript</li>
+            <li class="sq-tag-wip">In development</li>
+          </ul>
 
-        <!-- a sign over the game: none of it is final yet -->
-        <aside class="sq-wip" aria-labelledby="sqWipTitle">
-          <svg class="sq-wip-sign" viewBox="0 0 9 8" aria-hidden="true">
-            <path d="M4 0h1v1h1v2h1v2h1v2h1v1H0V7h1V5h1V3h1V1h1z"/>
-            <path class="sq-wip-mark" d="M4 2h1v3H4zM4 6h1v1H4z"/>
-          </svg>
-          <div>
-            <p class="sq-wip-title" id="sqWipTitle">Work in progress</p>
-            <p>Squimble Quest is in active development and changes all the time. The maps, art, quests and combat are all unfinished, so what you play here is nowhere near the final game. Expect bugs, placeholder art and things that break.</p>
-          </div>
-        </aside>
+          <!-- a sign over the game: none of it is final yet -->
+          <aside class="sq-wip" aria-labelledby="sqWipTitle">
+            <svg class="sq-wip-sign" viewBox="0 0 9 8" aria-hidden="true">
+              <path d="M4 0h1v1h1v2h1v2h1v2h1v1H0V7h1V5h1V3h1V1h1z"/>
+              <path class="sq-wip-mark" d="M4 2h1v3H4zM4 6h1v1H4z"/>
+            </svg>
+            <p><strong class="sq-wip-title" id="sqWipTitle">Work in progress:</strong> The maps, art, quests and combat are all unfinished and change all the time. Expect bugs, placeholder art and things that break.</p>
+          </aside>
+        </div>
 
         <div class="sq-game-frame">
           <!-- sketch.js puts the canvas in here -->
@@ -111,8 +110,8 @@
     <!-- the keys, from KEYS in js/squimble-quest/config.js. Esc's pause menu can change them -->
     <section class="sq-section" id="controls">
       <div class="container">
-        <h2 class="sq-heading">Controls</h2>
-        <dl class="sq-controls">
+        <h2 class="sq-tab">Controls</h2>
+        <dl class="sq-panel sq-controls">
           <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Walk</dd></div>
           <div><dt><kbd class="sq-key-mouse"><svg viewBox="0 0 7 10" aria-hidden="true"><use href="#sqMouse"/></svg><span class="visually-hidden">Mouse</span></kbd></dt><dd>Aim</dd></div>
           <div><dt><kbd class="sq-key-mouse sq-key-click"><svg viewBox="0 0 7 10" aria-hidden="true"><use href="#sqMouse"/></svg><span class="visually-hidden">Left click</span></kbd></dt><dd>Attack with what you're holding</dd></div>
@@ -120,7 +119,7 @@
           <div><dt><kbd>E</kbd></dt><dd>Talk, open chests and doors</dd></div>
           <div><dt><kbd>I</kbd></dt><dd>Inventory</dd></div>
           <div><dt><kbd>Q</kbd></dt><dd>Drop what you're holding</dd></div>
-          <div><dt><kbd class="sq-key-wide">Shift</kbd></dt><dd>Dodge roll, with the quick charm on</dd></div>
+          <div><dt><kbd class="sq-key-wide">Space</kbd></dt><dd>Dodge roll. Roll through a hit to counter it</dd></div>
           <div><dt><kbd>Esc</kbd></dt><dd>Pause and settings</dd></div>
           <div><dt><kbd>F</kbd></dt><dd>Full screen</dd></div>
           <div><dt><kbd>B</kbd></dt><dd>Map editor</dd></div>
@@ -128,23 +127,25 @@
       </div>
     </section>
 
-    <!-- the page ends on the shore: a strip of sand, then water -->
-    <section class="sq-band" id="more">
-      <div class="container sq-band-inner">
-        <div>
-          <h2 class="sq-heading">Still being built</h2>
-          <p>More maps, quests and art are on the way. Two more Squimble projects already have pages of their own.</p>
-        </div>
-        <div class="sq-band-links">
-          <a class="btn sq-btn-sand" href="squimble-sound-studio.html">Sound Studio</a>
-          <a class="btn sq-btn-ink" href="squimble-music-maker.html">Music Maker</a>
+    <!-- the page ends in the same town after dark, the shops' windows lit -->
+    <section class="sq-night" id="more">
+      <div class="container">
+        <div class="sq-panel sq-more">
+          <div>
+            <h2 class="sq-heading">Still being built</h2>
+            <p>More maps, quests and art are on the way. Two more Squimble projects already have pages of their own.</p>
+          </div>
+          <div class="sq-more-links">
+            <a class="btn sq-btn-accent" href="squimble-sound-studio.html">Sound Studio</a>
+            <a class="btn sq-btn-cream" href="squimble-music-maker.html">Music Maker</a>
+          </div>
         </div>
       </div>
-    </section>
 
-    <div class="container page-back">
-      <a href="index.html#projects"><span aria-hidden="true">&larr;</span> Back to all projects</a>
-    </div>
+      <div class="container page-back">
+        <a href="index.html#projects"><span aria-hidden="true">&larr;</span> Back to all projects</a>
+      </div>
+    </section>
 
   </main>
 

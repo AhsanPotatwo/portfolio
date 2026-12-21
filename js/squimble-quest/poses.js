@@ -115,7 +115,7 @@ function bowOut(c) {
 // one, or whichever's nearer side on
 function bodyPose(c) {
   const sheet = armlessSheet(c);
-  if (!sheet || c.dead) return null;
+  if (!sheet || c.dead || c.rolling()) return null;
   const s = c.swinging();
   const gun = c.heldGun();
   const bow = s || gun ? null : bowOut(c);

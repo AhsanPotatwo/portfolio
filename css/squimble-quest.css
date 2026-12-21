@@ -7,52 +7,55 @@
 }
 
 /* squimble quest page, loaded on top of styles.css.
-   flat colours like the home page, but this page is the game's world in daylight, seen from above: its
-   own grass, sand and water colours, the blue of the player for the things that matter, and dark ink
-   boxes. corners have a square notch cut out, boxes and keys sit on a solid darker edge, headings are in a pixel font */
+   the page is the game's world: it opens in a clearing in the trees, runs over the meadow, and ends at the
+   market town's shops after dark. the pictures are the game itself (its camera on a map),
+   2 px to an art pixel. everything on top wears the game's own ui: UI_COLOURS.leather in
+   js/squimble-quest/config.js, yellow for whatever's picked, corners with one square notch cut out */
 .sq-page{
-  --grass:      #6fae4f;
-  --ink:        #1c2618;
-  --ink-2:      #2b3a24;
-  --ink-edge:   #0e140c;
-  --cream:      #fff8e1;
-  --cream-edge: #b8bd9c;
-  --sand:       #e6d28e;
-  --sand-edge:  #b39b52;
-  --water:      #3b7dd8;
-  --blue:       #4a7bd8;
-  --blue-edge:  #23407a;
+  --face:       #7d5634;
+  --light:      #906541;
+  --shade:      #6a4729;
+  --well:       #5c3d23;
+  --edge-dark:  #4a2c17;
+  --deep:       #2f1a0c;
+  --cream:      #fbefd6;
+  --dim:        #dcc29a;
+  --key-edge:   #c09a6a;
+  --accent:     #f7c843;
+  --accent-edge:#c28a22;
+  --accent-text:#4a2a0e;
+  --night:      #1b1e33;
   --font-pixel: "Jersey 10", var(--font-sans);
 
+  /* the screen px to an art pixel in the clearing and the grass */
+  --art:2px;
 
-  /* the "Back to all projects" link (.page-back in styles.css) */
-  --page-accent:var(--ink);
-  background:var(--grass);
-  color:var(--ink);
+  background:#6aa84a;
+  color:var(--deep);
 }
-/* the grass: one hand-placed pixel tile, pinned to the window so the page scrolls over it */
-.sq-page::before{
-  content:"";
-  position:fixed; inset:0;
-  z-index:-1;
-  background:url("../assets/squimble-quest-page/meadow.svg") 0 0 / 640px;
-  pointer-events:none;
-}
-/* the scrollbar: a sand key on deep grass, square like a pixel */
-html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; --sb-hover:#eedc9d; --sb-round:0px; }
-.sq-page ::selection{ background:var(--ink); color:var(--cream); }
-.sq-page :focus-visible{ outline-color:var(--ink); }
-.sq-page .site-header :focus-visible,
-.sq-page .sq-band :focus-visible{ outline-color:var(--cream); }
+/* the meadow: the game's own grass, one repeat of it. it's lined up with the clearing's picture (.sq-hero), so
+   the grass runs on from one into the other */
+.sq-page main{ background:url("../assets/squimble-quest-page/grass.webp") 50% 0 / calc(768 * var(--art)); }
+/* the scrollbar: a yellow key in a leather well */
+html:has(.sq-page){ --sb-track:#5c3d23; --sb-thumb:#f7c843; --sb-edge:#c28a22; --sb-hover:#ffe48e; --sb-round:0px; }
+.sq-page ::selection{ background:var(--accent); color:var(--accent-text); }
+.sq-page :focus-visible{ outline-color:var(--cream); }
 
 /* a square notch cut out of each corner of the page's boxes and keys, --s across (set on each), like
-   the game's boxes (steppedRect() in js/squimble-quest/ui.js) */
-.sq-tags li, .sq-wip, .sq-game-frame, .sq-mobile-note, .sq-controls, .sq-controls kbd{
+   the game's own ui */
+.sq-panel, .sq-tags li, .sq-game-frame, .sq-mobile-note, .sq-controls kbd{
   --s:4px;
   clip-path:polygon(
     0 var(--s), var(--s) var(--s), var(--s) 0, calc(100% - var(--s)) 0, calc(100% - var(--s)) var(--s), 100% var(--s),
     100% calc(100% - var(--s)), calc(100% - var(--s)) calc(100% - var(--s)), calc(100% - var(--s)) 100%,
     var(--s) 100%, var(--s) calc(100% - var(--s)), 0 calc(100% - var(--s)));
+}
+/* a leather panel: lit along its top, on a darker edge */
+.sq-panel{
+  background:var(--face);
+  border-bottom:8px solid var(--edge-dark);
+  box-shadow:inset 0 4px 0 var(--light), inset 0 -4px 0 var(--shade);
+  color:var(--cream);
 }
 
 .visually-hidden{
@@ -64,39 +67,40 @@ html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; -
 }
 .sq-svg-defs{ position:absolute; width:0; height:0; overflow:hidden; }
 
-/* nav: a dark bar along the top like the game's, the brand in sand with grass brackets */
-.sq-page .site-header{ background:var(--ink); backdrop-filter:none; border-bottom:4px solid var(--ink-edge); }
-.sq-page .brand{ color:var(--sand); }
-.sq-page .brand-bracket{ color:var(--grass); }
+/* nav: a leather strap along the top, the brand in cream with yellow brackets */
+.sq-page .site-header{ background:var(--edge-dark); backdrop-filter:none; border-bottom:4px solid var(--deep); }
+.sq-page .brand{ color:var(--cream); }
+.sq-page .brand-bracket{ color:var(--accent); }
 .sq-page .nav-link{ color:var(--cream); }
 .sq-page .nav-link:hover,
-.sq-page .nav-link.is-active{ color:var(--sand); }
-.sq-page .nav-link::after{ background:var(--sand); }
+.sq-page .nav-link.is-active{ color:var(--accent); }
+.sq-page .nav-link::after{ background:var(--accent); }
 .sq-page .nav-toggle span{ background:var(--cream); }
 @media (max-width:820px){
-  .sq-page .nav{ background:var(--ink); border-bottom:4px solid var(--ink-edge); }
-  .sq-page .nav .nav-link + .nav-link{ border-top-color:var(--ink-2); }
-  .sq-page .nav .nav-link.is-active{ background:var(--ink-2); border-left-color:var(--sand); }
+  .sq-page .nav{ background:var(--edge-dark); border-bottom:4px solid var(--deep); }
+  .sq-page .nav .nav-link + .nav-link{ border-top-color:var(--well); }
+  .sq-page .nav .nav-link.is-active{ background:var(--well); border-left-color:var(--accent); }
 }
-.sq-page .site-footer{ border-top:0; color:var(--ink); font-weight:600; }
+.sq-page .site-footer{ border-top:0; background:var(--night); color:var(--dim); font-weight:600; }
 
 /* ---------- keys (.btn from styles.css), squarer than the home page's ---------- */
 .sq-page .btn{ border-radius:6px; font-family:var(--font-pixel); font-weight:400; font-size:26px; letter-spacing:.02em; }
-.sq-btn-sand{ --k:var(--sand-edge); background:var(--sand); color:var(--ink); }
-.sq-btn-sand:hover{ background:#eedc9d; }
-.sq-btn-ink{ --k:var(--ink-edge); background:var(--ink); color:var(--cream); }
-.sq-btn-ink:hover{ background:var(--ink-2); }
+.sq-btn-accent{ --k:var(--accent-edge); background:var(--accent); color:var(--accent-text); }
+.sq-btn-accent:hover{ background:#ffd968; }
+.sq-btn-cream{ --k:var(--key-edge); background:var(--cream); color:var(--edge-dark); }
+.sq-btn-cream:hover{ background:#fff8e8; }
 
 .sq-heading{
   font-family:var(--font-pixel);
   font-weight:400;
-  font-size:clamp(48px,5.6vw,76px);
+  font-size:clamp(40px,4.4vw,56px);
   line-height:.9;
 }
 
-/* ---------- hero ---------- */
+/* ---------- hero: a clearing, with the trees and flowers off to the sides so it's calm behind the words ---------- */
 .sq-hero{
-  padding:clamp(48px,6vw,80px) 0 0;
+  padding:clamp(32px,4vw,48px) 0 0;
+  background:url("../assets/squimble-quest-page/glade.webp") 50% 0 / calc(1280 * var(--art)) no-repeat;
   text-align:center;
 }
 /* the logo: a pixel svg built from the heading font's own pixels (assets/squimble-quest-page/logo.svg,
@@ -107,50 +111,45 @@ html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; -
   width:min(888px, 100%);
   width:calc(111 * var(--px));
   height:auto;
-  margin-inline:auto;
+  margin:0 auto clamp(20px,2.6vw,32px);
   image-rendering:pixelated;
+}
+.sq-plate{
+  max-width:760px;
+  margin:0 auto 24px;
+  padding:18px 26px 22px;
 }
 .sq-subtitle{
   text-wrap:balance;
-  max-width:34em;
-  margin:22px auto 0;
   font-size:var(--text-body);
   font-weight:700;
   line-height:1.4;
 }
-.sq-tags{
-  display:flex; flex-wrap:wrap; justify-content:center;
-  gap:10px;
-  margin:22px 0 clamp(32px,4vw,44px);
-}
+.sq-tags{ display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin:12px 0 16px; }
 .sq-tags li{
   --s:3px;
   padding:6px 14px;
-  background:var(--ink);
-  color:var(--cream);
+  background:var(--well);
   font-size:15px;
   font-weight:700;
   line-height:1;
 }
-.sq-tags .sq-tag-wip{ background:var(--sand); color:var(--ink); }
+.sq-tags .sq-tag-wip{ background:var(--accent); color:var(--accent-text); }
 
-/* the work in progress sign over the game: sand on its edge, a pixel warning triangle (9 x 8, 3px a pixel) */
+/* the work in progress sign, in its own strip under a groove like the hints in the game's menus, with a pixel
+   warning triangle (9 x 8, 3px a pixel) */
 .sq-wip{
-  --s:4px;
   display:flex; align-items:flex-start; gap:18px;
-  max-width:760px;
-  margin:0 auto clamp(24px,3vw,32px);
-  padding:18px 22px 20px;
-  background:var(--sand);
-  border-bottom:6px solid var(--sand-edge);
+  padding-top:14px;
+  border-top:4px solid var(--shade);
   text-align:left;
   font-size:16px;
   font-weight:600;
   line-height:1.5;
 }
-.sq-wip-sign{ flex:none; width:27px; height:24px; margin-top:4px; fill:var(--ink); shape-rendering:crispEdges; }
-.sq-wip-mark{ fill:var(--sand); }
-.sq-wip-title{ font-family:var(--font-pixel); font-weight:400; font-size:30px; line-height:1; margin-bottom:6px; }
+.sq-wip-sign{ flex:none; width:27px; height:24px; margin-top:2px; fill:var(--accent); shape-rendering:crispEdges; }
+.sq-wip-mark{ fill:var(--accent-text); }
+.sq-wip-title{ font-family:var(--font-pixel); font-weight:400; font-size:26px; line-height:1; margin-right:6px; }
 
 /* ---------- game ---------- */
 /* the game is 960 x 540 game px (js/squimble-quest/config.js), shown as big as fits: up to 1920 x 1080
@@ -166,14 +165,14 @@ html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; -
   /* it can be wider than the page's container, so this centres it on the page instead */
   margin:0 0 0 calc(50% - var(--sq-game-w) / 2 - var(--sq-pad));
   padding:var(--sq-pad) var(--sq-pad) 8px;
-  background:var(--ink);
-  border-bottom:8px solid var(--ink-edge);
+  background:var(--edge-dark);
+  border-bottom:8px solid var(--deep);
   transition:background-color .15s ease, border-color .15s ease;
 }
-/* the game only hears the keyboard once it's clicked (js/squimble-quest/input.js). the frame turns the
-   player's blue to show that, instead of the browser's outline on the canvas */
-.sq-game-frame:focus-within{ background:var(--blue); border-bottom-color:var(--blue-edge); }
-.sq-game-frame:focus-within .sq-game-hint{ color:var(--cream); }
+/* the game only hears the keyboard once it's clicked (js/squimble-quest/input.js). the frame turns
+   the yellow of whatever's picked in the game to show that, instead of the browser's outline on the canvas */
+.sq-game-frame:focus-within{ background:var(--accent); border-bottom-color:var(--accent-edge); }
+.sq-game-frame:focus-within .sq-game-hint{ color:var(--accent-text); }
 /* while playing, the game draws its own crosshair (ui.js) in place of the cursor */
 .sq-game-stage canvas:focus{ outline:none; cursor:none; }
 .sq-game-stage{
@@ -181,7 +180,7 @@ html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; -
   position:relative;
   aspect-ratio:16/9;
   overflow:hidden;
-  background:var(--grass);
+  background:#6fae4f;
 }
 /* p5 puts a fixed px size on the canvas inline, this sizes it to the frame instead */
 .sq-game-stage canvas{
@@ -202,7 +201,7 @@ html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; -
   padding-left:4px;
   font-family:var(--font-pixel);
   font-size:22px;
-  color:var(--cream-edge);
+  color:var(--dim);
   text-align:left;
 }
 .sq-fullscreen-btn{
@@ -212,17 +211,17 @@ html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; -
   border:0;
   border-radius:4px;
   background:var(--cream);
-  box-shadow:0 4px 0 var(--cream-edge);
-  color:var(--ink);
+  box-shadow:0 4px 0 var(--key-edge);
+  color:var(--edge-dark);
   font-family:var(--font-pixel);
   font-size:22px;
   line-height:1;
   cursor:pointer;
   transition:transform .15s var(--ease-out), box-shadow .15s var(--ease-out);
 }
-.sq-fullscreen-btn:hover{ transform:translateY(-1px); box-shadow:0 5px 0 var(--cream-edge); }
-.sq-fullscreen-btn:active{ transform:translateY(3px); box-shadow:0 1px 0 var(--cream-edge); }
-.sq-fullscreen-btn:focus-visible{ outline:3px solid var(--sand); outline-offset:3px; }
+.sq-fullscreen-btn:hover{ transform:translateY(-1px); box-shadow:0 5px 0 var(--key-edge); }
+.sq-fullscreen-btn:active{ transform:translateY(3px); box-shadow:0 1px 0 var(--key-edge); }
+.sq-fullscreen-btn:focus-visible{ outline:3px solid var(--cream); outline-offset:3px; }
 .sq-fullscreen-btn svg{
   width:16px; height:16px;
   fill:none; stroke:currentColor; stroke-width:2.6; stroke-linecap:square;
@@ -230,7 +229,7 @@ html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; -
 .sq-fullscreen-btn kbd{
   padding:0 6px;
   border-radius:3px;
-  background:var(--ink);
+  background:var(--edge-dark);
   color:var(--cream);
   font-family:inherit;
   font-size:18px;
@@ -255,8 +254,8 @@ html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; -
   max-width:520px;
   margin:0 auto;
   padding:26px 24px 30px;
-  background:var(--ink);
-  border-bottom:6px solid var(--ink-edge);
+  background:var(--face);
+  border-bottom:6px solid var(--edge-dark);
   color:var(--cream);
   font-size:17px;
   line-height:1.6;
@@ -265,25 +264,35 @@ html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; -
   margin-bottom:8px;
   font-family:var(--font-pixel);
   font-size:32px;
-  color:var(--sand);
+  color:var(--accent);
 }
 
-/* ---------- controls: a dark panel of keys, like the game's pause menu ---------- */
+/* ---------- controls: a folder of keys, like the game's pause menu, its open tab marked in yellow ---------- */
 .sq-section{ padding-top:var(--section-pad); }
-.sq-section .sq-heading{ margin-bottom:24px; }
+.sq-tab{
+  width:max-content;
+  margin-left:24px;
+  padding:14px 26px 8px;
+  clip-path:polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% 100%, 0 100%);
+  background:var(--face);
+  box-shadow:inset 0 6px 0 var(--accent);
+  color:var(--cream);
+  font-family:var(--font-pixel);
+  font-weight:400;
+  font-size:40px;
+  line-height:1;
+}
 .sq-controls{
   display:grid;
   grid-template-columns:repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap:18px 32px;
   padding:clamp(22px,3vw,34px);
-  background:var(--ink);
-  border-bottom:8px solid var(--ink-edge);
-  color:var(--cream);
+  box-shadow:inset 0 -4px 0 var(--shade);
 }
 .sq-controls > div{ display:flex; align-items:center; gap:16px; }
 .sq-controls dt{ display:flex; align-items:center; gap:6px; flex:none; }
 .sq-controls dd{ font-size:17px; font-weight:600; line-height:1.35; }
-.sq-to{ font-family:var(--font-pixel); font-size:24px; color:var(--cream-edge); }
+.sq-to{ font-family:var(--font-pixel); font-size:24px; color:var(--key-edge); }
 /* a key: cream face on its edge, corners notched */
 .sq-controls kbd{
   --s:3px;
@@ -291,48 +300,42 @@ html:has(.sq-page){ --sb-track:#457a2e; --sb-thumb:#e6d28e; --sb-edge:#b39b52; -
   min-width:40px; height:44px;
   padding:0 10px 4px;
   background:var(--cream);
-  border-bottom:5px solid var(--cream-edge);
-  color:var(--ink);
+  border-bottom:5px solid var(--key-edge);
+  color:var(--edge-dark);
   font-family:var(--font-pixel);
   font-size:26px;
   line-height:1;
 }
 .sq-controls .sq-key-wide{ min-width:72px; }
-.sq-key-mouse svg{ width:14px; height:20px; fill:var(--ink); shape-rendering:crispEdges; }
+.sq-key-mouse svg{ width:14px; height:20px; fill:var(--edge-dark); shape-rendering:crispEdges; }
 .sq-mouse-split{ fill:var(--cream); }
 .sq-mouse-left{ fill:transparent; }
-.sq-key-click .sq-mouse-left{ fill:var(--blue); }
+.sq-key-click .sq-mouse-left{ fill:#d9534a; }
 
-/* ---------- the page ends on the shore: the shore tile's sand, then water ---------- */
-.sq-band{
-  position:relative;
-  margin-top:calc(var(--section-pad) + 28px);
-  padding:clamp(48px,6vw,80px) 0;
-  background:var(--water);
-  color:var(--cream);
+/* ---------- the page ends at the shops after dark ---------- */
+.sq-night{
+  margin-top:var(--section-pad);
+  padding-top:320px;
+  border-top:8px solid var(--deep);
+  background:var(--night) url("../assets/squimble-quest-page/town-night.webp") 50% 0 / max(2560px, 100%) no-repeat;
 }
-/* the sand and its wandering edge into the grass (assets/squimble-quest-page/shore.svg, 85 x 8, at 4px a
-   pixel), sitting on the water's top row */
-.sq-band::before{
-  content:"";
-  position:absolute;
-  left:0; right:0;
-  bottom:calc(100% - 4px);
-  height:32px;
-  background:url("../assets/squimble-quest-page/shore.svg") 0 0 / 340px 32px repeat-x;
+.sq-more{
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:24px 48px;
+  padding:clamp(22px,3vw,34px);
 }
-.sq-band-inner{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:28px 48px; }
-.sq-band .sq-heading{ text-shadow:0 4px 0 var(--blue-edge); }
-.sq-band p{ max-width:34em; margin-top:14px; font-size:var(--text-body); font-weight:600; line-height:1.5; }
-.sq-band-links{ display:flex; flex-wrap:wrap; gap:16px; }
+.sq-more p{ max-width:34em; margin-top:12px; font-size:17px; font-weight:600; line-height:1.5; }
+.sq-more-links{ display:flex; flex-wrap:wrap; gap:16px; }
 .sq-page .page-back{ padding-block:clamp(40px,5vw,56px); }
-.sq-page .page-back a:hover{ color:var(--blue-edge); }
+.sq-page .page-back a{ color:var(--cream); }
+.sq-page .page-back a:hover{ color:var(--accent); }
 
 @media (max-width:600px){
+  .sq-page{ --art:1px; }
   .sq-game-frame{ --sq-pad:6px; --s:4px; }
   .sq-game-hint{ display:none; }
   .sq-game-bar{ justify-content:flex-end; }
-  .sq-band-links, .sq-band-links .btn{ width:100%; }
+  .sq-more-links, .sq-more-links .btn{ width:100%; }
 }
 
 /* touch screen with no mouse = phone or tablet. goes by input type rather than width

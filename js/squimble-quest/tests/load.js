@@ -32,7 +32,7 @@ function load(files, fakes = {}) {
 // characters and weapons on their own (character.js, weapons.js), for checks of fighting and moving.
 // tiles have nothing pushing (PUSH_DIRECTIONS) and sounds play nowhere unless fakes says otherwise
 function loadFighting(fakes = {}, more = []) {
-  return load(['config.js', 'utils.js', 'weapons.js', 'swings.js', 'character.js', ...more], { constrain: (v, low, high) => Math.min(high, Math.max(low, v)), radians: (deg) => (deg * Math.PI) / 180, PUSH_DIRECTIONS: {}, SLIPPERY_GRIP: 10, playSound: () => null, millis: () => 0, worldMap: null, ...fakes });
+  return load(['config.js', 'utils.js', 'weapons.js', 'swings.js', 'character.js', ...more], { constrain: (v, low, high) => Math.min(high, Math.max(low, v)), radians: (deg) => (deg * Math.PI) / 180, lerp: (a, b, t) => a + (b - a) * t, PUSH_DIRECTIONS: {}, SLIPPERY_GRIP: 10, playSound: () => null, millis: () => 0, worldMap: null, ...fakes });
 }
 
 // a flat endless floor with nothing in the way, like PREVIEW_FLOOR (weaponeditor.js), for a

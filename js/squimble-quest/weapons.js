@@ -60,6 +60,9 @@
 //               for every attack the same. attacking again soon enough does the next hit, and after
 //               the last it starts over. the last is usually the big one, with a longer cooldown:
 //                 "combo": [{}, {}, { "damage": 30, "knockback": 560, "cooldown": 0.6 }]
+//   rollHit     the settings that are different for an attack out of a dodge roll (Character.attack(), ROLL in
+//               config.js), like a combo's hit, or null for its normal first hit. the combo carries on after:
+//                 "rollHit": { "damage": 22, "lunge": 240 }
 //   comboWindow seconds after an attack's cooldown that attacking still carries on the combo
 //   chargeTime  shooting only: seconds of holding attack to fully draw it, then letting go shoots
 //               (Character.updateCharge()). 0 shoots straight away on click. getting staggered while
@@ -153,6 +156,7 @@ const WEAPON_DEFAULTS = {
   shakeTime: 0.3,
   hitStop: 0.02,
   combo: null,
+  rollHit: null,
   comboWindow: 0.3,
   chargeTime: 0,
   minPower: 0.3,
@@ -251,10 +255,10 @@ function makeWeapon(settings, owner) {
   }
   // warns about typos in each hit (utils.js), and an attack that doesn't exist, which would leave that
   // hit with nothing to do
-  weapon.combo?.forEach((hit) => {
-    withDefaults(WEAPON_DEFAULTS, 'weapon', `${owner}'s combo`, hit);
+  [...(weapon.combo ?? []), weapon.rollHit ?? {}].forEach((hit) => {
+    withDefaults(WEAPON_DEFAULTS, 'weapon', `${owner}'s combo or rollHit`, hit);
     if (hit.attack !== undefined && !WEAPON_ATTACKS[hit.attack]) {
-      console.warn(`A hit in the combo of the weapon on ${owner} has an attack "${hit.attack}" that isn't in WEAPON_ATTACKS (weapons.js), so it attacks like the rest`);
+      console.warn(`A hit in the combo or rollHit of the weapon on ${owner} has an attack "${hit.attack}" that isn't in WEAPON_ATTACKS (weapons.js), so it attacks like the rest`);
       delete hit.attack;
     }
   });
@@ -343,12 +347,13 @@ function aimStray(weapon, seconds) {
   return ((weapon.tiredAim * Math.PI) / 180) * tired * wander;
 }
 
-// a hit's settings for whoever's using it: an enemy's damageScale and attackSpeed (enemies.js). the
-// player has neither, so it's the same hit
+// a hit's settings for whoever's using it: an enemy's damageScale, attackSpeed and tell (enemies.js). the
+// player has none of them, so it's the same hit
 function wieldedHit(hit, settings) {
   const damage = settings.damageScale ?? 1;
   const rate = settings.attackSpeed ?? 1;
-  return damage === 1 && rate === 1 ? hit : { ...hit, damage: hit.damage * damage, cooldown: hit.cooldown / rate };
+  const windup = Math.max(hit.windup, settings.tell ?? 0);
+  return damage === 1 && rate === 1 && windup === hit.windup ? hit : { ...hit, damage: hit.damage * damage, cooldown: hit.cooldown / rate, windup };
 }
 
 // a bow being drawn, in picture px (art px, ART_SCALE world px each): from the shooter's shoulders out to
@@ -466,8 +471,10 @@ function hitWith(attacker, target, weapon, angle) {
   const stagger = weapon.stagger * (target.settings.staggerTaken ?? 1);
   if (!(target.swing?.windingUp && stagger <= target.swing.weapon.poise)) target.stagger = Math.max(target.stagger, stagger);
   target.freeze(weapon.hitStop);
+  // hitting back gets some breath back for rolling (ROLL in config.js)
+  attacker.breath = Math.min(ROLL.breaths, attacker.breath + ROLL.hitBreath);
   // before the damage, so it pops up from where the hit landed whatever dying does
-  if (!target.inPreview) DamageNumbers.add(target, weapon.damage, Boolean(target.camera));
+  if (!target.inPreview) DamageNumbers.add(target, weapon.damage, Boolean(target.camera), weapon.counter);
   target.hurt(weapon.damage);
   target.squash = COMBAT.squashTime;
   target.invincible = target.settings.hitInvincible ?? 0;
@@ -519,16 +526,23 @@ const DamageNumbers = {
   // each { x, y, vx, vy, age, text, size, colour }, x and y in world px
   list: [],
 
-  // amount is the hit's damage, mine is whether it hit this computer's player
-  add(target, amount, mine) {
+  // amount is the hit's damage, mine is whether it hit this computer's player, and counter whether it's a
+  // hit back after a dodge (Character.dodged())
+  add(target, amount, mine, counter = false) {
     const shown = Math.round(amount);
-    // turned off in the pause menu (GAME_SETTINGS in config.js)
-    if (shown <= 0 || !GAME_SETTINGS.damageNumbers) return;
+    if (shown <= 0) return;
     const size = DAMAGE_NUMBER.size + (DAMAGE_NUMBER.bigSize - DAMAGE_NUMBER.size) * Math.min(1, shown / DAMAGE_NUMBER.big);
+    this.say(target, String(shown), size, mine ? DAMAGE_NUMBER.playerColour : counter ? ROLL.counterColour : DAMAGE_NUMBER.colour);
+  },
+
+  // words popping up off someone the same way
+  say(target, words, size, colour) {
+    // turned off in the pause menu (GAME_SETTINGS in config.js)
+    if (!GAME_SETTINGS.damageNumbers) return;
     this.list.push({
       x: target.x, y: target.y - target.h / 2,
       vx: randomBetween(-DAMAGE_NUMBER.spread, DAMAGE_NUMBER.spread), vy: -DAMAGE_NUMBER.rise,
-      age: 0, text: String(shown), size, colour: mine ? DAMAGE_NUMBER.playerColour : DAMAGE_NUMBER.colour,
+      age: 0, text: words, size, colour,
     });
   },
 
@@ -611,13 +625,27 @@ class MeleeSwing {
   }
 
   // hits everything in the arc it hasn't hit yet, as the blade gets round to it (swept()), but not
-  // through walls. a Jab does its own
+  // through walls. a Jab does its own. one rolling through it, or out of where it would have hit them, has
+  // dodged it for good
   hitTargets(targets, map) {
+    const lands = (target) => this.reaches(target) && this.swept(target) && this.clearTo(target, map);
     for (const target of targets) {
-      if (!target.hittable() || this.hit.has(target)) continue;
+      const dodging = target.dodging();
+      if (!(dodging || target.hittable()) || this.hit.has(target)) continue;
+      // them, stood where they started rolling
+      if (!lands(target) && !(dodging && lands(Object.assign(Object.create(target), target.roll.from)))) continue;
+      if (dodging) this.missed(target);
       // knocked away from whoever hit it
-      if (this.reaches(target) && this.swept(target) && this.clearTo(target, map)) this.strike(target, Math.atan2(target.y - this.owner.y, target.x - this.owner.x));
+      else this.strike(target, Math.atan2(target.y - this.owner.y, target.x - this.owner.x));
     }
+  }
+
+  // target rolled through it, so it can't hit them any more and its owner stumbles
+  missed(target) {
+    this.hit.add(target);
+    target.dodged();
+    this.owner.stagger = Math.max(this.owner.stagger, ROLL.stumble * (this.owner.settings.staggerTaken ?? 1));
+    this.owner.freeze(ROLL.dodgeStop);
   }
 
   // hits one target, knocking it towards angle (radians). the swinger stops for the hit too, which is
@@ -724,6 +752,11 @@ class Jab extends MeleeSwing {
       }
       this.tip = next;
       const touching = (b) => x > b.x - r && x < b.x + b.w + r && y > b.y - r && y < b.y + b.h + r;
+      const dodger = targets.find((target) => target.dodging() && touching(target.bodyBox()) && this.clearTo(target, map));
+      if (dodger) {
+        this.missed(dodger);
+        return;
+      }
       const struck = targets.filter((target) => target.hittable() && touching(target.bodyBox()) && this.clearTo(target, map));
       if (struck.length > 0) {
         // knocked the way it was jabbed, harder at the tip (tipDamage)
@@ -856,6 +889,12 @@ class Arrow {
       this.travelled += step;
       this.height = this.startHeight * this.fall(this.travelled / this.weapon.reach);
       this.skimming(tile, step);
+      // rolled through, it flies on past them for good
+      const dodger = this.targets(world).find((t) => t.dodging() && !this.pierced.has(t) && this.touches(t));
+      if (dodger) {
+        this.pierced.add(dodger);
+        dodger.dodged();
+      }
       const target = this.targets(world).find((t) => t.hittable() && !this.pierced.has(t) && this.touches(t));
       if (target) {
         this.strike(target);

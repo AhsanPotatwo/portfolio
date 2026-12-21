@@ -33,6 +33,8 @@
 //                          the editor)
 //   damageScale            its weapon's damage is multiplied by this (Character.attack())
 //   attackSpeed            how much quicker it attacks again: its weapon's cooldown is divided by this
+//   tell                   seconds it winds up for before every swing or jab, at least, so you can see it
+//                          coming and roll through it (wieldedHit() in weapons.js)
 //   knockbackTaken         how much of a hit's knockback it takes, 0 never moves (the dummy), 2 flies
 //                          twice as far (hitWith() in weapons.js)
 //   staggerTaken           the same for how long hits stagger it
@@ -100,6 +102,7 @@ const ENEMY_DEFAULTS = {
   ai: null,
   damageScale: 1,
   attackSpeed: 1,
+  tell: 0.32,
   knockbackTaken: 1,
   staggerTaken: 1,
   sightRange: 15 * TILE,

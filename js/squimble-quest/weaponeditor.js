@@ -301,7 +301,7 @@ class WeaponPreview extends UIElement {
     for (const c of [this.attacker, this.target]) {
       Object.assign(c, {
         y: 0, health: c.maxHealth, pushVelocity: { x: 0, y: 0 }, pushLocked: false, stagger: 0, frozen: 0, swing: null, follow: null,
-        attackCooldown: 0, attackBuffer: 0, comboStep: 0, comboLeft: 0, backhand: false, roll: null,
+        attackCooldown: 0, attackBuffer: 0, comboStep: 0, comboLeft: 0, backhand: false, roll: null, breath: 0, gliding: 0, gettingUp: 0, fromRoll: 0, counter: 0,
         invincible: 0, squash: 0,
       });
       c.stopDrawing();

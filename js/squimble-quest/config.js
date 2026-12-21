@@ -208,32 +208,77 @@ const COMBAT = {
   // only how it's drawn, the hitbox stays the same (Character.drawBody())
   squashTime: 0.14,
   squash: 0.25,
+  // the same for how far down an enemy crouches before it swings (its tell, Character.coiled())
+  coil: 0.24,
   // how much of a health bar the light trail of lost health drains a second, once the hurt flash is
   // over (Character.drawHealthBar())
   healthDrain: 0.6,
 };
 
-// the dodge roll (Character.startRoll()), only while wearing an item with roll (the quick charm,
-// items.js), whatever's in your hand. it goes where you're walking, or the way you're facing if you're
-// standing still. a press during a swing is remembered for COMBAT.attackBuffer and rolls once the
-// swing's over
 // px: walking straight into a post (an object with a hitbox, like a lamp post) that the feet only
 // catch this much of steps round it instead of stopping (Character.slipRound())
 const SLIP_ROUND = 14;
 
+// the dodge roll (Character.startRoll()), whatever's in your hand. it goes where you're walking, or
+// towards the mouse if you're standing still, and right through enemies, so it gets you behind one or out
+// of a crowd. it's for fighting, not for getting about:
+//   - it keeps its speed through the air, bends the way you steer and runs out into a walk, so it never stops dead
+//   - you've breath for a few full ones in a row (breaths), then they get shorter until it comes back. so
+//     rolling everywhere isn't a sprint, but landing hits gets some back, which keeps you moving in a fight
+//   - rolling through an attack (Character.dodged()) gets all your breath back: you can roll again right away, whoever swung at you stumbles, and your next hit's a counter
+//   - it gets you out of a windup, and your weapon's ready when you come up. attacking then does its
+//     rollHit (weapons.js)
 const ROLL = {
-  // px/s and seconds, so it goes speed * time px (about 3 tiles). sand and heavy weapons (carrySpeed)
-  // make it shorter, like walking
-  speed: 380,
-  time: 0.28,
+  // px, about 4 tiles, and seconds. it hardly slows until the end, when it's push times as fast as it set off.
+  // sand and heavy weapons (carrySpeed) make it shorter, like walking
+  distance: 140,
+  time: 0.36,
+  push: 0.7,
+  // how fast it bends towards where you steer, radians a second
+  steer: 5,
+  // seconds after it that its speed runs on into walking, and how quickly it does (higher is sooner)
+  glide: 0.35,
+  glideGrip: 9,
   // seconds from the start where nothing can hit it at all, the dodge itself. after that it can be
-  // hit, but its hitbox is still small
-  invincible: 0.2,
+  // hit, but its hitbox is still small. a roll short of breath gets less, like its distance
+  invincible: 0.27,
   // how tall its hitbox (bodyBox()) is while rolling, in parts of its standing height. it stays on its
   // feet, so it ducks under things aimed high
   height: 0.5,
-  // seconds from the start of one roll to the next
-  cooldown: 0.6,
+  // seconds from the start of one roll to the next, times the roll of what you're wearing (the quick
+  // charm, items.js). and how long a press that can't roll yet is remembered
+  cooldown: 0.5,
+  buffer: 0.25,
+  // how many full rolls you've breath for, seconds for one's worth to come back (times the same), and how
+  // much of one landing a hit gives you. with none left a roll goes this much of the way
+  breaths: 3,
+  breathTime: 3,
+  hitBreath: 0.5,
+  puffed: 0.4,
+  // the last seconds of its picture, getting up again after the roll. attacking cuts it off
+  getUp: 0.09,
+  // seconds in that a click attacks from, ending the roll early, and seconds after one that an attack still
+  // counts as out of it. a bow's already drawn this much of the way
+  attackFrom: 0.2,
+  attackWindow: 0.2,
+  drawn: 0.5,
+  // rolling through an attack: seconds whoever swung it stumbles, seconds you've got to hit back, and how
+  // much harder that hits and staggers, in the counter's colour
+  stumble: 0.45,
+  // seconds it hangs there as you go past
+  dodgeStop: 0.1,
+  counterTime: 1.2,
+  counter: 1.6,
+  // times the lunge of a counter straight out of the roll, to dash back at whoever you've just gone past
+  counterLunge: 3.4,
+  counterColour: '#ffd84a',
+  // the dust it kicks up setting off and landing (particles.js), and its sounds with their speed and volume
+  dust: 'roll-dust',
+  // the smear it leaves: how many of it, seconds between them, and how solid the nearest one is
+  smear: { count: 5, gap: 0.014, alpha: 0.3 },
+  sound: ['swing', 1.2, 0.75],
+  landSound: ['dirt-step', 1.25, 0.45],
+  dodgeSound: ['chime', 1.25, 0.6],
 };
 
 // ---------- who can use the dev tools ----------
@@ -475,8 +520,8 @@ const KEYS = {
   down:  ['KeyS', 'ArrowDown'],
   left:  ['KeyA', 'ArrowLeft'],
   right: ['KeyD', 'ArrowRight'],
-  // dodge roll, while wearing the quick charm (ROLL)
-  roll:  ['ShiftLeft', 'ShiftRight'],
+  // dodge roll (ROLL). Space first, since tapping Shift over and over brings up Windows' sticky keys
+  roll:  ['Space', 'ShiftLeft', 'ShiftRight'],
 
   // hotbar slots (inventory.js)
   slot1: ['Digit1', 'Numpad1'],
