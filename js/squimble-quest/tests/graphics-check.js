@@ -1,6 +1,6 @@
 // checks Automatic graphics (graphics.js): a fast computer stays on High wherever it goes, a slow one
 // ends up on the first level that's fast enough, one a level doesn't help goes back to High and stays
-// there, and picking a level by hand turns it off. run it with
+// there, one with no graphics card starts on Lowest, and picking a level by hand turns it off. run it with
 // node js/squimble-quest/tests/graphics-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -15,23 +15,35 @@ function play(game, seconds, ms) {
   }
   return game.Graphics.found;
 }
-function start(saved = null) {
-  return load(['config.js', 'graphics.js'], { localStorage: { getItem: () => saved, setItem: (key, name) => { saved = name; } }, fitResolution() {} });
+function start(saved = null, card = true) {
+  return load(['config.js', 'graphics.js'], { LIGHTING: { gpu: true }, GLCanvas: { start: () => card }, localStorage: { getItem: () => saved, setItem: (key, name) => { saved = name; } }, fitResolution() {} });
 }
 
-const FAST = { high: 16.7, medium: 16.7, low: 16.7 };
+const FAST = { high: 16.7, medium: 16.7, low: 16.7, lowest: 16.7 };
 let game = start();
 assert.strictEqual(play(game, 20, FAST), 'high', 'a fast computer stays on High');
 assert.strictEqual(play(game, 20, { high: 30, medium: 18, low: 17 }), 'medium', 'then goes down when it gets somewhere busy, only as far as it has to');
-assert.strictEqual(play(start(), 20, { high: 80, medium: 50, low: 30 }), 'low', 'a slow one goes all the way down');
-assert.strictEqual(play(start(), 20, { high: 40, medium: 38, low: 25 }), 'low', 'a level that hardly helps is passed by');
+assert.strictEqual(play(start(), 20, { high: 80, medium: 50, low: 40, lowest: 20 }), 'lowest', 'a slow one goes all the way down');
+assert.strictEqual(play(start(), 20, { high: 40, medium: 38, low: 20 }), 'low', 'a level that hardly helps is passed by');
 game = start();
-assert.strictEqual(play(game, 20, { high: 33, medium: 33, low: 33 }), 'high', "a browser that's holding the page back keeps High");
+assert.strictEqual(play(game, 20, { high: 33, medium: 33, low: 33, lowest: 33 }), 'high', "a browser that's holding the page back keeps High");
 assert.strictEqual(play(game, 20, { high: 60, medium: 30, low: 20 }), 'high', 'and stops trying');
+assert.strictEqual(play(start(), 30, { high: 60, medium: 55, low: 50, lowest: 45 }), 'lowest', 'a slow processor keeps what little a lower level gives it');
+
+// one that takes over half a second a frame, and one that's slow for a moment
+assert.strictEqual(play(start(), 20, { high: 900, medium: 700, low: 300, lowest: 20 }), 'lowest', 'frames too long to be true still count, one after another');
+game = start();
+for (const ms of [400, 350, 300]) game.Graphics.watch(ms, true);
+assert.strictEqual(play(game, 20, FAST), 'high', 'a few long frames from something loading are let off');
 
 game = start('low');
 game.Graphics.load();
 assert.strictEqual(game.Graphics.found, 'medium', 'the next visit starts a level up from the last');
+for (const [saved, found] of [[null, 'lowest'], ['low', 'lowest'], ['lowest', 'lowest']]) {
+  game = start(saved, false);
+  game.Graphics.load();
+  assert.strictEqual(game.Graphics.found, found, 'no graphics card starts on Lowest');
+}
 
 game = start();
 game.GAME_SETTINGS.graphics = 'low';

@@ -839,7 +839,7 @@ const Plants = {
   drawFloor(view, map) {
     // drawn so many times a second, and the same picture put down again in between while the next is
     // drawn a bit at a time, so no one frame has all of it to do
-    const often = this.shown.length > PLANTS.lots ? PLANTS.drawsLots : PLANTS.draws;
+    const often = (this.shown.length > PLANTS.lots ? PLANTS.drawsLots : PLANTS.draws) * Graphics.now.plants; // graphics.js
     const since = this.clock - this.drawnAt;
     // the picture goes a tile past the screen (find()), so walking along the next one's always soon enough
     const was = this.drawnFor;

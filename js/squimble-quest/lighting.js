@@ -765,10 +765,10 @@ const Lighting = {
     const last = this.frame;
     this.frame = null;
     const a = this.settings(map);
-    this.casting = Boolean(a) && a.lightShadows > 0;
+    const level = Graphics.now; // graphics.js
+    this.casting = Boolean(a) && a.lightShadows > 0 && level.things;
     if (!a) return;
     const started = performance.now();
-    const level = Graphics.now; // graphics.js
     try {
       if (this.lasts(last, camera, map, level)) this.frame = last;
       else this.frame = this.build(camera, map, level.plain ? { ...a, ...GRAPHICS_PLAIN } : a, null, level);
@@ -810,6 +810,7 @@ const Lighting = {
   drawGlow(f = this.frame) {
     if (!f) return;
     const ctx = drawingContext;
+    if (f.paint) this.drawPaint(ctx, f);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     const k = f.sharp;
@@ -854,7 +855,7 @@ const Lighting = {
     Object.assign(view, { left: view.left - m, right: view.right + m, top: view.top - m, bottom: view.bottom + m });
     this.exact = gpu || LIGHTING.gpuShadows && Boolean(ShadowGL.start()) && !ShadowGL.gl.isContextLost();
     // the look's light pixel, a number, though the picker gives back its words' key
-    const cell = Number(a.lightPixel) || LIGHTING.cell;
+    const cell = Math.max(level.lightCell, Number(a.lightPixel) || LIGHTING.cell);
     // what's around: the lights that reach the view, shadow boxes, and the things standing up
     const reach = { left: view.left - 400, right: view.right + 400, top: view.top - 400, bottom: view.bottom + 400 };
     // the map's world's clock and sun (worlds.js). a preview's scene keeps its own hour, whatever dev
@@ -888,7 +889,8 @@ const Lighting = {
     }
     const sources = scene ? [LIGHT_SOURCES.objects] : Object.values(LIGHT_SOURCES);
     const sourced = [...sources.flatMap((source) => source(map, view)), ...(scene?.lights ?? [])];
-    const things = this.things(map, reach, cell, scene?.characters ?? [player, ...enemies, ...npcs], sourced);
+    const around = this.things(map, reach, cell, scene?.characters ?? [player, ...enemies, ...npcs], sourced);
+    const things = level.things ? around : [];
     // a thing's light is what's at its feet (sample()), so the light map reaches the feet of everything
     // on screen. a market stall at the bottom with its feet just off screen read past the light map's
     // edge and went dark
@@ -909,7 +911,7 @@ const Lighting = {
     const right = ox + cols * cell;
     const bottom = oy + rows * cell;
     const margin = cell * 2;
-    for (const t of things) t.seen = !t.held && t.box.x - margin < right && t.box.x + t.box.w + margin > ox && t.box.y - margin < bottom && t.box.y + t.box.h + margin > oy;
+    for (const t of around) t.seen = !t.held && t.box.x - margin < right && t.box.x + t.box.w + margin > ox && t.box.y - margin < bottom && t.box.y + t.box.h + margin > oy;
     const { light, final, glow, emit } = this.canvases;
     for (const c of [light, glow, emit]) fitCanvas(c, cols, rows);
     fitCanvas(final, cols * f.sharp, rows * f.sharp);
@@ -938,7 +940,7 @@ const Lighting = {
     f.shots = scene ? [] : arrows.flatMap((s) => s.shadowLines()); // weapons.js
     this.stats = { lights: lights.length, shadowed: own.length, things: things.length, ms: this.stats.ms };
     this.markBodies(f, things, own, lights, sky, flash, reachSky, inWorld);
-    this.drawSilhouettes(things, cell);
+    if (level.things) this.drawSilhouettes(things, cell);
     // a building in the atlas casts its silhouette (layShadow()), so its block's only for one that isn't
     const cast = new Set(things.filter((t) => t.blocks && t.slot && t.body).map((t) => t.owner));
     const blocks = boxes.filter((b) => !cast.has(b.owner));
@@ -1034,6 +1036,12 @@ const Lighting = {
       lc.fill('evenodd');
     }
 
+    if (!level.things && a.lightShadows > 0) {
+      world(lc);
+      this.footShadows(lc, around);
+    }
+    f.paint = level.things ? null : around.filter((t) => t.seen && t.drawGlow);
+
     // 6. the things, back to front, onto a copy of the light map with its pixels split (f.sharp across,
     // a world px each normally), so a character's light lines up with its picture wherever it stands
     // (shift, things()). on the light map's own pixels, one standing on an odd px had a light pixel
@@ -1069,7 +1077,7 @@ const Lighting = {
     // walls are drawn again over what's behind them on the map being played (drawWallsOver() in
     // tilemap.js), and the things' light under them goes the same way (drawThings())
     f.walls = !scene && map === worldMap;
-    this.drawThings(f, things, lights, world, ambient, sky, {
+    if (level.things) this.drawThings(f, things, lights, world, ambient, sky, {
       lc: sharp.ctx,
       gc: (k > 1 ? this.canvases.sharpGlow : glow).ctx,
       ec: (k > 1 ? this.canvases.sharpEmit : emit).ctx,
@@ -1094,6 +1102,50 @@ const Lighting = {
       f.emitAt = rows * k * 2;
     }
     return f;
+  },
+
+  // glowing paint and fire straight onto the game, on levels where things have no light of their own.
+  // shortcut: it's kept off the box round whoever's in front, and shows through objects in front.
+  // cutting it out to the px needs things' silhouettes, which are most of what Low costs
+  drawPaint(ctx, f) {
+    const people = [player, ...enemies, ...npcs].filter((c) => !c.dead).map((c) => {
+      const { w, h } = characterDrawnSize(c.settings) ?? c;
+      const feet = c.y + c.h / 2;
+      return { feet, x: c.x - w / 2, y: feet - h, w, h };
+    });
+    const paint = (y, box, draw) => {
+      ctx.save();
+      for (const p of people) {
+        if (p.feet <= y || (box && (p.x > box.x + box.w || p.x + p.w < box.x || p.y > box.y + box.h || p.feet < box.y))) continue;
+        ctx.beginPath();
+        ctx.rect(f.view.left, f.view.top, f.view.right - f.view.left, f.view.bottom - f.view.top);
+        ctx.rect(p.x, p.y, p.w, p.h);
+        ctx.clip('evenodd');
+      }
+      draw();
+      ctx.restore();
+    };
+    ctx.imageSmoothingEnabled = false;
+    for (const t of f.paint) {
+      paint(t.foot.y, t.box, () => {
+        ctx.globalAlpha = Math.min(1, t.flicker);
+        t.drawGlow();
+      });
+    }
+    for (const l of Fires.loose(f.view)) paint(l.y, l.box, () => l.draw(ctx));
+  },
+
+  // a round shadow at the feet of everything standing, on levels where none are cast (graphics.js)
+  footShadows(ctx, things) {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+    for (const t of things) {
+      if (t.held || t.blocks || t.shadow === 'none') continue;
+      ctx.beginPath();
+      for (let i = 0; i < 12; i++) ctx[i ? 'lineTo' : 'moveTo'](t.foot.x + Math.cos((i * Math.PI) / 6) * t.width * 0.4, t.foot.y - t.depth / 2 + Math.sin((i * Math.PI) / 6) * Math.max(4, t.depth / 2));
+      ctx.closePath();
+      ctx.fill();
+    }
   },
 
   // a light's glow onto ctx (in world positions), coloured, fading smoothly to nothing at its reach

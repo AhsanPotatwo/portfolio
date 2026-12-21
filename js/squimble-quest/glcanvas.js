@@ -16,6 +16,13 @@
 // - a real canvas drawn on one (the atlas) is sent over once a frame, or when its `stamp` changes if
 //   it has one. draw on it again in the same frame and GLCanvas.changed(canvas) sends it again
 
+// is a WebGL context worked out by the processor, with no graphics card? a browser can give one without
+// saying (failIfMajorPerformanceCaveat), and it's several times slower than 2D canvases are
+function softwareGL(gl) {
+  const info = gl.getExtension('WEBGL_debug_renderer_info');
+  return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+}
+
 const GLCanvas = {
   // the context (false once it's failed) and its canvas
   gl: null,
@@ -48,7 +55,7 @@ const GLCanvas = {
     if (typeof document === 'undefined' || !document.createElement) return false;
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext?.('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
-    if (!gl) return false;
+    if (!gl || softwareGL(gl)) return false;
     const programs = {};
     for (const [name, main] of Object.entries(GL_CANVAS_SHADERS)) {
       const program = gl.createProgram();
@@ -252,7 +259,11 @@ const GLCanvas = {
       this.canvas.height = Math.max(this.canvas.height, all);
     }
     const H = this.canvas.height;
-    for (const s of sheets) s.flush();
+    // (ready() first, as making a sheet's buffer changes what's being drawn on)
+    for (const s of sheets) {
+      s.flush();
+      s.ready();
+    }
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
     sheets.forEach((s, i) => {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.ready().buffer);

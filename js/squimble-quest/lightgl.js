@@ -29,7 +29,7 @@ const ShaftGL = {
     const options = { alpha: false, antialias: false, depth: false, stencil: true, preserveDrawingBuffer: true, premultipliedAlpha: false };
     const gl = canvas.getContext('webgl2', options) ?? canvas.getContext('webgl', options);
     const max = gl && (gl.MAX ?? gl.getExtension('EXT_blend_minmax')?.MAX_EXT);
-    if (!max) return false;
+    if (!max || softwareGL(gl)) return false; // glcanvas.js
     const shader = (type, source) => {
       const s = gl.createShader(type);
       gl.shaderSource(s, source);
@@ -286,7 +286,7 @@ function quadGL() {
       const canvas = document.createElement('canvas');
       const options = { alpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, premultipliedAlpha: true };
       const gl = canvas.getContext('webgl2', options) ?? canvas.getContext('webgl', options);
-      if (!gl) return false;
+      if (!gl || softwareGL(gl)) return false;
       // instances: WebGL 2 has them, WebGL 1 nearly always through this
       const ext = gl.drawArraysInstanced ? null : gl.getExtension('ANGLE_instanced_arrays');
       if (!gl.drawArraysInstanced && !ext) return false;
