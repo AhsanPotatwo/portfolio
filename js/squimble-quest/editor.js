@@ -796,7 +796,7 @@ const Editor = {
     const floatsBox = new Checkbox({ w: 180, value: type.floats, label: 'floats in water' });
     const itemRows = [
       { label: 'Name', field: labelField, tip: 'What the player sees. Its file name stays the same' },
-      { label: 'Rarity', field: rarityPicker, tip: 'Sets its glow on the ground, and the tint of its slot' },
+      { label: 'Rarity', field: rarityPicker, tip: 'Sets its outline on the ground, and the strip in its slot' },
       { label: 'Colour', field: colourField, tip: 'Its placeholder colour until it has a picture' },
       { label: 'Worn on', field: wearPicker, tip: 'Which equipment slot it goes in. Nothing it does yet, it just shows' },
       { label: 'Floats', field: floatsBox, tip: 'Dropped in a liquid it bobs on the surface, like wood. Unticked it sinks to the bottom. Either way you can still pick it up' },
@@ -2258,8 +2258,8 @@ function drawPaletteArt(kind, name, x, y, size) {
     // an enemy's own weapon, with a badge (weaponeditor.js)
     drawEnemyWeaponArt(enemyWithWeapon(name), x, y, size);
   } else if (isItemKind(kind)) {
-    // like in an inventory slot, with its rarity glow (itemglow.js)
-    drawGlowingItem({ type: ITEM_TYPES[name] }, middleX, middleY, size * 0.6, size / 2);
+    // like on the ground, with its rarity's outline (itemglow.js)
+    drawOutlinedItem({ type: ITEM_TYPES[name] }, middleX, middleY, size * 0.6);
   } else {
     // objects and characters are scaled to fit but keep their picture's shape (a tree taller than its
     // tiles stays tall), or their tiles' shape without one (a 2 x 1 table looks twice as wide)

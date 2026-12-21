@@ -48,7 +48,7 @@
 //   formbox.js    the editors' ask-for-things box, Picker and Checkbox
 //   hud.js        non-ui overlays (crosshair, messages, panels)
 //   inventory.js  inventories, hotbar, inventory screen and equipment, character previews, items on the ground (after button.js)
-//   itemglow.js   the rarity glow and sparkles drawn around items
+//   itemglow.js   an item's rarity: its outline on the ground, its strip in a slot
 //   dialogue.js   talking to npcs: who's in range, the text box
 //   warps.js      warps (doors, caves, teleporters...): using them, checking targets
 //   warpgraph.js  editor's diagram of linked warps (after button.js)
@@ -164,9 +164,8 @@ function setup() {
     if (EditHistory.notKept.size > 0) e.preventDefault();
   });
 
-  // starts loading the rarity glow pictures (itemglow.js), the player's (PLAYER in config.js), the ui's
-  // (UI_ART, BUTTON_STYLES) and the title screen's. loadGame() waits for them (art.js)
-  prepareArt(RARITIES, 'rarity');
+  // starts loading the player's (PLAYER in config.js), the ui's (UI_ART, BUTTON_STYLES) and
+  // the title screen's. loadGame() waits for them (art.js)
   prepareArt({ player: PLAYER }, 'player');
   // its look over those, as picked in this browser (player.js)
   loadPlayerLook();

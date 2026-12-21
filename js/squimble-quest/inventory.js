@@ -137,8 +137,8 @@ class Inventory {
 
 // an item's picture (its image, art.js, playing if it's a sheet), or a placeholder square in its
 // colour with the first letter of its label. size is how many px square it is, with its top left at
-// x, y. used for dragging. slots and the ground add its glow around it (drawGlowingItem()
-// in itemglow.js). time is how far into its sheet it is, seconds
+// x, y. used for dragging. slots and the ground show its rarity too (itemglow.js).
+// time is how far into its sheet it is, seconds
 function drawItemIcon(item, x, y, size, time = millis() / 1000) {
   if (drawArtBox(getArt(item.type.image, 'item', item.type.name), x, y, size, size, time)) return;
   noStroke();
@@ -244,7 +244,7 @@ const Hotbar = {
     const slots = this.inventory.slots.slice(0, HOTBAR_SIZE);
     const looks = [uiArt('slot'), uiArt('slotPicked')];
     for (const item of slots) if (item) looks.push(getArt(item.type.image, 'item', item.type.name));
-    this.kept = this.visible && !InventoryScreen.active && slots.every((item) => !item || !itemRarity(item).image) &&
+    this.kept = this.visible && !InventoryScreen.active &&
       looks.every((art) => !art?.img || (artLoaded(art) && art.frames === 1));
     if (!this.visible) return;
     if (!this.kept) return this.drawTray(showName);
@@ -332,7 +332,7 @@ class ItemSlot extends Button {
       const left = InventoryScreen.dragging === this ? InventoryScreen.leftBehind() : null;
       if (left === 0) drawingContext.globalAlpha *= 0.3;
       clipToNotched(this.x + UI_PX, top + UI_PX, this.w - UI_PX * 2, this.h - UI_PX * 2, UI_PX); // ui.js
-      drawGlowingItem(item, this.x + this.w / 2, top + this.h / 2, slotIconSize(item), this.w / 2, undefined, true);
+      drawSlotItem(item, this.x + this.w / 2, top + this.h / 2, slotIconSize(item), this.w / 2);
       drawingContext.restore();
       // above the rarity strip
       const count = left || slotCount(item);
@@ -1154,7 +1154,7 @@ const Drops = {
     if (drop.item.type.floats) {
       const under = size * DROP_LIQUID.floatSunk;
       const y = surface - size / 2 + under;
-      drawInLiquid(liquid, x, surface, size, under, Math.round(liquidBob()), () => drawGlowingItem(drop.item, x, y, size, GLOW_PIXEL_SIZE, seed), worldMap, 'liquid');
+      drawInLiquid(liquid, x, surface, size, under, Math.round(liquidBob()), () => drawOutlinedItem(drop.item, x, y, size, seed), worldMap, 'liquid');
       return;
     }
     if (liquid.clarity <= 0) return;
@@ -1163,11 +1163,11 @@ const Drops = {
     push();
     worldMap.clipToLiquid({ left: x - size * 2, right: x + size * 2, top: top - size, bottom: surface + size }); // tilemap.js
     drawingContext.globalAlpha *= 1 - t * (1 - Math.min(1, liquid.clarity * 1.5));
-    drawWobbling(top, size + DROP_LIQUID.sinkDepth + 4, Math.round(t * DROP_LIQUID.sinkDepth), () => drawGlowingItem(drop.item, x, top + size / 2, size, GLOW_PIXEL_SIZE, seed));
+    drawWobbling(top, size + DROP_LIQUID.sinkDepth + 4, Math.round(t * DROP_LIQUID.sinkDepth), () => drawOutlinedItem(drop.item, x, top + size / 2, size, seed));
     pop();
   },
 
-  // one drop above its shadow. it glows in the air too, and bobs up and down once it's landed. each
+  // one drop above its shadow. it bobs up and down once it's landed. each
   // one gets drawn on its own so it can be sorted in front of or behind characters (sketch.js). world
   // positions (inside camera.begin/end). in a liquid it's drawInLiquid()
   draw(drop) {
@@ -1193,9 +1193,9 @@ const Drops = {
       drawItemIcon(drop.item, x - size / 2, y - size / 2, size, millis() / 1000 + drop.turn);
       return;
     }
-    // the seed is the landing spot, which stays the same for the whole throw, so the glow doesn't
-    // jump about as it moves
-    drawGlowingItem(drop.item, x, y, size, GLOW_PIXEL_SIZE, drop.x + drop.y);
+    // the seed is the landing spot, which stays the same for the whole throw, so its glints
+    // don't jump about as it moves
+    drawOutlinedItem(drop.item, x, y, size, drop.x + drop.y);
   },
 };
 

@@ -35,7 +35,7 @@
 //             are multiplied by it), like the quick charm's 0.55. null changes nothing
 //   money     how many dubloons it's worth. it never goes in your bag: picking it up adds it to your purse
 //             (Player.takeDubloons()). 0 for things that aren't money
-//   rarity    a RARITIES key, which decides its glow (itemglow.js)
+//   rarity    a RARITIES key, which decides its outline on the ground (itemglow.js)
 //   colour    placeholder colour in the hotbar
 //   image     its icon (art.js), like "assets/squimble-quest/items/axe.png": in slots, on the ground,
 //             and dragged, stretched to a square. a sheet of frames plays (a
@@ -91,17 +91,17 @@ const WEAR_PLACES = {
   accessory: 'Accessory',
 };
 
-// from least to most rare, with how they glow (colour, sparkles and image, see itemglow.js). these are
+// from least to most rare, with how they show on the ground and in slots (itemglow.js). these are
 // placeholders so change them however you like, just keep ITEM_DEFAULTS.rarity in the list
 const RARITIES = {
-  primitive: { label: 'Primitive', colour: '#9c8b78', sparkles: 0, image: null },
-  common:    { label: 'Common',    colour: '#e8e8e8', sparkles: 1, image: null },
-  uncommon:  { label: 'Uncommon',  colour: '#5ed15e', sparkles: 1, image: null },
-  rare:      { label: 'Rare',      colour: '#4aa3ff', sparkles: 2, image: null },
-  legendary: { label: 'Legendary', colour: '#ffa726', sparkles: 3, image: null },
-  mythical:  { label: 'Mythical',  colour: '#ff4fd8', sparkles: 4, image: null },
+  primitive: { label: 'Primitive', colour: '#9c8b78', halo: false, glint: 0 },
+  common:    { label: 'Common',    colour: '#e8e8e8', halo: false, glint: 0 },
+  uncommon:  { label: 'Uncommon',  colour: '#5ed15e', halo: false, glint: 7 },
+  rare:      { label: 'Rare',      colour: '#4aa3ff', halo: false, glint: 5 },
+  legendary: { label: 'Legendary', colour: '#ffa726', halo: true, glint: 3.5 },
+  mythical:  { label: 'Mythical',  colour: '#ff4fd8', halo: true, glint: 2.5 },
 };
-// gives each one a name for prepareArt()'s warnings (setup() in sketch.js loads the glow pictures)
+// each one knows its own name
 for (const [name, rarity] of Object.entries(RARITIES)) rarity.name = name;
 
 const ITEM_DEFAULTS = {

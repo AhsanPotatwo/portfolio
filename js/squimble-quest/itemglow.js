@@ -1,112 +1,144 @@
-// the rarity glow around items: in slots, in the editor palette, on the ground and while being thrown.
-// everything draws items through drawGlowingItem(), so changing how it looks only means changing this
-// file. it's three layers:
-//   halo      a soft pulsing light behind the item (drawGlowHalo()), or in a slot a strip of its
-//             colour along the bottom (a soft blur or tint behind pixel art in a slot looks muddy)
-//   icon      the item itself (drawItemIcon() in inventory.js)
-//   sparkles  a few pixel twinkles over it, each fading in and out somewhere new (drawGlowSparkles())
+// how an item shows its rarity. in a slot it's a strip of its colour along the bottom (drawSlotItem()).
+// on the ground, being thrown and in the editor's palette it's an outline round the item's own shape
+// (drawOutlinedItem()), a picture px thick and shaded like the rest of the art, lit from above. at night
+// it also lights the ground round it (drops in lightkinds.js).
 //
 // each rarity in RARITIES (items.js) has:
-//   colour    the halo and sparkle colour
-//   sparkles  how many twinkle at once, 0 for none
-//   image     a picture to draw instead of the halo, like "assets/squimble-quest/items/glow-rare.png".
-//             it should be a soft blob on a see-through background. it gets stretched to the glow's
-//             size and still pulses
-//
-// shortcut: still glow pictures only. an animated one (sprite sheet) would go in drawGlowHalo()
+//   colour  the strip's and the outline's
+//   halo    a second, fainter outline round the first, so the best ones don't only differ in colour
+//   glint   about how many seconds between glints of light running across it, 0 for none
 
-// shared by every rarity
-const ITEM_GLOW = {
-  // seconds per pulse, and how much it grows when it pulses (as a fraction of its size)
-  pulseTime: 3,
-  pulseSize: 0.08,
-  // the halo's opacity (0 to 1) going outwards (0 is the middle, 1 the edge). it stays bright out to
-  // about the edge of the icon, since the icon covers the middle anyway, then fades off softly
-  fade: [[0, 0.7], [0.5, 0.55], [0.75, 0.2], [1, 0]],
-  // how many seconds a sparkle lasts
-  sparkleTime: 1.4,
-  // the closest and furthest a sparkle can be from the middle, as fractions of the glow's size
-  sparkleReach: [0.45, 0.95],
-  // how many px a sparkle drifts up over its life, for an item on the ground
-  sparkleRise: 4,
+const ITEM_OUTLINE = {
+  // the outline's top and bottom are its colour mixed this much with these
+  light: ['#ffffff', 0.35],
+  shade: ['#4a2348', 0.4],
+  // the second outline's opacity
+  halo: 0.5,
+  // a glint: seconds it takes to cross, how many picture px wide it is, how far it moves at a time, and
+  // its opacity
+  glintTime: 0.45,
+  glintWidth: 3,
+  glintStep: 2,
+  glint: 0.75,
+  // picture px of room round the item for both outlines
+  room: 2,
 };
 
-// how many px a ground item's glow reaches out (inventory.js). sparkles are 1px at that size and get
-// scaled for other sizes so the slots match
-const GLOW_PIXEL_SIZE = 24;
+// an item in a slot, centred on x, y, iconSize px square, over its rarity's strip. half is half the slot's size
+function drawSlotItem(item, x, y, iconSize, half) {
+  noStroke();
+  fill(itemRarity(item).colour);
+  rect(x - half, y + half - UI_PX * 2, half * 2, UI_PX);
+  drawItemIcon(item, x - iconSize / 2, y - iconSize / 2, iconSize);
+}
 
-// draws an item centred on x, y with its glow. iconSize is how many px square the item is, and the
-// glow reaches glowSize px out. seed makes neighbouring items pulse and sparkle out of step with each
-// other. a moving item needs a fixed seed. flat is for slots, its middle on the slot's and glowSize half
-// its size: a strip along the bottom instead of the halo (unless the rarity has a picture), and no sparkles
-function drawGlowingItem(item, x, y, iconSize, glowSize, seed = x + y, flat = false) {
+// an item centred on x, y, iconSize px square, with its rarity's outline round it. seed keeps items next to
+// each other from glinting together, and has to stay the same while one moves
+function drawOutlinedItem(item, x, y, iconSize, seed = x + y) {
   const rarity = itemRarity(item);
   const time = millis() / 1000;
-  const pulse = 1 + Math.sin(time * TWO_PI / ITEM_GLOW.pulseTime + seed) * ITEM_GLOW.pulseSize;
-  push();
-  if (flat && !rarity.image) {
-    const [r, g, b] = rarity.fill.levels;
-    noStroke();
-    fill(r, g, b);
-    rect(x - glowSize, y + glowSize - UI_PX * 2, glowSize * 2, UI_PX);
-  } else drawGlowHalo(rarity, x, y, glowSize * pulse);
-  drawItemIcon(item, x - iconSize / 2, y - iconSize / 2, iconSize);
-  if (!flat) drawGlowSparkles(rarity, x, y, glowSize, time, seed);
-  pop();
-}
-
-// the rarity's picture, or a round gradient fading out from its colour
-function drawGlowHalo(rarity, x, y, size) {
-  // a sheet of frames plays (art.js)
-  if (drawArtBox(getArt(rarity.image, 'rarity', rarity.name), x - size, y - size, size * 2, size * 2, millis() / 1000)) return;
-  const [r, g, b] = rarity.fill.levels;
-  // this uses the canvas directly because p5 doesn't do gradients. p5's camera transform still applies
-  const ctx = drawingContext;
-  const gradient = ctx.createRadialGradient(x, y, 0, x, y, size);
-  for (const [at, opacity] of ITEM_GLOW.fade) gradient.addColorStop(at, `rgba(${r}, ${g}, ${b}, ${opacity})`);
-  ctx.save();
-  ctx.fillStyle = gradient;
-  ctx.beginPath();
-  ctx.arc(x, y, size, 0, TWO_PI);
-  ctx.fill();
-  ctx.restore();
-}
-
-// rarity.sparkles little plus shapes around x, y. each one grows and fades over
-// ITEM_GLOW.sparkleTime, then pops up again somewhere else
-function drawGlowSparkles(rarity, x, y, size, time, seed) {
-  const count = rarity.sparkles;
-  if (!count) return;
-  const { sparkleTime, sparkleReach: [near, far], sparkleRise } = ITEM_GLOW;
-  const unit = size / GLOW_PIXEL_SIZE;
-  // snapped to whole pixels so they stay crisp pixel art
-  const snap = (v) => Math.round(v / unit) * unit;
-  const [r, g, b] = rarity.fill.levels;
-  noStroke();
-  for (let i = 0; i < count; i++) {
-    // offset from each other so they take turns instead of all blinking together
-    const age = time / sparkleTime + i / count + seed;
-    const life = age - Math.floor(age);
-    // stays the same for every frame of one sparkle's life, and changes for the next one
-    const id = Math.floor(age) * 13 + i * 7 + seed;
-    const angle = glowHash(id) * TWO_PI;
-    const reach = lerp(near, far, glowHash(id + 0.5)) * size;
-    const sx = snap(x + Math.cos(angle) * reach);
-    const sy = snap(y + Math.sin(angle) * reach - life * sparkleRise * unit);
-    // squared so it's faint most of the time with a quick bright twinkle
-    const brightness = Math.sin(life * PI) ** 2;
-    const arm = Math.round(brightness * 2) * unit;
-    // pale arms in the rarity colour with a white middle
-    fill((r + 255) / 2, (g + 255) / 2, (b + 255) / 2, brightness * 255);
-    rect(sx - arm, sy, arm * 2 + unit, unit);
-    rect(sx, sy - arm, unit, arm * 2 + unit);
-    fill(255, brightness * 255);
-    rect(sx, sy, unit, unit);
+  const left = x - iconSize / 2;
+  const top = y - iconSize / 2;
+  const art = getArt(item.type.image, 'item', item.type.name); // art.js
+  if (!artLoaded(art)) {
+    // no picture: a square round the placeholder's
+    if (!art?.img) {
+      noStroke();
+      fill(rarity.colour);
+      rect(left - ART_SCALE, top - ART_SCALE, iconSize + ART_SCALE * 2, iconSize + ART_SCALE * 2, 5);
+    }
+    drawItemIcon(item, left, top, iconSize);
+    return;
   }
+  const sheet = outlinedSheet(art, rarity, artFrame(art, time));
+  const px = iconSize / frameSize(art).w;
+  const room = ITEM_OUTLINE.room * px;
+  const box = snapBox(left - room, top - room, sheet.w * px, sheet.h * px);
+  drawingContext.drawImage(sheet.canvas, glintFrame(rarity, sheet.glints, time, seed) * sheet.w, 0, sheet.w, sheet.h, box.x, box.y, box.w, box.h);
 }
 
-// turns any number into a random looking 0 to 1 that's always the same for that number, so a sparkle
-// keeps its spot without having to store it anywhere
+// which picture of its sheet an outlined item's on: 0 with no glint, or how far across the glint is. each
+// one comes at a different point in its turn, so they never tick like a clock
+function glintFrame(rarity, glints, time, seed) {
+  if (!rarity.glint) return 0;
+  const turns = time / rarity.glint + glowHash(seed);
+  const turn = Math.floor(turns);
+  const since = (turns - turn) * rarity.glint - glowHash(turn + seed) * (rarity.glint - ITEM_OUTLINE.glintTime);
+  if (since < 0 || since >= ITEM_OUTLINE.glintTime) return 0;
+  return 1 + Math.floor((since / ITEM_OUTLINE.glintTime) * glints);
+}
+
+// the sheets made so far, by the item's picture, then rarity and frame
+const outlinedSheets = new WeakMap();
+
+// a frame of an item's picture with its rarity's outline, then again with a glint at each step across it, side
+// by side: { canvas, w, h, glints }. only made once each, so drawing one is a single picture
+function outlinedSheet(art, rarity, frame) {
+  if (!outlinedSheets.has(art.img)) outlinedSheets.set(art.img, new Map());
+  const made = outlinedSheets.get(art.img);
+  const key = `${rarity.name} ${frame}`;
+  if (made.has(key)) return made.get(key);
+
+  const { room, light, shade, halo, glint, glintWidth, glintStep } = ITEM_OUTLINE;
+  const size = frameSize(art);
+  const w = size.w + room * 2;
+  const h = size.h + room * 2;
+  const glints = rarity.glint ? Math.ceil((w + h) / glintStep) : 0;
+  const blank = (width) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    return ctx;
+  };
+  const source = art.img.canvas;
+  const s = source.width / art.img.width;
+  const stamp = (ctx, dx, dy) => ctx.drawImage(source, s * frame * size.w, 0, s * size.w, s * size.h, room + dx, room + dy, size.w, size.h);
+  // its shape grown by reach px, in the light, the colour and the shade from top to bottom
+  const outline = (reach) => {
+    const ctx = blank(w);
+    for (let dy = -reach; dy <= reach; dy++) {
+      for (let dx = Math.abs(dy) - reach; dx <= reach - Math.abs(dy); dx++) stamp(ctx, dx, dy);
+    }
+    ctx.globalCompositeOperation = 'source-atop';
+    const base = color(rarity.colour);
+    const tones = [lerpColor(base, color(light[0]), light[1]), base, lerpColor(base, color(shade[0]), shade[1])];
+    tones.forEach((tone, i) => {
+      const from = Math.round((h * i) / 3);
+      ctx.fillStyle = tone.toString('#rrggbb');
+      ctx.fillRect(0, from, w, Math.round((h * (i + 1)) / 3) - from);
+    });
+    return ctx.canvas;
+  };
+
+  const still = blank(w);
+  if (rarity.halo) {
+    still.globalAlpha = halo;
+    still.drawImage(outline(2), 0, 0);
+    still.globalAlpha = 1;
+  }
+  still.drawImage(outline(1), 0, 0);
+  stamp(still, 0, 0);
+
+  const sheet = blank(w * (glints + 1));
+  sheet.drawImage(still.canvas, 0, 0);
+  for (let i = 0; i < glints; i++) {
+    const one = blank(w);
+    one.drawImage(still.canvas, 0, 0);
+    one.globalCompositeOperation = 'source-atop';
+    one.globalAlpha = glint;
+    one.fillStyle = light[0];
+    // slanted across the way most items point, so it runs along a blade rather than lighting it all at once
+    for (let y = 0; y < h; y++) one.fillRect(i * glintStep - h + y, y, glintWidth, 1);
+    sheet.drawImage(one.canvas, w * (i + 1), 0);
+  }
+  const done = { canvas: sheet.canvas, w, h, glints };
+  made.set(key, done);
+  return done;
+}
+
+// turns any number into a random looking 0 to 1 that's always the same for that number
 function glowHash(n) {
   const s = Math.sin(n * 12.9898) * 43758.5453;
   return s - Math.floor(s);

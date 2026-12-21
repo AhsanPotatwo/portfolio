@@ -2,7 +2,7 @@
 // warnings (a typo'd setting, an ai, onDeath, attack or wear that doesn't exist), and that everything
 // they name by name exists: sounds and voices (a missing one is just silent in the game), particle
 // effects, look parts and the player's starting items. every picture setting (PICTURE_SETTINGS in
-// art.js) in them, in PLAYER, RARITIES, UI_ART and BUTTON_STYLES has to be a picture that makes sense
+// art.js) in them, in PLAYER, UI_ART and BUTTON_STYLES has to be a picture that makes sense
 // (pictureProblem()) whose file is there. run it after adding or changing files with
 // node js/squimble-quest/tests/catalogue-check.js
 // no output means it all passed
@@ -14,7 +14,7 @@ const warnings = [];
 const game = load(['config.js', 'utils.js', 'art.js', 'datafiles.js', 'pathfinding.js', 'weapons.js', 'items.js', 'enemies.js', 'npcs.js', 'objects.js', 'plants.js', 'tiles.js'], {
   console: { ...console, warn: (warning) => warnings.push(warning) },
 });
-const { ITEM_TYPES, ENEMY_TYPES, NPC_TYPES, OBJECT_TYPES, TILE_DEFAULTS, PLAYER, WEAPON_DEFAULTS, RARITIES, UI_ART, BUTTON_STYLES, PICTURE_SETTINGS, pictureProblem } = game;
+const { ITEM_TYPES, ENEMY_TYPES, NPC_TYPES, OBJECT_TYPES, TILE_DEFAULTS, PLAYER, WEAPON_DEFAULTS, UI_ART, BUTTON_STYLES, PICTURE_SETTINGS, pictureProblem } = game;
 
 const names = (folder) => new Set(asset(`${folder}/index.json`));
 const sounds = names('sounds');
@@ -100,7 +100,6 @@ pictures('PLAYER (config.js)', PLAYER);
 named('PLAYER (config.js)', PLAYER.hurtSound, sounds, 'sounds');
 named('PLAYER (config.js)', PLAYER.hitParticles, particles, 'particles');
 for (const item of PLAYER.startingItems) assert(ITEM_TYPES[item], `PLAYER.startingItems (config.js) has "${item}", which isn't an item`);
-for (const [name, rarity] of Object.entries(RARITIES)) picture(`RARITIES.${name} (items.js)`, rarity.image);
 
 // the ui's pictures (config.js). wearIcons is a picture per wear place
 for (const [name, setting] of Object.entries(UI_ART)) {
