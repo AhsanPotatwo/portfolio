@@ -62,6 +62,7 @@
 //                          (canFollow() in warps.js)
 //   onDeath                what happens at 0 health: an ENEMY_DEATHS name, like "refill" for the
 //                          dummy. if it's still on 0 afterwards it's gone for good. null just dies
+//   dubloons               how many it drops when it dies for good. each spawn can have its own
 //   hitParticles           the particle effect (PARTICLE_EFFECTS, particles/) that bursts out when a
 //                          swing hits it, flying away from the swing. null is none
 //   deathParticles         the one that bursts out when it dies for good. each spawn can pick its own
@@ -115,6 +116,7 @@ const ENEMY_DEFAULTS = {
   followsThroughWarps: true,
   doorOpenTime: 1,
   onDeath: null,
+  dubloons: 2,
   hitParticles: 'blood',
   deathParticles: 'blood-burst',
 };
@@ -133,6 +135,7 @@ const ENEMY_SPAWN_STATS = [
   { key: 'attackSpeed', tab: 'Stats', label: 'Attack rate', min: 0.25, max: 4, step: 0.05, unit: '×', tip: 'How much quicker it attacks again after each attack' },
   { key: 'knockbackTaken', tab: 'Stats', label: 'Knockback', min: 0, max: 3, step: 0.05, unit: '×', tip: 'How much knockback it takes. 0 never moves, 2 flies twice as far' },
   { key: 'staggerTaken', tab: 'Stats', label: 'Stagger', min: 0, max: 3, step: 0.05, unit: '×', tip: "How long hits stop it walking and attacking. 0 can't be stopped" },
+  { key: 'dubloons', tab: 'Stats', label: 'Dubloons', min: 0, max: 50, step: 1, unit: '', tip: 'How many it drops when you beat it' },
   { key: 'sightRange', tab: 'Behaviour', label: 'Sight', min: 0, max: 1500, step: 10, unit: 'px', tip: "How far it sees you from when there's no wall in the way. A tile's 32" },
   { key: 'hearing', tab: 'Behaviour', label: 'Hearing', min: 0, max: 600, step: 8, unit: 'px', tip: 'How far it hears you from, even through walls' },
   { key: 'chaseRange', tab: 'Behaviour', label: 'Chase range', min: 0, max: 2000, step: 10, unit: 'px', tip: "Once it's after you, how far you have to get before it can give up" },

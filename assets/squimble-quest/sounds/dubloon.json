@@ -1,0 +1,19 @@
+{
+  "wave": "sine",
+  "pitch": 784,
+  "jump": 12,
+  "jumpAt": 45,
+  "attack": 0,
+  "sustain": 25,
+  "punch": 40,
+  "decay": 380,
+  "tremolo": 45,
+  "tremoloSpeed": 19,
+  "fm": 38,
+  "fmRatio": 3.5,
+  "lowPass": 88,
+  "reverb": 10,
+  "reverbSize": 20,
+  "volume": 42,
+  "doppler": 0
+}

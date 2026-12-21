@@ -65,6 +65,7 @@
   "ui-place",
   "ui-equip",
   "ui-pickup",
+  "dubloon",
   "ui-toss",
   "ui-deny",
   "ui-bag-open",

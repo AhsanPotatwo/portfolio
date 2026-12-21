@@ -33,6 +33,8 @@
 //             anything, it's settings like roll that do
 //   roll      how long you wait between dodge rolls wearing it (ROLL.cooldown and its breath times in config.js
 //             are multiplied by it), like the quick charm's 0.55. null changes nothing
+//   money     how many dubloons it's worth. it never goes in your bag: picking it up adds it to your purse
+//             (Player.takeDubloons()). 0 for things that aren't money
 //   rarity    a RARITIES key, which decides its glow (itemglow.js)
 //   colour    placeholder colour in the hotbar
 //   image     its icon (art.js), like "assets/squimble-quest/items/axe.png": in slots, on the ground,
@@ -110,6 +112,7 @@ const ITEM_DEFAULTS = {
   amount: 0,
   wear: null,
   roll: null,
+  money: 0,
   rarity: 'common',
   colour: '#ff00ff',
   image: null,
@@ -175,6 +178,7 @@ function itemFacts(type, item = null) {
     rows.push(['Light', `${+(light.radius / TILE).toFixed(1)} tiles`]);
     notes.push(light.cone < 360 ? 'A beam that points where you aim' : 'Lights up all round you');
   }
+  if (type.money) notes.push('Goes straight in your purse');
   if (type.roll) notes.push(`Dodge roll again ${Math.round((1 - type.roll) * 100)}% sooner`);
   return { kind: `${rarity} ${type.category === 'quest' ? 'quest item' : type.category}`, rows, notes };
 }

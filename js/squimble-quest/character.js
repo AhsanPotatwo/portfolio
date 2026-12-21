@@ -523,7 +523,7 @@ class Character {
     this.gainBreath(dt / ((this.fighting > 0 ? ROLL.breathTime : ROLL.idleBreathTime) * this.rollWait()));
   }
 
-  // tried to roll without the breath for it: what's left of it shakes (drawBreath() in hud.js)
+  // tried to roll without the breath for it: what's left of it shakes (drawBreath())
   outOfBreath() {
     if (this.winded > 0) return;
     this.winded = ROLL.winded;
@@ -1055,7 +1055,7 @@ class Character {
   }
 
   // the rolls it's got breath for, over its health bar, so you needn't look away from a fight to see them
-  // (drawBreathPiece() in hud.js has the big ones). only while it matters: in a fight, or just rolled
+  // only while it matters: in a fight, or just rolled, and not once they're all back
   drawBreath() {
     if (this.breath >= ROLL.breaths || !(this.roll || this.rollCooldown > 0 || this.fighting > 0 || this.winded > 0)) return;
     const [w, h, gap] = [10, 4, 2];

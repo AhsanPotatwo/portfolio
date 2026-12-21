@@ -522,7 +522,7 @@ const LIGHT_SOURCES = {
   // in the dark only, like night lights
   drops: (map) => map.drops.map((drop) => {
     const spot = Drops.where(drop); // inventory.js
-    const colour = hexToRgb(RARITIES[drop.item.type.rarity]?.colour ?? '#ffffff').map((c) => c / 255); // items.js
+    const colour = hexToRgb(drop.item.type.money ? drop.item.type.colour : RARITIES[drop.item.type.rarity]?.colour ?? '#ffffff').map((c) => c / 255); // items.js
     return { ...lightFrom({ ...LIGHT_DEFAULTS, ...LIGHTING.drop, rgb: colour, shadows: false, glow: 0, night: true }, spot.x, spot.y), z: spot.height + LIGHTING.drop.height };
   }),
   particles: (map, view) => {

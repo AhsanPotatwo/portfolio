@@ -1,0 +1,7 @@
+{
+  "label": "Dubloon",
+  "category": "treasure",
+  "money": 1,
+  "colour": "#f7c23c",
+  "image": { "image": "assets/squimble-quest/items/dubloon.png", "frames": 6, "fps": 12 }
+}

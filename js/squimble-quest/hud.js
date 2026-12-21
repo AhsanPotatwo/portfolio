@@ -11,7 +11,7 @@
 // draws each piece in its box. piece is its HUD block, p the player
 const HUD_PIECES = {
   health: drawHealthPiece,
-  breath: drawBreathPiece,
+  dubloons: drawDubloonsPiece,
 };
 
 // every piece that's shown, from sketch.js while playing
@@ -151,22 +151,42 @@ function drawHealth({ x, y, w, h }, piece, p, beat) {
   }
 }
 
-// how many dodge rolls you've breath for (ROLL in config.js), a curled up squimble each: bright when it's ready, filling
-// up from the bottom till then, and the lot shakes when you try without one (winded, character.js)
-function drawBreathPiece(box, piece, p) {
-  const { w } = bitsSize(UI_BITS.curl);
-  const rows = UI_BITS.curl.length;
-  // whole rows filled, so it's the same picture between two
-  const filled = Array.from({ length: ROLL.breaths }, (_, i) => Math.floor(constrain(p.breath - i, 0, 1) * rows));
-  const shake = p.winded > 0 ? Math.round(Math.sin(p.winded * 60) * 1.5) * UI_PX : 0;
-  keptPiece('breath', { ...box, x: box.x + shake }, UI_PX, [GAME_SETTINGS.uiColours, shake !== 0, filled].join(), () => {
-    const c = uiLook();
-    filled.forEach((n, i) => {
-      const x = box.x + shake + i * (w + piece.gap);
-      drawBits(UI_BITS.curl, x, box.y, { o: c.outline, f: c.healthBack, l: c.well, d: c.healthBack });
-      drawBits(UI_BITS.curl.slice(rows - n), x, box.y + (rows - n) * UI_PX, n === rows ? piece.ready : piece.filling);
-    });
-  });
+// how far out of the top of the screen the purse is, 0 to 1
+let purseOut = 0;
+
+// how many dubloons you've got (Player.takeDubloons()): a coin hung on the end of a leather tag. it drops in when
+// you pick one up, the coin spinning round once for each, and goes away again after piece.stay seconds. the
+// inventory shows it too
+function drawDubloonsPiece({ x, y, w, h }, piece, p) {
+  const since = p.sinceDubloon;
+  const wanted = since < piece.stay || InventoryScreen.active; // inventory.js
+  purseOut = constrain(purseOut + ((wanted ? 1 : -1) * deltaTime) / 1000 / piece.slide, 0, 1);
+  if (purseOut === 0) return;
+  const c = uiLook(); // uilook.js
+  const u = UI_PX;
+  // quick at first and easing into place, whole ui px so it stays sharp
+  const top = y - Math.round(((1 - purseOut) ** 2 * (y + h)) / u) * u;
+  const digits = [...`${p.dubloons}`].map((digit) => UI_LETTERS[digit]);
+  const words = digits.reduce((sum, rows) => sum + bitsSize(rows).w + u, -u);
+  // the tag goes from under the coin's middle to the right of the box, as long as the number needs
+  const coin = h;
+  const tag = { w: coin / 2 + u * 3 + words + u * 5, h: u * 11 };
+  const left = x + w - tag.w;
+  const tagTop = top + u * 2;
+  pxBox(left, tagTop, tag.w, tag.h, c.outline, c.face);
+  fill(c.light);
+  rect(left + u, tagTop + u, tag.w - u * 2, u);
+  fill(c.shade);
+  rect(left + u, tagTop + tag.h - u * 2, tag.w - u * 2, u);
+  let at = left + coin / 2 + u * 3;
+  for (const rows of digits) {
+    drawBits(rows, at, tagTop + u * 3, since < 0.15 ? c.accentLight : c.text);
+    at += bitsSize(rows).w + u;
+  }
+  // twice as fast as one on the ground, and still, face on, the rest of the time
+  const type = ITEM_TYPES.dubloon;
+  const art = type && getArt(type.image, 'item', 'dubloon');
+  if (art) drawArtBox(art, left - coin / 2, top, coin, coin, since < 0.5 ? since * 2 : 0);
 }
 
 // the locket round the heart, a gold ring (the ui's accent) lit from the top left round a dark middle,

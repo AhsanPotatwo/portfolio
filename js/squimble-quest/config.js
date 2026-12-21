@@ -161,19 +161,18 @@ const HUD = {
     // "73 / 100" on the vial, false for none
     numbers: true,
   },
-  // how many dodge rolls you've breath for (ROLL), a curled up squimble each, sat on top of the vial
-  breath: {
+  // how many dubloons you've got. it's only there for a bit after you pick one up, and with the inventory open
+  dubloons: {
     show: true,
-    anchor: 'bottom left',
-    x: 56,
-    y: 50,
-    // each one's as big as UI_BITS.curl (uilook.js), this many px apart
-    w: 66,
-    h: 18,
-    gap: 6,
-    // the fur of the ball they roll in: f, its light swirl l and its shade d. and while it's still filling up
-    ready: { f: '#d3935a', l: '#fdf0dc', d: '#a3602f' },
-    filling: { f: '#8a5a38', l: '#b58a66', d: '#74482c' },
+    anchor: 'top right',
+    x: 16,
+    y: 16,
+    // room for a long number, which it's as wide as. the coin's h across (its picture at ART_SCALE)
+    w: 120,
+    h: 32,
+    // seconds it stays after the last one, and takes to drop in or go
+    stay: 3.5,
+    slide: 0.22,
   },
 };
 
@@ -237,10 +236,10 @@ const SLIP_ROUND = 14;
 // towards the mouse if you're standing still, and right through enemies, so it gets you behind one or out
 // of a crowd. it's for fighting, not for getting about:
 //   - it pushes off, keeps its speed through the air, bends the way you steer and eases down into a walk
-//   - each one takes a breath, and with none left you can't. they're the curled up squimbles over your health
-//     (HUD.breath) and over your head. fighting's what fills them: hurting things, killing them,
-//     and all of them when an enemy first comes after you. they hardly come back otherwise, so rolling
-//     everywhere isn't a sprint
+//   - each one takes a breath, and with none left you can't. they're the bars over your head
+//     (Character.drawBreath()), gone when they're all full. fighting's what fills them: hurting things,
+//     killing them, and all of them when an enemy first comes after you. they hardly come back otherwise, so
+//     rolling everywhere isn't a sprint
 //   - rolling through an attack (Character.dodged()) gets back the breath it took:
 //     you can roll again right away, whoever swung at you stumbles, and your next hit's a counter
 //   - it gets you out of a windup or the end of a swing, and your weapon's ready when you come up.

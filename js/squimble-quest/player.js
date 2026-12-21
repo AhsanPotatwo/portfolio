@@ -9,6 +9,11 @@ class Player extends Character {
 
     // the hotbar, the bag, then what you're wearing (inventory.js). empty until giveStartingItems()
     this.inventory = new Inventory(HOTBAR_SIZE + BAG_SIZE, EQUIPMENT_SLOTS);
+    // the money it's got, seconds since it last got some (the hud shows it for a bit after), and how far through
+    // the jig it is (DUBLOONS in inventory.js)
+    this.dubloons = 0;
+    this.sinceDubloon = Infinity;
+    this.dubloonNote = 0;
     // [col, row] of the tile under the feet the last time step triggers checked (Warps.checkStep() in
     // warps.js), so step warps and step sound blocks only go off when you step onto them. it's on the
     // player so each player's steps are tracked separately
@@ -25,6 +30,15 @@ class Player extends Character {
   // gives PLAYER.startingItems, starting from slot 1. runs once the item files have loaded (sketch.js)
   giveStartingItems() {
     for (const name of PLAYER.startingItems) this.inventory.add(createItem(name));
+  }
+
+  // got n dubloons at once (picked one up, or out of a chest)
+  takeDubloons(n) {
+    const { streak, tune } = DUBLOONS;
+    this.dubloonNote = this.sinceDubloon < streak ? (this.dubloonNote + 1) % tune.length : 0;
+    this.sinceDubloon = 0;
+    this.dubloons += n;
+    uiSound('dubloon', { rate: 2 ** (tune[this.dubloonNote] / 12), vary: 0 }); // sound.js
   }
 
   // the held item's weapon, or null for empty hands or an item that isn't a weapon

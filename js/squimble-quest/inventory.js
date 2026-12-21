@@ -138,9 +138,9 @@ class Inventory {
 // an item's picture (its image, art.js, playing if it's a sheet), or a placeholder square in its
 // colour with the first letter of its label. size is how many px square it is, with its top left at
 // x, y. used for dragging. slots and the ground add its glow around it (drawGlowingItem()
-// in itemglow.js)
-function drawItemIcon(item, x, y, size) {
-  if (drawArtBox(getArt(item.type.image, 'item', item.type.name), x, y, size, size, millis() / 1000)) return;
+// in itemglow.js). time is how far into its sheet it is, seconds
+function drawItemIcon(item, x, y, size, time = millis() / 1000) {
+  if (drawArtBox(getArt(item.type.image, 'item', item.type.name), x, y, size, size, time)) return;
   noStroke();
   fill(item.type.fill);
   rect(x, y, size, size, 4);
@@ -696,6 +696,9 @@ const InventoryScreen = {
       else if (UI.hovered === null && Input.mouse.inside) Drops.toss(map, player, this.lift());
       this.dragging = null;
     }
+    // money out of a chest, however it got into your slots, goes in your purse
+    const money = player.inventory.slots.findIndex((had) => had?.type.money);
+    if (money !== -1) player.takeDubloons(player.inventory.take(money).type.money);
     // like if focus was lost mid drag (so the release never got seen), or Q dropped it
     if (!Input.buttonsHeld.has(this.button) || !this.dragging?.item) this.dragging = null;
   },
@@ -938,6 +941,28 @@ const DROP_LIQUID = {
   floatSunk: 0.35,
 };
 
+// money (an item's money, items.js), like the dubloons enemies drop (Drops.spill())
+const DUBLOONS = {
+  // seconds they're in the air for, the part of that they first hit the ground at, and px they bounce
+  time: 0.6,
+  bounceAt: 0.6,
+  bounce: 9,
+  // how far from the middle of whatever dropped them they land, px
+  spread: [14, 42],
+  // they fly to you from this near, px, getting faster by pull (px/s each second) up to top, till they're got
+  // this near
+  near: 76,
+  pull: 1100,
+  top: 480,
+  got: 12,
+  // at least this many seconds between two, so a pile's a run of notes rather than one clank
+  every: 0.07,
+  // each one you get within streak seconds of the last plays the next note of a little jig (notes above the
+  // first), and it starts again after that
+  streak: 1.2,
+  tune: [0, 4, 7, 4, 9, 7, 12, 9, 14, 12, 16, 12, 19, 16, 12, 7],
+};
+
 // items on the ground. each map keeps its own in map.drops (tilemap.js) until you reload. they're
 // progress like map.characters, so Export never saves map.drops. items placed in the editor are design
 // as well: each is also in map.items, which Export saves, and Drops.restock() puts them on the ground
@@ -1000,44 +1025,64 @@ const Drops = {
     }
   },
 
+  // n dubloons bursting out of something whose feet are at x, y, from height px up it, a slice of the circle each
+  // so they spread out all round (Enemy.die())
+  spill(map, x, y, height, n) {
+    if (!ITEM_TYPES.dubloon) return;
+    for (let i = 0; i < n; i++) {
+      const spot = this.landing(map, x, y, ((i + Math.random()) / n) * Math.PI * 2, randomBetween(...DUBLOONS.spread));
+      map.drops.push({ item: createItem('dubloon'), ...spot, ready: true, from: { x, y, height }, flight: 0 });
+    }
+  },
+
   // a random spot about DROP_DISTANCE from the feet, towards where you're aiming (DROP_SPREAD)
   throwSpot(map, player) {
     const angle = player.aimAngle + radians(randomBetween(-DROP_SPREAD.angle, DROP_SPREAD.angle));
     const distance = DROP_DISTANCE - randomBetween(0, DROP_SPREAD.distance);
-    // moves a small box using the map's collision (tilemap.js), so it stops at walls and you can
-    // still reach it
     const feet = player.feetBox();
-    const box = { x: feet.x + feet.w / 2 - 4, y: feet.y + feet.h / 2 - 4, w: 8, h: 8 };
+    return this.landing(map, feet.x + feet.w / 2, feet.y + feet.h / 2, angle, distance);
+  },
+
+  // where something thrown from x, y lands. it moves a small box using the map's collision (tilemap.js),
+  // so it stops at walls and you can still reach it
+  landing(map, x, y, angle, distance) {
+    const box = { x: x - 4, y: y - 4, w: 8, h: 8 };
     box.x += map.moveAlongX(box, Math.cos(angle) * distance);
     box.y += map.moveAlongY(box, Math.sin(angle) * distance);
     return { x: box.x + 4, y: box.y + 4 };
   },
 
   // where it is on the ground right now (the shadow) and how high above it. in the air it flies from
-  // the player's middle to where it lands, arcing up by THROW_HEIGHT
+  // the player's middle to where it lands, arcing up by THROW_HEIGHT. money bounces once on the way (DUBLOONS)
   where(drop) {
     const t = drop.flight;
     if (t >= 1) return { x: drop.x, y: drop.y, height: 0 };
+    const { bounceAt, bounce } = DUBLOONS;
+    const bounced = drop.item.type.money && t > bounceAt;
+    // how far through the arc, or the bounce after it
+    const up = !drop.item.type.money ? t : bounced ? (t - bounceAt) / (1 - bounceAt) : t / bounceAt;
     return {
       x: lerp(drop.from.x, drop.x, t),
       y: lerp(drop.from.y, drop.y, t),
-      height: lerp(drop.from.height, 0, t) + 4 * THROW_HEIGHT * t * (1 - t),
+      height: (bounced ? 0 : lerp(drop.from.height, 0, up)) + 4 * (bounced ? bounce : THROW_HEIGHT) * up * (1 - up),
     };
   },
 
   // every frame while playing: moves things being thrown, and picks up landed drops in range if
   // there's room
   update(map, player, dt) {
+    player.sinceDubloon += dt;
     const feet = player.feetBox();
     const fx = feet.x + feet.w / 2;
     const fy = feet.y + feet.h / 2;
     map.drops = map.drops.filter((drop) => {
       if (drop.flight < 1) {
-        drop.flight = Math.min(1, drop.flight + dt / THROW_TIME);
+        drop.flight = Math.min(1, drop.flight + dt / (drop.item.type.money ? DUBLOONS.time : THROW_TIME));
         if (drop.flight >= 1) Object.assign(drop, this.inLiquid(map, drop.x, drop.y, false));
         return true;
       }
       this.bubble(drop, dt);
+      if (drop.item.type.money) return player.dead || !this.collect(map, drop, player, fx, fy, dt);
       if (Math.hypot(drop.x - fx, drop.y - fy) > PICKUP_RANGE) {
         drop.ready = true;
         return true;
@@ -1054,6 +1099,23 @@ const Drops = {
       showMessage(`No room for the ${drop.item.type.label.toLowerCase()}, your inventory is full`);
       return true;
     });
+  },
+
+  // money on the ground: it flies to the feet at fx, fy once they're near, unless there's a wall between or it's
+  // sunk in something, and gives true once they've got it
+  collect(map, drop, player, fx, fy, dt) {
+    const off = Math.hypot(fx - drop.x, fy - drop.y);
+    if (off > (drop.liquid ? PICKUP_RANGE : DUBLOONS.got)) {
+      const pulled = !drop.liquid && off < DUBLOONS.near && map.clearLine(drop.x, drop.y, fx, fy);
+      drop.speed = pulled ? Math.min(DUBLOONS.top, (drop.speed ?? 0) + DUBLOONS.pull * dt) : 0;
+      const step = Math.min(1, (drop.speed * dt) / off);
+      drop.x += (fx - drop.x) * step;
+      drop.y += (fy - drop.y) * step;
+      return false;
+    }
+    if (player.sinceDubloon < DUBLOONS.every) return false;
+    player.takeDubloons(drop.item.type.money);
+    return true;
   },
 
   // what a drop landing at x, y on map is in: { liquid, wet, bubbleIn }, with a splash unless it was
@@ -1125,6 +1187,12 @@ const Drops = {
     // the shadow shrinks as it goes up
     fill(0, 0, 0, 70);
     ellipse(x, Math.round(spot.y), Math.max(4, 16 + bob - spot.height / 4), 5);
+    // money's shiny enough, and there can be a lot of it. they're each part way round their own spin
+    if (drop.item.type.money) {
+      drop.turn ??= Math.random();
+      drawItemIcon(drop.item, x - size / 2, y - size / 2, size, millis() / 1000 + drop.turn);
+      return;
+    }
     // the seed is the landing spot, which stays the same for the whole throw, so the glow doesn't
     // jump about as it moves
     drawGlowingItem(drop.item, x, y, size, GLOW_PIXEL_SIZE, drop.x + drop.y);
