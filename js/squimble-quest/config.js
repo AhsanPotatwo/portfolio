@@ -238,9 +238,10 @@ const SLIP_ROUND = 14;
 // of a crowd. it's for fighting, not for getting about:
 //   - it pushes off, keeps its speed through the air, bends the way you steer and eases down into a walk
 //   - each one takes a breath, and with none left you can't. they're the curled up squimbles over your health
-//     (HUD.breath) and over your head. they come back very quickly in a fight, quickly stood still
-//     and slowly walking about, so rolling everywhere isn't a sprint
-//   - landing hits gets some breath back, and rolling through an attack (Character.dodged()) all of what it took:
+//     (HUD.breath) and over your head. fighting's what fills them: hurting things, killing them,
+//     and all of them when an enemy first comes after you. they hardly come back otherwise, so rolling
+//     everywhere isn't a sprint
+//   - rolling through an attack (Character.dodged()) gets back the breath it took:
 //     you can roll again right away, whoever swung at you stumbles, and your next hit's a counter
 //   - it gets you out of a windup or the end of a swing, and your weapon's ready when you come up.
 //     attacking then does its rollHit (weapons.js)
@@ -271,14 +272,14 @@ const ROLL = {
   buffer: 0.25,
   // how far through a swing's sweep a roll can cut it off, so you can hit and get out
   swingOut: 0.6,
-  // how many rolls you've breath for, and seconds for one's worth to come back (times the same) in a
-  // fight, stood still out of one, and walking about. stood still has to cost more ground than a roll gains,
-  // or stopping and starting's a sprint. and how much of one landing a hit gives you
+  // how many rolls you've breath for. how much damage you do for one back (damage rather than hits, or a
+  // fast gun would never run out), and how many a kill gives on top. and seconds for one to come back by
+  // itself (times the same) in a fight, so you're never stuck without, and out of one
   breaths: 3,
-  breathTime: 0.6,
-  restingBreathTime: 1.2,
-  walkingBreathTime: 8,
-  hitBreath: 0.5,
+  breathDamage: 60,
+  killBreath: 0.5,
+  breathTime: 2.5,
+  idleBreathTime: 10,
   // it's a fight for this many seconds after a hit or a dodge, and with an enemy after you this near, px
   fightTime: 3,
   fightRange: 320,

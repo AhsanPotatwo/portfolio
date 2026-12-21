@@ -471,12 +471,13 @@ function hitWith(attacker, target, weapon, angle) {
   const stagger = weapon.stagger * (target.settings.staggerTaken ?? 1);
   if (!(target.swing?.windingUp && stagger <= target.swing.weapon.poise)) target.stagger = Math.max(target.stagger, stagger);
   target.freeze(weapon.hitStop);
-  // hitting back gets some breath back for rolling (ROLL in config.js). a car's no character, so it has none
-  attacker.gainBreath?.(ROLL.hitBreath);
   attacker.fighting = target.fighting = ROLL.fightTime;
   // before the damage, so it pops up from where the hit landed whatever dying does
   if (!target.inPreview) DamageNumbers.add(target, weapon.damage, Boolean(target.camera), weapon.counter);
+  const health = target.health;
   target.hurt(weapon.damage);
+  // hurting things gets breath back for rolling (ROLL in config.js). a car's no character, so it has none
+  attacker.gainBreath?.(Math.min(health, weapon.damage) / ROLL.breathDamage + (target.dead ? ROLL.killBreath : 0));
   target.squash = COMBAT.squashTime;
   target.invincible = target.settings.hitInvincible ?? 0;
   // the dummy refills instead of dying (ENEMY_DEATHS in enemies.js), so it's never a kill

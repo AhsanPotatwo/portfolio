@@ -260,7 +260,7 @@ class Character {
       if (this.swing && timer === 'rollBuffer') continue;
       this[timer] = Math.max(0, this[timer] - dt);
     }
-    this.breathe(controls.move, dt, world);
+    this.breathe(dt, world);
   }
 
   // who its attacks can hurt. the player and enemies replace this with their own
@@ -508,14 +508,19 @@ class Character {
     this.breath = Math.min(ROLL.breaths, this.breath + rolls);
   }
 
-  // gets its breath back, once it's done rolling: quickest in a fight, slowly walking about, so
-  // rolling's no way to travel. move is the way it's walking
-  breathe(move, dt, world) {
+  // an enemy's just come after it (sensePlayer(), enemies.js). a new fight starts with all its breath, however much
+  // it's been rolling about
+  noticed() {
+    if (this.fighting === 0) this.breath = ROLL.breaths;
+  }
+
+  // gets its breath back by itself, once it's done rolling: slowly in a fight, where hurting things is what
+  // fills it (hitWith(), weapons.js), and hardly at all out of one, so rolling's no way to travel
+  breathe(dt, world) {
     if (this.breath >= ROLL.breaths || this.roll || this.rollCooldown > 0) return;
     const hunted = world.characters.some((c) => c.chasing === this && !c.dead && Math.hypot(c.x - this.x, c.y - this.y) < ROLL.fightRange);
     if (hunted) this.fighting = Math.max(this.fighting, 0.5);
-    const time = this.fighting > 0 ? ROLL.breathTime : move.x || move.y ? ROLL.walkingBreathTime : ROLL.restingBreathTime;
-    this.gainBreath(dt / (time * this.rollWait()));
+    this.gainBreath(dt / ((this.fighting > 0 ? ROLL.breathTime : ROLL.idleBreathTime) * this.rollWait()));
   }
 
   // tried to roll without the breath for it: what's left of it shakes (drawBreath() in hud.js)

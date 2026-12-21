@@ -202,6 +202,7 @@ function sensePlayer(enemy, world, dt) {
   const near = nearestPlayer(world, enemy); // character.js
   if (near && near !== enemy.chasing && notices(near)) {
     enemy.chasing = near;
+    near.noticed();
     for (const ally of world.enemies) {
       if (ally !== enemy && !ally.chasing && ally.ai && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) <= enemy.type.alertRange) {
         ally.chasing = near;

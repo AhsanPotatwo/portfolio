@@ -98,9 +98,19 @@ const spent = () => {
 const tired = spent();
 tired.step(rollRight);
 assert(!tired.roll && tired.winded > 0, 'then not at all');
-game.hitWith(tired, character(weapon('sword')), weapon('sword'), 0);
-assert(tired.breath >= ROLL.hitBreath, 'hitting something gives some back');
-// seconds till it can roll again: quick stood still, in a fight or with someone after it, slow walking about
+// hurting something gets some back, as much for a lot of little hits as for a big one, and a kill a bit more
+const earns = (damage, hits, health = 1000) => {
+  const c = spent();
+  const foe = character(weapon('sword'));
+  foe.health = health;
+  for (let i = 0; i < hits; i++) game.hitWith(c, foe, { ...weapon('sword'), damage }, 0);
+  return c.breath;
+};
+const near = (a, b) => Math.abs(a - b) < 0.001;
+assert(near(earns(ROLL.breathDamage / 2, 1), 0.5) && near(earns(ROLL.breathDamage / 20, 10), 0.5), 'by the damage');
+assert(earns(0, 60) === 0, "a water gun doesn't");
+assert(near(earns(500, 1, ROLL.breathDamage), 1 + ROLL.killBreath), 'and more for a kill, but not for hitting harder than it needed');
+// seconds till it can roll again by itself: slow in a fight or with someone after it, much slower out of one
 const recovers = (controls, set = () => {}) => {
   const c = spent();
   set(c);
@@ -109,11 +119,18 @@ const recovers = (controls, set = () => {}) => {
   return n / 60;
 };
 const chaser = (x) => (c) => c.world.characters.push(Object.assign(character(weapon('sword'), { x: c.x + x }), { chasing: c }));
-assert(Math.abs(recovers({}) - ROLL.restingBreathTime) < 0.05, 'back soon stood still');
-assert(Math.abs(recovers({ move: right }, (c) => { c.fighting = 60; }) - ROLL.breathTime) < 0.05, 'and in a fight');
-assert(recovers({ move: right }, chaser(-100)) < ROLL.breathTime + 0.05, 'and with someone after it');
-assert(recovers({ move: right }, chaser(-900)) > ROLL.breathTime * 3, 'but not from miles off');
-assert(Math.abs(recovers({ move: right }) - ROLL.walkingBreathTime) < 0.05, 'and slowly walking about');
+assert(Math.abs(recovers({}, (c) => { c.fighting = 60; }) - ROLL.breathTime) < 0.05, 'some in a fight');
+assert(recovers({}, chaser(-100)) < ROLL.breathTime + 0.05, 'and with someone after it');
+assert(recovers({}, chaser(-900)) > ROLL.breathTime * 3, 'but not from miles off');
+for (const controls of [{}, { move: right }]) assert(Math.abs(recovers(controls) - ROLL.idleBreathTime) < 0.05, 'hardly any otherwise');
+// a new fight starts with all of it, but only a new one
+const found = spent();
+found.fighting = 1;
+found.noticed();
+assert.strictEqual(found.breath, 0, "not another enemy joining in");
+found.fighting = 0;
+found.noticed();
+assert.strictEqual(found.breath, ROLL.breaths, 'full for a new fight');
 
 // px/s over half a minute of holding right and doing `also` whenever it can, starting out of breath
 const travel = (options, also, held = weapon('sword')) => {
@@ -157,7 +174,7 @@ const wait = (worn) => {
 };
 assert(Math.abs(wait([]) - ROLL.cooldown) < 0.05, `waits ${wait([])}`);
 assert(wait([charm]) < ROLL.cooldown * 0.8, 'the charm makes it sooner');
-const rested = (worn) => { const c = character(weapon('sword'), { worn }); c.breath = 0; c.step({}, 30); return c.breath; };
+const rested = (worn) => { const c = character(weapon('sword'), { worn }); c.breath = 0; c.step({}, 60); return c.breath; };
 assert(rested([charm]) > rested([]) * 1.5, 'and gets its breath back sooner');
 
 // a press mid-swing rolls once the swing is over, however long that is, and one mid-windup drops the swing
