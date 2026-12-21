@@ -49,13 +49,17 @@ const GLCanvas = {
   shown: { w: 0, h: 0 },
   colours: new Map(),
 
-  start() {
-    if (this.gl !== null) return this.gl;
-    this.gl = false;
+  // the context and its programs while the graphics card makes them, or false without one (begin())
+  making: null,
+
+  // asks for the programs without waiting for them, as waiting stops the whole page for about half a second
+  begin() {
     if (typeof document === 'undefined' || !document.createElement) return false;
     const canvas = document.createElement('canvas');
     const gl = canvas.getContext?.('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
     if (!gl || softwareGL(gl)) return false;
+    // on before the programs are asked for, or asking if they're done waits for them (made())
+    const parallel = gl.getExtension('KHR_parallel_shader_compile');
     const programs = {};
     for (const [name, main] of Object.entries(GL_CANVAS_SHADERS)) {
       const program = gl.createProgram();
@@ -68,6 +72,26 @@ const GLCanvas = {
       gl.linkProgram(program);
       programs[name] = { program };
     }
+    return { canvas, gl, programs, parallel };
+  },
+
+  // a promise for when start() won't have to wait
+  async made() {
+    if (this.gl !== null) return;
+    this.making ??= this.begin();
+    const { gl, programs, parallel } = this.making;
+    if (!parallel) return;
+    const busy = ({ program }) => !gl.isContextLost() && !gl.getProgramParameter(program, parallel.COMPLETION_STATUS_KHR);
+    while (Object.values(programs).some(busy)) await new Promise((done) => setTimeout(done, 20));
+  },
+
+  start() {
+    if (this.gl !== null) return this.gl;
+    this.gl = false;
+    const making = this.making ?? this.begin();
+    this.making = null;
+    if (!making) return false;
+    const { canvas, gl, programs } = making;
     for (const p of Object.values(programs)) {
       if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) {
         console.warn(`Lighting's shaders didn't work, so it's on 2D canvases: ${gl.getProgramInfoLog(p.program)}`);

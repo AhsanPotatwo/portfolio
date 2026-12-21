@@ -80,18 +80,20 @@ function cutDualTileset(sheet, label) {
   pieces.whole = [pieces[0b1111]];
   const middle = DUAL_TILESET_LAYOUT.indexOf(0b1111);
   pieces.wholeSpots = [[middle % 4, Math.floor(middle / 4)]];
-  sheet.loadPixels();
+  // from its file, as reading a canvas back off the graphics card holds the page up till that's caught up
+  if (!sheet.file) sheet.loadPixels();
+  const pixels = sheet.file ? copyCanvas(sheet.file).getContext('2d').getImageData(0, 0, sheet.width, sheet.height).data : sheet.pixels; // mapcolours.js
   for (let y = 4 * size; y < sheet.height; y += size) {
     for (let x = 0; x < sheet.width; x += size) {
       // a see-through middle means an empty spot. pixelDensity is 1 for loaded pictures
-      if (sheet.pixels[((y + size / 2) * sheet.width + x + size / 2) * 4 + 3] > 0) {
+      if (pixels[((y + size / 2) * sheet.width + x + size / 2) * 4 + 3] > 0) {
         pieces.whole.push(cut(x, y));
         pieces.wholeSpots.push([x / size, y / size]);
       }
     }
   }
   // which px of a piece the ground covers (pieceSolid()), read now as it's slow while playing
-  const solidAt = ([across, down]) => (px, py) => sheet.pixels[((down * size + py) * sheet.width + across * size + px) * 4 + 3] >= 128;
+  const solidAt = ([across, down]) => (px, py) => pixels[((down * size + py) * sheet.width + across * size + px) * 4 + 3] >= 128;
   DUAL_TILESET_LAYOUT.forEach((which, i) => {
     pieces[which].solid = pieceSolid(size, solidAt([i % 4, Math.floor(i / 4)]));
   });
@@ -100,7 +102,7 @@ function cutDualTileset(sheet, label) {
   });
   // which px are plain ground (the colour in the middle of the whole piece) and not its outline, for
   // drawField()
-  const colourAt = (px, py) => [0, 1, 2, 3].map((k) => sheet.pixels[(py * sheet.width + px) * 4 + k]).join();
+  const colourAt = (px, py) => [0, 1, 2, 3].map((k) => pixels[(py * sheet.width + px) * 4 + k]).join();
   const ground = colourAt((middle % 4 + 0.5) * size, (Math.floor(middle / 4) + 0.5) * size);
   DUAL_TILESET_LAYOUT.forEach((which, i) => {
     pieces[which].ground = Uint8Array.from({ length: size * size }, (_, k) => (colourAt((i % 4) * size + (k % size), Math.floor(i / 4) * size + Math.floor(k / size)) === ground ? 1 : 0));
@@ -134,7 +136,8 @@ function cutField(img) {
   const cells = n / FIELD_PIECE;
   const moves = new Uint8Array(cells * cells);
   if (squares > 2) {
-    const { data } = img.drawingContext.getImageData(0, 2 * n, n, (squares - 2) * n);
+    const ctx = img.file ? copyCanvas(img.file).getContext('2d') : img.drawingContext; // mapcolours.js
+    const { data } = ctx.getImageData(0, 2 * n, n, (squares - 2) * n);
     for (let i = 3; i < data.length; i += 4) {
       if (!data[i]) continue;
       const px = i >> 2;

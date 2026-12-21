@@ -357,7 +357,7 @@ html:has(.sq-page){ --sb-track:#163b30; --sb-thumb:#f7c843; --sb-edge:#c28a22; -
 }
 
 /* touch screen with no mouse = phone or tablet. goes by input type rather than width
-   so a small desktop window still gets the game. keep in sync with setup() in sketch.js */
+   so a small desktop window still gets the game. keep in sync with onPhone in squimble-quest.html */
 @media (hover:none) and (pointer:coarse){
   .sq-game-frame{ display:none; }
   .sq-mobile-note{ display:block; }

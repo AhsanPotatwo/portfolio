@@ -113,13 +113,28 @@ let mapsReady = false;
 let warmingUp = false;
 
 function setup() {
+  // phones and tablets get a message instead (squimble-quest.css), so none of the game's loaded
+  if (onPhone) {
+    noCanvas();
+    noLoop();
+    return;
+  }
   const canvas = createCanvas(GAME_W, GAME_H);
   canvas.parent('sqCanvas');
   // 60 a second at most, however fast the screen is. everything moves by dt, so it's the same speed at any rate
   frameRate(60);
   // draws at the resolution it's shown at, now and whenever that changes (full screen, resizing the
   // window, browser zoom)
-  new ResizeObserver(fitResolution).observe(canvas.elt.parentElement);
+  new ResizeObserver(() => {
+    const { width } = canvas.elt;
+    fitResolution();
+    // a new resolution wipes it, and the page's one might not be drawn again for a while (setPace())
+    if (mapsReady && canvas.elt.width !== width && !document.fullscreenElement) redraw();
+  }).observe(canvas.elt.parentElement);
+  new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting;
+    setPace();
+  }, { rootMargin: '100px' }).observe(canvas.elt.parentElement);
   // the full screen button in the bar under the game (squimble-quest.html). F does it too (draw())
   document.getElementById('sqFullscreen')?.addEventListener('click', toggleFullscreen);
   // the game's only played full screen, since people would take the small one on the page as how it's
@@ -129,17 +144,17 @@ function setup() {
     if (!document.fullscreenElement) enterFullscreen();
   });
   document.addEventListener('fullscreenchange', () => {
-    if (document.fullscreenElement) return;
+    if (document.fullscreenElement) return setPace();
     // the "full screen" message is out of date once it's left, however it was left
     hudMessage = null; // hud.js
     canvas.elt.blur();
     PauseMenu.leave();
+    setPace();
   });
   // keeps pixel art sharp when it's scaled up. p5 keeps it when fitResolution() changes the resolution
   noSmooth();
 
   // the pause menu's saved settings and keys, before the keys are listened for (pausemenu.js)
-  Graphics.load(); // graphics.js
   PauseMenu.load();
   // canvas.elt is the actual <canvas> element
   Input.attach(canvas.elt);
@@ -157,8 +172,8 @@ function setup() {
   loadPlayerLook();
   loadUiArt();
   TitleScreen.loadArt(); // titlescreen.js
-  // the graphics card makes its programs while the files come in (glcanvas.js, or lightgl.js without it)
-  if (!(LIGHTING.gpu && GLCanvas.start()) && LIGHTING.gpuShadows) ShadowGL.start();
+  // the graphics card makes its programs while the files come in (glcanvas.js). loadGame() waits for them
+  if (LIGHTING.gpu) GLCanvas.made();
 
   player = new Player(0, 0);
   gameCamera = new Camera();
@@ -179,9 +194,26 @@ function setup() {
 
   // to add ui: UI.add(new Button({ x: 20, y: 20, w: 120, h: 40, label: 'Play', onClick: () => { ... } }));
   // see the guide in button.js
+}
 
-  // phones and tablets get a message instead (squimble-quest.css), so don't run the game
-  if (window.matchMedia('(hover: none) and (pointer: coarse)').matches) noLoop();
+// if the game's in sight on the page (setup())
+let onScreen = true;
+
+// the game's only played full screen, so on the page it does just enough to look right, and the page scrolls
+// smoothly: the title screen's squimbles move the same at 30, nothing moves behind the pause menu, and neither
+// is drawn at all once it's scrolled away. it carries on as normal with Auto pause off
+function setPace() {
+  // away is about to be paused (updatePlaying())
+  const paused = PauseMenu.active || PauseMenu.away;
+  const playing = document.fullscreenElement || !(TitleScreen.active || paused);
+  frameRate(playing ? 60 : paused ? 5 : 30);
+  if (playing || onScreen) loop();
+  else noLoop();
+}
+
+// lets the page scroll and draw in the middle of something long
+function breathe() {
+  return window.scheduler?.yield ? scheduler.yield() : new Promise((done) => setTimeout(done));
 }
 
 // every kind of data (DATA_KINDS in datafiles.js) loads at once, then the maps, since loading a map
@@ -217,24 +249,37 @@ async function loadGame() {
   // console warnings for broken warp links (warps.js)
   checkAllWarps();
 
+  // long sounds take a moment to work out (sound.js), which would be a stutter once it's going, so the map's
+  // loops, birdsong (critters.js) and quacks (ducks.js) are done now, while the pictures come in, and kept
+  const look = lookOf(worldMap); // worlds.js
+  const loops = [look.sound, look.sound2, look.sound3, ...worldMap.sounds.filter((block) => block.activate === 'loop').map((block) => block.sound)];
+  for (const [names, loop] of [[loops, true], [[...CRITTERS.songs, 'quack', 'cheep'], false]]) {
+    for (const name of names) {
+      if (!SOUNDS[name]) continue;
+      Sound.render(SOUNDS[name], loop);
+      await breathe();
+    }
+  }
+
   // the pictures, and the fonts the game draws with, though it doesn't wait long for those
   const fonts = [GAME_FONT, ITEM_CARD.font].map((font) => document.fonts.load(`20px "${font}"`).catch(() => {}));
   await Promise.all([picturesLoaded(), Promise.race([Promise.all(fonts), new Promise((done) => setTimeout(done, 3000))])]);
   // and for pictures the wrong size (mapcheck.js)
   checkArtSizes();
 
-  // long sounds take a moment to work out (sound.js), which would be a stutter once it's going, so the map's
-  // loops, birdsong (critters.js) and quacks (ducks.js) are done now and kept
-  const look = lookOf(worldMap); // worlds.js
-  const loops = [look.sound, look.sound2, look.sound3, ...worldMap.sounds.filter((block) => block.activate === 'loop').map((block) => block.sound)];
-  for (const name of loops) if (SOUNDS[name]) Sound.render(SOUNDS[name], true);
-  for (const name of [...CRITTERS.songs, 'quack', 'cheep']) if (SOUNDS[name]) Sound.render(SOUNDS[name]);
+  // the graphics card's ready, or it's lightgl.js without one
+  if (LIGHTING.gpu) await GLCanvas.made();
+  if (!(LIGHTING.gpu && GLCanvas.start()) && LIGHTING.gpuShadows) ShadowGL.start();
+  Graphics.load(); // graphics.js
+  await breathe();
 
   // the game's first frames are slow (the light's set up, the tiles are drawn), so they're done here where
   // they can't be seen. paused, so nothing moves or makes a sound yet
   mapsReady = true;
+  fitResolution();
   warmingUp = true;
   redraw();
+  await breathe();
   redraw();
   warmingUp = false;
   // looking away while it loaded doesn't count as pausing
@@ -244,6 +289,7 @@ async function loadGame() {
   // over the game till Play (titlescreen.js), drawn once so it's there as the loading screen fades
   TitleScreen.open();
   redraw();
+  setPace();
   clearInterval(bar);
   gameLoading.progress(1);
   gameLoading.hide();
@@ -260,6 +306,8 @@ async function loadGame() {
 // 1440p is 3, 4k is 4) is drawn pixel for pixel and kept crisp. capped at 4 (3840 x 2160) so a huge
 // screen doesn't slow it down
 function fitResolution() {
+  // loadGame() does it once the graphics level's known. the loading screen's over it till then
+  if (!mapsReady) return;
   const canvas = drawingContext.canvas;
   const shown = canvas.getBoundingClientRect().width;
   // 0 while it's hidden (phones get a message instead)

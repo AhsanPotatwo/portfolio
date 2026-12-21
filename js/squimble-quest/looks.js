@@ -268,7 +268,9 @@ const PART_PX = new WeakMap();
 function partPx(img) {
   if (!PART_PX.has(img)) {
     const { width: w, height: h } = img;
-    const px = new Uint32Array(img.canvas.getContext('2d').getImageData(0, 0, w, h).data.buffer);
+    // from its file, as reading a canvas back off the graphics card is slower still (copyCanvas() in mapcolours.js)
+    const canvas = img.file ? copyCanvas(img.file) : img.canvas;
+    const px = new Uint32Array(canvas.getContext('2d').getImageData(0, 0, w, h).data.buffer);
     for (let i = 0; i < px.length; i++) if (px[i] >>> 24 === 0) px[i] = 0;
     PART_PX.set(img, { px, w, h });
   }

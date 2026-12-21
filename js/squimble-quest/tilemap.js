@@ -230,9 +230,9 @@ class TileMap {
   // `id` (from the file, or a paste) if it's a word nothing else on this map has, otherwise a new one.
   // the editor only, never gameplay, so it isn't randomBetween() (utils.js)
   takeId(id) {
-    const used = new Set([...this.objects, ...this.items, ...this.enemySpawns, ...this.npcSpawns].map((thing) => thing.id));
-    if (typeof id === 'string' && id !== '' && !used.has(id)) return id;
-    do id = Math.floor(Math.random() * 36 ** 6).toString(36).padStart(6, '0'); while (used.has(id));
+    const used = (word) => [this.objects, this.items, this.enemySpawns, this.npcSpawns].some((things) => things.some((thing) => thing.id === word));
+    if (typeof id === 'string' && id !== '' && !used(id)) return id;
+    do id = Math.floor(Math.random() * 36 ** 6).toString(36).padStart(6, '0'); while (used(id));
     return id;
   }
 
