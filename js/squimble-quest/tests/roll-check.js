@@ -109,7 +109,7 @@ const recovers = (controls, set = () => {}) => {
   return n / 60;
 };
 const chaser = (x) => (c) => c.world.characters.push(Object.assign(character(weapon('sword'), { x: c.x + x }), { chasing: c }));
-assert(Math.abs(recovers({}) - ROLL.breathTime) < 0.05, 'back soon stood still');
+assert(Math.abs(recovers({}) - ROLL.restingBreathTime) < 0.05, 'back soon stood still');
 assert(Math.abs(recovers({ move: right }, (c) => { c.fighting = 60; }) - ROLL.breathTime) < 0.05, 'and in a fight');
 assert(recovers({ move: right }, chaser(-100)) < ROLL.breathTime + 0.05, 'and with someone after it');
 assert(recovers({ move: right }, chaser(-900)) > ROLL.breathTime * 3, 'but not from miles off');
@@ -133,9 +133,13 @@ for (const worn of [[], [charm]]) {
     assert(rolling < walking * (worn.length ? 1.12 : 1.06), `rolling every ${seconds}s is no sprint${worn.length ? ' with the charm' : ''}: ${rolling} px/s, walking is ${walking}`);
   }
 }
-for (const stops of [0.2, 0.5, 0.8]) {
-  const speed = travel({}, (i) => ({ roll: true, ...(i % 60 < stops * 60 ? { move: { x: 0, y: 0 } } : {}) }));
-  assert(speed < walking, `stopping ${stops} of the time is slower: ${speed}`);
+for (const worn of [[], [charm]]) {
+  for (const every of [60, 90, 150]) {
+    for (const stops of [0.2, 0.35, 0.5, 0.8]) {
+      const speed = travel({ worn }, (i) => ({ roll: true, ...(i % every < stops * every ? { move: { x: 0, y: 0 } } : {}) }));
+      assert(speed < walking * (worn.length ? 1.06 : 1), `stopping ${stops} of every ${every} frames is no sprint${worn.length ? ' with the charm' : ''}: ${speed}`);
+    }
+  }
 }
 for (const name of ['sword', 'axe', 'spear']) {
   const speed = travel({}, (i) => ({ roll: i % 2 === 0, attack: i % 2 === 1 }), weapon(name));

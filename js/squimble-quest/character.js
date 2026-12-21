@@ -508,14 +508,14 @@ class Character {
     this.breath = Math.min(ROLL.breaths, this.breath + rolls);
   }
 
-  // gets its breath back, once it's done rolling: quickly in a fight or stood still, slowly walking about, so
+  // gets its breath back, once it's done rolling: quickest in a fight, slowly walking about, so
   // rolling's no way to travel. move is the way it's walking
   breathe(move, dt, world) {
     if (this.breath >= ROLL.breaths || this.roll || this.rollCooldown > 0) return;
     const hunted = world.characters.some((c) => c.chasing === this && !c.dead && Math.hypot(c.x - this.x, c.y - this.y) < ROLL.fightRange);
     if (hunted) this.fighting = Math.max(this.fighting, 0.5);
-    const quick = this.fighting > 0 || !(move.x || move.y);
-    this.gainBreath(dt / ((quick ? ROLL.breathTime : ROLL.walkingBreathTime) * this.rollWait()));
+    const time = this.fighting > 0 ? ROLL.breathTime : move.x || move.y ? ROLL.walkingBreathTime : ROLL.restingBreathTime;
+    this.gainBreath(dt / (time * this.rollWait()));
   }
 
   // tried to roll without the breath for it: what's left of it shakes (drawBreath() in hud.js)
