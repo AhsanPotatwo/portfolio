@@ -1134,11 +1134,11 @@ function drawMuzzleFlash(owner, gun, gx, gy, angle, flip, since) {
   drawGunSprite(gunSprite(gun.flash[since < GUN.flashTime / 2 ? 0 : 1], owner.aimAngle, false), fx, fy);
 }
 
-// a gunSprite() with its grip px on art px ax, ay
-function drawGunSprite({ canvas, reach }, ax, ay) {
+// a gunSprite() with its grip px on art px ax, ay from game px x, y
+function drawGunSprite({ canvas, reach }, ax, ay, x = 0, y = 0) {
   const ctx = drawingContext;
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(canvas, (ax - reach) * ART_SCALE, (ay - reach) * ART_SCALE, canvas.width * ART_SCALE, canvas.height * ART_SCALE);
+  ctx.drawImage(canvas, x + (ax - reach) * ART_SCALE, y + (ay - reach) * ART_SCALE, canvas.width * ART_SCALE, canvas.height * ART_SCALE);
   ctx.imageSmoothingEnabled = smooth;
 }

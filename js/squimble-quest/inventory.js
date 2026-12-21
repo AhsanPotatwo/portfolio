@@ -234,10 +234,33 @@ const Hotbar = {
     UI.showGroup('hotbar', visible);
   },
 
-  // the tray the slots sit in, under them (UI.draw() draws them after), and the held item's name on a
-  // tag above it unless showName is false. in screen positions (uilook.js)
+  // if the slots are drawn along with the tray this frame, so UI.draw() needn't
+  kept: false,
+
+  // the tray the slots sit in, under them, and the held item's name on a tag above it unless showName is
+  // false. in screen positions (uilook.js). the slots go with it in one kept picture (keptPiece() in hud.js)
+  // unless something on them moves or the inventory's open: then UI.draw() draws them after
   draw(showName) {
+    const slots = this.inventory.slots.slice(0, HOTBAR_SIZE);
+    const looks = [uiArt('slot'), uiArt('slotPicked')];
+    for (const item of slots) if (item) looks.push(getArt(item.type.image, 'item', item.type.name));
+    this.kept = this.visible && !InventoryScreen.active && slots.every((item) => !item || !itemRarity(item).image) &&
+      looks.every((art) => !art?.img || (artLoaded(art) && art.frames === 1));
     if (!this.visible) return;
+    if (!this.kept) return this.drawTray(showName);
+    const { slotSize: size, gap, bottom, tray } = HOTBAR_LAYOUT;
+    const w = HOTBAR_SIZE * size + (HOTBAR_SIZE - 1) * gap + tray * 2;
+    const h = size + tray * 2 + 30;
+    const elements = UI.group('hotbar');
+    const key = [GAME_SETTINGS.uiColours, GAME_SETTINGS.uiStyle, showName, this.inventory.selected, document.fonts?.status,
+      ...slots.map((item, i) => (item ? `${item.type.name} ${item.type.rarity} ${itemName(item)}` : '') + (elements[i]?.hovered ? ' hovered' : ''))].join('|');
+    keptPiece('hotbar', { x: (GAME_W - w) / 2, y: GAME_H - bottom + tray - h, w, h }, 8, key, () => {
+      this.drawTray(showName);
+      for (const slot of elements) slot.drawSlot();
+    });
+  },
+
+  drawTray(showName) {
     const { slotSize: size, gap, bottom, tray } = HOTBAR_LAYOUT;
     const width = HOTBAR_SIZE * size + (HOTBAR_SIZE - 1) * gap + tray * 2;
     const trayTop = GAME_H - bottom - size - tray;
@@ -278,6 +301,10 @@ class ItemSlot extends Button {
   }
 
   draw() {
+    if (!(Hotbar.kept && this.group === 'hotbar')) this.drawSlot();
+  }
+
+  drawSlot() {
     const onHotbar = this.inventory === Hotbar.inventory && this.slot < HOTBAR_SIZE;
     const selected = onHotbar && this.inventory.selected === this.slot;
     const item = this.item;

@@ -417,8 +417,7 @@ function drawAtmosphere(a, x, y, w, h, view, flash = 0, area = null) {
   for (const sheet of ['fog', 'overlay']) {
     if (a[`${sheet}Amount`] > 0) drawAtmosphereSheet(ctx, a, sheet, x, y, w, h, view, time, area);
   }
-  // a colour over the whole box, or for an area, a small picture of the colour cut to its shape and
-  // stretched over it
+  // a colour over the whole box, or for an area, its shape in that colour
   const strength = area ? area.strength : 1;
   const wash = (colour, amount, op) => {
     const alpha = Math.min(1, amount) * strength;
@@ -430,19 +429,8 @@ function drawAtmosphere(a, x, y, w, h, view, flash = 0, area = null) {
       ctx.fillRect(x, y, w, h);
       return;
     }
-    const pixel = ATMOSPHERE_AREA.washPixel;
-    const bw = Math.ceil(w / pixel);
-    const bh = Math.ceil(h / pixel);
-    const buffer = atmosphereBuffer('wash', bw, bh);
-    const b = buffer.getContext('2d');
-    b.globalCompositeOperation = 'source-over';
-    b.globalAlpha = 1;
-    b.fillStyle = colour;
-    b.clearRect(0, 0, bw, bh);
-    b.fillRect(0, 0, bw, bh);
-    cutToArea(b, area, x, y, pixel);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(buffer, 0, 0, bw, bh, x, y, bw * pixel, bh * pixel);
+    ctx.drawImage(colouredMask(area.mask, colour), area.x, area.y, area.w, area.h);
   };
   wash(a.tintColour, (a.tintAmount / 100) * (1 + (a.flicker / 100) * atmosphereWobble(time * a.flickerSpeed)), a.tintMode);
   // grey through the saturation blend keeps everything's lightness and takes its colour
@@ -591,9 +579,6 @@ function cutToArea(b, area, x, y, pixel) {
 // clicking inside one (AtmosphereAreas.edit(), below). saved as "areas" in the map file (mapfile.js)
 
 const ATMOSPHERE_AREA = {
-  // game px each pixel of an area's tint and drained colour picture covers. they're smooth colour,
-  // so this can be coarse
-  washPixel: 4,
   // the picture of an area's shape is this many px a tile, up to most px across
   maskPerTile: 8,
   maskMost: 256,
@@ -686,6 +671,28 @@ function areaMask(area) {
   ctx.putImageData(pixels, 0, 0);
   if (AtmosphereMasks.size >= 32) AtmosphereMasks.clear();
   AtmosphereMasks.set(key, canvas);
+  return canvas;
+}
+
+// an area's shape (areaMask()) in one colour, made once for each and kept as long as the shape is
+const AtmosphereColoured = new WeakMap();
+
+function colouredMask(mask, colour) {
+  let made = AtmosphereColoured.get(mask);
+  if (!made) AtmosphereColoured.set(mask, (made = new Map()));
+  let canvas = made.get(colour);
+  if (canvas) return canvas;
+  // dragging a colour makes a new one each step
+  if (made.size >= 8) made.clear();
+  canvas = document.createElement('canvas');
+  canvas.width = mask.width;
+  canvas.height = mask.height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(mask, 0, 0);
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = colour;
+  ctx.fillRect(0, 0, mask.width, mask.height);
+  made.set(colour, canvas);
   return canvas;
 }
 

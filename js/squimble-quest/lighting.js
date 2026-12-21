@@ -619,6 +619,27 @@ const GlowMarks = {
     return this.each(x, y, w, h, (i) => grid[i] === 1);
   },
 
+  // the box round everything marked, in light px of a light map that's cols x rows of them, cell world px each,
+  // or null if there's nothing
+  box(which, cell, cols, rows) {
+    const grid = this[which];
+    let [c0, r0, c1, r1] = [Infinity, Infinity, -1, -1];
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        if (!grid[r * this.cols + c]) continue;
+        c0 = Math.min(c0, c);
+        c1 = Math.max(c1, c);
+        r0 = Math.min(r0, r);
+        r1 = r;
+      }
+    }
+    const x = Math.floor((c0 * this.size) / cell);
+    const y = Math.floor((r0 * this.size) / cell);
+    const w = Math.min(cols, Math.ceil(((c1 + 1) * this.size) / cell)) - x;
+    const h = Math.min(rows, Math.ceil(((r1 + 1) * this.size) / cell)) - y;
+    return w > 0 && h > 0 ? { x, y, w, h } : null;
+  },
+
   // a light's halo (drawHalo()), and its window's view (drawWindowView()), with room to spare
   markHalo(l, cell) {
     const r = l.glowSize + l.length / 2 + 2 * cell;
@@ -813,11 +834,14 @@ const Lighting = {
     if (f.paint) this.drawPaint(ctx, f);
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    const k = f.sharp;
-    ctx.drawImage(f.emitCanvas, 0, f.emitAt, f.cols * k, f.rows * k, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
+    // only the part with anything on it (GlowMarks), if there is any
+    const part = (canvas, at, b) => {
+      if (b) ctx.drawImage(canvas, b.x * f.sharp, at + b.y * f.sharp, b.w * f.sharp, b.h * f.sharp, f.ox + b.x * f.cell, f.oy + b.y * f.cell, b.w * f.cell, b.h * f.cell);
+    };
+    part(f.emitCanvas, f.emitAt, f.emitBox);
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = Math.min(1, f.settings.lightGlow / 100);
-    ctx.drawImage(f.glowCanvas, 0, f.glowAt, f.cols * k, f.rows * k, f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
+    if (ctx.globalAlpha > 0) part(f.glowCanvas, f.glowAt, f.glowBox);
     ctx.restore();
   },
 
@@ -1092,6 +1116,9 @@ const Lighting = {
       ec: (k > 1 ? this.canvases.sharpEmit : emit).ctx,
     });
 
+    f.glowBox = GlowMarks.box('glow', cell, cols, rows);
+    f.emitBox = GlowMarks.box('emit', cell, cols, rows);
+
     // rolled off towards white
     const fc = final.ctx;
     fc.setTransform(1, 0, 0, 1, 0, 0);
@@ -1199,16 +1226,13 @@ const Lighting = {
     const lastRow = Math.min(map.top + map.rows - 1, Math.floor(view.bottom / TILE) + margin);
     // radius -> [col, row, light] of the tiles glowing that far
     const passes = new Map();
-    for (let row = firstRow; row <= lastRow; row++) {
-      for (let col = firstCol; col <= lastCol; col++) {
-        const type = map.get(col, row);
-        const spot = type?.light && lightSpots(type.light)[0];
-        if (!spot) continue;
-        const l = LIGHT_TYPES[spot.light];
-        if (!passes.has(l.radius)) passes.set(l.radius, []);
-        passes.get(l.radius).push([col, row, l]);
-      }
-    }
+    map.eachTileWith('light', firstCol, lastCol, firstRow, lastRow, (col, row, type) => {
+      const spot = lightSpots(type.light)[0];
+      if (!spot) return;
+      const l = LIGHT_TYPES[spot.light];
+      if (!passes.has(l.radius)) passes.set(l.radius, []);
+      passes.get(l.radius).push([col, row, l]);
+    });
     const w = lastCol - firstCol + 1;
     const h = lastRow - firstRow + 1;
     const s = TILE / f.cell;

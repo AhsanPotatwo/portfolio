@@ -102,6 +102,28 @@ class TileMap {
     return TILE_TYPES[this.tiles[this.index(col, row)]] ?? null;
   }
 
+  // calls fn(col, row, type) for every tile from firstCol, firstRow to lastCol, lastRow whose type has `key` set
+  // ('light', 'particles'...), a row at a time. there are few of them among everything on screen, and lots of
+  // things look for them every frame, so where they are is kept till a tile's changed
+  eachTileWith(key, firstCol, lastCol, firstRow, lastRow, fn) {
+    // the editor changes tiles, and what kinds of tile are, any time, so nothing's kept from one call to the next
+    // (NaN isn't anything's edits)
+    const live = Editor.active;
+    if (live || !this.tilesWith || this.tilesWith.edits !== (this.edits ?? 0)) this.tilesWith = { edits: live ? NaN : this.edits ?? 0 };
+    const from = live ? Math.max(this.left, firstCol) : this.left;
+    const to = live ? Math.min(this.left + this.cols - 1, lastCol) : this.left + this.cols - 1;
+    const rows = (this.tilesWith[key] ??= new Map());
+    for (let row = Math.max(this.top, firstRow); row <= Math.min(this.top + this.rows - 1, lastRow); row++) {
+      let cols = rows.get(row);
+      if (!cols) {
+        cols = [];
+        for (let col = from; col <= to; col++) if (this.get(col, row)?.[key]) cols.push(col);
+        rows.set(row, cols);
+      }
+      for (const col of cols) if (col >= firstCol && col <= lastCol) fn(col, row, this.get(col, row));
+    }
+  }
+
   // name: a TILE_TYPES name, or null to make it empty
   set(col, row, name) {
     if (name !== null && !TILE_TYPES[name]) {

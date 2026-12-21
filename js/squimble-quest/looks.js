@@ -247,17 +247,20 @@ function recolourSwaps(recolour, picked) {
 // made pictures, by what they were made from, so each is only worked out once
 const RECOLOURED = new Map();
 const LOOK_IMAGES = new Map();
-// the sheets found for each look this frame (lookSheet())
-const LOOKS_NOW = new WeakMap();
+// the sheets found for each look (lookSheet())
+const LOOKS_FOUND = new WeakMap();
 
-// shortcut: dragging round the colour picker makes a new picture every frame, so a cache gets emptied
-// every `most` (a busy market has a couple of hundred looks) rather than keeping track of which are still used
+// dragging round the colour picker makes a new picture every frame, so past `most` (a busy market has a
+// couple of hundred looks) the one that's gone longest without being asked for goes
 function cached(cache, key, make, most = 600) {
-  if (!cache.has(key)) {
-    if (cache.size > most) cache.clear();
-    cache.set(key, make());
-  }
-  return cache.get(key);
+  let made = cache.get(key);
+  if (made === undefined) {
+    if (cache.size > most) cache.delete(cache.keys().next().value);
+    made = make();
+  } else cache.delete(key);
+  // back in at the end
+  cache.set(key, made);
+  return made;
 }
 
 // a picture's px, read once since that's slow: { px (a number each, see-through ones 0), w, h }
@@ -295,13 +298,11 @@ function recolouredPx(part, picked, picture = 'img') {
 // each), full (the sheet with its arms on), fw and fh (a frame's size), colours (what to draw its arms in) and poses (made ones)
 // EXPERIMENT(attack-poses): take out armless and posed, here and in recolouredPx()
 function lookSheet(look, armless = false) {
-  // asked for a few times a frame by everyone about, and finding one by what's in it takes a moment
-  const frame = globalThis.frameCount;
-  let kept = LOOKS_NOW.get(look);
-  if (frame === undefined || kept?.frame !== frame) LOOKS_NOW.set(look, (kept = { frame }));
-  const key = armless ? 'armless' : 'sheet';
-  if (kept[key] === undefined) kept[key] = findLookSheet(look, armless);
-  return kept[key];
+  // asked for a few times a frame by everyone about, and finding one by what's in it takes a moment. a look's
+  // never changed, only swapped for another (lookFields()), so once its parts have loaded it's got its sheet
+  let kept = LOOKS_FOUND.get(look);
+  if (!kept) LOOKS_FOUND.set(look, (kept = { sheet: null, armless: null }));
+  return (kept[armless ? 'armless' : 'sheet'] ??= findLookSheet(look, armless));
 }
 
 function findLookSheet(look, armless) {

@@ -118,8 +118,31 @@ function lightBlocked(map, x, y, l, reach) {
 // column's run of tops the same height and the faces under them (how tall tiles stand, tiles.js), one
 // block standing from the faces' foot, and the same walls side by side are one box, so a wall is a box
 // or two rather than hundreds. each { x0, y0, x1, y1, h, owner, tile, face (where a wall's faces start,
-// y1 with none) }, world px. worked out every frame, so the editor's changes show straight away
+// y1 with none) }, world px
 function shadowBoxes(map, area) {
+  const boxes = [...wallBoxes(map, area)];
+  for (const obj of map.builtObjects?.() ?? map.objects) {
+    const type = OBJECT_TYPES[obj.type];
+    if (!type) continue;
+    for (const box of objectBoxes(obj, type)) {
+      if (box.x1 < area.left || box.x0 > area.right || box.y1 < area.top || box.y0 > area.bottom) continue;
+      boxes.push(box);
+    }
+  }
+  return boxes;
+}
+
+// the walls of shadowBoxes(). they're the same till the area's over other tiles or a tile's changed, but
+// worked out every time in the editor, so its changes show straight away
+const WALL_BOXES = { map: null, key: '', boxes: [] };
+
+function wallBoxes(map, area) {
+  const key = [area.left, area.right, area.top, area.bottom].map((v) => Math.floor(v / TILE)).join() + ` ${map.edits}`;
+  if (Editor.active || WALL_BOXES.map !== map || WALL_BOXES.key !== key) Object.assign(WALL_BOXES, { map, key: Editor.active ? '' : key, boxes: findWallBoxes(map, area) });
+  return WALL_BOXES.boxes;
+}
+
+function findWallBoxes(map, area) {
   const boxes = [];
   const firstCol = Math.max(map.left, Math.floor(area.left / TILE));
   const lastCol = Math.min(map.left + map.cols - 1, Math.floor(area.right / TILE));
@@ -162,14 +185,6 @@ function shadowBoxes(map, area) {
       }
     }
     open = now;
-  }
-  for (const obj of map.builtObjects?.() ?? map.objects) {
-    const type = OBJECT_TYPES[obj.type];
-    if (!type) continue;
-    for (const box of objectBoxes(obj, type)) {
-      if (box.x1 < area.left || box.x0 > area.right || box.y1 < area.top || box.y0 > area.bottom) continue;
-      boxes.push(box);
-    }
   }
   return boxes;
 }

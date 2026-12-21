@@ -142,15 +142,12 @@ const Surface = {
     // the box round the liquid tiles on screen, and a tile more all round for the ground whose edges
     // hang over them
     let col0 = Infinity, col1 = -Infinity, row0 = Infinity, row1 = -Infinity;
-    for (let row = firstRow; row <= lastRow; row++) {
-      for (let col = firstCol; col <= lastCol; col++) {
-        if (!map.get(col, row)?.liquid) continue;
-        col0 = Math.min(col0, col);
-        col1 = Math.max(col1, col);
-        row0 = Math.min(row0, row);
-        row1 = Math.max(row1, row);
-      }
-    }
+    map.eachTileWith('liquid', firstCol, lastCol, firstRow, lastRow, (col, row) => {
+      col0 = Math.min(col0, col);
+      col1 = Math.max(col1, col);
+      row0 = Math.min(row0, row);
+      row1 = Math.max(row1, row);
+    });
     this.drawn = null;
     this.showing = false;
     if (col0 > col1) return;

@@ -21,6 +21,10 @@
 // (cutsIn()), and each band is sorted in with the characters (things()), so you stand in a patch with
 // some of it behind you and some over your legs.
 //
+// the drawing's done on another of the computer's cores when it has one spare: this file runs there too, as a
+// worker (PlantWorker, and the end of the file), and is sent the stems and sends a picture back. it shows a
+// frame later than it would have. without one, it's drawn here a bit at a time (drawFloor())
+//
 // ============================== how to make a plant ==============================
 //
 // an object file (objects.js) with "standing": true and the "plant" settings that are different from
@@ -185,6 +189,61 @@ const FERN_FRONDS = [
   [-0.5, 0.6, 12, 1.3], [0.5, 0.6, 12, 1.3],
 ];
 
+// each head's px as [across, down, its number - 1] in a row, wide and high, and which each is by its place
+// in PLANT_HEADS (a stem's headAt)
+const HEAD_NAMES = Object.keys(PLANT_HEADS);
+const HEAD_SHAPES = HEAD_NAMES.map((name) => {
+  const { along = 0, rows = [] } = PLANT_HEADS[name];
+  const dots = rows.flatMap((row, y) => [...row].flatMap((d, x) => (d === '.' ? [] : [x, y, d - 1])));
+  return { along, dots: Int8Array.from(dots), wide: rows[0]?.length ?? 0, high: rows.length };
+});
+
+// a stem's numbers, in the order they're in its bed's one array (numbers, STEM_SIZE for each stem). there
+// are thousands of stems, all moved and drawn many times a second, and going through one array is several
+// times quicker than going round thousands of objects. everything else uses them as a stem's own
+// (stem.bx), which reads and writes that array (Stem)
+const STEM_NUMBERS = [
+  // its foot (art px) and height
+  'x', 'y', 'h',
+  // how far it leans by itself, how far it leans now and how fast that's changing, and how much it's been
+  // trodden over (0 to 1) and which way
+  'nx', 'ny', 'bx', 'by', 'vx', 'vy', 'trod', 'lx', 'ly',
+  // how much of it's there, how strong the wind on it is, its own flutter, burning seconds left and whether it's burnt
+  'len', 'pale', 'seed', 'fire', 'burnt',
+  // its tone, how dark its foot is and how much lighter its tip, its tip singed, paint (0 for none), its head
+  // (HEAD_NAMES, -1 for none), its colour, and if it's lost it
+  'tone', 'foot', 'tip', 'singed', 'paint', 'headAt', 'headColour', 'bare',
+  // seconds till it grows, hits it's taken, when it can shed anything again and how long it burns for
+  'wait', 'hits', 'hushed', 'burnsFor',
+];
+const STEM_SIZE = STEM_NUMBERS.length;
+const [
+  STEM_X, STEM_Y, STEM_H, STEM_NX, STEM_NY, STEM_BX, STEM_BY, STEM_VX, STEM_VY, STEM_TROD, STEM_LX, STEM_LY,
+  STEM_LEN, STEM_PALE, STEM_SEED, STEM_FIRE, STEM_BURNT, STEM_TONE, STEM_FOOT, STEM_TIP, STEM_SINGED, STEM_PAINT, STEM_HEAD, STEM_HEAD_COLOUR, STEM_BARE,
+] = STEM_NUMBERS.keys();
+
+class Stem {
+  constructor(numbers, at, start) {
+    this.numbers = numbers;
+    this.at = at;
+    // the last swing at it, and what set it alight
+    this.swing = null;
+    this.effect = null;
+    Object.assign(this, start);
+  }
+
+  get head() {
+    return HEAD_NAMES[this.headAt] ?? null;
+  }
+}
+for (const [i, name] of STEM_NUMBERS.entries()) {
+  const yesNo = ['burnt', 'singed', 'bare'].includes(name);
+  Object.defineProperty(Stem.prototype, name, {
+    get() { return yesNo ? this.numbers[this.at + i] === 1 : this.numbers[this.at + i]; },
+    set(v) { this.numbers[this.at + i] = v; },
+  });
+}
+
 // nobody's near most beds, and a step or a redraw a hair early still counts, so a 60 hz screen's frames
 // (never exactly 1/60 s) don't miss every other one
 const NOBODY = [];
@@ -202,7 +261,8 @@ const Plants = {
   // where everything that pushes them was last frame: characters { x, y, walked }, shots { x, y, h }
   was: new WeakMap(),
   wasEditing: false,
-  // the picture they're all drawn in (paint())
+  // the picture that's showing, and the canvas it's on when it was drawn here (showPicture())
+  picture: null,
   canvas: null,
   bands: [],
   // the shade's part of it, when it was last drawn (clock) and the view it was drawn for
@@ -282,7 +342,7 @@ const Plants = {
     }
   },
 
-  // a plant's stems on its tile: { type, plant, col, row, beside, stems (back to front), tall (its
+  // a plant's stems on its tile: { type, plant, col, row, beside, stems (back to front), numbers (theirs, STEM_NUMBERS), tall (its
   // tallest, with its head), x0, y0, x1, y1 (art px round their feet), seen }. always the same for the
   // same tile. beside is which sides have more of it (1 up, 2 right, 4 down, 8 left): blades get shorter
   // and thin out towards a side that hasn't, so a patch is a soft shape instead of a row of squares
@@ -292,24 +352,14 @@ const Plants = {
     const left = col * n;
     const top = row * n;
     const roll = (i, k) => surfaceHash(col * 1024 + i, row, 300 + k); // surface.js
+    // what each starts as, if it isn't 0 (STEM_NUMBERS)
     const stems = [];
     const colours = P.headColours ?? [null];
     const add = (i, x, y, h, more = {}) => {
       const head = P.heads?.[Math.floor(roll(i, 5) * P.heads.length)] ?? null;
       stems.push({
-        x: Math.round(left + x), y: Math.round(top + y), h,
-        // how far it leans by itself, how far it leans now and how fast that's changing, and how much
-        // it's been trodden over (0 to 1) and which way
-        nx: 0, ny: 0, bx: 0, by: 0, vx: 0, vy: 0, trod: 0, lx: 0, ly: 0,
-        // how much of it's there, seconds till it grows, and hits it's taken
-        len: 1, wait: 0, hits: 0,
-        // its own flutter, tone, head and head's colour
-        seed: Math.floor(roll(i, 6) * 1000), tone: 0, head, headColour: Math.floor(roll(i, 7) * colours.length), bare: false,
-        // what's been done to it: when it can shed anything again, burning seconds left, burnt, its tip
-        // singed, paint (0 for none), the last swing at it. and how strong the wind on it is
-        hushed: 0, fire: 0, burnt: false, singed: false, paint: 0, swing: null, pale: 0,
-        // how dark its foot is, and how much lighter its tip
-        foot: 0, tip: 0,
+        x: Math.round(left + x), y: Math.round(top + y), h, len: 1,
+        seed: Math.floor(roll(i, 6) * 1000), headAt: head ? HEAD_NAMES.indexOf(head) : -1, headColour: Math.floor(roll(i, 7) * colours.length),
         ...more,
       });
     };
@@ -352,7 +402,8 @@ const Plants = {
     stems.sort((a, b) => a.y - b.y || a.x - b.x);
     // room for a head on the end, or leaves
     const tall = Math.max(2, ...stems.map((s) => s.h)) + (P.grows === 'blades' ? 2 : 6);
-    return { type, plant: P, col, row, beside, stems, tall, x0: left, y0: top, x1: left + n, y1: top + n, colours: this.coloursOf(type), seen: this.clock, owed: 0, tick: -1, turn: roll(0, 9) };
+    const numbers = new Float64Array(stems.length * STEM_SIZE);
+    return { type, plant: P, col, row, beside, stems: stems.map((start, i) => new Stem(numbers, i * STEM_SIZE, start)), numbers, tall, x0: left, y0: top, x1: left + n, y1: top + n, colours: this.coloursOf(type), seen: this.clock, owed: 0, tick: -1, turn: roll(0, 9) };
   },
 
   // a kind's colours as px numbers, worked out once: { stem, floor (the dark
@@ -364,9 +415,9 @@ const Plants = {
     if (!c) {
       const P = type.plant;
       // in the map's colours (mapcolours.js)
-      const px = (colour) => plantPx(MapColours.hex(colour));
-      const stem = P.colours.map(px);
-      this.colourCache.set(type, c = { stem, floor: ((stem[0] & 0xffffff) | (PLANTS.floor << 24)) >>> 0, char: PLANTS.char.map(plantPx), heads: (P.headColours ?? [P.colours]).map((list) => list.map(px)) });
+      const px = (list) => Int32Array.from(list, (colour) => plantPx(MapColours.hex(colour)));
+      const stem = px(P.colours);
+      this.colourCache.set(type, c = { stem, floor: (stem[0] & 0xffffff) | (PLANTS.floor << 24), char: Int32Array.from(PLANTS.char, plantPx), heads: (P.headColours ?? [P.colours]).map(px) });
     }
     return c;
   },
@@ -448,31 +499,40 @@ const Plants = {
     // any time it was off screen still counts for growing
     const away = Math.max(dt, this.clock - bed.seen);
     bed.seen = this.clock;
-    const most = PLANTS.most;
+    const { most, trodden, breeze, gust } = PLANTS;
     const rise = dt / PLANTS.rise;
-    for (const s of bed.stems) {
-      if (s.len < 1 && !(s.fire > 0)) this.grow(s, away);
-      const g = g0 + (g1 - g0) * Math.max(0, Math.min(1, (s.x - bed.x0) / n));
-      s.pale = g * wind;
-      const tall = Math.max(5, s.h);
-      const soft = (wind / P.stiff) * Math.min(1, tall / 12);
-      const flutter = Math.sin(this.clock * PLANTS.flutters * (0.8 + (s.seed % 10) * 0.04) + s.seed) * 0.3 * PLANTS.flutter * (0.3 + g);
+    const stiff = PLANTS.swing * PLANTS.swing * P.stiff;
+    const settle = PLANTS.settle * Math.sqrt(P.stiff);
+    const windy = wind / P.stiff;
+    const time = this.clock * PLANTS.flutters;
+    const flutters = 0.3 * PLANTS.flutter;
+    const f = bed.numbers;
+    for (let at = 0; at < f.length; at += STEM_SIZE) {
+      if (f[at + STEM_LEN] < 1 && !(f[at + STEM_FIRE] > 0)) this.grow(bed.stems[at / STEM_SIZE], away);
+      const g = g0 + (g1 - g0) * Math.max(0, Math.min(1, (f[at + STEM_X] - bed.x0) / n));
+      f[at + STEM_PALE] = g * wind;
+      const tall = Math.max(5, f[at + STEM_H]);
+      const soft = windy * Math.min(1, tall / 12);
+      const seed = f[at + STEM_SEED];
+      const flutter = Math.sin(time * (0.8 + (seed % 10) * 0.04) + seed) * flutters * (0.3 + g);
       // slow to start getting back up, then quicker
-      const down = s.trod * (2 - s.trod) * PLANTS.trodden;
-      let wx = s.nx * (1 - down) + s.lx * down + (PLANTS.breeze + PLANTS.gust * g + flutter) * soft;
-      let wy = s.ny * (1 - down) + s.ly * down;
-      let k = (PLANTS.swing * PLANTS.swing * P.stiff) / tall;
-      let c = PLANTS.settle * Math.sqrt(P.stiff);
-      for (const p of people) {
-        const dx = s.x - p.x;
+      const trod = f[at + STEM_TROD];
+      const down = trod * (2 - trod) * trodden;
+      let wx = f[at + STEM_NX] * (1 - down) + f[at + STEM_LX] * down + (breeze + gust * g + flutter) * soft;
+      let wy = f[at + STEM_NY] * (1 - down) + f[at + STEM_LY] * down;
+      let k = stiff / tall;
+      let c = settle;
+      for (let i = 0; i < people.length; i++) {
+        const p = people[i];
+        const dx = f[at + STEM_X] - p.x;
         // the feet's shape on the floor, wider than it's deep
-        const dy = (s.y - p.y) * 1.25;
-        const d = Math.hypot(dx, dy);
+        const dy = (f[at + STEM_Y] - p.y) * 1.25;
+        const d = Math.sqrt(dx * dx + dy * dy);
         if (d >= p.r) continue;
         const near = 1 - d / p.r;
         // away from their feet, and along with them
         const push = Math.min(1, 0.45 + near * 0.9);
-        const ax = (d > 0.5 ? dx / d : Math.sign(s.seed - 500)) * push + p.vx * PLANTS.drag * near;
+        const ax = (d > 0.5 ? dx / d : Math.sign(seed - 500)) * push + p.vx * PLANTS.drag * near;
         const ay = (d > 0.5 ? dy / d : 0) * push * 0.9 + p.vy * PLANTS.drag * near;
         wx += (ax - wx) * Math.min(1, near * 1.5);
         wy += (ay - wy) * Math.min(1, near * 1.5);
@@ -481,31 +541,37 @@ const Plants = {
         if (near > 0.25 && p.speed > 20) {
           // laid over the way they were first pushed, partly the way whoever did it was going. without
           // sticking to that they'd be pushed back up again as they went past
-          if (s.trod < 0.3) {
+          if (f[at + STEM_TROD] < 0.3) {
             const lx = ax + p.vx / p.speed;
             const ly = ay + p.vy / p.speed;
             const l = Math.hypot(lx, ly) || 1;
-            s.lx = lx / l;
-            s.ly = ly / l;
+            f[at + STEM_LX] = lx / l;
+            f[at + STEM_LY] = ly / l;
           }
           // a shrub's too springy to stay down
-          if (P.grows !== 'shrub') s.trod = Math.min(1, s.trod + dt * PLANTS.treads * near);
-          this.knock(s, bed, 1);
+          if (P.grows !== 'shrub') f[at + STEM_TROD] = Math.min(1, f[at + STEM_TROD] + dt * PLANTS.treads * near);
+          this.knock(bed.stems[at / STEM_SIZE], bed, 1);
         }
       }
-      s.trod = Math.max(0, s.trod - rise);
-      s.vx += (k * (wx - s.bx) - c * s.vx) * dt;
-      s.vy += (k * (wy - s.by) - c * s.vy) * dt;
-      s.bx += s.vx * dt;
-      s.by += s.vy * dt;
-      const over = Math.hypot(s.bx, s.by);
+      f[at + STEM_TROD] = Math.max(0, f[at + STEM_TROD] - rise);
+      let vx = f[at + STEM_VX];
+      let vy = f[at + STEM_VY];
+      vx += (k * (wx - f[at + STEM_BX]) - c * vx) * dt;
+      vy += (k * (wy - f[at + STEM_BY]) - c * vy) * dt;
+      let bx = f[at + STEM_BX] + vx * dt;
+      let by = f[at + STEM_BY] + vy * dt;
+      const over = Math.sqrt(bx * bx + by * by);
       if (over > most) {
         // against the floor, it stops
-        s.bx *= most / over;
-        s.by *= most / over;
-        s.vx *= 0.5;
-        s.vy *= 0.5;
+        bx *= most / over;
+        by *= most / over;
+        vx *= 0.5;
+        vy *= 0.5;
       }
+      f[at + STEM_VX] = vx;
+      f[at + STEM_VY] = vy;
+      f[at + STEM_BX] = bx;
+      f[at + STEM_BY] = by;
     }
   },
 
@@ -853,6 +919,11 @@ const Plants = {
       this.startPicture(view, map);
       this.drawBeds(Infinity);
       this.showPicture();
+    } else if (PlantWorker.start()) {
+      if (!this.next && (since + PLANT_SLACK) * often >= 1) {
+        this.drawnAt = this.clock;
+        this.startPicture(view, map, true);
+      }
     } else {
       // as far through it as the time till it's wanted
       const due = since * often + PLANT_SLACK * often;
@@ -866,8 +937,9 @@ const Plants = {
     this.stamp(this.floor.x, this.floor.y, this.floor.w, this.floor.h, 0);
   },
 
-  // lays out a picture of the ones on screen now (this.next), with nothing but the dark floor in it yet
-  startPicture(view, map) {
+  // lays out a picture of the ones on screen now (this.next), with nothing but the dark floor in it yet. away
+  // is if the worker's to draw it
+  startPicture(view, map, away = false) {
     const n = TILE / ART_SCALE;
     let x0 = Infinity;
     let x1 = -Infinity;
@@ -902,79 +974,34 @@ const Plants = {
       Object.assign(band, { top: band.from - band.tall, h: band.tall ? band.tall + band.to - band.from + below : 0, sy: h });
       h += band.h;
     }
-    if (!this.img || this.img.width < w || this.img.height < h) {
-      this.img = new ImageData(Math.max(w, this.img?.width ?? 0), Math.max(h, this.img?.height ?? 0));
-      this.px = new Uint32Array(this.img.data.buffer);
-    }
-    const stride = this.img.width;
-    const px = this.px;
-    px.fill(0, 0, h * stride);
-    // thick grass with more all round it is dark right across under it, a run of them along a row at once
-    const deep = (bed) => bed?.beside === 15 && bed.plant.grows === 'blades' && bed.plant.height[0] >= PLANTS.thickFrom;
-    for (let i = 0; i < this.shown.length; i++) {
-      const bed = this.shown[i];
-      if (!deep(bed)) continue;
-      let end = bed;
-      for (let next = this.shown[i + 1]; deep(next) && next.type === bed.type && next.y0 === bed.y0 && next.x0 === end.x1; next = this.shown[i + 1]) {
-        end = next;
-        i++;
-      }
-      for (let y = bed.y0 - y0; y < bed.y1 - y0; y++) px.fill(bed.colours.floor, y * stride + bed.x0 - x0, y * stride + end.x1 - x0);
-    }
     this.next = { x0, y0, w, h, floorH, bands, bandOf, shown: this.shown, view: { ...view }, done: 0 };
+    if (away) return PlantWorker.send(this.next);
+    this.img = plantImage(this.img, w, h);
+    drawPlantFloor(this.next, this.img);
   },
 
   // draws the next picture's plants up to number `to`
   drawBeds(to) {
-    const { x0, y0, w, floorH, bands, bandOf, shown } = this.next;
-    const px = this.px;
-    const stride = this.img.width;
-    const shade = (PLANTS.shade << 24) >>> 0;
-    const pen = PLANT_PEN;
-    Object.assign(pen, { px, stride, x0, w });
-    for (; this.next.done < Math.min(to, shown.length); this.next.done++) {
-      const bed = shown[this.next.done];
-      const { colours } = bed;
-      const { grows } = bed.plant;
-      for (const s of bed.stems) {
-        const band = bands[bandOf[Math.max(0, Math.min(floorH - 1, s.y - y0))]];
-        pen.y0 = band.top;
-        pen.at = band.sy * stride;
-        pen.h = band.h;
-        drawStem(s, bed);
-        // the floor round its foot: a px of shade for a flower or a tuft, and dark under anything thick, so
-        // it shows where it's parted or trodden down
-        const thick = grows === 'shrub' ? 4 : grows === 'blades' && s.h >= PLANTS.thickFrom ? 1 : 0;
-        if (s.h * s.len < 3 && !thick) continue;
-        // mown, the floor's lighter than under standing grass, and burnt it's charred
-        const mown = thick === 1 && s.len < 0.5 && !(s.fire > 0);
-        // under thick grass all round, it's dark already
-        if (thick === 1 && bed.beside === 15 && !mown) continue;
-        const tone = mown ? (s.burnt ? colours.char[1] : colours.stem[2]) : thick === 1 ? colours.floor : shade;
-        for (let dy = thick ? -1 : 0; dy <= (thick ? 1 : 0); dy++) {
-          const y = s.y - y0 + 1 + dy;
-          if (y < 0 || y >= floorH) continue;
-          const wide = (mown ? 3 : thick) - Math.abs(dy);
-          for (let x = s.x - wide - x0; x <= s.x + wide + 1 - x0; x++) {
-            const i = y * stride + x;
-            if (px[i] === 0 || mown || (tone !== shade && px[i] >>> 24 !== 255)) px[i] = tone;
-          }
-        }
-      }
-    }
+    drawPlantBeds(this.next, to);
   },
 
   // the next picture's the one that shows now
-  showPicture() {
+  // (picture: the worker's, or none for the one drawn here)
+  showPicture(picture = null) {
     const { x0, y0, w, h, floorH, bands, view } = this.next;
     this.next = null;
     this.drawnFor = view;
-    this.canvas ??= document.createElement('canvas');
-    if (this.canvas.width < w || this.canvas.height < h) {
-      this.canvas.width = this.img.width;
-      this.canvas.height = this.img.height;
+    if (!picture) {
+      this.canvas ??= document.createElement('canvas');
+      if (this.canvas.width < w || this.canvas.height < h) {
+        this.canvas.width = this.img.width;
+        this.canvas.height = this.img.height;
+      }
+      this.canvas.getContext('2d').putImageData(this.img, 0, 0, 0, 0, w, h);
     }
-    this.canvas.getContext('2d').putImageData(this.img, 0, 0, 0, 0, w, h);
+    // the worker's last one, which the browser would keep a while
+    this.picture?.close?.();
+    this.picture = picture ?? this.canvas;
     this.bands = bands;
     this.floor = { x: x0, y: y0, w, h: floorH };
   },
@@ -995,7 +1022,7 @@ const Plants = {
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
     const box = snapBox(x * ART_SCALE, y * ART_SCALE, w * ART_SCALE, h * ART_SCALE); // art.js
-    ctx.drawImage(this.canvas, 0, sy, w, h, box.x, box.y, box.w, box.h);
+    ctx.drawImage(this.picture, 0, sy, w, h, box.x, box.y, box.w, box.h);
     ctx.imageSmoothingEnabled = smooth;
   },
 
@@ -1012,8 +1039,8 @@ const Plants = {
     img = createImage(w, h);
     const ctx = img.drawingContext;
     const data = ctx.createImageData(w, h);
-    Object.assign(PLANT_PEN, { px: new Uint32Array(data.data.buffer), stride: w, x0: -6, y0: -bed.tall, at: 0, w, h });
-    for (const s of bed.stems) drawStem(s, bed);
+    Object.assign(PLANT_PEN, { px: new Int32Array(data.data.buffer), stride: w, x0: -6, y0: -bed.tall, at: 0, w, h });
+    for (const s of bed.stems) drawStem(bed, s.at);
     ctx.putImageData(data, 0, 0);
     img.setModified(true);
     this.stills.set(type, img);
@@ -1027,6 +1054,78 @@ const Plants = {
     return true;
   },
 };
+
+// an ImageData at least w x h: img, or a new one if that's too small
+function plantImage(img, w, h) {
+  return img && img.width >= w && img.height >= h ? img : new ImageData(Math.max(w, img?.width ?? 0), Math.max(h, img?.height ?? 0));
+}
+
+// the first part of drawing `next` (startPicture()) into img: the dark floor under thick grass
+function drawPlantFloor(next, img) {
+  const { x0, y0, h, shown } = next;
+  const stride = img.width;
+  const px = new Int32Array(img.data.buffer);
+  Object.assign(next, { px, stride });
+  px.fill(0, 0, h * stride);
+  // thick grass with more all round it is dark right across under it, a run of them along a row at once
+  const deep = (bed) => bed?.beside === 15 && bed.plant.grows === 'blades' && bed.plant.height[0] >= PLANTS.thickFrom;
+  for (let i = 0; i < shown.length; i++) {
+    const bed = shown[i];
+    if (!deep(bed)) continue;
+    let end = bed;
+    for (let after = shown[i + 1]; deep(after) && after.colours === bed.colours && after.y0 === bed.y0 && after.x0 === end.x1; after = shown[i + 1]) {
+      end = after;
+      i++;
+    }
+    for (let y = bed.y0 - y0; y < bed.y1 - y0; y++) px.fill(bed.colours.floor, y * stride + bed.x0 - x0, y * stride + end.x1 - x0);
+  }
+}
+
+// and the rest: its plants up to number `to`
+function drawPlantBeds(next, to) {
+  const { x0, y0, w, floorH, bands, bandOf, shown, px, stride } = next;
+  const shade = PLANTS.shade << 24;
+  const pen = PLANT_PEN;
+  Object.assign(pen, { px, stride, x0, w });
+  const upTo = Math.min(to, shown.length);
+  for (; next.done < upTo; next.done++) {
+    const bed = shown[next.done];
+    const { colours, numbers: f } = bed;
+    const { grows } = bed.plant;
+    // the worker has every bed's numbers in one array, its own from `from`
+    const from = bed.from ?? 0;
+    const end = from + (bed.size ?? f.length);
+    for (let at = from; at < end; at += STEM_SIZE) {
+      const footX = f[at + STEM_X] - x0;
+      const footY = f[at + STEM_Y] - y0;
+      const band = bands[bandOf[Math.max(0, Math.min(floorH - 1, footY))]];
+      pen.y0 = band.top;
+      pen.at = band.sy * stride;
+      pen.h = band.h;
+      drawStem(bed, at);
+      // the floor round its foot: a px of shade for a flower or a tuft, and dark under anything thick, so
+      // it shows where it's parted or trodden down
+      const high = f[at + STEM_H];
+      const len = f[at + STEM_LEN];
+      const thick = grows === 'shrub' ? 4 : grows === 'blades' && high >= PLANTS.thickFrom ? 1 : 0;
+      if (high * len < 3 && !thick) continue;
+      // mown, the floor's lighter than under standing grass, and burnt it's charred
+      const mown = thick === 1 && len < 0.5 && !(f[at + STEM_FIRE] > 0);
+      // under thick grass all round, it's dark already
+      if (thick === 1 && bed.beside === 15 && !mown) continue;
+      const tone = mown ? (f[at + STEM_BURNT] ? colours.char[1] : colours.stem[2]) : thick === 1 ? colours.floor : shade;
+      for (let dy = thick ? -1 : 0; dy <= (thick ? 1 : 0); dy++) {
+        const y = footY + 1 + dy;
+        if (y < 0 || y >= floorH) continue;
+        const wide = (mown ? 3 : thick) - Math.abs(dy);
+        const last = y * stride + footX + wide + 1;
+        for (let i = y * stride + footX - wide; i <= last; i++) {
+          if (px[i] === 0 || mown || (tone !== shade && px[i] >>> 24 !== 255)) px[i] = tone;
+        }
+      }
+    }
+  }
+}
 
 // '#rrggbb' or [r, g, b] as a px of a picture's data (the bytes go red first, so the number's backwards)
 function plantPx(colour) {
@@ -1043,72 +1142,85 @@ function plantDot(x, y, c) {
   if (x >= 0 && x < pen.w && y >= 0 && y < pen.h) pen.px[pen.at + y * pen.stride + x] = c;
 }
 
-// one stem, into PLANT_PEN. it curves over more the further up it is, and what leans towards you comes
-// down the screen
-function drawStem(s, bed) {
+// one stem (the one at `at` in its bed's numbers), into PLANT_PEN. it curves over more the further up it is,
+// and what leans towards you comes down the screen
+function drawStem(bed, at) {
+  const f = bed.numbers;
   const P = bed.plant;
-  const tall = s.h * s.len;
+  const high = f[at + STEM_H];
+  const len = f[at + STEM_LEN];
+  const tall = high * len;
   if (tall < 0.5) return;
   const { colours } = bed;
   const shrub = P.grows === 'shrub';
   const fern = P.grows === 'fern';
-  const over = Math.min(1, s.bx * s.bx + s.by * s.by);
-  const rx = s.x - PLANT_PEN.x0;
-  const ry = s.y - PLANT_PEN.y0;
+  const bx = f[at + STEM_BX];
+  const by = f[at + STEM_BY];
+  const seed = f[at + STEM_SEED];
+  const burnt = f[at + STEM_BURNT] === 1;
+  const paint = f[at + STEM_PAINT];
+  const over = Math.min(1, bx * bx + by * by);
+  const { px, stride, at: start, w, h } = PLANT_PEN;
+  const rx = f[at + STEM_X] - PLANT_PEN.x0;
+  const ry = f[at + STEM_Y] - PLANT_PEN.y0;
   // short stems still show being pushed (a shrub's low clumps)
-  const lever = shrub ? Math.max(8, s.h) : s.h;
-  const acrossBy = s.bx * lever;
-  const downBy = s.by * lever * PLANTS.flat;
+  const lever = shrub ? Math.max(8, high) : high;
+  const acrossBy = bx * lever;
+  const downBy = by * lever * PLANTS.flat;
   // how much lower it is for leaning. a frond's tip hangs down
-  const hang = (fern ? 0.8 : 0.45) * over * s.h;
-  const ramp = s.burnt || s.fire > 0 ? colours.char : colours.stem;
+  const hang = (fern ? 0.8 : 0.45) * over * high;
+  const ramp = burnt || f[at + STEM_FIRE] > 0 ? colours.char : colours.stem;
   const last = ramp.length - 1;
   // the paler side of it in a gust, and darker down in the hollow where it's trodden over
-  const lit = s.tone + (s.trod > 0.25 ? -PLANTS.hollow * s.trod : s.pale > PLANTS.pale && !shrub ? 0.9 : 0);
-  const head = s.head && s.len > 0.85 && !s.burnt && !s.bare ? PLANT_HEADS[s.head] : null;
-  const ear = head?.along ? colours.heads[s.headColour] : null;
+  const trod = f[at + STEM_TROD];
+  const lit = f[at + STEM_TONE] + (trod > 0.25 ? -PLANTS.hollow * trod : f[at + STEM_PALE] > PLANTS.pale && !shrub ? 0.9 : 0);
+  const headAt = f[at + STEM_HEAD];
+  const head = headAt >= 0 && len > 0.85 && !burnt && !f[at + STEM_BARE] ? HEAD_SHAPES[headAt] : null;
+  const ear = head?.along ? colours.heads[f[at + STEM_HEAD_COLOUR]] : null;
   let x = rx + Math.round(acrossBy);
-  let y = ry + Math.round(downBy - s.h + hang);
+  let y = ry + Math.round(downBy - high + hang);
   if (!shrub) {
     const steps = Math.max(2, Math.ceil(tall * (1 + over * 0.5)));
     // its colours from the bottom up: dark at the foot (less so with more grass in front), one flat
     // tone up it and a light tip, so a patch is a calm mass with the tips standing out of it, not
     // specks. cut short, it's the pale inside of it at the top and light all the way down
-    const stub = s.len < 0.5 && !s.burnt;
+    const stub = len < 0.5 && !burnt;
     const body = ramp[Math.max(0, Math.min(last, Math.floor(stub ? 1.6 : 1.5 + lit * 0.6)))];
-    const tip = ramp[Math.max(0, Math.min(last, Math.floor(2.5 + s.tip + lit)))];
-    const foot = stub ? body : ramp[Math.floor(s.foot)];
-    const footTo = 1 + (s.seed % 4);
-    // the same as plantDot(), in here since it's most of what drawing a field of grass takes
-    const { px, stride, at, w, h } = PLANT_PEN;
+    const tip = ramp[Math.max(0, Math.min(last, Math.floor(2.5 + f[at + STEM_TIP] + lit)))];
+    const foot = stub ? body : ramp[Math.floor(f[at + STEM_FOOT])];
+    const footTo = 1 + (seed % 4);
+    const singed = f[at + STEM_SINGED] === 1;
     const thick = P.thick > 1;
-    const each = s.len / steps;
+    const each = len / steps;
     let wasX = rx;
     for (let i = 0; i <= steps; i++) {
       const t = i * each;
       const tt = t * t;
       x = Math.floor(rx + acrossBy * tt + 0.5);
-      y = Math.floor(ry + downBy * tt - s.h * t + hang * tt * t + 0.5);
-      let c = stub ? (i === steps ? ramp[last] : body) : t * s.h < footTo ? foot : t < 0.72 ? body : tip;
-      if (s.paint && t > s.len * 0.55) c = s.paint;
-      if (s.singed && i >= steps - 1) c = colours.char[0];
+      y = Math.floor(ry + downBy * tt - high * t + hang * tt * t + 0.5);
+      let c = stub ? (i === steps ? ramp[last] : body) : t * high < footTo ? foot : t < 0.72 ? body : tip;
+      if (paint && t > len * 0.55) c = paint;
+      if (singed && i >= steps - 1) c = colours.char[0];
+      // the same as plantDot(), in here since it's most of what drawing a field of grass takes
+      const row = y >= 0 && y < h ? start + y * stride : -1;
       // a blade's wider at the foot, and a steep bit doesn't leave gaps
-      if (thick && t < 0.6) plantDot(x + 1, y, c);
-      if (x - wasX > 1) plantDot(x - 1, y, c);
-      else if (wasX - x > 1) plantDot(x + 1, y, c);
+      if (row >= 0) {
+        if (((thick && t < 0.6) || wasX - x > 1) && x + 1 >= 0 && x + 1 < w) px[row + x + 1] = c;
+        if (x - wasX > 1 && x >= 1 && x <= w) px[row + x - 1] = c;
+      }
       wasX = x;
       if (fern && i > 1) {
         // leaflets down both sides, long and short in turn, shorter towards the tip. up and down on one
         // lying over, side to side on one standing up
         const long = Math.round(2.4 * (1 - t) ** 0.7) - (i % 2);
         const leaf = ramp[Math.max(0, Math.min(last, Math.floor((t < 0.72 ? 1.5 + lit * 0.6 : 2.5 + lit) - 1)))];
-        const flat = (s.bx > 0.5 || s.bx < -0.5) && t > 0.3;
+        const flat = (bx > 0.5 || bx < -0.5) && t > 0.3;
         for (let k = 1; k <= long; k++) {
           plantDot(flat ? x : x + k, flat ? y + k : y, leaf);
           plantDot(flat ? x : x - k, flat ? y - k : y, leaf);
         }
       }
-      if (x >= 0 && x < w && y >= 0 && y < h) px[at + y * stride + x] = c;
+      if (row >= 0 && x >= 0 && x < w) px[row + x] = c;
       if (ear && t > 1 - head.along) {
         const k = i % 2;
         plantDot(x - k, y, ear[k ? 0 : 1]);
@@ -1116,23 +1228,20 @@ function drawStem(s, bed) {
       }
     }
   }
-  if (!head?.rows) return;
-  const own = P.headColours && !shrub ? colours.heads[s.headColour] : ramp;
-  const rows = head.rows;
-  const wide = rows[0].length;
-  const left = x - (wide >> 1);
-  const top = y - rows.length + 1;
+  if (!head?.high) return;
+  const own = P.headColours && !shrub ? colours.heads[f[at + STEM_HEAD_COLOUR]] : ramp;
+  const most = own.length - 1;
+  const left = x - (head.wide >> 1);
+  const top = y - head.high + 1;
   const tone = shrub ? Math.round(lit * 0.9) : 0;
-  for (let r = 0; r < rows.length; r++) {
-    for (let k = 0; k < wide; k++) {
-      const d = rows[r].charCodeAt(k) - 49;
-      if (d < 0) continue;
-      plantDot(left + k, top + r, s.paint && r < 3 ? s.paint : own[Math.max(0, Math.min(own.length - 1, d + tone))]);
-    }
+  const { dots } = head;
+  for (let i = 0; i < dots.length; i += 3) {
+    const r = dots[i + 1];
+    plantDot(left + dots[i], top + r, paint && r < 3 ? paint : own[Math.max(0, Math.min(most, dots[i + 2] + tone))]);
   }
   // two berries or blossoms a clump, on every other one
-  if (shrub && P.headColours && s.seed % 2 && !s.burnt) {
-    const [light, main, dark] = colours.heads[s.headColour];
+  if (shrub && P.headColours && seed % 2 && !burnt) {
+    const [light, main, dark] = colours.heads[f[at + STEM_HEAD_COLOUR]];
     for (const [bx, by] of [[2, 2], [5, 3]]) {
       plantDot(left + bx, top + by, light);
       plantDot(left + bx + 1, top + by, main);
@@ -1140,4 +1249,107 @@ function drawStem(s, bed) {
       plantDot(left + bx + 1, top + by + 1, dark);
     }
   }
+}
+
+// ---------- on another core ----------
+
+// where this file is, for the worker to run it too
+const PLANTS_FILE = typeof document === 'undefined' ? null : document.currentScript?.src;
+
+// the game's side of it
+const PlantWorker = {
+  // the worker, or null if there isn't one (not started yet, or it can't be used), and if it's up and running
+  worker: null,
+  tried: false,
+  ready: false,
+  // each kind's colours it knows, by number (Plants.coloursOf() makes new ones when they change)
+  kinds: new WeakMap(),
+  known: 0,
+  // the last picture's number, and the array the stems went over in, back to be used again
+  sent: 0,
+  spare: null,
+
+  // starts it the first time. true once pictures can be sent
+  start() {
+    if (this.tried) return this.ready;
+    this.tried = true;
+    if (!PLANTS_FILE || typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined' || navigator.hardwareConcurrency < 2) return false;
+    try {
+      this.worker = new Worker(PLANTS_FILE);
+    } catch (e) {
+      return false; // the page was opened straight from a folder
+    }
+    this.worker.onerror = () => this.stop();
+    this.worker.onmessage = ({ data }) => {
+      if (data.ready) this.ready = true;
+      else this.got(data);
+    };
+    return false;
+  },
+
+  // it's broken, so they're drawn here from now on
+  stop() {
+    this.worker.terminate();
+    this.ready = false;
+    Plants.next = null;
+  },
+
+  // has it draw picture `next` (Plants.startPicture())
+  send(next) {
+    const { shown, bands, bandOf, x0, y0, w, h, floorH } = next;
+    next.number = ++this.sent;
+    const kinds = [];
+    const size = shown.reduce((sum, bed) => sum + bed.numbers.length, 0);
+    const numbers = this.spare?.length >= size ? this.spare : new Float64Array(Math.ceil(size * 1.2));
+    this.spare = null;
+    // six numbers a bed: its kind, how many numbers its stems have, its box and what's beside it
+    const beds = new Int32Array(shown.length * 6);
+    let from = 0;
+    shown.forEach((bed, i) => {
+      let kind = this.kinds.get(bed.colours);
+      if (kind === undefined) {
+        this.kinds.set(bed.colours, kind = this.known++);
+        const { grows, height, thick, headColours } = bed.plant;
+        kinds.push({ kind, colours: bed.colours, plant: { grows, height, thick, headColours } });
+      }
+      beds.set([kind, bed.numbers.length, bed.x0, bed.y0, bed.x1, bed.beside], i * 6);
+      numbers.set(bed.numbers, from);
+      from += bed.numbers.length;
+    });
+    this.worker.postMessage({ number: next.number, x0, y0, w, h, floorH, bandOf, bands: bands.map(({ top, sy, h }) => ({ top, sy, h })), kinds, beds, numbers }, [numbers.buffer, beds.buffer]);
+  },
+
+  // a picture's back. one that's not wanted any more (the map changed) is thrown away
+  got({ number, picture, numbers }) {
+    this.spare = numbers;
+    if (Plants.next?.number === number) Plants.showPicture(picture);
+    else picture.close();
+  },
+};
+
+// and the worker's
+if (typeof importScripts === 'function') {
+  const kinds = [];
+  let img = null;
+  let canvas = null;
+  onmessage = ({ data }) => {
+    for (const { kind, colours, plant } of data.kinds) kinds[kind] = { colours, plant };
+    const { w, h, beds, numbers } = data;
+    const shown = [];
+    let from = 0;
+    for (let i = 0; i < beds.length; i += 6) {
+      const [kind, size, x0, y0, x1, beside] = beds.subarray(i, i + 6);
+      shown.push({ ...kinds[kind], numbers, from, size, x0, y0, x1, y1: y0 + x1 - x0, beside });
+      from += size;
+    }
+    const next = { ...data, shown, done: 0 };
+    img = plantImage(img, w, h);
+    drawPlantFloor(next, img);
+    drawPlantBeds(next, Infinity);
+    if (canvas?.width !== img.width || canvas.height !== img.height) canvas = new OffscreenCanvas(img.width, img.height);
+    canvas.getContext('2d').putImageData(img, 0, 0, 0, 0, w, h);
+    const picture = canvas.transferToImageBitmap();
+    postMessage({ number: data.number, picture, numbers }, [picture, numbers.buffer]);
+  };
+  postMessage({ ready: true });
 }

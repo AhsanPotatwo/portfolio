@@ -786,11 +786,13 @@ const Townsfolk = {
     // drawn a few times a frame, for its light and shadow too
     if (f.posedAt !== frameCount) Object.assign(f, { posedAt: frameCount, posed: f.pose && posedPicture(c) }); // poses.js
     const { posed } = f;
-    push();
-    if (up) translate(0, -Math.round(up) * ART_SCALE);
+    if (up) {
+      push();
+      translate(0, -Math.round(up) * ART_SCALE);
+    }
     if (posed) this.drawPosed(c, f, posed);
     else plain();
-    pop();
+    if (up) pop();
   },
 
   drawPosed(c, f, { body, over }) {
@@ -808,8 +810,10 @@ const Townsfolk = {
     if (face) this.drawFace(c, face, row, f, sunk);
     if (f.line) this.drawLine(c, f.line);
     const shaft = ({ look }) => FOLK_TOOLS[look].shaft;
-    for (const tool of tools) if (!tool.behind && shaft(tool)) this.drawTool(c, tool, sunk);
-    drawPose(pose.sits ? folkSeated(over, row) : over, c.x, bottom);
+    const held = tools.filter((tool) => !tool.behind && shaft(tool));
+    for (const tool of held) this.drawTool(c, tool, sunk);
+    // the arms in front are on the body too, so they're only drawn again over something
+    if (face || f.line || held.length) drawPose(pose.sits ? folkSeated(over, row) : over, c.x, bottom);
     for (const tool of tools) if (!tool.behind && !shaft(tool)) this.drawTool(c, tool, sunk);
     // their feet out in front of all that
     if (pose.sits) drawPose(folkSoles(c), c.x, bottom);
@@ -817,11 +821,8 @@ const Townsfolk = {
 
   // a tool turned to its angle (gunSprite() in guns.js, in steps), on the same px as their picture
   drawTool(c, { look, x, y, angle = 0, flip = false }, sunk) {
-    push();
-    translate(Math.round(c.x), Math.round(c.y));
     // one held straight out to the left is its picture the other way round, not upside down
-    drawGunSprite(gunSprite(look, angle === 0 && flip ? Math.PI : angle, flip), Math.round(x), Math.round(y + sunk));
-    pop();
+    drawGunSprite(gunSprite(look, angle === 0 && flip ? Math.PI : angle, flip), Math.round(x), Math.round(y + sunk), Math.round(c.x), Math.round(c.y));
   },
 
   // over its own face, going up and down with it

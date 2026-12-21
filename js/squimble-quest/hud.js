@@ -43,6 +43,7 @@ function keptPiece(name, { x, y, w, h }, over, key, draw) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, wide, high);
     ctx.setTransform(density, 0, 0, density, -left * density, -top * density);
+    ctx.imageSmoothingEnabled = drawingContext.imageSmoothingEnabled;
     drawingInto(kept.g, draw); // lighting.js
   }
   drawingContext.drawImage(kept.g.canvas, left, top, wide / density, high / density);

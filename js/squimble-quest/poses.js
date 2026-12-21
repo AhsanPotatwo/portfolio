@@ -414,9 +414,10 @@ function makePose(sheet, row, frame, lean, bob, arms) {
     const from = up <= hips ? up : Math.max(hips, up + lean.y);
     if (from >= fh) continue;
     const dx = leant({ x: lean.x, y: 0 }, up - bob).x;
+    const across = ((row + 1) * fh - 1 - from) * sheet.img.width + frame * fw;
     for (let x = 0; x < fw; x++) {
       const at = (fh - 1 - from) * fw + x;
-      const colour = own.reduce((found, arm) => found || arm?.[at], 0) || px[((row + 1) * fh - 1 - from) * sheet.img.width + frame * fw + x];
+      const colour = (own[0] && own[0][at]) || (own[1] && own[1][at]) || px[across + x];
       if (colour) body[y * w + left + x + dx] = alone[y * w + left + x + dx] = colour;
     }
   }
@@ -433,9 +434,10 @@ function makePose(sheet, row, frame, lean, bob, arms) {
   // the head's over any arm in front of the chest, so none's ever drawn across the face, but not over a paw
   // held up by the chin. one held higher is reaching out past the head, behind it
   const chin = feet - (row === 0 ? POSE.chin : POSE.jaw) - bob + lean.y;
-  const nearPaw = (x, y) => arms.some((a) => !a.behind && a.hand.y > -POSE.chin - bob + 2 && Math.hypot(x + 0.5 - a.hand.x - w / 2, y + 0.5 - a.hand.y - feet) < 3.5);
-  for (let i = 0; i < chin * w; i++) {
-    if (!alone[i] || row === 3 || nearPaw(i % w, Math.floor(i / w))) continue;
+  const paws = arms.filter((a) => !a.behind && a.hand.y > -POSE.chin - bob + 2);
+  const nearPaw = (x, y) => paws.some((a) => Math.hypot(x + 0.5 - a.hand.x - w / 2, y + 0.5 - a.hand.y - feet) < 3.5);
+  for (let i = 0; row !== 3 && i < chin * w; i++) {
+    if (!alone[i] || (paws.length && nearPaw(i % w, Math.floor(i / w)))) continue;
     body[i] = alone[i];
     over[i] = 0;
   }

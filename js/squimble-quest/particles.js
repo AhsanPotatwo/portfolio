@@ -1180,19 +1180,10 @@ const ParticleEmitters = {
       }
     };
 
-    if (Object.values(TILE_TYPES).some((type) => type.particles)) {
-      // the tiles on screen, like drawTiles() (tilemap.js)
-      const firstCol = Math.max(map.left, map.colAt(left));
-      const lastCol = Math.min(map.left + map.cols - 1, map.colAt(right));
-      const firstRow = Math.max(map.top, map.rowAt(top));
-      const lastRow = Math.min(map.top + map.rows - 1, map.rowAt(bottom));
-      for (let row = firstRow; row <= lastRow; row++) {
-        for (let col = firstCol; col <= lastCol; col++) {
-          const tile = map.get(col, row);
-          if (tile?.particles) emit(tile.particles, tile.particleRate, col * TILE, row * TILE, TILE, TILE);
-        }
-      }
-    }
+    // the tiles on screen, like drawTiles() (tilemap.js)
+    map.eachTileWith('particles', map.colAt(left), map.colAt(right), map.rowAt(top), map.rowAt(bottom), (col, row, tile) => {
+      emit(tile.particles, tile.particleRate, col * TILE, row * TILE, TILE, TILE);
+    });
     for (const obj of map.builtObjects?.() ?? map.objects) {
       const type = OBJECT_TYPES[obj.type];
       if (!type?.particles) continue;

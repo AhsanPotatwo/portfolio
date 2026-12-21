@@ -28,7 +28,9 @@ const ART = TILE / ART_SCALE;
 // a 4 x 4 map with water in the middle 2 x 2
 const water = { liquid: true, sink: 0.4, colour: '#3b7dd8', surfaceColour: '#d6ecff' };
 const sand = { speed: 1 };
-const map = { get: (col, row) => (col >= 0 && col < 4 && row >= 0 && row < 4 ? (col >= 1 && col <= 2 && row >= 1 && row <= 2 ? water : sand) : null) };
+// a map whose tile at col, row is get(col, row)
+const mapOf = (get) => ({ get, eachTileWith(key, c0, c1, r0, r1, fn) { for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (get(c, r)?.[key]) fn(c, r, get(c, r)); } });
+const map = mapOf((col, row) => (col >= 0 && col < 4 && row >= 0 && row < 4 ? (col >= 1 && col <= 2 && row >= 1 && row <= 2 ? water : sand) : null));
 const edge = (half) => (half * TILE) / 2;
 // every coloured px over a few seconds, by where it is (picture px from the world's 0, 0)
 const seen = new Map();
@@ -74,9 +76,9 @@ assert.strictEqual(mirrored[0].x, bank.x);
 
 // no liquid on screen, nothing drawn
 drawnImage = 0;
-Surface.draw({ get: () => sand }, 0, 3, 0, 3, edge, edge);
+Surface.draw(mapOf(() => sand), 0, 3, 0, 3, edge, edge);
 assert.strictEqual(drawnImage, 0, 'no liquid, no layer');
-Surface.draw({ get: () => ({ sink: 0.3, colour: '#5a3d2b' }) }, 0, 3, 0, 3, edge, edge);
+Surface.draw(mapOf(() => ({ sink: 0.3, colour: '#5a3d2b' })), 0, 3, 0, 3, edge, edge);
 assert.strictEqual(drawnImage, 0, 'mud you sink into is not a liquid, no layer');
 
 // ---------- light ----------
@@ -98,7 +100,7 @@ const lit = load(['config.js', ...LIGHTING_FILES, 'surface.js'], {
 const S = lit.Surface;
 // an 8 x 8 map with a clear lake in the middle 6 x 6
 const clear = { ...water, clarity: 0.45, reflects: 0.85 };
-const lake = { get: (col, row) => (col >= 0 && col < 8 && row >= 0 && row < 8 ? (col >= 1 && col <= 6 && row >= 1 && row <= 6 ? clear : sand) : null) };
+const lake = mapOf((col, row) => (col >= 0 && col < 8 && row >= 0 && row < 8 ? (col >= 1 && col <= 6 && row >= 1 && row <= 6 ? clear : sand) : null));
 const sky = (level) => ({ map: lake, ambient: [level, level, level], sky: { sky: [level, level, level], sun: null }, lights: [] });
 const lamp = { x: 4 * TILE, y: TILE + 4, z: 2 * TILE, rgb: [1, 0.8, 0.5], radius: 150, length: 0, angle: 0, cone: null };
 // every reflection's dashes over a few seconds
@@ -120,7 +122,7 @@ assert(night.some((m) => m.ay - mirror > 3), 'a bright lamp streaks on down');
 assert.strictEqual(lookAt({ ...sky(1.5), lights: [lamp] }).mirrored.length, 0, 'outshone by day');
 // a spark over lava (Mirrors 0.15): a px or two under it, never a column
 const lavaPool = { ...water, colour: '#e4572e', surfaceColour: '#ffd23f', reflects: 0.15 };
-const lavaLake = { get: (col, row) => (lake.get(col, row) === clear ? lavaPool : lake.get(col, row)) };
+const lavaLake = mapOf((col, row) => (lake.get(col, row) === clear ? lavaPool : lake.get(col, row)));
 const spark = { ...lamp, z: 8, rgb: [1, 0.8, 0.3], radius: 20 };
 lit.Lighting.frame = { ...sky(0.1), map: lavaLake, lights: [spark] };
 const sparks = [];

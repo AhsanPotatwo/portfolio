@@ -16,6 +16,7 @@ const game = load(['utils.js', 'tiles.js', 'tilemap.js', ...LIGHTING_FILES], {
   radians: (d) => (d * Math.PI) / 180,
   TILE: 32,
   OBJECT_TYPES: {},
+  Editor: { active: false },
 });
 const { TileMap, TILE_TYPES, OBJECT_TYPES, shadowBoxes, boxShadow, hullAcross } = game;
 Object.assign(TILE_TYPES, {
@@ -77,6 +78,30 @@ assert.strictEqual(wide.wallsInFront({ x0: 0, y0: 0, x1: 128, y1: 32 }, -10).len
 // something on a wall is part of it, something on the floor isn't
 assert(map.standsOnWall({ type: 'sign', col: 1, row: 2 }), 'a sign on a face is on the wall');
 assert(!map.standsOnWall({ type: 'sign', col: 0, row: 2 }), 'a sign on the floor is not');
+
+// tiles looked for by what they do are found where they are, as long as the box looked in, and again
+// when a tile's changed (eachTileWith())
+{
+  const lit = new TileMap(-1, 0, 4, 3, 'f');
+  TILE_TYPES.glow = { name: 'glow', solid: false, light: 'x' };
+  const found = (...box) => {
+    const at = [];
+    lit.eachTileWith('light', ...box, (col, row, type) => at.push(`${col},${row},${type.name}`));
+    return at.join(' ');
+  };
+  lit.set(-1, 1, 'glow');
+  lit.set(2, 1, 'glow');
+  assert.strictEqual(found(-9, 9, -9, 9), '-1,1,glow 2,1,glow');
+  assert.strictEqual(found(0, 9, 0, 2), '2,1,glow');
+  lit.set(2, 1, 'f');
+  lit.set(0, 2, 'glow');
+  assert.strictEqual(found(-9, 9, -9, 9), '-1,1,glow 0,2,glow', 'a changed tile is seen');
+  // and so are walls that light stops at
+  const area = { left: 0, top: 0, right: 95, bottom: 95 };
+  assert.strictEqual(shadowBoxes(lit, area).length, 0);
+  lit.set(1, 1, 't');
+  assert.strictEqual(shadowBoxes(lit, area).length, 1, 'a new wall is seen');
+}
 
 // the light: a wall is its top and the faces under it, one block from its foot
 const boxes = shadowBoxes(map, { left: 0, top: 0, right: 191, bottom: 191 });
