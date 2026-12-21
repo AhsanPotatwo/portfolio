@@ -471,8 +471,9 @@ function hitWith(attacker, target, weapon, angle) {
   const stagger = weapon.stagger * (target.settings.staggerTaken ?? 1);
   if (!(target.swing?.windingUp && stagger <= target.swing.weapon.poise)) target.stagger = Math.max(target.stagger, stagger);
   target.freeze(weapon.hitStop);
-  // hitting back gets some breath back for rolling (ROLL in config.js)
-  attacker.breath = Math.min(ROLL.breaths, attacker.breath + ROLL.hitBreath);
+  // hitting back gets some breath back for rolling (ROLL in config.js). a car's no character, so it has none
+  attacker.gainBreath?.(ROLL.hitBreath);
+  attacker.fighting = target.fighting = ROLL.fightTime;
   // before the damage, so it pops up from where the hit landed whatever dying does
   if (!target.inPreview) DamageNumbers.add(target, weapon.damage, Boolean(target.camera), weapon.counter);
   target.hurt(weapon.damage);

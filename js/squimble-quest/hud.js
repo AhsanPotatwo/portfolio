@@ -11,6 +11,7 @@
 // draws each piece in its box. piece is its HUD block, p the player
 const HUD_PIECES = {
   health: drawHealthPiece,
+  breath: drawBreathPiece,
 };
 
 // every piece that's shown, from sketch.js while playing
@@ -148,6 +149,24 @@ function drawHealth({ x, y, w, h }, piece, p, beat) {
     drawBits(UI_LETTERS[letter], at, top, c.key);
     at += bitsSize(UI_LETTERS[letter]).w + u;
   }
+}
+
+// how many dodge rolls you've breath for (ROLL in config.js), a curled up squimble each: bright when it's ready, filling
+// up from the bottom till then, and the lot shakes when you try without one (winded, character.js)
+function drawBreathPiece(box, piece, p) {
+  const { w } = bitsSize(UI_BITS.curl);
+  const rows = UI_BITS.curl.length;
+  // whole rows filled, so it's the same picture between two
+  const filled = Array.from({ length: ROLL.breaths }, (_, i) => Math.floor(constrain(p.breath - i, 0, 1) * rows));
+  const shake = p.winded > 0 ? Math.round(Math.sin(p.winded * 60) * 1.5) * UI_PX : 0;
+  keptPiece('breath', { ...box, x: box.x + shake }, UI_PX, [GAME_SETTINGS.uiColours, shake !== 0, filled].join(), () => {
+    const c = uiLook();
+    filled.forEach((n, i) => {
+      const x = box.x + shake + i * (w + piece.gap);
+      drawBits(UI_BITS.curl, x, box.y, { o: c.outline, f: c.healthBack, l: c.well, d: c.healthBack });
+      drawBits(UI_BITS.curl.slice(rows - n), x, box.y + (rows - n) * UI_PX, n === rows ? piece.ready : piece.filling);
+    });
+  });
 }
 
 // the locket round the heart, a gold ring (the ui's accent) lit from the top left round a dark middle,

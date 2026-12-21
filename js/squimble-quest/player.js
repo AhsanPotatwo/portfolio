@@ -138,6 +138,7 @@ class Player extends Character {
     this.roll = null;
     this.gliding = 0;
     this.breath = ROLL.breaths;
+    this.fighting = this.winded = 0;
     this.gettingUp = 0;
     this.squash = 0;
     // forget the tile from the last map, so this one counts as just stepped on

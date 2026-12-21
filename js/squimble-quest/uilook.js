@@ -102,6 +102,9 @@ const UI_BITS = {
   // the health locket's heart, an odd width so it sits in its middle (locketBits() in hud.js). o outline,
   // f fill, l its shine top left, d its shade down the right
   heart: ['.ooo.ooo.', 'ollfofffo', 'olfffffdo', 'offffffdo', '.offffdo.', '..offdo..', '...odo...', '....o....'],
+  // a squimble curled up in a ball, a dodge roll you've breath for (drawBreath() in hud.js). o outline, f fill,
+  // l its light side and swirl, d its shade
+  curl: ['..ooooo..', '.olllffo.', 'ollffffdo', 'olfllfffo', 'offlfflfo', 'offflllfo', 'odffffddo', '.oddddfo.', '..ooooo..'],
   // what goes in an empty equipment slot, by wear place (WEAR_PLACES in items.js)
   head: ['....###....', '..##...##..', '.#.......#.', '.#.......#.', '###########'],
   body: ['.###...###.', '#...###...#', '#.........#', '.##.....##.', '..#.....#..', '..#.....#..', '..#.....#..', '..#######..'],

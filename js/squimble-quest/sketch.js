@@ -653,6 +653,7 @@ function draw() {
     // health bars over the light, fog and glowing paint, so they stay readable in the dark and in
     // front of a lit door without lighting the ground round them (npcs and the dead have none)
     for (const c of [player, ...enemies]) if (!c.dead && c.trailHealth < c.maxHealth) c.drawHealthBar();
+    if (!player.dead) player.drawBreath();
     // over everything, so they're never hidden behind someone (weapons.js)
     DamageNumbers.draw();
     // what each tile is to the light: floor, a wall's face or top and how tall (lighting.js)

@@ -161,6 +161,20 @@ const HUD = {
     // "73 / 100" on the vial, false for none
     numbers: true,
   },
+  // how many dodge rolls you've breath for (ROLL), a curled up squimble each, sat on top of the vial
+  breath: {
+    show: true,
+    anchor: 'bottom left',
+    x: 56,
+    y: 50,
+    // each one's as big as UI_BITS.curl (uilook.js), this many px apart
+    w: 66,
+    h: 18,
+    gap: 6,
+    // the fur of the ball they roll in: f, its light swirl l and its shade d. and while it's still filling up
+    ready: { f: '#d3935a', l: '#fdf0dc', d: '#a3602f' },
+    filling: { f: '#8a5a38', l: '#b58a66', d: '#74482c' },
+  },
 };
 
 // the most seconds one frame can count as. without this the player would jump forward after the tab
@@ -222,25 +236,31 @@ const SLIP_ROUND = 14;
 // the dodge roll (Character.startRoll()), whatever's in your hand. it goes where you're walking, or
 // towards the mouse if you're standing still, and right through enemies, so it gets you behind one or out
 // of a crowd. it's for fighting, not for getting about:
-//   - it keeps its speed through the air, bends the way you steer and runs out into a walk, so it never stops dead
-//   - you've breath for a few full ones in a row (breaths), then they get shorter until it comes back. so
-//     rolling everywhere isn't a sprint, but landing hits gets some back, which keeps you moving in a fight
-//   - rolling through an attack (Character.dodged()) gets all your breath back: you can roll again right away, whoever swung at you stumbles, and your next hit's a counter
-//   - it gets you out of a windup, and your weapon's ready when you come up. attacking then does its
-//     rollHit (weapons.js)
+//   - it pushes off, keeps its speed through the air, bends the way you steer and eases down into a walk
+//   - each one takes a breath, and with none left you can't. they're the curled up squimbles over your health
+//     (HUD.breath) and over your head. they come back quickly in a fight or stood still, and slowly
+//     walking about, so rolling everywhere isn't a sprint
+//   - landing hits gets some breath back, and rolling through an attack (Character.dodged()) all of what it took:
+//     you can roll again right away, whoever swung at you stumbles, and your next hit's a counter
+//   - it gets you out of a windup or the end of a swing, and your weapon's ready when you come up.
+//     attacking then does its rollHit (weapons.js)
 const ROLL = {
-  // px, about 4 tiles, and seconds. it hardly slows until the end, when it's push times as fast as it set off.
-  // sand and heavy weapons (carrySpeed) make it shorter, like walking
+  // px, about 4 tiles, and seconds. sand and heavy weapons (carrySpeed) make it shorter, like walking
   distance: 140,
   time: 0.36,
-  push: 0.7,
+  // its speed over it (rollGone() in character.js), in parts of its fastest and of its time: it sets off at
+  // `start`, is at its fastest by `rise`, holds that till `ease` and lands at `end`, a bit over walking
+  start: 0.45,
+  rise: 0.12,
+  ease: 0.45,
+  end: 0.48,
   // how fast it bends towards where you steer, radians a second
   steer: 5,
   // seconds after it that its speed runs on into walking, and how quickly it does (higher is sooner)
   glide: 0.35,
   glideGrip: 9,
   // seconds from the start where nothing can hit it at all, the dodge itself. after that it can be
-  // hit, but its hitbox is still small. a roll short of breath gets less, like its distance
+  // hit, but its hitbox is still small
   invincible: 0.27,
   // how tall its hitbox (bodyBox()) is while rolling, in parts of its standing height. it stays on its
   // feet, so it ducks under things aimed high
@@ -249,12 +269,20 @@ const ROLL = {
   // charm, items.js). and how long a press that can't roll yet is remembered
   cooldown: 0.5,
   buffer: 0.25,
-  // how many full rolls you've breath for, seconds for one's worth to come back (times the same), and how
-  // much of one landing a hit gives you. with none left a roll goes this much of the way
+  // how far through a swing's sweep a roll can cut it off, so you can hit and get out
+  swingOut: 0.6,
+  // how many rolls you've breath for, and seconds for one's worth to come back (times the same) in a
+  // fight or stood still, and walking about. and how much of one landing a hit gives you
   breaths: 3,
-  breathTime: 3,
+  breathTime: 1.6,
+  walkingBreathTime: 8,
   hitBreath: 0.5,
-  puffed: 0.4,
+  // it's a fight for this many seconds after a hit or a dodge, and with an enemy after you this near, px
+  fightTime: 3,
+  fightRange: 320,
+  // seconds they shake for when you try with none left, and the sound of it (like the ones below)
+  winded: 0.25,
+  windedSound: ['ui-click', 0.6, 0.6],
   // the last seconds of its picture, getting up again after the roll. attacking cuts it off
   getUp: 0.09,
   // seconds in that a click attacks from, ending the roll early, and seconds after one that an attack still

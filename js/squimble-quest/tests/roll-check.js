@@ -1,4 +1,4 @@
-// checks the dodge roll and the quick charm (canRoll(), startRoll(), rollOn(), dodged(), rollPower() and
+// checks the dodge roll and the quick charm (canRoll(), startRoll(), rollOn(), dodged(), breathe() and
 // bodyBox() in character.js, ROLL in config.js), attacks out of it (rollHit in weapons.js), and that
 // rolling everywhere is no quicker than walking. run it with
 // node js/squimble-quest/tests/roll-check.js
@@ -39,9 +39,32 @@ while (c.roll) c.step();
 assert(c.bodyBox().h === standing.h, 'roll ends, full size again');
 assert(Math.abs(c.x - ROLL.distance) < 6 && c.y === 0, `goes its distance straight along, went ${c.x}`);
 
+// however many frames a second
+for (const fps of [30, 144]) {
+  const c = character(weapon('sword'));
+  c.update({ ...STAND_STILL, ...rollRight }, 1 / fps, c.world);
+  while (c.roll) c.update(STAND_STILL, 1 / fps, c.world);
+  assert(Math.abs(c.x - ROLL.distance) < 9, `goes as far at ${fps} a second, went ${c.x}`);
+}
+
+// it speeds up, then only ever slows down, all the way into walking, with no jolt between any two frames
+const smooth = character(weapon('sword'));
+const speeds = [PLAYER.speed];
+for (let i = 0; i < 50; i++) {
+  const before = smooth.x;
+  smooth.step({ move: right, roll: i === 0 });
+  speeds.push((smooth.x - before) * 60);
+}
+const top = speeds.findIndex((speed) => speed > Math.max(...speeds) - 0.5);
+assert(top < 8, `fastest early on, at frame ${top}`);
+speeds.slice(1).forEach((speed, i) => {
+  assert(i < top || speed <= speeds[i] + 0.01, `never speeds up again, frame ${i} ${speeds[i]} to ${speed}`);
+  assert(Math.abs(speed - speeds[i]) < 160, `no jolts, frame ${i} ${speeds[i]} to ${speed}`);
+});
+
 // its speed runs on into walking, never slower than it, and it slides to a stop if it's let go of
 const speedOf = (who) => Math.hypot(who.velocity.x, who.velocity.y);
-assert(speedOf(c) > PLAYER.speed * 1.3, `comes out of it moving, at ${speedOf(c)} px/s`);
+assert(speedOf(c) > PLAYER.speed * 1.1, `comes out of it moving, at ${speedOf(c)} px/s`);
 for (let i = 0; i < 30; i++) {
   c.step({ move: right });
   assert(speedOf(c) > PLAYER.speed * 0.99, 'never slower than walking');
@@ -60,39 +83,59 @@ bent.step(rollRight);
 while (bent.roll) bent.step({ move: { x: 0, y: 1 } });
 assert(bent.y > 40 && bent.x > 40, `bends round, went ${bent.x}, ${bent.y}`);
 
-// it's got breath for a few full ones, then they're shorter and harder to dodge with, until it's rested or
-// hit something
-const tired = character(weapon('sword'));
-const powers = Array.from({ length: ROLL.breaths + 2 }, () => {
-  while (tired.rollCooldown > 0) tired.step();
-  tired.step(rollRight);
-  const { power } = tired.roll;
-  while (tired.roll) tired.step();
-  return power;
-});
-assert(powers.slice(0, ROLL.breaths).every((power) => power === 1), 'a few full ones in a row');
-assert(powers.at(-1) < 0.7, `then short ones, ${powers.at(-1)}`);
-const puffed = tired.breath;
+// it's got breath for a few, then none till it's rested or hit something, and trying shows it's winded
+const spent = () => {
+  const c = character(weapon('sword'));
+  for (let i = 0; i < ROLL.breaths; i++) {
+    c.step({ move: right }, frames(ROLL.cooldown));
+    c.step(rollRight);
+    assert(c.roll, `rolls ${i + 1} times in a row`);
+  }
+  c.step({ move: right }, frames(ROLL.cooldown));
+  c.breath = 0;
+  return c;
+};
+const tired = spent();
+tired.step(rollRight);
+assert(!tired.roll && tired.winded > 0, 'then not at all');
 game.hitWith(tired, character(weapon('sword')), weapon('sword'), 0);
-assert(tired.breath > puffed, 'hitting something gives some back');
-tired.step({}, frames(ROLL.breathTime));
-assert.strictEqual(tired.rollPower(), 1, 'and so does a rest');
+assert(tired.breath >= ROLL.hitBreath, 'hitting something gives some back');
+// seconds till it can roll again: quick stood still, in a fight or with someone after it, slow walking about
+const recovers = (controls, set = () => {}) => {
+  const c = spent();
+  set(c);
+  let n = 0;
+  while (c.breath < 1) { c.step(controls); n++; }
+  return n / 60;
+};
+const chaser = (x) => (c) => c.world.characters.push(Object.assign(character(weapon('sword'), { x: c.x + x }), { chasing: c }));
+assert(Math.abs(recovers({}) - ROLL.breathTime) < 0.05, 'back soon stood still');
+assert(Math.abs(recovers({ move: right }, (c) => { c.fighting = 60; }) - ROLL.breathTime) < 0.05, 'and in a fight');
+assert(recovers({ move: right }, chaser(-100)) < ROLL.breathTime + 0.05, 'and with someone after it');
+assert(recovers({ move: right }, chaser(-900)) > ROLL.breathTime * 3, 'but not from miles off');
+assert(Math.abs(recovers({ move: right }) - ROLL.walkingBreathTime) < 0.05, 'and slowly walking about');
 
 // px/s over half a minute of holding right and doing `also` whenever it can, starting out of breath
 const travel = (options, also, held = weapon('sword')) => {
   const c = character(held, options);
   c.breath = 0;
   for (let i = 0; i < 1800; i++) c.step({ move: right, ...also(i) });
+  if (process.env.SHOW) console.log(Math.round(c.x / 30));
   return c.x / 30;
 };
 const rolls = (seconds) => (i) => ({ roll: i % Math.max(2, Math.round(seconds * 60)) === 0 });
 const walking = travel({}, () => ({}));
-// mashing it, and in any steady rhythm. the charm's for rolling, so timed well it gains a bit more
+// mashing it, in any steady rhythm, and stopping for breath between them. the charm's for rolling, so it gains
+// a bit more
 for (const worn of [[], [charm]]) {
-  for (const seconds of [0, 0.7, 1, 1.5, 2, 2.5, 3, 4]) {
+  for (const seconds of [0, 1, 2, 4, 8]) {
     const rolling = travel({ worn }, rolls(seconds));
-    assert(rolling < walking * (seconds === 0 ? 1.1 : worn.length ? 1.35 : 1.2), `rolling every ${seconds}s is no sprint${worn.length ? ' with the charm' : ''}: ${rolling} px/s, walking is ${walking}`);
+    assert(rolling < walking * (worn.length ? 1.12 : 1.06), `rolling every ${seconds}s is no sprint${worn.length ? ' with the charm' : ''}: ${rolling} px/s, walking is ${walking}`);
   }
+}
+for (const stops of [0.2, 0.5, 0.8]) {
+  const speed = travel({}, (i) => ({ roll: true, ...(i % 60 < stops * 60 ? { move: { x: 0, y: 0 } } : {}) }));
+  assert(speed < walking, `stopping ${stops} of the time is slower: ${speed}`);
 }
 for (const name of ['sword', 'axe', 'spear']) {
   const speed = travel({}, (i) => ({ roll: i % 2 === 0, attack: i % 2 === 1 }), weapon(name));
@@ -110,7 +153,7 @@ const wait = (worn) => {
 };
 assert(Math.abs(wait([]) - ROLL.cooldown) < 0.05, `waits ${wait([])}`);
 assert(wait([charm]) < ROLL.cooldown * 0.8, 'the charm makes it sooner');
-const rested = (worn) => { const c = character(weapon('sword'), { worn }); c.breath = 0; c.step({}, 60); return c.breath; };
+const rested = (worn) => { const c = character(weapon('sword'), { worn }); c.breath = 0; c.step({}, 30); return c.breath; };
 assert(rested([charm]) > rested([]) * 1.5, 'and gets its breath back sooner');
 
 // a press mid-swing rolls once the swing is over, however long that is, and one mid-windup drops the swing
@@ -126,8 +169,8 @@ swinger.step({}, frames(axe.windup));
 assert(swinger.swing && !swinger.swing.windingUp);
 swinger.step(rollRight);
 assert(!swinger.roll, "can't roll mid-swing");
-swinger.step({}, frames(axe.swingTime));
-assert(swinger.roll, 'rolls once the swing is over');
+swinger.step({}, frames(axe.swingTime * ROLL.swingOut));
+assert(swinger.roll && !swinger.swing, 'rolls out of the end of the swing');
 
 // a stagger ends a roll
 const hit = character(weapon('sword'));
@@ -158,6 +201,7 @@ const claws = game.makeWeapon(asset('enemies/grunt.json').weapon, 'claws');
 const fight = (rollAt, held = sword) => {
   const foe = character(claws, { x: 40, settings: { ...PLAYER, tell: 0.32 } });
   const me = character(held, { foes: [foe] });
+  me.breath = 1;
   foe.aimAngle = Math.PI;
   foe.targets = () => [me];
   foe.step({ attack: true });
@@ -175,7 +219,7 @@ assert(fight(0).me.counter === 0, 'too early dodges nothing');
 assert(fight(9).me.counter > 0, 'dodges it by not being there any more');
 const { me, foe } = fight(15);
 assert.strictEqual(me.health, PLAYER.maxHealth);
-assert(me.counter > 0 && me.rollCooldown === 0 && me.breath === ROLL.breaths && foe.stagger > 0 && said.at(-1) === 'Dodged', 'dodged it');
+assert(me.counter > 0 && me.rollCooldown === 0 && me.breath >= 1 && foe.stagger > 0 && said.at(-1) === 'Dodged', 'dodged it');
 me.step({}, frames(ROLL.time));
 assert.strictEqual(me.health, PLAYER.maxHealth, 'and it never catches them after');
 assert(me.x > foe.x, 'rolled right through to behind it');
