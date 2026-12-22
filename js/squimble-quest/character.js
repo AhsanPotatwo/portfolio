@@ -83,7 +83,8 @@ class Character {
     this.pushVelocity = { x: 0, y: 0 };
     // a shove that takes over walking is going (pushTowards(), pushedHard())
     this.pushLocked = false;
-    // px walked since the last footstep, and that step's sound (footstep())
+    // which foot stepped last (1 or -1), px walked since then, and that step's sound (footstep())
+    this.stepSide = 1;
     this.stepDistance = FOOTSTEPS.stride * FOOTSTEPS.firstStep;
     this.lastStep = null;
 
@@ -383,14 +384,17 @@ class Character {
   // (stepSounds and the rest in tiles.js) at its feet. one of the tile's sounds at random, never the
   // last one again if there's a choice. other people's are quieter (othersVolume), and ones too far
   // away to hear don't play at all, so a crowd of enemies doesn't pile up sounds. doppler's off, or
-  // your own steps would bend as you walk away from them
+  // your own steps would bend as you walk away from them. soft ground (prints) keeps a footprint too
   footstep(map, walked) {
     this.stepDistance += walked;
     if (this.stepDistance < FOOTSTEPS.stride) return;
     this.stepDistance %= FOOTSTEPS.stride;
     const tile = this.tile;
     // the editor's weapon preview walks too (weaponeditor.js)
-    if (!tile?.stepSounds?.length || this.inPreview) return;
+    if (!tile || this.inPreview) return;
+    this.stepSide = -this.stepSide;
+    if (tile.prints > 0) Footprints.step(this, map, this.stepSide); // footprints.js
+    if (!tile.stepSounds?.length) return;
     const choices = tile.stepSounds.length > 1 ? tile.stepSounds.filter((name) => name !== this.lastStep) : tile.stepSounds;
     const name = choices[Math.floor(Math.random() * choices.length)];
     this.lastStep = name;

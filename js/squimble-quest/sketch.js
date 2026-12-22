@@ -23,6 +23,7 @@
 //   poses.js      how a character holds what's in its hands: its arms, and its body behind a blow (EXPERIMENT(attack-poses))
 //   particles.js  particle effects: bits that fly up, fall and fade (blood when something's hit)
 //   wakes.js      the V behind whoever wades through a liquid
+//   footprints.js the prints feet leave in sand and dirt, filling back in
 //   surface.js    liquids' surfaces a picture px at a time: foam at the shore, glints, wakes and ripples
 //   fire.js       fire: one sheet of it over the map, a cell a picture px, rising and spreading like a sand game
 //   plants.js     grass, flowers and shrubs: stems that sway, part round legs, get cut, burn and grow back
@@ -375,6 +376,7 @@ function loadMap(name, warpName = '') {
   if (!sameMap) {
     Particles.clear();
     Wakes.clear(); // wakes.js
+    Footprints.clear(); // footprints.js
     Surface.clear(); // surface.js
     DamageNumbers.clear(); // weapons.js
     Remains.clear(); // character.js
@@ -618,6 +620,7 @@ function draw() {
     Atmosphere.update(worldMap, dt, Editor.active ? gameCamera : { x: player.x, y: player.y + feetBelowCentre(PLAYER) });
     Particles.update(dt, worldMap, waders([player, ...enemies, ...npcs])); // surface.js
     Wakes.update(dt); // wakes.js
+    Footprints.update(dt); // footprints.js
     HeldLights.update(dt); // heldlights.js
     Lighting.update(dt, worldMap); // lighting.js
     DamageNumbers.update(dt);
@@ -641,6 +644,7 @@ function draw() {
     const view = gameCamera.view();
     // burnt ground, on the tiles under everything else (fire.js)
     Fires.drawScorch(view, worldMap);
+    Footprints.draw(view); // footprints.js
     // the shade under plants, which also draws them ready for their bands to be sorted in below (plants.js)
     Plants.drawFloor(view, worldMap);
     Particles.drawFloor(view, worldMap);

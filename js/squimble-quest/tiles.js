@@ -119,6 +119,8 @@ const TILE_DEFAULTS = {
   stepPitchVariety: 0.1,
   // how many tiles away other people's steps are heard, or 0 for each sound's own Heard from
   stepRange: 0,
+  // how clearly feet leave prints in it, 0 to 1: 1 is loose sand, 0 is none (footprints.js)
+  prints: 0,
 
   // ---------- liquids (water, lava, slime...) and things you sink into (mud, quicksand) ----------
   // a liquid has a surface (surface.js: foam, glints, wakes, reflections) and things that land in it

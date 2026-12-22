@@ -60,3 +60,37 @@ played.length = 0;
 game.heard = 0;
 walker(false).step(right, 1);
 assert.strictEqual(played.length, 0, 'none out of earshot');
+
+// ---------- footprints (footprints.js) ----------
+const soft = loadFighting({ TILE: 32, ART_SCALE: 2, OBJECT_TYPES: { rug: { standing: false }, tree: { standing: true } } }, ['footprints.js']);
+const { Footprints, PRINTS } = soft;
+// sand left of x 320 with no step sounds, then grass
+let lying = [];
+const sand = { speed: 1, prints: 1 };
+const grass = { speed: 1, prints: 0 };
+const beach = { ...floor, get: (col) => (col < 10 ? sand : grass), colAt: (x) => Math.floor(x / 32), rowAt: (y) => Math.floor(y / 32), moveAlongX: (b, dx) => dx, moveAlongY: (b, dy) => dy, objectsAt: () => lying };
+function walkOn(x, controls, seconds) {
+  Footprints.clear();
+  const c = new soft.Character(x, 0, { ...soft.PLAYER, weapon: null });
+  c.worn = () => [];
+  for (let i = 0; i < Math.round(seconds * 60); i++) c.update(controls, 1 / 60, { map: beach, characters: [c], arrows: [] });
+  return Footprints.list;
+}
+const trail = walkOn(-300, right, 2);
+assert(trail.length >= 6, `silent sand still takes prints, got ${trail.length}`);
+for (let i = 1; i < trail.length; i++) assert(trail[i].y !== trail[i - 1].y, 'left and right feet take turns');
+for (let i = 2; i < trail.length; i++) assert.strictEqual(trail[i].y, trail[i - 2].y, 'each foot keeps to its own line');
+Footprints.update(PRINTS.life + 0.01);
+assert.strictEqual(Footprints.list.length, 0, 'they fill in');
+const edge = walkOn(200, right, 2);
+assert(edge.length > 0 && edge.every((p) => (p.x + 7) * 2 <= 320), 'none reach onto the grass');
+lying = [{ type: 'tree' }];
+assert(walkOn(-300, right, 1).length > 0, 'a standing thing does not stop them');
+lying = [{ type: 'rug' }];
+assert.strictEqual(walkOn(-300, right, 1).length, 0, 'none on a rug');
+lying = [];
+// the light's always from up the screen: a print's top row is in shade whichever way it's turned
+for (const shape of ['across', 'down', 'slant']) for (const flip of [false, true]) {
+  const px = soft.printPx(shape, flip);
+  assert(px.filter((p) => p.y === 0).every((p) => p.kind === 'd') && px.some((p) => p.kind === 'l'), `${shape} is lit from up the screen`);
+}

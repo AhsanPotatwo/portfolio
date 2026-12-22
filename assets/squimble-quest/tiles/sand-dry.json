@@ -2,6 +2,7 @@
   "folder": "Ground",
   "colour": "#ecdb9d",
   "speed": 0.8,
+  "prints": 1,
   "dualGrid": true,
   "texture": "sand-dry_tileset.png"
 }

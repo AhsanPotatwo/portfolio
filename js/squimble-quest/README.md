@@ -37,7 +37,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | System | Files |
 |---|---|
 | Maps, warps, ids | `maps.js`, `mapfile.js` (format), `tilemap.js`, `warps.js`, `teleport.js` (what a teleporter does to you), `warpgraph.js` |
-| Tiles, dual grid, liquids | `tiles.js`, `tileeditor.js`, `dualgrid.js`, `wakes.js`, `surface.js` |
+| Tiles, dual grid, liquids | `tiles.js`, `tileeditor.js`, `dualgrid.js`, `wakes.js`, `surface.js`, `footprints.js` |
 | Plants (grass, flowers, shrubs) | `plants.js`, kinds are objects with a `plant` setting |
 | Trees | objects with `tree` on (objects.js): a sheet leaning further each frame, `Plants.swayFrame()` |
 | Lily pads | `lilypads.js`, objects with a `pads` setting |

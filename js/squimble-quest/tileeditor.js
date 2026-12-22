@@ -66,6 +66,7 @@ const TILE_BEHAVIOURS = [
   { tab: 'Footsteps', key: 'stepPitch', label: 'Pitch', after: '% of normal', scale: 100, field: (value) => new NumberField({ w: 90, value, min: 10, max: 400 }), tip: 'Higher and shorter over 100, lower and longer under. Lets one step sound do for a few materials' },
   { tab: 'Footsteps', key: 'stepPitchVariety', label: 'Pitch varies', after: '%', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 50 }), tip: 'Each step plays up to this much higher or lower, so they never sound exactly the same' },
   { tab: 'Footsteps', key: 'stepRange', label: 'Heard from', after: 'tiles', field: (value) => new NumberField({ w: 90, value, max: 50 }), tip: "How far away enemies' and npcs' steps are heard. 0 uses each sound's own Heard from" },
+  { tab: 'Footsteps', key: 'prints', label: 'Footprints', after: '% clear', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 100 }), tip: 'Feet leave prints in it that fill back in after a while. 100 is loose sand, 0 leaves none' },
 
   // what wading in it looks like (drawInLiquid() in character.js). sink at most 90%, or the head goes under too
   { tab: 'Liquid', key: 'liquid', label: 'Liquid', field: (value) => new Checkbox({ w: 180, value, label: 'has a surface things go into' }), tip: 'Water, lava, slime: it gets a surface (foam, glints, wakes, reflections), and particles, arrows and dropped items that land in it go in. Leave it off for mud and quicksand, which you only sink into' },
