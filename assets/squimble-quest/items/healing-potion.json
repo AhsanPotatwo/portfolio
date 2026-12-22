@@ -1,0 +1,9 @@
+{
+  "label": "Healing Potion",
+  "category": "consumable",
+  "amount": 1,
+  "heal": 40,
+  "colour": "#e0453f",
+  "image": "assets/squimble-quest/items/healing-potion.png",
+  "floats": true
+}

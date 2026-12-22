@@ -81,6 +81,34 @@ class Player extends Character {
     return !item?.type.ammo || item.loaded?.count > 0 || this.endlessAmmo();
   }
 
+  // a click with a potion held drinks it instead
+  attack(world, ...shot) {
+    if (this.inventory.held()?.type.heal) this.drink();
+    else super.attack(world, ...shot);
+  }
+
+  // uses up one of the held potion for its health (heal in items.js). not at full health, so none get wasted
+  drink() {
+    if (this.attackCooldown > 0) return;
+    this.attackBuffer = 0;
+    if (this.health >= this.maxHealth) {
+      uiSound('ui-deny'); // sound.js
+      showMessage("You're already at full health"); // hud.js
+      return;
+    }
+    const item = this.inventory.held();
+    const before = this.health;
+    this.heal(item.type.heal);
+    this.attackCooldown = PLAYER.drinkTime;
+    item.count--;
+    if (!item.count) this.inventory.take(this.inventory.selected);
+    uiSound('drink');
+    // just in front of the feet, so the hearts rise over them and not behind
+    const down = feetBelowCentre(this.settings) + 24;
+    Particles.burst('healing', this.x, this.y + down, { height: down }); // particles.js
+    DamageNumbers.say(this, `+${Math.ceil(this.health - before)}`, 16, PLAYER.healthBarColour); // weapons.js
+  }
+
   endlessAmmo() {
     return typeof Debug !== 'undefined' && Debug.cheating('infiniteAmmo');
   }

@@ -16,6 +16,9 @@
 //   stacks       left drag takes all of a stack, right drag half, Shift drag one. turn the wheel while
 //                dragging for one more or fewer. a part goes in an empty slot or joins its own kind,
 //                and dropping a stack on its own kind joins them
+//   Shift click  moves a thing (all of a stack) without dragging: between you and an open chest, or with none
+//                open, on or off you if it's worn, otherwise between the hotbar and the bag (quickMove())
+//   potions      hold one and click to drink it (Player.drink())
 //   E by a chest opens it (or anything with storage, StorageObjects at the bottom). its box goes above
 //                the inventory screen and you drag things between them
 
@@ -101,14 +104,15 @@ class Inventory {
   }
 
   // puts it in the first empty carrying slot (never straight onto you), or a counted thing (amount in
-  // items.js) onto one of its kind. gives true if there was room
-  add(item) {
-    const same = item?.count && this.slots.find((had, i) => had?.type === item.type && i < this.carrying);
+  // items.js) onto one of its kind. gives true if there was room. from and to keep it to the slots from one
+  // up to the other
+  add(item, from = 0, to = this.carrying) {
+    const same = item?.count && this.slots.find((had, i) => had?.type === item.type && i >= from && i < to);
     if (same) {
       same.count += item.count;
       return true;
     }
-    const slot = this.slots.findIndex((had, i) => had === null && i < this.carrying);
+    const slot = this.slots.findIndex((had, i) => had === null && i >= from && i < to);
     if (!item || slot === -1) return false;
     this.slots[slot] = item;
     return true;
@@ -521,8 +525,9 @@ const InventoryScreen = {
   inventory: null,
   // the ItemSlot being dragged from (yours or a chest's), or null
   dragging: null,
-  // whether it's left its slot yet (update())
+  // whether it's left its slot yet (update()), and if Shift was held when it was pressed
   lifted: false,
+  quick: false,
   // the mouse button dragging it, how many of a counted stack go with it (0 for things that aren't
   // counted), and how far the wheel has turned towards one more or fewer (HOTBAR_SCROLL_STEP)
   button: 'left',
@@ -576,8 +581,8 @@ const InventoryScreen = {
       const bagSlot = i - HOTBAR_SIZE;
       const col = onHotbar ? i : bagSlot % HOTBAR_SIZE;
       const y = onHotbar ? hotbarTop : contentTop + Math.floor(bagSlot / HOTBAR_SIZE) * (size + gap);
-      // clicking a hotbar slot picks it, same as the real hotbar
-      slot(i, bagLeft + col * (size + gap), y, onHotbar ? () => inventory.select(i) : null);
+      // clicking a hotbar slot picks it, same as the real hotbar, unless Shift's moving what's in it
+      slot(i, bagLeft + col * (size + gap), y, onHotbar ? () => { if (!Input.shift) inventory.select(i); } : null);
     }
     // equipment down the left of the picture, then down the right
     inventory.equipment.forEach((_, n) => {
@@ -602,8 +607,8 @@ const InventoryScreen = {
     if (item) return item.type.wear ? `${item.type.label} (${WEAR_PLACES[item.type.wear]})` : item.type.label;
     const equipment = slot?.inventory.equipmentAt(slot.slot);
     if (equipment) return `${equipment.label}: drag something you wear there into it`;
-    if (this.storage) return 'Drag items between the boxes, or outside to drop them';
-    return 'Drag to move items or put things on, or outside to drop';
+    if (this.storage) return 'Drag or Shift click items between the boxes, or drag outside to drop them';
+    return 'Drag or Shift click to move items or put things on, or drag outside to drop';
   },
 
   // the slot under the mouse, yours or the chest's, or null
@@ -679,6 +684,7 @@ const InventoryScreen = {
         this.dragging = hovered;
         this.button = button;
         this.lifted = false;
+        this.quick = button === 'left' && Input.shift;
         this.scrolled = 0;
         this.amount = !item.count ? 0 : Input.shift ? 1 : button === 'right' ? Math.ceil(item.count / 2) : item.count;
       }
@@ -689,10 +695,11 @@ const InventoryScreen = {
     }
     if (this.dragging?.item?.count) this.wheelAmount(this.dragging.item);
 
-    // when you let go: over a slot (yours or the chest's) it goes in, outside the boxes but over the
-    // game it drops, and anywhere else it just goes back
+    // when you let go: a Shift click sends it across (quickMove()), over a slot (yours or the chest's) it
+    // goes in, outside the boxes but over the game it drops, and anywhere else it just goes back
     if (this.dragging && Input.buttonsReleased.has(this.button)) {
-      if (hovered) this.putIn(hovered);
+      if (this.quick && !this.lifted) this.quickMove(this.dragging);
+      else if (hovered) this.putIn(hovered);
       else if (UI.hovered === null && Input.mouse.inside) Drops.toss(map, player, this.lift());
       this.dragging = null;
     }
@@ -750,6 +757,24 @@ const InventoryScreen = {
       const moved = from.inventory.swapWith(from.slot, slot.inventory, slot.slot);
       uiSound(!moved ? 'ui-deny' : slot.inventory.equipmentAt(slot.slot) ? 'ui-equip' : 'ui-place');
     }
+  },
+
+  // a Shift click on a slot (yours or the chest's): what's in it goes to the other box if a chest's open. with
+  // none, something worn comes off, something to wear goes on if there's a slot free for it, and the
+  // rest swaps between the hotbar and the bag. a no if there's no room
+  quickMove({ inventory, slot, item }) {
+    const yours = this.inventory;
+    const free = yours.equipment.findIndex((place, i) => place.wear === item.type.wear && !yours.slots[yours.carrying + i]);
+    let moved = true;
+    let sound = 'ui-place';
+    if (this.storage) moved = (inventory === yours ? this.storage.inventory : yours).add(item);
+    else if (inventory.equipmentAt(slot)) moved = yours.add(item);
+    else if (free !== -1) {
+      yours.slots[yours.carrying + free] = item;
+      sound = 'ui-equip';
+    } else moved = slot < HOTBAR_SIZE ? yours.add(item, HOTBAR_SIZE) : yours.add(item, 0, HOTBAR_SIZE);
+    if (moved) inventory.take(slot);
+    uiSound(moved ? sound : 'ui-deny');
   },
 
   // the gun's ammo into your inventory, joining a stack of it there, or a no if there's no room

@@ -25,7 +25,7 @@
 //   ammo      the ammo item it fires, like "arrows" for the bow, or null if it never runs out. each
 //             one holds a single stack of it (item.loaded), and can't fire once that's used up. drag
 //             the ammo over it on the inventory screen and right click to load it (inventory.js)
-//   amount    how many of it come in one, like 20 arrows, for things that are counted (ammo). 0 for
+//   amount    how many of it come in one, like 20 arrows, for things that are counted (ammo, potions). 0 for
 //             things that aren't. counted things of the same kind join up when you pick them up
 //   wear      where it's worn, a WEAR_PLACES key like "feet", or null if it can't be. it fits the
 //             inventory screen's slots for that place (EQUIPMENT_SLOTS in inventory.js), shows on
@@ -33,6 +33,8 @@
 //             anything, it's settings like roll that do
 //   roll      how long you wait between dodge rolls wearing it (ROLL.cooldown and its breath times in config.js
 //             are multiplied by it), like the quick charm's 0.55. null changes nothing
+//   heal      how much health drinking it gives back, like the healing potion's 40. click with it held to use
+//             one up (Player.drink()). 0 for things you can't drink
 //   money     how many dubloons it's worth. it never goes in your bag: picking it up adds it to your purse
 //             (Player.takeDubloons()). 0 for things that aren't money
 //   rarity    a RARITIES key, which decides its outline on the ground (itemglow.js)
@@ -49,7 +51,7 @@
 //             on their feet, in the same frame and direction as their body, so draw it as a sheet
 //             matching the body's (a paper doll). without one it's a band on placeholder bodies
 //
-// new settings (like heal or stackable) need a default in ITEM_DEFAULTS, which is also what makes
+// new settings (like a price) need a default in ITEM_DEFAULTS, which is also what makes
 // them get saved
 //
 // ====================================================================================
@@ -113,6 +115,7 @@ const ITEM_DEFAULTS = {
   amount: 0,
   wear: null,
   roll: null,
+  heal: 0,
   money: 0,
   rarity: 'common',
   colour: '#ff00ff',
@@ -179,6 +182,10 @@ function itemFacts(type, item = null) {
   if (light) {
     rows.push(['Light', `${+(light.radius / TILE).toFixed(1)} tiles`]);
     notes.push(light.cone < 360 ? 'A beam that points where you aim' : 'Lights up all round you');
+  }
+  if (type.heal) {
+    rows.push(['Heals', `${type.heal} health`]);
+    notes.push('Hold it and click to drink');
   }
   if (type.money) notes.push('Goes straight in your purse');
   if (type.roll) notes.push(`Dodge roll again ${Math.round((1 - type.roll) * 100)}% sooner`);

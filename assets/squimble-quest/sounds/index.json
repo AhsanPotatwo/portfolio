@@ -84,5 +84,6 @@
   "teleport-knock",
   "teleport-clamp",
   "teleport-launch",
-  "teleport-thud"
+  "teleport-thud",
+  "drink"
 ]

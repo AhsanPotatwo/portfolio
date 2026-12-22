@@ -1,0 +1,18 @@
+{
+  "count": 5,
+  "area": 48,
+  "speed": 6,
+  "jumpHeight": 0,
+  "gravity": -90,
+  "sway": 8,
+  "hitsWalls": false,
+  "shape": "heart",
+  "size": 12,
+  "sizeRandom": 25,
+  "colour": "#ff8f7e",
+  "colour2": "#f0564e",
+  "lifetime": 1,
+  "lifetimeRandom": 25,
+  "fadeTime": 0.3,
+  "shadow": false
+}
