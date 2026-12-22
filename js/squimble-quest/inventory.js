@@ -1088,6 +1088,11 @@ const Drops = {
   // there's room
   update(map, player, dt) {
     player.sinceDubloon += dt;
+    for (const tag of player.pickups) {
+      tag.since += dt;
+      tag.lit += dt;
+    }
+    player.pickups = player.pickups.filter(({ since }) => since < HUD.pickups.stay + HUD.pickups.slide);
     const feet = player.feetBox();
     const fx = feet.x + feet.w / 2;
     const fy = feet.y + feet.h / 2;
@@ -1108,6 +1113,7 @@ const Drops = {
       // picked it up
       if (player.inventory.add(drop.item)) {
         uiSound('ui-pickup'); // sound.js
+        player.noticePickup(drop.item);
         return false;
       }
       drop.ready = false;

@@ -181,7 +181,7 @@ const drops = load(['tilemap.js', 'inventory.js'], {
 });
 const ground = new drops.TileMap(0, 0, 12, 4, 'floor');
 for (let col = 4; col < 12; col++) for (let row = 0; row < 4; row++) ground.tiles[ground.index(col, row)] = col < 9 ? 'water' : 'mud';
-const nobody = { feetBox: () => ({ x: -1000, y: -1000, w: 10, h: 10 }), dead: false };
+const nobody = { pickups: [], feetBox: () => ({ x: -1000, y: -1000, w: 10, h: 10 }), dead: false };
 touched.plops = [];
 touched.rings = [];
 const thrown = { item: { type: ITEM_TYPES.sword }, x: 6 * TILE, y: 2 * TILE, ready: false, from: { x: 0, y: 2 * TILE, height: 20 }, flight: 0 };

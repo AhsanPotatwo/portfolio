@@ -14,6 +14,8 @@ class Player extends Character {
     this.dubloons = 0;
     this.sinceDubloon = Infinity;
     this.dubloonNote = 0;
+    // what they've just picked up, for the hud's tags (noticePickup())
+    this.pickups = [];
     // [col, row] of the tile under the feet the last time step triggers checked (Warps.checkStep() in
     // warps.js), so step warps and step sound blocks only go off when you step onto them. it's on the
     // player so each player's steps are tracked separately
@@ -42,6 +44,28 @@ class Player extends Character {
     this.sinceDubloon = 0;
     this.dubloons += n;
     uiSound('dubloon', { rate: 2 ** (tune[this.dubloonNote] / 12), vary: 0 }); // sound.js
+  }
+
+  // picked item up off the ground: a tag on the hud says so (HUD.pickups in config.js). more of the same
+  // adds to the tag that's already up. since is how long it's been there, row its place down the stack
+  noticePickup(item) {
+    const { most, slide } = HUD.pickups;
+    const count = item.count ?? 1;
+    const same = this.pickups.find((had) => had.type === item.type);
+    if (same) {
+      same.count += count;
+      // stays its full time again, from however far in it is
+      same.since = slide * pickupOut(same); // hud.js
+      same.lit = 0;
+      return;
+    }
+    if (this.pickups.length >= most) {
+      this.pickups.splice(this.pickups.reduce((old, { since }, i, all) => (since > all[old].since ? i : old), 0), 1);
+    }
+    // the first free row, so the others don't move
+    let row = 0;
+    while (this.pickups.some((had) => had.row === row)) row++;
+    this.pickups.push({ type: item.type, count, since: 0, lit: 0, row });
   }
 
   // the held item's weapon, or null for empty hands or an item that isn't a weapon

@@ -12,6 +12,7 @@
 const HUD_PIECES = {
   health: drawHealthPiece,
   dubloons: drawDubloonsPiece,
+  pickups: drawPickupsPiece,
 };
 
 // every piece that's shown, from sketch.js while playing
@@ -187,6 +188,41 @@ function drawDubloonsPiece({ x, y, w, h }, piece, p) {
   const type = ITEM_TYPES.dubloon;
   const art = type && getArt(type.image, 'item', 'dubloon');
   if (art) drawArtBox(art, left - coin / 2, top, coin, coin, since < 0.5 ? since * 2 : 0);
+}
+
+// how far onto the screen a pickup's tag is, 0 to 1
+function pickupOut({ since }) {
+  const { stay, slide } = HUD.pickups;
+  return constrain(Math.min(since, stay + slide - since) / slide, 0, 1);
+}
+
+// what you've just picked up (Player.noticePickup()): a leather tag each, with its picture, its name and how
+// many if it's more than one. they slide in from the right
+function drawPickupsPiece({ x, y, w, h }, piece, p) {
+  const c = uiLook(); // uilook.js
+  const u = UI_PX;
+  const { font, size, cap } = ITEM_CARD; // inventory.js
+  const icon = 16 * ART_SCALE;
+  for (const tag of p.pickups) {
+    setText(size, NORMAL, LEFT, BASELINE, font);
+    const count = tag.count > 1 ? `x${tag.count}` : '';
+    const countW = count ? textWidth(count) + u * 4 : 0;
+    const name = fitText(tag.type.label, w - icon - u * 10 - countW); // utils.js
+    const nameW = textWidth(name);
+    const wide = Math.ceil((icon + u * 10 + nameW + countW) / u) * u;
+    // quick at first and easing into place, whole ui px so it stays sharp
+    const left = x + w - wide + Math.round(((1 - pickupOut(tag)) ** 2 * (wide + piece.x)) / u) * u;
+    const top = y + tag.row * (h + piece.gap);
+    drawLookBox(left, top, wide, h, false);
+    const words = left + icon + u * 6;
+    const baseline = top + Math.round((h + cap) / 2 / u) * u;
+    fill(c.text);
+    text(name, words, baseline);
+    // lit up for a moment each time it goes up
+    fill(tag.lit < 0.3 ? c.accentLight : c.accent);
+    if (count) text(count, words + Math.ceil(nameW / u) * u + u * 4, baseline);
+    drawItemIcon({ type: tag.type }, left + u * 3, top + (h - icon) / 2, icon);
+  }
 }
 
 // the locket round the heart, a gold ring (the ui's accent) lit from the top left round a dark middle,

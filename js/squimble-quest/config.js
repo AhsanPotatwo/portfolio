@@ -174,6 +174,23 @@ const HUD = {
     stay: 3.5,
     slide: 0.22,
   },
+  // a tag for each thing you've just picked up, going down from under the dubloons (the bottom right is the
+  // captions', access.js)
+  pickups: {
+    show: true,
+    anchor: 'top right',
+    x: 16,
+    y: 56,
+    // the widest and how tall a tag is, and the gap between them
+    w: 240,
+    h: 40,
+    gap: 6,
+    // the most at once. another takes the oldest's place
+    most: 5,
+    // seconds a tag stays, and takes to slide in or out
+    stay: 3,
+    slide: 0.22,
+  },
 };
 
 // the most seconds one frame can count as. without this the player would jump forward after the tab
