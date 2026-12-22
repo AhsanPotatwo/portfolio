@@ -178,7 +178,7 @@ const TILE_DEFAULTS = {
   burnFire: 'fire',
   alightFor: 4,
   burnDamage: 4,
-  // fire spreads across it (grass, wood): a fire on it catches the ground a px at a time, each px
+  // fire spreads across it (wood, carpet): a fire on it catches the ground a px at a time, each px
   // burning for a bit of fuel (seconds), catching the px round it and is left scorched for a while. any liquid
   // that isn't hot puts fire out
   flammable: false,

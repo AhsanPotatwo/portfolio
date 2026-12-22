@@ -2,6 +2,7 @@
   "folder": "Nature/Grass and flowers",
   "colour": "#d9b04c",
   "standing": true,
+  "fuel": 4,
   "plant": {
     "count": 7,
     "height": [13, 18],

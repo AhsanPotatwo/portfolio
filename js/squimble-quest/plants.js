@@ -12,8 +12,9 @@
 //             blow about what's just past it. the cut tops fly off, and it grows back
 //   shots     drag what they fly past along with them. a bullet low enough clips the tips, a laser
 //             singes them, paint sticks to them, and water knocks them down but makes them grow
-//   fire      stems catch off burning ground (and anything else burning on them) and burn from the top
-//             down into the map's fire (fire.js), lighting the ground under them
+//   fire      dry ones (fuel in objects.js, like wheat) catch off anything burning on them and burn from the
+//             top down into the map's fire (fire.js), lighting the ground under them. green ones don't
+//             catch, and only burn when the ground they're on does (planks, or wheat on the same tile)
 //
 // ---------- how they're drawn ----------
 // a px at a time on the art's grid, into one picture a frame for all the ones on screen. they're cut
@@ -814,8 +815,8 @@ const Plants = {
 
   // ---------- burning ----------
 
-  // the fire's steps (FIRE.steps a second, fire.js): stems catch off burning ground or any hot bit of
-  // the map's fire at their feet, burn down feeding it, and are left as stubs till the ground's grown back
+  // the fire's steps (FIRE.steps a second, fire.js): stems catch off burning ground, or dry ones off
+  // any hot bit of the map's fire at their feet, burn down feeding it, and are left as stubs till the ground's grown back
   // half a step after the fire's own, so they're not both in the same frame. a tile with nothing burning on it or near its
   // feet is passed over whole
   step: 0,
@@ -846,6 +847,7 @@ const Plants = {
       if (s.burnt || s.len < 0.12) return;
       let e = Fires.burningAt(map, x, y);
       if (!e) {
+        if (!bed.type.fuel) return;
         const cell = field.cellAt(s.x, s.y);
         if (!cell || cell.heat < FIRE.bands[1] || cell.up > 3) return;
         e = Fires.effects[cell.fire];

@@ -3,6 +3,7 @@
   "width": 3,
   "height": 12,
   "colour": "#6e1622",
+  "fuel": 4,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/castle-runner.png"
   }

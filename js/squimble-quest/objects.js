@@ -47,6 +47,9 @@
 //   damagePerStep   hurts whoever steps onto a tile it's on, whatever the tile is (spikes), added to the tile's own.
 //                   enemies plan round it like any tile that hurts (TileMap.footing()), and the editor paints it
 //                   with the brush like a plant
+//   fuel            seconds of fuel for something dry that lies flat or grows (wheat, a rug): fire catches the
+//                   tiles it's on and creeps across them, whatever the ground is (TileMap.fuelAt()), like a
+//                   flammable tile's. 0 doesn't burn. a standing thing's picture wouldn't change
 //   variants        its picture is a sheet of different ones, with "fps": 0 so it doesn't play. each on the map
 //                   shows one, picked by where it is, so a patch of them doesn't look stamped
 //   stopsCars       a traffic light: [first, last], the frames of its picture (counting from 1) when
@@ -99,6 +102,7 @@ const OBJECT_DEFAULTS = {
   solid: false,
   hitbox: null,
   damagePerStep: 0,
+  fuel: 0,
   variants: false,
   stopsCars: null,
   particles: null,

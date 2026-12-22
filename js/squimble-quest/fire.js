@@ -22,8 +22,9 @@
 //   arrows       an arrow through fire catches it and feeds it along its way, a streak of flame
 //
 // ---------- what fire does where it is ----------
-//   flammable ground (grass, wood: a tile's flammable) catches a px at a time where fire touches it,
-//                each px burning for a bit of the tile's fuel and catching the px round it, so a
+//   flammable ground (wood, carpet: a tile's flammable, or anything dry on it like wheat, an object's
+//                fuel, TileMap.fuelAt()) catches a px at a time where fire touches it,
+//                each px burning for a bit of the fuel and catching the px round it, so a
 //                ragged front creeps out across it, leaving char and ash that grow back a px at a time
 //   anything else it burns its Lasts and goes out
 //   water        (any liquid that isn't hot) puts it out with a hiss of steam, people too
@@ -1131,7 +1132,7 @@ const Fires = {
       system.burst('sizzle-steam', p.x, p.y);
       return true;
     }
-    if (p.effect.spreads && tile?.flammable && p.age > FIRE.catchAfter && system === Particles && Math.random() < dt * 4) {
+    if (p.effect.spreads && p.age > FIRE.catchAfter && system === Particles && Math.random() < dt * 4) {
       this.catchGround(map, p.x + randomBetween(-p.size / 3, p.size / 3), p.y + randomBetween(-p.size / 6, p.size / 6), p.effect); // utils.js
     }
     return false;
@@ -1161,8 +1162,8 @@ const Fires = {
     const n = TILE / ART_SCALE;
     const col = Math.floor(x / n);
     const row = Math.floor(y / n);
-    const tile = map.get(col, row);
-    if (!tile?.flammable || !(tile.fuel > 0)) return false;
+    const fuel = map.fuelAt(col, row);
+    if (!(fuel > 0)) return false;
     const g = this.groundOf(map);
     const key = FireField.key(col, row);
     let t = g.tiles.get(key);
@@ -1170,7 +1171,7 @@ const Fires = {
     if (t && t.state[i] !== 0) return false;
     if (fireNoise(x * FIRE.blotch, y * FIRE.blotch, 71) < FIRE.bare) return false;
     if (!t) g.tiles.set(key, t = { col, row, state: new Uint8Array(n * n), left: new Float32Array(n * n), full: new Float32Array(n * n), fire: new Uint8Array(n * n), burning: 0 });
-    const burn = tile.fuel * FIRE.pxBurn * (0.6 + 0.8 * surfaceHash(x, y, 72));
+    const burn = fuel * FIRE.pxBurn * (0.6 + 0.8 * surfaceHash(x, y, 72));
     t.state[i] = 1;
     t.left[i] = t.full[i] = burn;
     t.fire[i] = f;

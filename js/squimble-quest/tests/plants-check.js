@@ -1,7 +1,7 @@
 // checks plants (plants.js): that a tile's stems are always the same and taper at a patch's edge, that
 // walking through parts them and they get back up, that a swing cuts what's in front and not behind,
-// shrubs take more than one hit, they grow back, dandelion seeds go once, a shot drags them along, fire
-// burns them down, and a plant's file comes back out as it went in. run it with
+// shrubs take more than one hit, they grow back, dandelion seeds go once, a shot drags them along, burning
+// ground burns them down, only dry ones catch off a fire on them, and a plant's file comes back out as it went in. run it with
 // node js/squimble-quest/tests/plants-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -28,7 +28,7 @@ const game = loadFighting({
   player: null, enemies: [], npcs: [], arrows: [],
 }, ['objects.js', 'plants.js']);
 const { Plants, OBJECT_TYPES, PLANTS, MeleeSwing, Character, PLAYER, TILE, ART_SCALE } = game;
-const names = ['tall-grass', 'short-grass', 'dandelions', 'shrub', 'fern'];
+const names = ['tall-grass', 'short-grass', 'dandelions', 'shrub', 'fern', 'wild-wheat'];
 for (const name of names) game.defineObject(name, asset(`objects/${name}.json`));
 
 // files come back out with only what's in them
@@ -131,6 +131,16 @@ for (const [height, felt] of [[10, true], [200, false]]) {
   const was = stems().map((s) => s.vx);
   Plants.shot({ x: 60, y: 0, height, angle: 0, travelled: 120, stuck: null });
   assert.strictEqual(stems().some((s, i) => s.vx > was[i] + 1), felt, `a shot ${height} px up ${felt ? 'drags' : "doesn't drag"} them`);
+}
+
+// a fire on them, on ground that isn't burning: only dry ones catch
+for (const [type, catches] of [['tall-grass', false], ['shrub', false], ['wild-wheat', true]]) {
+  map = grow(type, 1);
+  game.Particles.fireField = { blocks: { size: 1, has: () => true }, cellAt: () => ({ heat: 1, up: 0, fire: 0 }), feed() {}, glowAt() {} };
+  game.Fires.effects = [{ spreads: true }];
+  game.randomBetween = (a, b) => (a + b) / 2;
+  run(map, 3);
+  assert.strictEqual(stems().some((s) => s.burnt || s.fire > 0), catches, `${type} ${catches ? 'catches' : "doesn't catch"} off a fire on it`);
 }
 
 // on burning ground they burn down, feeding the fire, and are left as burnt stubs

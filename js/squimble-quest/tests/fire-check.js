@@ -94,10 +94,10 @@ for (let i = 0; i < 30; i++) {
 assert(middle(windy) > middle(still) + 1.5, `air leans it (${middle(still).toFixed(1)} to ${middle(windy).toFixed(1)})`);
 
 // the map a step at a time: a 6 x 6 patch of ground, stone round it
-const grass = { name: 'grass', flammable: true, fuel: 8 };
+const planks = { name: 'planks', flammable: true, fuel: 8 };
 const stone = { name: 'stone' };
 let ground = stone;
-const map = { objects: [], get: (col, row) => (col >= 0 && row >= 0 && col < 6 && row < 6 ? ground : stone), colAt: (x) => Math.floor(x / TILE), rowAt: (y) => Math.floor(y / TILE) };
+const map = { objects: [], get: (col, row) => (col >= 0 && row >= 0 && col < 6 && row < 6 ? ground : stone), colAt: (x) => Math.floor(x / TILE), rowAt: (y) => Math.floor(y / TILE), fuelAt(col, row) { return this.get(col, row).fuel ?? 0; } };
 const view = { left: -1000, right: 1000, top: -1000, bottom: 1000 };
 const person = (extra = {}) => ({ x: 96, y: 60, w: 28, h: 56, velocity: { x: 0, y: 0 }, dead: false, health: 100, roll: null, sink: 0, tile: stone, burning: null, hurt(n) { this.health -= n; }, ...extra });
 const field = Fires.fieldOf(game.Particles);
@@ -187,13 +187,13 @@ assert(inLava.burning.left < 4.1, 'only fire effects set anyone alight');
 
 // flammable ground: catches a px at a time, spreads, burns out, can't burn again till it's grown back,
 // and sets whoever's on it alight
-ground = grass;
+ground = planks;
 const g = () => Fires.groundOf(map);
 const burning = () => [...g().tiles.values()].reduce((n, t) => n + t.burning, 0);
 const burnt = () => [...g().tiles.values()].reduce((n, t) => n + t.state.filter((s) => s === 2).length, 0);
 let lit = 0;
 for (let x = 90; x < 104; x += 2) lit += Fires.catchGround(map, x, 88, PARTICLE_EFFECTS.fire);
-assert(lit > 4, `grass catches (${lit} px)`);
+assert(lit > 4, `wood catches (${lit} px)`);
 const spot = [...g().tiles.values()][0];
 const i = spot.state.indexOf(1);
 const n = TILE / ART_SCALE;
@@ -219,7 +219,7 @@ for (let k = 0; k < 4; k++) stepMap(FIRE.steps * 20);
 assert.strictEqual(burnt(), 0, 'and grows back');
 assert(!Fires.catchGround(map, 2000, 2000, PARTICLE_EFFECTS.fire), "stone doesn't catch");
 // a whole field of it burns as a front, never all at once
-ground = grass;
+ground = planks;
 for (let x = -400; x < 400; x += 16) for (let y = -400; y < 400; y += 16) Fires.catchGround(map, x, y, PARTICLE_EFFECTS.fire);
 let most = 0;
 for (let k = 0; k < FIRE.steps * 12; k++) {
@@ -232,7 +232,7 @@ for (let k = 0; k < 4; k++) stepMap(FIRE.steps * 20);
 // water (the water gun, guns.js): puts out burning ground where it lands, leaving it burnt, and the
 // flames standing there; more of it grows burnt ground back. an object's fire goes out (its light
 // too) and catches again later. soaked people go out and won't catch till they've dried
-ground = grass;
+ground = planks;
 for (let x = 90; x < 104; x += 2) Fires.catchGround(map, x, 88, PARTICLE_EFFECTS.fire);
 stepMap(FIRE.steps);
 assert(burning() > 0 && field.blocks.size > 0, 'a patch burning');

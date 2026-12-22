@@ -57,6 +57,8 @@ class TileMap {
     this.lowCells = new Set();
     // index() to the damage of what's sharp there (damagePerStep in objects.js), for footing()
     this.sharpCells = new Map();
+    // index() to the fuel of what'd burn there (fuel in objects.js), for fuelAt()
+    this.fuelCells = new Map();
 
     // where characters start, each { type, col, row, id }: a name from enemies.js or npcs.js, its tile
     // and takeId()'s id, plus whatever was picked in the editor (addSpawn()). the actual characters get
@@ -284,6 +286,15 @@ class TileMap {
     return sharp ? Object.create(tile, { damagePerStep: { value: tile.damagePerStep + sharp } }) : tile;
   }
 
+  // seconds of fuel fire has on col, row (fire.js), from the tile if it's flammable or anything dry on it
+  // (fuel in objects.js), whichever's more. 0 doesn't catch, and nothing in a liquid does
+  fuelAt(col, row) {
+    const tile = this.get(col, row);
+    if (!tile) return 0;
+    const own = tile.flammable ? tile.fuel : 0;
+    return tile.liquid ? own : Math.max(own, this.fuelCells.get(this.index(col, row)) ?? 0);
+  }
+
   covers(obj, col, row) {
     const type = OBJECT_TYPES[obj.type];
     return col >= obj.col && col < obj.col + type.width &&
@@ -433,15 +444,16 @@ class TileMap {
     this.postCells.clear();
     this.lowCells.clear();
     this.sharpCells.clear();
+    this.fuelCells.clear();
     this.posts = [];
     for (const obj of this.objects) this.markSolid(obj);
   }
 
-  // adds a solid object's tiles to solidCells, and a sharp one's to sharpCells. skips any bits that are off the map (they're solid
+  // adds a solid object's tiles to solidCells, a sharp one's to sharpCells and a dry one's to fuelCells. skips any bits that are off the map (they're solid
   // anyway, and index() only works on the map)
   markSolid(obj) {
     const type = OBJECT_TYPES[obj.type];
-    if (!type.solid && !type.damagePerStep) return;
+    if (!type.solid && !type.damagePerStep && !type.fuel) return;
     const post = type.hitbox;
     if (type.solid && post) this.posts.push(this.hitboxOf(obj));
     for (let r = obj.row; r < obj.row + type.height; r++) {
@@ -449,6 +461,7 @@ class TileMap {
         if (!this.inside(c, r)) continue;
         const i = this.index(c, r);
         if (type.damagePerStep) this.sharpCells.set(i, (this.sharpCells.get(i) ?? 0) + type.damagePerStep);
+        if (type.fuel) this.fuelCells.set(i, Math.max(this.fuelCells.get(i) ?? 0, type.fuel));
         if (!type.solid) continue;
         // a whole solid object wins over a post on the same tile
         if (!post) this.postCells.delete(i);

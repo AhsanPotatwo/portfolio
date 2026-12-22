@@ -148,7 +148,7 @@ const PARTICLE_SETTINGS = [
   { tab: 'Fire', key: 'setsAlight', label: 'Sets alight', normal: true, tick: 'whoever touches it', tip: 'Fire: anyone who walks into it catches fire. Water puts them out, and rolling burns it out quicker' },
   { tab: 'Fire', key: 'alightFor', label: 'Burns them', normal: 4, min: 0.5, max: 30, step: 0.5, unit: 's', tip: 'Fire: how long someone it sets alight burns for' },
   { tab: 'Fire', key: 'burnDamage', label: 'Burn damage', normal: 4, min: 0, max: 100, unit: '/s', tip: 'Fire: how much someone it sets alight is hurt a second while they burn' },
-  { tab: 'Fire', key: 'spreads', label: 'Spreads', normal: true, tick: 'over flammable ground', tip: "Fire: on flammable tiles (grass, wood) the ground catches, burns for the tile's Fuel, spreads to the next and is left scorched. Water always puts it out" },
+  { tab: 'Fire', key: 'spreads', label: 'Spreads', normal: true, tick: 'over flammable ground', tip: "Fire: on anything flammable (wood, carpet, wheat) the ground catches, burns for its Fuel, spreads to the next and is left scorched. Water always puts it out" },
 
   // ParticleEmitters (below) uses it, times the tile's or object's particleRate. 'log' gives slow
   // rates (one every few seconds) as much room on the slider as fast ones

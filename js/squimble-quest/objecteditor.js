@@ -73,6 +73,7 @@ const ObjectEditor = {
     const hitWidthField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 64, step: 2, unit: 'px', value: draft.hitbox?.[0] ?? 0, normal: 0 });
     const hitDepthField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 64, step: 2, unit: 'px', value: draft.hitbox?.[1] ?? 0, normal: 0 });
     const damageField = new NumberField({ w: 90, value: draft.damagePerStep, max: 9999 }); // textfield.js
+    const fuelField = new NumberField({ w: 90, value: draft.fuel, max: 120 });
     const stopsFromField = new NumberField({ w: 60, value: draft.stopsCars?.[0] ?? 0, min: 0, max: 99 });
     const stopsToField = new NumberField({ w: 60, value: draft.stopsCars?.[1] ?? 0, min: 0, max: 99 });
     let exporting = false;
@@ -95,6 +96,7 @@ const ObjectEditor = {
       { label: 'Post width', field: hitWidthField, tip: 'For a solid post (a lamp post): how wide the foot is that you bump into, px, in the middle of its base, so you brush past it instead of its whole tile. 0 blocks its whole base' },
       { label: 'Post depth', field: hitDepthField, tip: 'How deep that foot is, px, back from the front of its base' },
       { label: 'Damage', field: damageField, after: 'per step', tip: 'Hurts whoever steps onto a tile it covers, whatever the ground is, like spikes. It paints with the brush like a tile' },
+      { label: 'Fuel', field: fuelField, after: 'seconds', tip: "For something dry that lies flat or grows, like wheat or a rug: fire spreads across the tiles it covers, whatever the ground is, for this long. 0 doesn't burn" },
       { label: 'Cars stop', field: stopsFromField, after: 'from frame', tip: 'For a traffic light: while its picture is on these frames (counting from 1), cars going past stop before the crossing tile next to it. 0 for never' },
       { label: '', field: stopsToField, after: 'to frame' },
     ];
@@ -196,6 +198,7 @@ const ObjectEditor = {
       draft.solid = solidField.value;
       draft.shootOver = shootOverField.value;
       draft.damagePerStep = damageField.value;
+      draft.fuel = fuelField.value;
       draft.hitbox = hitWidthField.value > 0 && hitDepthField.value > 0 ? [hitWidthField.value, hitDepthField.value] : null;
       draft.stopsCars = stopsFromField.value > 0 ? [stopsFromField.value, Math.max(stopsFromField.value, stopsToField.value)] : null;
       const scale = scaleField.value;
