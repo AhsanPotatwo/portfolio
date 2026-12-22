@@ -1,0 +1,122 @@
+// an outline of whoever's behind something, so you never lose them: white for the player, red for enemies
+// (drawBehindOutlines()). only the part that's hidden by a wall or a standing object has one, a picture px
+// thick. it's drawn over the light and fog (sketch.js), so it shows in the dark too
+
+const BEHIND = {
+  player: '#ffffff',
+  enemy: '#ff4a4a',
+  // px something has to reach in over their picture to count, so brushing past a barrel draws nothing
+  least: 8,
+};
+
+// scratch pictures an art px a pixel, made as they're needed, with everyone hidden side by side: their
+// shapes, what's in front of them, the shapes without their edges, and the outlines. a step at a time
+// for all of them, since going between canvases is what's slow
+let behindSheets = null;
+
+// characters are the player and enemies near the screen, objects the standing ones on it (standingObjects()
+// in tilemap.js). world positions, inside camera.begin/end
+function drawBehindOutlines(characters, objects, map, view) {
+  if (!characters.length) return;
+  const boxes = objects.map((o) => ({ o, foot: (o.row + OBJECT_TYPES[o.type].height) * TILE, box: map.objectBox(o) }));
+  // each one's place on the sheets: x, w and h, art px
+  const spots = [];
+  let [w, h] = [0, 0];
+  for (const c of characters) {
+    const box = behindBox(c);
+    const front = thingsInFront(box, c.y + c.h / 2, boxes, map);
+    if (!front.objects.length && !front.walls.length) continue;
+    const spot = { c, box, front, x: w, w: (box.x1 - box.x0) / ART_SCALE, h: (box.y1 - box.y0) / ART_SCALE };
+    spots.push(spot);
+    w += spot.w;
+    h = Math.max(h, spot.h);
+  }
+  if (!spots.length) return;
+  const outlines = behindOutlines(spots, w, h, map, view);
+  for (const { box, x, w, h } of spots) {
+    const at = snapBox(box.x0, box.y0, w * ART_SCALE, h * ART_SCALE); // art.js
+    drawingContext.drawImage(outlines, x, 0, w, h, at.x, at.y, at.w, at.h);
+  }
+}
+
+// the box round c's picture with room to spare, world px, with its picture's px on whole art px of it
+function behindBox(c) {
+  const size = characterDrawnSize(c.settings); // character.js
+  const corner = c.pictureCorner() ?? { x: Math.round(c.x), y: Math.round(c.y) };
+  const w = Math.max(size?.w ?? 0, c.w) + TILE;
+  const h = Math.max(size?.h ?? 0, c.h) + TILE;
+  const on = (v, grid) => grid + Math.floor((v - grid) / ART_SCALE) * ART_SCALE;
+  const x0 = on(c.x - w / 2, corner.x);
+  const y0 = on(c.y + c.h / 2 + TILE / 2 - h, corner.y);
+  return { x0, y0, x1: x0 + Math.ceil(w / ART_SCALE) * ART_SCALE, y1: y0 + Math.ceil(h / ART_SCALE) * ART_SCALE };
+}
+
+// what's drawn over someone in box (behindBox()) with their feet at feet, by BEHIND.least or more:
+// { objects, walls }. objects level with them are too, the same as the order in sketch.js. boxes are
+// { o, foot, box }
+function thingsInFront(box, feet, boxes, map) {
+  const inset = TILE / 2 + BEHIND.least;
+  const inner = { x0: box.x0 + inset, y0: box.y0 + inset, x1: box.x1 - inset, y1: box.y1 - inset };
+  const over = (b) => b.x0 < inner.x1 && b.x1 > inner.x0 && b.y0 < inner.y1 && b.y1 > inner.y0;
+  return {
+    objects: boxes.filter((b) => b.foot >= feet && over(b.box)).map((b) => b.o),
+    walls: map.wallsInFront(inner, feet).length ? map.wallsInFront(box, feet) : [],
+  };
+}
+
+// the outlines of everyone in spots, on a canvas w by h
+function behindOutlines(spots, w, h, map, view) {
+  if (!behindSheets || behindSheets[0].width < w || behindSheets[0].height < h) {
+    const was = behindSheets?.[0];
+    behindSheets?.forEach((g) => g.remove());
+    behindSheets = Array.from({ length: 4 }, () => lightGraphics(Math.max(w, was?.width ?? 0), Math.max(h, was?.height ?? 0))); // lighting.js
+  }
+  const [shape, cover, inside, outline] = behindSheets;
+  for (const { drawingContext: ctx } of behindSheets) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, w, h);
+  }
+  // draw() for each one in world positions, kept to their place on sheet g
+  const each = (g, draw) => drawingInto(g, () => {
+    for (const spot of spots) {
+      push();
+      drawingContext.beginPath();
+      drawingContext.rect(spot.x, 0, spot.w, spot.h);
+      drawingContext.clip();
+      drawingContext.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, spot.x - spot.box.x0 / ART_SCALE, -spot.box.y0 / ART_SCALE);
+      draw(spot);
+      pop();
+    }
+  });
+  const onto = (g, blend, from, dx = 0, dy = 0) => {
+    g.drawingContext.globalCompositeOperation = blend;
+    g.drawingContext.drawImage(from.canvas, 0, 0, w, h, dx, dy, w, h);
+  };
+
+  each(shape, ({ c }) => {
+    // over and over while it's blinking see-through (blink() in character.js), or its middle would show
+    for (let i = c.invincible > 0 || c.safe > 0 ? 8 : 1; i > 0; i--) c.drawBody();
+  });
+  each(cover, ({ front }) => {
+    for (const o of front.objects) map.drawObject(o, view, false);
+    drawingContext.fillStyle = '#000000';
+    for (const b of front.walls) drawingContext.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+  });
+  // the shape's own outermost px, so it's just their size: all of it less the px with some of it on every side
+  onto(inside, 'source-over', shape);
+  for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) onto(inside, 'destination-in', shape, dx, dy);
+  onto(outline, 'source-over', shape);
+  onto(outline, 'destination-out', inside);
+  onto(outline, 'destination-in', cover);
+  const ctx = outline.drawingContext;
+  ctx.globalCompositeOperation = 'source-in';
+  // source-in clears all but what it's filling unless it's clipped, so all red, then the player's white over that
+  ctx.fillStyle = BEHIND.enemy;
+  ctx.fillRect(0, 0, w, h);
+  ctx.globalCompositeOperation = 'source-atop';
+  ctx.fillStyle = BEHIND.player;
+  for (const { c, x, w, h } of spots) if (c === player) ctx.fillRect(x, 0, w, h);
+  return outline.canvas;
+}

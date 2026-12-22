@@ -50,6 +50,7 @@
 //   hud.js        non-ui overlays (crosshair, messages, panels)
 //   inventory.js  inventories, hotbar, inventory screen and equipment, character previews, items on the ground (after button.js)
 //   itemglow.js   an item's rarity: its outline on the ground, its strip in a slot
+//   behind.js     the outline round you and enemies behind walls and objects
 //   dialogue.js   talking to npcs: who's in range, the text box
 //   warps.js      warps (doors, caves, teleporters...): using them, checking targets
 //   warpgraph.js  editor's diagram of linked warps (after button.js)
@@ -675,10 +676,11 @@ function draw() {
         if (!worldMap.standsOnWall(o)) worldMap.drawWallsOver(worldMap.objectBox(o), y);
       } };
     };
+    const standing = worldMap.standingObjects().filter((o) => worldMap.objectOnScreen(o, view));
     const things = [
       ...characters.map(character),
       ...characters.filter((c) => !c.dead && c.swinging()).map(swing),
-      ...worldMap.standingObjects().filter((o) => worldMap.objectOnScreen(o, view)).map(object),
+      ...standing.map(object),
       // the dead and dropped things behind a wall are hidden by it too
       ...Remains.list.filter((r) => near(r.x, r.bottom, across(r.art))).map((r) => ({ y: r.bottom, draw: () => {
         Remains.draw(r);
@@ -713,6 +715,8 @@ function draw() {
     Atmosphere.draw(gameCamera, worldMap);
     // halos round lights and glowing paint, through the fog
     Lighting.drawGlow();
+    // you and enemies outlined where something's in front of them (behind.js)
+    if (!Editor.active) drawBehindOutlines(characters.filter((c) => !c.dead && (c === player || enemies.includes(c))), standing, worldMap, view);
     // health bars over the light, fog and glowing paint, so they stay readable in the dark and in
     // front of a lit door without lighting the ground round them (npcs and the dead have none)
     for (const c of [player, ...enemies]) if (!c.dead && c.trailHealth < c.maxHealth) c.drawHealthBar();

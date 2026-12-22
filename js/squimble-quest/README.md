@@ -46,7 +46,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Dubloons, the money | `DUBLOONS` and `Drops` in `inventory.js`, an item's `money`, an enemy's `dubloons`, `Player.takeDubloons()` |
 | Torches, lanterns and flashlights in the hand | `heldlights.js`, an item's `heldLight` |
 | Townsfolk: jobs, hobbies, strolling about, kids playing tag | `townsfolk.js`, an NPC's `does`, and objects' `visit` and `sells` for where strollers go |
-| Characters, AI | `character.js`, `player.js`, `enemies.js`, `npc.js`, `pathfinding.js`, `tactics.js` (fighting styles) |
+| Characters, AI | `character.js`, `behind.js` (the outline behind things), `player.js`, `enemies.js`, `npc.js`, `pathfinding.js`, `tactics.js` (fighting styles) |
 | Combat | `weapons.js`, `swings.js`, `poses.js`, `guns.js`, `weaponeditor.js`, `items.js`, `itemglow.js` |
 | Inventory, chests | `inventory.js`, `storageeditor.js`, `interact.js` |
 | Art and looks | `art.js`, `looks.js` |

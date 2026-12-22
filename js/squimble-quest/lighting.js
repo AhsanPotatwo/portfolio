@@ -791,7 +791,10 @@ const Lighting = {
     if (!a) return;
     const started = performance.now();
     try {
-      if (this.lasts(last, camera, map, level)) this.frame = last;
+      if (this.lasts(last, camera, map, level)) {
+        if (this.follow(last)) last.lay(); // lightthings.js
+        this.frame = last;
+      }
       else this.frame = this.build(camera, map, level.plain ? { ...a, ...GRAPHICS_PLAIN } : a, null, level);
       this.compose(this.frame, this.onlyLight);
     } catch (err) {
@@ -1089,11 +1092,27 @@ const Lighting = {
     lc.fillRect(0, 0, cols, rows);
     lc.globalCompositeOperation = 'source-over';
     const k = f.sharp;
-    const sharp = k > 1 ? this.canvases.sharp : light;
-    f.glowCanvas = (k > 1 ? this.canvases.sharpGlow : glow).canvas;
-    f.emitCanvas = (k > 1 ? this.canvases.sharpEmit : emit).canvas;
-    if (k > 1) {
-      for (const [from, to] of [[light, sharp], [glow, this.canvases.sharpGlow], [emit, this.canvases.sharpEmit]]) {
+    const { sharp, sharpGlow, sharpEmit } = this.canvases;
+    this.stripsDone();
+    // walls are drawn again over what's behind them on the map being played (drawWallsOver() in
+    // tilemap.js), and the things' light under them goes the same way (drawThings())
+    f.walls = !scene && map === worldMap;
+    f.things = things;
+    // a frame used again (lasts()) does this part again with the characters where they are by then
+    // (follow()), or their light trails after them, a silhouette of them where they were. only the patches
+    // they're in (f.patches), as doing all of it was half of what using it again saves
+    f.lay = () => {
+      const layers = [sharp, sharpGlow, sharpEmit, final].map((c) => c.ctx);
+      if (f.patches) {
+        for (const c of layers) {
+          c.save();
+          c.setTransform(1, 0, 0, 1, 0, 0);
+          c.beginPath();
+          for (const p of f.patches) c.rect(((p.x0 - ox) * k) / cell, ((p.y0 - oy) * k) / cell, ((p.x1 - p.x0) * k) / cell, ((p.y1 - p.y0) * k) / cell);
+          c.clip();
+        }
+      }
+      for (const [from, to] of [[light, sharp], [glow, sharpGlow], [emit, sharpEmit]]) {
         fitCanvas(to, cols * k, rows * k);
         const hc = to.ctx;
         hc.setTransform(1, 0, 0, 1, 0, 0);
@@ -1104,39 +1123,34 @@ const Lighting = {
         hc.drawImage(from.canvas, 0, 0, cols, rows, 0, 0, cols * k, rows * k);
         hc.globalCompositeOperation = 'source-over';
       }
-    }
-    this.stripsDone();
-    f.loose = scene ? [] : this.loose(f);
-    // walls are drawn again over what's behind them on the map being played (drawWallsOver() in
-    // tilemap.js), and the things' light under them goes the same way (drawThings())
-    f.walls = !scene && map === worldMap;
-    this.drawThings(f, things, lights, world, ambient, sky, {
-      lc: sharp.ctx,
-      gc: (k > 1 ? this.canvases.sharpGlow : glow).ctx,
-      ec: (k > 1 ? this.canvases.sharpEmit : emit).ctx,
-    });
+      f.loose = scene ? [] : this.loose(f);
+      this.drawThings(f, things, lights, world, ambient, sky, { lc: sharp.ctx, gc: sharpGlow.ctx, ec: sharpEmit.ctx });
+      f.glowBox = GlowMarks.box('glow', cell, cols, rows);
+      f.emitBox = GlowMarks.box('emit', cell, cols, rows);
 
-    f.glowBox = GlowMarks.box('glow', cell, cols, rows);
-    f.emitBox = GlowMarks.box('emit', cell, cols, rows);
-
-    // rolled off towards white
-    const fc = final.ctx;
-    fc.setTransform(1, 0, 0, 1, 0, 0);
-    fc.globalCompositeOperation = 'copy';
-    fc.filter = this.headroom > 1 ? toneFilter(this.headroom) : 'none';
-    fc.drawImage(sharp.canvas, 0, 0, cols * k, rows * k, 0, 0, cols * k, rows * k);
-    fc.filter = 'none';
-    fc.globalCompositeOperation = 'source-over';
-    // what compose() and drawGlow() draw, each where it is on its canvas. off the graphics card they're all
-    // on the one, one above the other
-    f.lightCanvas = final.canvas;
-    f.emitAt = f.glowAt = 0;
-    if (gpu) {
-      const shown = GLCanvas.present([final.canvas, f.glowCanvas, f.emitCanvas], cols * k, rows * k);
-      f.lightCanvas = f.glowCanvas = f.emitCanvas = shown;
-      f.glowAt = rows * k;
-      f.emitAt = rows * k * 2;
-    }
+      // rolled off towards white
+      const fc = final.ctx;
+      fc.setTransform(1, 0, 0, 1, 0, 0);
+      fc.globalCompositeOperation = 'copy';
+      fc.filter = this.headroom > 1 ? toneFilter(this.headroom) : 'none';
+      fc.drawImage(sharp.canvas, 0, 0, cols * k, rows * k, 0, 0, cols * k, rows * k);
+      fc.filter = 'none';
+      fc.globalCompositeOperation = 'source-over';
+      if (f.patches) for (const c of layers) c.restore();
+      // what compose() and drawGlow() draw, each where it is on its canvas. off the graphics card they're all
+      // on the one, one above the other
+      f.lightCanvas = final.canvas;
+      f.glowCanvas = sharpGlow.canvas;
+      f.emitCanvas = sharpEmit.canvas;
+      f.emitAt = f.glowAt = 0;
+      if (gpu) {
+        const shown = GLCanvas.present([final.canvas, f.glowCanvas, f.emitCanvas], cols * k, rows * k);
+        f.lightCanvas = f.glowCanvas = f.emitCanvas = shown;
+        f.glowAt = rows * k;
+        f.emitAt = rows * k * 2;
+      }
+    };
+    f.lay();
     return f;
   },
 

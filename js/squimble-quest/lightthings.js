@@ -12,6 +12,13 @@ function feetInset(t) {
   return t.shadow === 'box' ? Math.min(LIGHTING.frontInset, Math.floor(t.cols / 4)) : 0;
 }
 
+// how far off the light grid (cell) character c's picture is, world px, in steps of step
+function offGrid(c, cell, step) {
+  const corner = c.pictureCorner();
+  const off = (v) => Math.floor((((v % cell) + cell) % cell) / step) * step;
+  return corner ? { x: off(corner.x), y: off(corner.y) } : { x: 0, y: 0 };
+}
+
 Object.assign(Lighting, {
   // what sketch.js draws in among the things that isn't one: arrows, swings and shots being drawn,
   // drops and remains. no silhouettes, so drawThings() cuts them out of the glow and glowing paint
@@ -117,15 +124,13 @@ Object.assign(Lighting, {
     // steps of the sharp light map's pixels, step 6) is how far, so drawSilhouettes() draws them on the
     // grid and drawThings() puts their light back where they are
     const step = cell / this.sharpness(cell);
-    const off = (v) => Math.floor((((v % cell) + cell) % cell) / step) * step;
     for (const c of characters) {
       // townsfolk a long way off the screen (townsfolk.js)
       if (c.folk && !Townsfolk.seen(c)) continue;
       const size = characterDrawnSize(c.settings); // character.js
       const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24);
       const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24);
-      const corner = c.pictureCorner();
-      const shift = corner ? { x: off(corner.x), y: off(corner.y) } : { x: 0, y: 0 };
+      const shift = offGrid(c, cell, step);
       add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, top: 0, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });
       // and what's in its hands, only for its shadow: standing up from its feet like its body, so the two
       // make the one shape
@@ -271,9 +276,19 @@ Object.assign(Lighting, {
     this.drawSlots(this.glowAtlas, things.filter((t) => t.slot && t.seen && t.drawGlow), 'drawGlow', cell);
     this.bodies = this.atlas.canvas;
     this.paints = this.glowAtlas.canvas;
-    const core = this.canvases.core;
-    fitCanvas(core, W, H);
-    const cc = core.ctx;
+    fitCanvas(this.canvases.core, W, H);
+    this.shrinkSilhouettes();
+  },
+
+  // the silhouettes shrunk a little (core), onto its canvas
+  shrinkSilhouettes() {
+    const W = this.atlas.width;
+    const cc = this.canvases.core.ctx;
+    if (this.onGpu) {
+      cc.clearRect(0, 0, W, this.atlasRows);
+      cc.drawCore(this.bodies, W, this.atlasRows);
+      return;
+    }
     cc.setTransform(1, 0, 0, 1, 0, 0);
     cc.globalAlpha = 1;
     // these change the whole canvas, not just where they draw, so they're kept to the rows in use
@@ -349,7 +364,59 @@ Object.assign(Lighting, {
     }
     this.bodies = body.canvas;
     this.paints = paint.canvas;
-    core.ctx.drawCore(body.canvas, W, this.atlasRows);
+    this.shrinkSilhouettes();
+  },
+
+  // a frame that's being used again (lasts() in lighting.js) with its characters where they are now, in the
+  // pose they're in. their boxes stay the same and shift takes up how far they've gone. their shadows, and the
+  // light at their feet, stay as they were. true if there's anything to lay again (f.lay()): f.patches, the
+  // world boxes that changed, and f.only, the things in them. not with no graphics card (f.paint), where it
+  // takes as long as the rest of the frame
+  follow(f) {
+    if (f.paint) return false;
+    const { cell } = f;
+    const still = (t) => t.owner !== player && t.owner.shown?.state === 'idle' && Math.round(t.owner.x) === Math.round(t.foot.x) && Math.round(t.owner.y + t.owner.h / 2) === Math.round(t.foot.y);
+    const moved = f.things.filter((t) => t.owner instanceof Character && t.seen && t.slot && !t.held && !still(t));
+    if (!moved.length) return false;
+    // where a thing's light and bloom go
+    const box = (t) => {
+      const x = t.box.x + Math.floor(t.shift.x / cell) * cell;
+      const y = t.box.y + Math.floor(t.shift.y / cell) * cell;
+      return { x0: x - cell * 2, y0: y - cell * 2, x1: x + t.box.w + cell * 3, y1: y + t.box.h + cell * 3 };
+    };
+    f.patches = moved.map(box);
+    const g = this.atlas.drawingContext;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    for (const t of moved) {
+      const c = t.owner;
+      const foot = { x: c.x, y: c.y + c.h / 2 };
+      t.from ??= t.foot;
+      const past = offGrid(c, cell, cell / f.sharp);
+      t.shift = { x: Math.floor((foot.x - t.from.x) / cell) * cell + past.x, y: Math.floor((foot.y - t.from.y) / cell) * cell + past.y };
+      t.foot = foot;
+      f.patches.push(box(t));
+      g.clearRect(t.slot.x, t.slot.y, t.cols, t.rows);
+    }
+    this.drawSlots(this.atlas, moved, 'drawBody', cell);
+    if (this.onGpu) {
+      GLCanvas.frame();
+      const { ctx } = this.canvases.body;
+      for (const { slot: s, cols, rows } of moved) {
+        ctx.clearRect(s.x, s.y, cols, rows);
+        ctx.drawImage(this.atlas.canvas, s.x, s.y, cols, rows, s.x, s.y, cols, rows);
+      }
+    }
+    this.shrinkSilhouettes();
+    // a light's halo and a window's view reach past the thing they're on
+    const inPatch = (b) => f.patches.some((p) => b.x0 < p.x1 && b.x1 > p.x0 && b.y0 < p.y1 && b.y1 > p.y0);
+    const glowing = new Set();
+    for (const l of f.lights) {
+      const r = l.glowSize + l.length / 2 + cell * 2;
+      const y = l.y - (l.up ?? l.z);
+      if (l.owner && (l.window || (l.glow > 0 && inPatch({ x0: l.x - r, y0: y - r, x1: l.x + r, y1: y + r })))) glowing.add(l.owner);
+    }
+    f.only = f.things.filter((t) => glowing.has(t.owner) || (t.seen && inPatch(box(t))));
+    return true;
   },
 
   // things drawn by their own code (draw, 'drawBody' or 'drawGlow') into their slots of graphics g
@@ -464,12 +531,14 @@ Object.assign(Lighting, {
     const { cell } = f;
     const a = f.settings;
     const k = f.sharp;
+    // only some of them if the rest are down already (follow())
+    const laid = f.only ?? things;
     // where thing t goes on the sharp copies, moved by its shift back to where it's drawn
     const place = (t) => ({ x: ((t.box.x + t.shift.x - f.ox) * k) / cell, y: ((t.box.y + t.shift.y - f.oy) * k) / cell });
     // things' own lights' halos, on the light map's own pixels as they always have been, each in a slot
     // of the halos canvas, all of them first, so putting them on the sharp copy below only reads it
     // (working each one out between putting things down had the browser flushing canvases every light)
-    const halos = k > 1 ? this.haloSlots(f, things, lights) : null;
+    const halos = k > 1 ? this.haloSlots(f, laid, lights) : null;
     const { thing, average, rim, bloom } = this.canvases;
     const strips = this.canvases.strips.canvas;
     const core = this.canvases.core.canvas;
@@ -496,7 +565,7 @@ Object.assign(Lighting, {
     // pixels along a building's front. then stretched over it smoothly. each is put in three rows and
     // stretched from the middle one, or stretching it would blend in the rows round it. only things on
     // the light map: the rest are about for their shadows
-    const lit = things.filter((t) => t.slot && t.seen && t.shadow !== 'none');
+    const lit = laid.filter((t) => t.slot && t.seen && t.shadow !== 'none');
     const row = new Map(things.map((t, i) => [t, i]));
     // 2D canvases blend in the rows round it shrinking it all at once too, and things off the screen
     // have black ones, which turned trees and characters near them black. so there it's stretched to
@@ -573,7 +642,7 @@ Object.assign(Lighting, {
     rc.globalCompositeOperation = 'source-over';
     // glowing paint blooms a light pixel out round itself, the corners too, fainter, so a lone glowing
     // pixel blooms round instead of into a plus (which reads as a sparkle)
-    const glows = things.filter((t) => t.slot && t.seen && t.drawGlow && t.flicker > 0.01);
+    const glows = laid.filter((t) => t.slot && t.seen && t.drawGlow && t.flicker > 0.01);
     if (glows.length) {
       const bc = bloom.ctx;
       bc.globalCompositeOperation = 'lighter';
@@ -638,7 +707,7 @@ Object.assign(Lighting, {
       unlit.ctx.drawImage(lc.canvas, 0, 0, f.cols * k, f.rows * k, 0, 0, f.cols * k, f.rows * k);
       unlit.ctx.globalCompositeOperation = 'source-over';
     }
-    for (const t of things) {
+    for (const t of laid) {
       paintLoose(t.foot.y);
       cutLoose(t.foot.y);
       if (!t.slot || t.held) continue;

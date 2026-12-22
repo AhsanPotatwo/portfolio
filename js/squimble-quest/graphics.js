@@ -3,7 +3,8 @@
 // a line here, best first
 
 const GRAPHICS_LEVELS = {
-  // lightEvery: the light's worked out again every this many frames, and the last one's used in between
+  // lightEvery: the light's worked out again every this many frames, and the last one's used in between,
+  // with the characters' own light moved along with them (Lighting.follow())
   // lightMargin: px it reaches past the screen, so it still covers it when the camera's moved
   // shadowed, beams: the most lights with shadows, and beams, at once (LIGHTING.maxShadowed)
   // lightSharp: light map pixels across one light pixel, at most (Lighting.sharpness())
@@ -17,8 +18,8 @@ const GRAPHICS_LEVELS = {
   // picture takes no longer than a blurry one, so only these make it blurry
   high: { label: 'High', lightEvery: 1, lightMargin: 0, shadowed: Infinity, beams: Infinity, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, density: 4 },
   medium: { label: 'Medium', lightEvery: 2, lightMargin: 16, shadowed: 12, beams: 12, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, density: 2 },
-  low: { label: 'Low', lightEvery: 3, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.5, density: 2, noCard: { density: 1 } },
-  lowest: { label: 'Lowest', lightEvery: 4, lightMargin: 32, shadowed: 0, beams: 0, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.4, density: 2, noCard: { cast: false, lightCell: 4, density: 1 } },
+  low: { label: 'Low', lightEvery: 3, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.5, density: 2, noCard: { lightSharp: 1, density: 1 } },
+  lowest: { label: 'Lowest', lightEvery: 4, lightMargin: 32, shadowed: 0, beams: 0, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.4, density: 2, noCard: { lightSharp: 1, cast: false, lightCell: 4, density: 1 } },
 };
 const GRAPHICS_PLAIN = { lightBounce: 0, lightCorners: 0, lightRim: 0 };
 
