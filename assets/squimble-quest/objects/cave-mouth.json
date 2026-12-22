@@ -16,6 +16,7 @@
       "light": "lantern",
       "x": 28,
       "height": 58,
+      "radius": 150,
       "colour": "#ffb868",
       "strength": 1.3
     }

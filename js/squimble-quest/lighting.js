@@ -217,6 +217,12 @@ const LIGHTING = {
   // stop getting longer below it)
   sunHighest: 62,
   moonHighest: 48,
+  // how much of the night sky's and moon's light reaches the ground, [r, g, b] 0 to 1 (bluer, like
+  // moonlight): low enough that you want a torch away from the lamps, and never so low you can't make out
+  // where you're going. lower is darker. it comes on over the first of the moon's climb (up to nightFull of
+  // the way to its highest), so sunsets and sunrises keep their light
+  night: [0.46, 0.54, 0.64],
+  nightFull: 0.5,
   lowest: 10,
   // the longest a shadow gets, px
   longestShadow: 360,
@@ -289,8 +295,9 @@ const LIGHTING = {
 
 // the hour's sky light, and the sun or moon: { sky, sun, elevation (degrees), angle (radians, the way
 // along the ground towards it), dark (how far lamps are on, null to go by the sky's brightness) }, sun null
-// when neither's up. a is the atmosphere
-function skyAt(a, hour) {
+// when neither's up. a is the atmosphere. outdoors nights are darkened (LIGHTING.night), and what comes in
+// through windows isn't (Lighting.outside), so moonbeams still show in a dark room
+function skyAt(a, hour, night = LIGHTING.night) {
   const h = ((hour % 24) + 24) % 24;
   const colours = LIGHT_SKIES[a.lightSky] ?? LIGHT_SKIES['']; // lightkinds.js
   const mix = skyHour(colours, hour);
@@ -302,14 +309,16 @@ function skyAt(a, hour) {
   const up = Math.sin(Math.PI * (((day ? h : h + 24 - 18) % 24) - (day ? 6 : 0)) / 12);
   if (up <= 0 || reach <= 0) return { sky, sun: null, dark };
   const colour = day ? mix('sun') : colours.moon;
+  const t = day ? 0 : Math.min(1, up / LIGHTING.nightFull);
+  const dim = night.map((k) => 1 - (1 - k) * t * t * (3 - 2 * t));
   // it rises a quarter turn round from where it is at midday and sets a quarter turn the other way
   const through = day ? (h - 6) / 12 : ((h + 6) % 24) / 12;
   const angle = radians(a.lightSunFrom + 90 - through * 180);
   const highest = day ? LIGHTING.sunHighest : LIGHTING.moonHighest;
   return {
-    sky,
+    sky: sky.map((c, i) => c * dim[i]),
     dark,
-    sun: colour.map((c) => c * reach * up ** 0.5 * (day ? 1 : 0.6)),
+    sun: colour.map((c, i) => c * reach * up ** 0.5 * (day ? 1 : 0.6) * dim[i]),
     elevation: Math.max(LIGHTING.lowest, highest * up),
     angle,
   };
@@ -906,7 +915,7 @@ const Lighting = {
     this.flashRgb = flashRgb;
     const reachSky = a.lightSun / 100;
     // the sky outside, for windows to let in (before the lights, which read it)
-    const out = skyAt({ ...sunAt, lightSun: 100 }, hour);
+    const out = skyAt({ ...sunAt, lightSun: 100 }, hour, [1, 1, 1]);
     this.outside = {
       sky: out.sky.map((c, i) => c + flashRgb[i] * 0.6),
       sun: out.sun || flash > 0 ? (out.sun ?? [0, 0, 0]).map((c, i) => c + flashRgb[i]) : null,

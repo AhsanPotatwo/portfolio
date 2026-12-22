@@ -126,6 +126,11 @@ assert(Math.cos(evening.angle) < -0.5, 'and sets on the left');
 const night = skyAt(outside, 0);
 assert(night.sun && Math.max(...night.sun) < Math.max(...noon.sun), 'the moon is out at night, dimmer');
 assert(Math.max(...night.sky) < Math.max(...noon.sky), 'the night sky is darker');
+// nights are dark on the ground but not through windows, and it comes on smoothly after sunset
+const bright = skyAt(outside, 0, [1, 1, 1]);
+night.sky.forEach((c, i) => assert(c > 0 && c < bright.sky[i] * 0.7 && night.sun[i] < bright.sun[i] * 0.7, 'night is darkened, never to nothing'));
+assert.deepStrictEqual([...noon.sky], [...skyAt(outside, 12, [1, 1, 1]).sky], 'days are not');
+assert(Math.abs(skyAt(outside, 17.99).sky[0] - skyAt(outside, 18.01).sky[0]) < 0.01, 'no jump at sunset');
 assert.strictEqual(skyAt({ lightSun: 0, lightSunFrom: 270 }, 12).sun, null, 'no sun underground');
 assert.deepStrictEqual([...skyAt({ lightSun: 0, lightSunFrom: 270 }, 12).sky], [0, 0, 0]);
 assert.deepStrictEqual([...skyAt(outside, 24.5).sky], [...skyAt(outside, 0.5).sky], 'the day goes round');
