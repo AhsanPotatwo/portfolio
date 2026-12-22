@@ -5,6 +5,10 @@
     "Do I smell cake? I definitely smell cake.",
     "Lemon. Two layers. Candles, not lit yet. Honestly, this nose is wasted on me."
   ],
+  "mutters": [
+    "Lemon. Getting warmer.",
+    "Sniff. No. Sniff. Yes."
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

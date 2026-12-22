@@ -8,7 +8,7 @@ const { load, asset, assetFolder } = require('./load');
 let now = 0;
 const game = load(['config.js', 'utils.js', 'npcs.js', 'music.js', 'townsfolk.js'], {
   DataFiles: { register: () => {} }, checkAi: (ai) => ai, easeOut: (t) => 1 - (1 - Math.min(1, t)) ** 2, constrain: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => a + (b - a) * t,
-  millis: () => now * 1000, artFrame: () => 0, Particles: { burst: () => {} }, STAND_STILL: { move: { x: 0, y: 0 } }, OBJECT_TYPES: {}, frameCount: 0,
+  Chatter: { talkOf: () => undefined, mouthing: () => false }, millis: () => now * 1000, artFrame: () => 0, Particles: { burst: () => {} }, STAND_STILL: { move: { x: 0, y: 0 } }, OBJECT_TYPES: {}, frameCount: 0,
 });
 const { Townsfolk, FOLK_DOINGS, FOLK_TOOLS, Music, SONGS, TILE } = game;
 

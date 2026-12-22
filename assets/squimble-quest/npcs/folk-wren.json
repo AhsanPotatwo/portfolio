@@ -5,6 +5,9 @@
     "If you stand by the fountain and shut your eyes it sounds like rain, but friendly.",
     "Don't stand too close, mind. Then it's just rain."
   ],
+  "mutters": [
+    "Listen to that fountain."
+  ],
   "voice": "soft-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

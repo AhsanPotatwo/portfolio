@@ -5,6 +5,16 @@
     "We brought far too much. That was the plan.",
     "I'm Butter and that's Jam. Yes, we know. No, we haven't met a Toast. We're keeping an eye out."
   ],
+  "chats": [
+    {
+      "with": "picnic-left",
+      "lines": [
+        "An ant's got the big sandwich.",
+        "Let it. It's worked hard.",
+        "It's waving, Jam."
+      ]
+    }
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

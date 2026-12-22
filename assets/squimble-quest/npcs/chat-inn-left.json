@@ -5,6 +5,16 @@
     "The inn does a pie on Thursdays. I plan my week round it.",
     "I like to get here a bit early. Last time I was six days early."
   ],
+  "chats": [
+    {
+      "with": "chat-inn-right",
+      "lines": [
+        "What's in the pie?",
+        "Pie.",
+        "Good. I don't want them changing it."
+      ]
+    }
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

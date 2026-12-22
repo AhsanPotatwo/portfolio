@@ -5,6 +5,19 @@
     "Evening's best, when the lanterns come on. Everybody looks lovely by lantern.",
     "I once had a wonderful chat with a hat stand."
   ],
+  "mutters": [
+    "Evening! ...Oh. It's a post."
+  ],
+  "chats": [
+    {
+      "with": "folk-wren",
+      "lines": [
+        "Is that you, Wren?",
+        "That's a lamp post. I'm over here.",
+        "Lovely to see you both."
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

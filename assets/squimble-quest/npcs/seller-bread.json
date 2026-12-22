@@ -6,6 +6,26 @@
     "It's for Dusty's birthday. It's a surprise. It's lemon. I've only told you and everyone before you.",
     "My sister runs the oven. I run my mouth."
   ],
+  "mutters": [
+    "Hot buns! Stop giggling!",
+    "Nobody say the L word."
+  ],
+  "chats": [
+    {
+      "with": "seller-cheese",
+      "lines": [
+        "Morning, Wedge! Morning, Gerald!",
+        "Not so loud. He's only just nodded off."
+      ]
+    },
+    {
+      "with": "folk-maple",
+      "lines": [
+        "Here for your bread?",
+        "No, I don't think that was it."
+      ]
+    }
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

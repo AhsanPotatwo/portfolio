@@ -6,6 +6,10 @@
     "That's how I won first prize at the fair. Old Turnip doesn't know it was me.",
     "We have dinner every Sunday. It's unbearable."
   ],
+  "mutters": [
+    "You're doing wonderfully, pumpkin.",
+    "Not talking to you, carrots. As agreed."
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

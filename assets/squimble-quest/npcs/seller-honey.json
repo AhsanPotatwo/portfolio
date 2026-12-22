@@ -5,6 +5,20 @@
     "The bees do all the work. I just say thank you a lot.",
     "They live up the north path, if you want to wave. Wave slowly."
   ],
+  "mutters": [
+    "Thank you, bees.",
+    "Honey! Hardly anybody got stung!"
+  ],
+  "chats": [
+    {
+      "with": "seller-pots",
+      "lines": [
+        "One of your pots has got a bee in it.",
+        "Is it paying rent?",
+        "I'll ask."
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

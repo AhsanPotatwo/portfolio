@@ -5,6 +5,20 @@
     "Meet me at the fountain, they said. Which side, I said. They'd already gone.",
     "So I'm doing all the sides. I've got very good legs now."
   ],
+  "mutters": [
+    "Not this side either.",
+    "Lap nine."
+  ],
+  "chats": [
+    {
+      "with": "seller-flowers",
+      "lines": [
+        "Flowers for my date, please.",
+        "Lovely. Where are they?",
+        "Excellent question."
+      ]
+    }
+  ],
   "voice": "soft-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

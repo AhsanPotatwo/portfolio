@@ -5,6 +5,21 @@
     "When I was little this whole square was one puddle. It was a very good puddle.",
     "Then they built the fountain. Same puddle, if you ask me. It's just showing off now."
   ],
+  "mutters": [
+    "All this used to be puddle.",
+    "Things were wetter in my day."
+  ],
+  "chats": [
+    {
+      "with": "folk-bramble",
+      "lines": [
+        "Nice day.",
+        "Nice day for it.",
+        "For what?",
+        "I've said too much."
+      ]
+    }
+  ],
   "voice": "old-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

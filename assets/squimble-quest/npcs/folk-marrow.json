@@ -5,6 +5,29 @@
     "You haven't seen a hat, have you? Flat one. Means a lot to me.",
     "I've looked everywhere. I'm sure I had it on when I lost it."
   ],
+  "mutters": [
+    "Here, hat. Come on, hat.",
+    "It can't have got far. It's got no legs."
+  ],
+  "chats": [
+    {
+      "with": "folk-sage",
+      "lines": [
+        "Any sign of my hat?",
+        "Try looking up.",
+        "Nope. Just sky."
+      ]
+    },
+    {
+      "with": "folk-mustard",
+      "lines": [
+        "Have you seen a flat hat?",
+        "Yes.",
+        "Where?",
+        "Keep right, please."
+      ]
+    }
+  ],
   "voice": "old-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

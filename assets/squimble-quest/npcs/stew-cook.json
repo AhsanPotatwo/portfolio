@@ -6,6 +6,10 @@
     "There was a ball in there earlier. I've taken it out. Mostly.",
     "Come back in an hour. It always needs another hour."
   ],
+  "mutters": [
+    "Needs something. Not that.",
+    "Did it just bubble back?"
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

@@ -6,6 +6,20 @@
     "First prize went to a nicer carrot. I still think about it.",
     "I never found out whose it was. I'd like to shake their paw. Firmly."
   ],
+  "mutters": [
+    "Second prize. Second.",
+    "Turnips! Nobody ever asks for a turnip."
+  ],
+  "chats": [
+    {
+      "with": "seller-fruit",
+      "lines": [
+        "Who'd grow a nicer carrot than mine?",
+        "Have you asked Furrow?",
+        "Furrow won't even look at a carrot lately."
+      ]
+    }
+  ],
   "voice": "old-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

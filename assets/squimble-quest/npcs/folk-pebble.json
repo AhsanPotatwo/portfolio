@@ -5,6 +5,22 @@
     "I have one coin and eleven things I want.",
     "I did the sums. Then I did them again in case they came out nicer."
   ],
+  "mutters": [
+    "If I had two coins...",
+    "One coin. Still one coin."
+  ],
+  "chats": [
+    {
+      "with": "seller-sweets",
+      "lines": [
+        "How much for all of them?",
+        "How much have you got?",
+        "One.",
+        "One what?",
+        "I was hoping you wouldn't ask."
+      ]
+    }
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

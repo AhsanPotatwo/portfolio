@@ -5,6 +5,10 @@
     "Have you sat under the big oak yet? You should. It likes company.",
     "Moss only sat down for a minute. That was in spring."
   ],
+  "mutters": [
+    "That oak looks lonely.",
+    "I should sit down more."
+  ],
   "voice": "soft-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

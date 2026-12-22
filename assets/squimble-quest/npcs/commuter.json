@@ -5,6 +5,10 @@
     "The train down there runs out to the village, where the stars are.",
     "I ride it home every night. Nobody here believes me that grass is real."
   ],
+  "mutters": [
+    "Eleven minutes, it said. An hour ago.",
+    "Nearly home. Nearly."
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

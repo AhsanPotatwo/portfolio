@@ -5,6 +5,17 @@
     "Pull up some blanket!",
     "There's sandwiches, spare sandwiches, and a little plate for the ants. They've been very patient."
   ],
+  "chats": [
+    {
+      "with": "picnic-right",
+      "lines": [
+        "Did you bring a knife?",
+        "I brought nine.",
+        "And the plates?",
+        "I brought nine knives."
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

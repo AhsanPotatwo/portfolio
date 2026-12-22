@@ -5,6 +5,10 @@
     "Flour gets everywhere. I sweep, it lands. We have an understanding.",
     "Everybody goes quiet when I walk in lately. I expect it's the flour."
   ],
+  "mutters": [
+    "I swept that bit yesterday.",
+    "Where does it all come from?"
+  ],
   "voice": "soft-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

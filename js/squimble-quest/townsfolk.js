@@ -41,10 +41,6 @@ const FOLK = {
   planted: 3.5,
   // seconds between each time one waves as you come by
   waves: 40,
-  // how near a chat can be heard, px, how loud, and seconds between
-  heard: 230,
-  chatVolume: 0.3,
-  chatEvery: [3.5, 9],
 };
 
 // what they can hold, a letter a px ('.' for none), drawn pointing right, or as it is at angle 0. grip is the px in
@@ -84,9 +80,6 @@ const FOLK_TOOLS = {
 
 // what someone can eat as they sit
 const FOLK_FOOD = new Set(['bread', 'lolly', 'cheese', 'apples']);
-
-// things said in passing, only ever heard as babble
-const FOLK_WORDS = ['oh really', 'no way', 'lovely day', 'mm yes', 'ha ha ha', 'and then', 'you know', 'how much'];
 
 // seconds on everyone's clock, for things done together
 const folkClock = () => millis() / 1000;
@@ -295,9 +288,11 @@ const FOLK_DOINGS = {
   chat: (c, t, f) => {
     const now = folkClock();
     const turn = Math.floor(now / 2.8);
-    if (turn % 5 === 4) return { paws: [{ x: folkPaw(c, 3), y: 3.5 }, null], lean: { x: 0, y: -(Math.floor(now * 9 + f.seed * 4) % 2) }, face: 'laugh' };
+    // the one whose line it is, if they're really saying something (chatter.js), or else they take turns murmuring
+    const talk = Chatter.talkOf(c);
+    if (!talk && turn % 5 === 4) return { paws: [{ x: folkPaw(c, 3), y: 3.5 }, null], lean: { x: 0, y: -(Math.floor(now * 9 + f.seed * 4) % 2) }, face: 'laugh' };
     // nodding along to the other one
-    if (turn % (f.group ?? 2) !== f.place) return { paws: [null, null], lean: { x: 0, y: folkBump(folkTurn(now + f.seed, 2.3), 0.4, 0.7) } };
+    if (talk ? Chatter.speaker(talk) !== c : turn % (f.group ?? 2) !== f.place) return { paws: [null, null], lean: { x: 0, y: folkBump(folkTurn(now + f.seed, 2.3), 0.4, 0.7) } };
     const u = folkTurn(now + f.seed, 1.4);
     const wave = folkBump(u, 0.1, 0.6) * 3;
     return { paws: [{ x: folkPaw(c, 7 + wave * 0.6), y: 2 - wave }, c.facing.x ? null : { x: 7 + wave * 0.4, y: 3 - folkBump(u, 0.4, 0.9) * 2 }], face: folkTurn(now + f.seed, 0.34) < 0.55 ? 'talk' : null };
@@ -465,8 +460,6 @@ const Townsfolk = {
   costs: null,
   // the frame the last route was worked out on, since each takes a moment
   routed: -1,
-  // seconds till a chat's heard again
-  hush: 3,
   // the map's song, and what's on screen (camera.view())
   song: '',
   view: null,
@@ -474,7 +467,6 @@ const Townsfolk = {
   // every frame the game runs (sketch.js), before the npcs
   update(dt, map) {
     if (this.map !== map || this.objects !== map.objects || this.count !== map.objects.length) this.learn(map);
-    this.hush -= dt;
     this.song = lookOf(map).music; // atmosphere.js
     this.view = gameCamera.view();
   },
@@ -501,13 +493,19 @@ const Townsfolk = {
     if (f.t > f.moodAt) Object.assign(f, { moodAt: f.t + randomBetween(3, 9), mood: Math.random() });
     // talked to, they stop and turn, though whoever's sat or behind something stays as they are
     if (Dialogue.active && Dialogue.npc === c) {
-      const talking = Dialogue.shown < Dialogue.currentLine().length && folkTurn(f.t, 0.3) < 0.5;
+      const face = Dialogue.shown < Dialogue.currentLine().length ? this.mouth(f) : null;
       const still = f.placed && (f.sat || c.type.does === 'vend' || f.pose?.sits);
-      f.pose = { paws: still && !f.pose?.sits ? [{ x: -7, y: 3 }, { x: 7, y: 3 }] : [null, null], sits: f.pose?.sits, face: talking ? 'talk' : null };
+      f.pose = { paws: still && !f.pose?.sits ? [{ x: -7, y: 3 }, { x: 7, y: 3 }] : [null, null], sits: f.pose?.sits, face };
       f.hop = 0;
       return { ...STAND_STILL, aim: still ? this.ahead(c, f.faces) : world.players[0] ?? null };
     }
     const { does } = c.type;
+    // stopped on their way for a chat (chatter.js), though not with a little one tagging along, who can keep up
+    const other = does === 'stroll' && !f.placed ? Chatter.talkOf(c)?.who.find((o) => o !== c && o.type.trails !== c.type.name) : null;
+    if (other) {
+      f.pose = { ...(f.holding ? folkCarry(c, f.holding.look) : { paws: [null, null] }), face: Chatter.mouthing(c) ? this.mouth(f) : null };
+      return { ...STAND_STILL, aim: { x: other.x, y: other.y } };
+    }
     if (does === 'stroll') return this.stroll(c, f, world);
     if (does === 'tag') return this.tag(c, f, world);
     if (does === 'trail') return this.trail(c, f, world);
@@ -542,7 +540,8 @@ const Townsfolk = {
     if (you && now - f.waved > FOLK.waves && f.faces === 'down' && ['vend', 'idle', 'sit', 'bench'].includes(does) && Math.hypot(you.x - c.x, you.y - c.y) < 110) f.waved = now;
     if (!this.seen(c)) return;
     f.pose = now - f.waved < 1.5 ? { ...FOLK_DOINGS.wave(c, now - f.waved), sits: does === 'sit' || does === 'bench' } : FOLK_DOINGS[does]?.(c, f.t, f) ?? null;
-    if (does === 'chat' && f.pose.face) this.overhear(c, you);
+    // saying something of their own (chatter.js)
+    if (f.pose && Chatter.mouthing(c)) f.pose.face ??= this.mouth(f);
   },
 
   // is it near enough the screen to be worth working out, with its shadow?
@@ -551,13 +550,8 @@ const Townsfolk = {
     return c.x > view.left - TILE * 3 && c.x < view.right + TILE * 3 && c.y > view.top - TILE * 3 && c.y < view.bottom + TILE * 3;
   },
 
-  // a few words from a chat near you, one at a time
-  overhear(c, you) {
-    if (this.hush > 0 || !you || Dialogue.active || Math.hypot(you.x - c.x, you.y - c.y) > FOLK.heard) return;
-    this.hush = randomBetween(...FOLK.chatEvery);
-    const words = c.folk.pose.face === 'laugh' ? 'ha ha ha' : FOLK_WORDS[Math.floor(Math.random() * FOLK_WORDS.length)];
-    playSound(VOICES[c.voice], { x: c.x, y: c.y, map: this.map }, null, { say: words, volume: FOLK.chatVolume, range: FOLK.heard / TILE + 2, doppler: 0 }); // sound.js
-  },
+  // open and shut while they talk
+  mouth: (f) => (folkTurn(f.t, 0.3) < 0.5 ? 'talk' : null),
 
   // ---------- strolling ----------
 

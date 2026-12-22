@@ -5,6 +5,9 @@
     "Mm. Nice day for it.",
     "You can ask me again if you like. I'll only say it's a nice day for it."
   ],
+  "mutters": [
+    "Nice day for it."
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

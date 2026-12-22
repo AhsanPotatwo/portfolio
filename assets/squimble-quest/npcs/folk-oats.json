@@ -6,6 +6,9 @@
     "People ask what a miller does all day when there's no wind.",
     "I tell them it's complicated."
   ],
+  "mutters": [
+    "Is that wind? No. Just somebody sighing."
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

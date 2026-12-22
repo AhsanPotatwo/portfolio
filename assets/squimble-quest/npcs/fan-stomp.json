@@ -5,6 +5,9 @@
     "This is my serious dancing face.",
     "It's also my birthday face. I've just got the one."
   ],
+  "mutters": [
+    "This is me smiling."
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

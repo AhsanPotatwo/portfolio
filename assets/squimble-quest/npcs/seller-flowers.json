@@ -6,6 +6,20 @@
     "Same flowers either way. I just wrap the second sort faster.",
     "That one's Brian. He doesn't go with anything, bless him."
   ],
+  "mutters": [
+    "Chin up, Brian.",
+    "Roses! Buy them before you need them!"
+  ],
+  "chats": [
+    {
+      "with": "seller-cloth",
+      "lines": [
+        "Have you got anything that goes with Brian?",
+        "What colour's Brian?",
+        "That's the trouble."
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

@@ -5,6 +5,19 @@
     "I only know three moves. Watch, here comes the second one!",
     "The third one's a sit down."
   ],
+  "mutters": [
+    "Step, step, sit down!"
+  ],
+  "chats": [
+    {
+      "with": "fan-reel",
+      "lines": [
+        "What's your third move?",
+        "You've only got three?",
+        "How many are there?!"
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

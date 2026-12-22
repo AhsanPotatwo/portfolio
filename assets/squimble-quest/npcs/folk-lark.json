@@ -5,6 +5,19 @@
     "I know all the words to this one! There aren't any words! I still know them!",
     "Dum de dum, CHEESE, la la, mind my elbow! Everybody!"
   ],
+  "mutters": [
+    "Dum de dum, CHEESE!",
+    "La la something something PIE!"
+  ],
+  "chats": [
+    {
+      "with": "folk-mustard",
+      "lines": [
+        "La la, everybody sing, la la!",
+        "Could you sing on the right, please?"
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

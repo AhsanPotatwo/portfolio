@@ -5,6 +5,10 @@
     "I teach that lot running about over there. It's my day off.",
     "If one of them puts a hand up, I'm getting in the pond."
   ],
+  "mutters": [
+    "Not my class. Not today.",
+    "Somebody's running. I can feel it."
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

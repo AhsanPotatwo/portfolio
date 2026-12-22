@@ -6,6 +6,25 @@
     "Been thinking since breakfast, that one.",
     "Not today's breakfast."
   ],
+  "chats": [
+    {
+      "with": "draughts-right",
+      "lines": [
+        "Your move.",
+        "I know it's my move.",
+        "Just saying.",
+        "I'm lulling you."
+      ]
+    },
+    {
+      "with": "draughts-right",
+      "lines": [
+        "You can't move there.",
+        "Why not?",
+        "That's the table."
+      ]
+    }
+  ],
   "voice": "old-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

@@ -5,6 +5,20 @@
     "Isn't it lovely here? My date's only a little bit late. Two hours.",
     "I did say to meet at the fountain. But then I saw this place does cheese."
   ],
+  "mutters": [
+    "Any minute now."
+  ],
+  "chats": [
+    {
+      "with": "cafe-cake",
+      "lines": [
+        "Have I got anything on my face?",
+        "Cheese.",
+        "Is it nice cheese?",
+        "It suits you."
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

@@ -6,6 +6,10 @@
     "So far I've got a candle, a duck whistle and a cheese the size of my head.",
     "Oh no. The bread."
   ],
+  "mutters": [
+    "Bread. I'm here for bread.",
+    "Ooh, candles."
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

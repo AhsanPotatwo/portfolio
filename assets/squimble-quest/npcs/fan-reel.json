@@ -5,6 +5,19 @@
     "Come on, join in! Nobody's looking!",
     "Everybody's looking! Who cares!"
   ],
+  "mutters": [
+    "Wooo!"
+  ],
+  "chats": [
+    {
+      "with": "fan-stomp",
+      "lines": [
+        "Are you enjoying it?",
+        "I'm having the time of my life.",
+        "Have you told your face?"
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

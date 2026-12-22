@@ -5,6 +5,19 @@
     "They play all day, you know. I've checked.",
     "I liked them before they had a stage. It was just Bo and a bucket back then."
   ],
+  "mutters": [
+    "I've got all their early buckets."
+  ],
+  "chats": [
+    {
+      "with": "fan-sway",
+      "lines": [
+        "I knew them when it was just a bucket.",
+        "You said.",
+        "It was a good bucket."
+      ]
+    }
+  ],
   "voice": "soft-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

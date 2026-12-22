@@ -5,6 +5,10 @@
     "Look at the water. The signs are prettier upside down.",
     "Somebody keeps turning the searchlights round. I've never seen who."
   ],
+  "mutters": [
+    "There it goes again.",
+    "Three, four... five windows lit."
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

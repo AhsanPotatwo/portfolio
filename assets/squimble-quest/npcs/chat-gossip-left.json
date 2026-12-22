@@ -5,6 +5,26 @@
     "I'm not one to gossip.",
     "Sit down, this'll take a while."
   ],
+  "chats": [
+    {
+      "with": "chat-gossip-right",
+      "lines": [
+        "You didn't hear this from me.",
+        "I never do.",
+        "Somebody's been taking Gerald for walks.",
+        "The CHEESE?"
+      ]
+    },
+    {
+      "with": "chat-gossip-right",
+      "lines": [
+        "Blush has been sat there two hours.",
+        "And Plum's going round the fountain.",
+        "Should we tell them?",
+        "And then what would we watch?"
+      ]
+    }
+  ],
   "voice": "old-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

@@ -6,6 +6,20 @@
     "...",
     "Nearly had one. It was a boot, but it was a good boot."
   ],
+  "mutters": [
+    "Big one. I can feel it. ...Weed."
+  ],
+  "chats": [
+    {
+      "with": "fisher-right",
+      "lines": [
+        "What are you using for bait?",
+        "Cheese.",
+        "Fish don't like cheese.",
+        "Susan does."
+      ]
+    }
+  ],
   "voice": "old-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

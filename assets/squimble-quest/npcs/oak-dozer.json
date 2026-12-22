@@ -5,6 +5,10 @@
     "Zzz... hm? Is it Thursday?",
     "No? Then you never saw me. Zzz..."
   ],
+  "mutters": [
+    "Zzz... five more minutes...",
+    "Zzz... pie..."
+  ],
   "voice": "old-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

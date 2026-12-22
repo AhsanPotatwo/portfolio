@@ -5,6 +5,10 @@
     "Fresh fish! So fresh it was rude to me on the way here.",
     "Don't ask what it said. There's children about."
   ],
+  "mutters": [
+    "Fresh fish! Slightly smug fish!",
+    "Don't you look at me like that."
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

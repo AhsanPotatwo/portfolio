@@ -5,6 +5,19 @@
     "I counted nine hats. One of them's lost.",
     "It's on his head. I'm not telling him, because it's rude to point."
   ],
+  "mutters": [
+    "Ten hats. No, that's a pigeon."
+  ],
+  "chats": [
+    {
+      "with": "folk-maple",
+      "lines": [
+        "Are we lost?",
+        "We're browsing.",
+        "That's just lost with shops."
+      ]
+    }
+  ],
   "voice": "little-voice",
   "width": 24,
   "height": 40,

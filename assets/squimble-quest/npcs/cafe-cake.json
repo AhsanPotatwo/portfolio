@@ -6,6 +6,19 @@
     "This is my third small one.",
     "If you add them up it's a big one, so I don't add them up."
   ],
+  "mutters": [
+    "Fourth small one."
+  ],
+  "chats": [
+    {
+      "with": "cafe-tea",
+      "lines": [
+        "Could you watch my cake?",
+        "Where are you off to?",
+        "Nowhere. I just want a witness."
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

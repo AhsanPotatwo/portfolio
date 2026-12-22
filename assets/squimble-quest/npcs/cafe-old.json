@@ -5,6 +5,20 @@
     "Too loud. Too busy. Same table every day for thirty years.",
     "And before you ask, I haven't lost anything, and I don't need ten of anything fetched."
   ],
+  "mutters": [
+    "Too loud.",
+    "That pigeon's new. Don't like it."
+  ],
+  "chats": [
+    {
+      "with": "cafe-tea",
+      "lines": [
+        "Do you have to blow on it so loudly?",
+        "It's hot.",
+        "Then be hot quietly."
+      ]
+    }
+  ],
   "voice": "old-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

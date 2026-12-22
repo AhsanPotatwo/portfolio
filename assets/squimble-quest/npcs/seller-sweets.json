@@ -5,6 +5,29 @@
     "One lolly each! Well. One at a time.",
     "Every child in town loves me. So does the dentist."
   ],
+  "mutters": [
+    "Lollies! Ask a grown up! Or don't!",
+    "One for the jar. One for me."
+  ],
+  "chats": [
+    {
+      "with": "seller-toys",
+      "lines": [
+        "Are you selling those or playing with them?",
+        "I'm on my break.",
+        "You've been on your break since Monday."
+      ]
+    },
+    {
+      "with": "folk-thistle",
+      "lines": [
+        "Your class came by earlier.",
+        "Did they say please?",
+        "They said it eleven times.",
+        "That's all of them. Good."
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

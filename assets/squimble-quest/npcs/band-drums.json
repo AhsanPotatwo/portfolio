@@ -5,6 +5,18 @@
     "Can't stop. If I stop, it all stops.",
     "I've needed the loo since the first song."
   ],
+  "mutters": [
+    "Two, three, loo, four..."
+  ],
+  "chats": [
+    {
+      "with": "band-organ",
+      "lines": [
+        "Are we nearly at the end?",
+        "There's an end?"
+      ]
+    }
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

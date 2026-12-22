@@ -5,6 +5,27 @@
     "I haggle for fun. I always pay full price in the end.",
     "Last week I got a pot down to nothing, felt terrible and bought four."
   ],
+  "mutters": [
+    "Two coins? I'll give you three."
+  ],
+  "chats": [
+    {
+      "with": "seller-pots",
+      "lines": [
+        "Five coins for the pot.",
+        "It's four.",
+        "Six. Final offer."
+      ]
+    },
+    {
+      "with": "seller-fruit",
+      "lines": [
+        "One coin for an apple? Daylight robbery!",
+        "It's a big apple.",
+        "I'll take three."
+      ]
+    }
+  ],
   "voice": "old-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

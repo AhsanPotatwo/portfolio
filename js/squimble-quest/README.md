@@ -46,6 +46,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Dubloons, the money | `DUBLOONS` and `Drops` in `inventory.js`, an item's `money`, an enemy's `dubloons`, `Player.takeDubloons()` |
 | Torches, lanterns and flashlights in the hand | `heldlights.js`, an item's `heldLight` |
 | Townsfolk: jobs, hobbies, strolling about, kids playing tag | `townsfolk.js`, an NPC's `does`, and objects' `visit` and `sells` for where strollers go |
+| NPCs talking: the text box, and words floating over them | `dialogue.js`, `chatter.js`, an NPC's `dialogue`, `mutters` and `chats` |
 | Characters, AI | `character.js`, `behind.js` (the outline behind things), `player.js`, `enemies.js`, `npc.js`, `pathfinding.js`, `tactics.js` (fighting styles) |
 | Combat | `weapons.js`, `swings.js`, `poses.js`, `guns.js`, `weaponeditor.js`, `items.js`, `itemglow.js` |
 | Inventory, chests | `inventory.js`, `storageeditor.js`, `interact.js` |
@@ -78,6 +79,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 - **A setting:** a line in that kind's settings list (`PLANT_SETTINGS`, `TILE_BEHAVIOURS`, `HIT_SETTINGS`, `SOUND_SETTINGS`, `PARTICLE_SETTINGS`, `ATMOSPHERE_SETTINGS`, `ENEMY_SPAWN_STATS`, `GAME_SETTINGS`), which also makes its editor row.
 - **An attack type:** a class beside `MeleeSwing`/`Jab`/`Arrow` and a `WEAPON_ATTACKS` line. Hits go through `hitWith()`.
 - **Something for townsfolk to do:** a line in `FOLK_DOINGS` (townsfolk.js), then `"does"` in an NPC's file or `"visit"` in an object's.
+- **Something for NPCs to say in passing:** `mutters` (to themselves) or `chats` (with another NPC close by) in an NPC's file (top of `npcs.js`).
 - **An area's own colours:** a set in `MAP_COLOURS` (`mapcolours.js`) and a sky in `LIGHT_SKIES` (`lightkinds.js`), then pick them in Map > Atmosphere (Colour and Light tabs). The pngs stay as they are.
 - **A song:** an mp3 and a json in `music/` (top of `music.js`), its name in `index.json`, then pick it on the Air tab of Map > Atmosphere.
 - **An AI:** a function beside `chasePlayer` plus an `ENEMY_AIS` line.

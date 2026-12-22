@@ -5,6 +5,24 @@
     "Is it Thursday?",
     "I've only had apple juice. Mind you, it was quite old apple juice."
   ],
+  "chats": [
+    {
+      "with": "chat-inn-left",
+      "lines": [
+        "Is it Thursday?",
+        "You asked me that an hour ago.",
+        "And?",
+        "Still no."
+      ]
+    },
+    {
+      "with": "chat-inn-left",
+      "lines": [
+        "I think this juice is making the inn move.",
+        "That's the door. Somebody opened it."
+      ]
+    }
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

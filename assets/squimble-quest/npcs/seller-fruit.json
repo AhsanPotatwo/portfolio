@@ -5,6 +5,21 @@
     "Apples, oranges, pears! Picked this morning, polished on my own belly.",
     "Go on, have a sniff. Sniffing's free. Once you've licked it, it's yours."
   ],
+  "mutters": [
+    "Apples! Pears! The other ones!",
+    "Who's had a bite of this?"
+  ],
+  "chats": [
+    {
+      "with": "seller-veg",
+      "lines": [
+        "Swap you an apple for a carrot?",
+        "What's wrong with the apple?",
+        "What's wrong with the carrot?",
+        "Good day to you."
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

@@ -5,6 +5,10 @@
     "This one's been ageing since before I was born.",
     "His name's Gerald. He's not for sale. If anything, I work for him."
   ],
+  "mutters": [
+    "Morning, Gerald.",
+    "Are you sweating? Gerald, are you sweating?"
+  ],
   "voice": "soft-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

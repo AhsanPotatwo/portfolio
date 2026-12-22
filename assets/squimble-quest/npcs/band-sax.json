@@ -6,6 +6,19 @@
     "...",
     "That was it. Did you like it?"
   ],
+  "mutters": [
+    "Wait for it...",
+    "Missed it."
+  ],
+  "chats": [
+    {
+      "with": "band-cello",
+      "lines": [
+        "Did I come in too early?",
+        "Yesterday, yes."
+      ]
+    }
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

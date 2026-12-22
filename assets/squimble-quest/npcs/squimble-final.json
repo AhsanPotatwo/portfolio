@@ -4,6 +4,11 @@
   "dialogue": [
     "Do I look like a squimble yet?"
   ],
+  "mutters": [
+    "Big day. Probably.",
+    "I'm sure I had a plan.",
+    "Hm hm hmm."
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

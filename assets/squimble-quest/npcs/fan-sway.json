@@ -5,6 +5,9 @@
     "Shh. This is the good part.",
     "It's been the good part for an hour."
   ],
+  "mutters": [
+    "Shh. Good part."
+  ],
   "voice": "old-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

@@ -5,6 +5,20 @@
     "I always throw them back. We know each other now.",
     "Susan's been caught nine times this week. I think she just likes the trip."
   ],
+  "mutters": [
+    "Evening, Susan."
+  ],
+  "chats": [
+    {
+      "with": "fisher-left",
+      "lines": [
+        "Anything?",
+        "Shh.",
+        "Anything now?",
+        "There was."
+      ]
+    }
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

@@ -5,6 +5,10 @@
     "You can't catch me. Nobody can.",
     "Well, Bean can. And Midge. And my nan, and she's got a stick."
   ],
+  "mutters": [
+    "Too slow!",
+    "Nyaaah!"
+  ],
   "voice": "little-voice",
   "width": 24,
   "height": 40,

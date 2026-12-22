@@ -11,6 +11,10 @@
     "The bees by the flowers buzz higher as they come round. And the walled room has a grunt with a motor. It whines higher as it chases you!",
     "The campfire and the rain are at the top left. Open the editor (B) and right click anything to see how it works."
   ],
+  "mutters": [
+    "Testing. Testing.",
+    "Was that an ambulance?"
+  ],
   "voice": "villager-voice",
   "colour": "#7bc8d8",
   "outline": "#2f5f6b"

@@ -5,6 +5,24 @@
     "We meet here every week and never once remember why.",
     "Somebody said book club. I've never seen a book."
   ],
+  "chats": [
+    {
+      "with": "chat-green-right",
+      "lines": [
+        "So what do we do here, exactly?",
+        "We could talk about a book.",
+        "Ha! Good one.",
+        "..."
+      ]
+    },
+    {
+      "with": "chat-green-right",
+      "lines": [
+        "Same time next week?",
+        "We're still here, Sorrel. It's still this week."
+      ]
+    }
+  ],
   "voice": "soft-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

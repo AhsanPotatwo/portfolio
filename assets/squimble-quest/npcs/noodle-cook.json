@@ -5,6 +5,10 @@
     "Rain's good for business. Nobody wants noodles in the sunshine.",
     "The steam's real. I can't promise that about anything else on this street."
   ],
+  "mutters": [
+    "Order up! ...Anybody?",
+    "More steam. People like steam."
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

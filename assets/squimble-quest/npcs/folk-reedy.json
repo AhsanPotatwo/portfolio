@@ -5,6 +5,19 @@
     "I know every duck on that pond. I've given them all names.",
     "They've given me one too. It's Quack."
   ],
+  "mutters": [
+    "Quack to you too, Kevin."
+  ],
+  "chats": [
+    {
+      "with": "folk-fern",
+      "lines": [
+        "Kevin's laid an egg.",
+        "Kevin has?",
+        "It came as a surprise to everyone."
+      ]
+    }
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

@@ -4,6 +4,10 @@
   "dialogue": [
     "It seems like you're on some sort of... squimble quest"
   ],
+  "mutters": [
+    "Which way was the inn again?",
+    "Is that somebody on a quest? That'll be it."
+  ],
   "voice": "villager-voice",
   "colour": "#7bd88f"
 }

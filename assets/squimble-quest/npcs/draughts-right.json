@@ -5,6 +5,16 @@
     "Don't rush me. I had a plan. It was a good one. It'll come back.",
     "...Which colour am I?"
   ],
+  "chats": [
+    {
+      "with": "draughts-left",
+      "lines": [
+        "King me.",
+        "That's a biscuit, Thimble.",
+        "Then king my biscuit."
+      ]
+    }
+  ],
   "voice": "old-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

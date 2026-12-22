@@ -6,6 +6,10 @@
     "So far they've mostly wandered round a market bothering people.",
     "No idea how it ends. Don't tell me."
   ],
+  "mutters": [
+    "Oh, don't go in there.",
+    "Ooh, a talking one."
+  ],
   "voice": "soft-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

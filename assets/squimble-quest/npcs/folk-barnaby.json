@@ -5,6 +5,20 @@
     "Forty years I've walked this square. They moved the well once. Once.",
     "I still go round where it used to be. Out of respect."
   ],
+  "mutters": [
+    "Mind the well.",
+    "In my day this was over there."
+  ],
+  "chats": [
+    {
+      "with": "folk-dot",
+      "lines": [
+        "They moved the well, you know.",
+        "Which well?",
+        "Exactly. That's how it starts."
+      ]
+    }
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

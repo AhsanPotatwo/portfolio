@@ -5,6 +5,10 @@
     "I've had the high score since the lights came on.",
     "The bulbs round the sign chase each other all night. I counted. They never catch up."
   ],
+  "mutters": [
+    "One more go.",
+    "That was lag. That was definitely lag."
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

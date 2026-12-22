@@ -52,6 +52,7 @@
 //   itemglow.js   an item's rarity: its outline on the ground, its strip in a slot
 //   behind.js     the outline round you and enemies behind walls and objects
 //   dialogue.js   talking to npcs: who's in range, the text box
+//   chatter.js    words floating over npcs as they talk to themselves and each other
 //   warps.js      warps (doors, caves, teleporters...): using them, checking targets
 //   teleport.js   what a teleporter does to you: taken apart, beamed over, put back together
 //   warpgraph.js  editor's diagram of linked warps (after button.js)
@@ -520,6 +521,7 @@ function updatePlaying(dt, aim) {
   // the map keeps this list when you leave, so defeated ones stay gone (loadMap())
   enemies = enemies.filter((enemy) => !enemy.dead);
   Townsfolk.update(dt, worldMap); // townsfolk.js
+  Chatter.update(dt, worldMap, npcs, world.players[0]); // chatter.js
   for (const npc of npcs) npc.update(dt, world);
   // cars hit the player and enemies in their way (soundblocks.js)
   SoundBlocks.runOver([...world.players, ...enemies], worldMap);
@@ -741,6 +743,8 @@ function draw() {
     if (Debug.shows('bodies')) drawHitboxes([player, ...enemies, ...npcs], gameCamera);
     // sound blocks set to be seen (soundblocks.js). the editor draws every block its own way
     if (!Editor.active) SoundBlocks.draw(worldMap);
+    // what npcs are saying to themselves and each other (chatter.js)
+    if (!Editor.active) Chatter.draw();
     // the E over whatever's in reach (interact.js)
     if (!Editor.active && !Dialogue.active) Interact.drawPrompt();
     if (Editor.active) Editor.drawCursor(worldMap, gameCamera, aim);

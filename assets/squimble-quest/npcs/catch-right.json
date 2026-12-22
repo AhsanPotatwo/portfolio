@@ -5,6 +5,16 @@
     "I've dropped it twice. We don't count those.",
     "We don't count the one that went in the stew either."
   ],
+  "chats": [
+    {
+      "with": "catch-left",
+      "lines": [
+        "That one didn't count.",
+        "What are we up to?",
+        "None. But it's a good none."
+      ]
+    }
+  ],
   "voice": "villager-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

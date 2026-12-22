@@ -5,6 +5,27 @@
     "Are we going to the sweet stall? Are we? Are we?",
     "I can stop asking any time I want. I just need a sweet to do it."
   ],
+  "mutters": [
+    "Sweets sweets sweets sweets."
+  ],
+  "chats": [
+    {
+      "with": "folk-poppet",
+      "lines": [
+        "Can I have one sweet?",
+        "What did I say last time?",
+        "You said 'oh, go on then'."
+      ]
+    },
+    {
+      "with": "folk-poppet",
+      "lines": [
+        "Are we there yet?",
+        "We're just walking.",
+        "Are we just walking there yet?"
+      ]
+    }
+  ],
   "voice": "little-voice",
   "width": 24,
   "height": 40,

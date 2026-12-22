@@ -5,6 +5,9 @@
     "The tune wanders off sometimes. I just follow it.",
     "It always comes home when it's hungry."
   ],
+  "mutters": [
+    "Come back, tune."
+  ],
   "voice": "soft-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

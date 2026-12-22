@@ -5,6 +5,20 @@
     "I followed a smell here and the smell was right.",
     "It isn't always. Yesterday I followed one for an hour and it was me."
   ],
+  "mutters": [
+    "Sniff sniff. Cinnamon.",
+    "Oh. It's me again."
+  ],
+  "chats": [
+    {
+      "with": "seller-fish",
+      "lines": [
+        "Something smells.",
+        "It's a fish stall.",
+        "No, something nice."
+      ]
+    }
+  ],
   "voice": "soft-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

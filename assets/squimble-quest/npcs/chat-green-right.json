@@ -5,6 +5,17 @@
     "Lovely out, though.",
     "It is a book club. I've read the book. Four years I've been waiting for one of them to ask."
   ],
+  "chats": [
+    {
+      "with": "chat-green-left",
+      "lines": [
+        "Had any good books lately?",
+        "I had a good sandwich.",
+        "How did it end?",
+        "Quickly."
+      ]
+    }
+  ],
   "voice": "bright-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",

@@ -6,6 +6,20 @@
     "People ask what's in the sausages. Confidence, mostly.",
     "Best customer I ever had bought one slice and stayed four hours."
   ],
+  "mutters": [
+    "Sausages! Don't ask, just enjoy!",
+    "Now that is a ham."
+  ],
+  "chats": [
+    {
+      "with": "folk-biscuit",
+      "lines": [
+        "Go on then, nose. What's in the sausage?",
+        "Confidence. Bit of sage.",
+        "Don't tell Sage."
+      ]
+    }
+  ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",
   "outline": "#4f1e03",
