@@ -181,7 +181,10 @@ Object.assign(Lighting, {
       // its front, as it does an object side on (facing()): the floor beside its side (back to foot)
       // level with the light, where a beam at it lands, fading off along it, a pillar lit round from
       // that side. less the more it's behind rather than beside, and low walls are as they were. not
-      // a side with a wall beside its front (a divider meeting a wall across), which has no corner
+      // a side with a wall beside its front (a divider meeting a wall across), which has no corner.
+      // only the last tile of its side counts, as deep as a pillar stands: a lamp far back along a
+      // long side wall lit the end of its front as brightly as the wall right beside the lamp
+      const back = Math.max(b.back ?? b.y0, b.y1 - TILE);
       ctx.globalCompositeOperation = 'lighter';
       for (const side of b.h >= WALL_HEIGHT ? [-1, 1] : []) {
         const edge = side < 0 ? b.x0 : b.x1;
@@ -189,10 +192,10 @@ Object.assign(Lighting, {
         if (boxes.some((o) => o.tile && o !== b && beside >= o.x0 && beside < o.x1 && b.y1 - cell >= o.face && b.y1 - cell < o.y1)) continue;
         const dx = (s.l.x - edge) * side;
         const dy = b.y1 - s.l.y;
-        const behind = Math.min(1, Math.max(0, dy / TILE)) * (dx / Math.hypot(dx, Math.max(0, dy - (b.y1 - (b.back ?? b.y0)))));
+        const behind = Math.min(1, Math.max(0, dy / TILE)) * (dx / Math.hypot(dx, Math.max(0, dy - (b.y1 - back))));
         if (dx <= 0 || !(behind > 0)) continue;
         const sx = edge + side * 2 * cell;
-        const sy = Math.max((b.back ?? b.y0) + cell, Math.min(b.y1 - cell, s.l.y));
+        const sy = Math.max(back + cell, Math.min(b.y1 - cell, s.l.y));
         if (Math.hypot(sx - s.l.x, sy - s.l.y) > s.l.radius || sx < s.x0 || sx >= right || sy < s.y0 || sy >= bottom || boxes.some((o) => o.tile && sx >= o.x0 && sx < o.x1 && sy >= o.y0 && sy < o.y1)) continue;
         const fade = LIGHTING.faceSideFade / cell;
         for (let j = 0; j < fade; j++) {
