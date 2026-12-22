@@ -174,20 +174,71 @@ function drawDubloonsPiece({ x, y, w, h }, piece, p) {
   const tag = { w: coin / 2 + u * 3 + words + u * 5, h: u * 11 };
   const left = x + w - tag.w;
   const tagTop = top + u * 2;
+  drawDubloonGain(x + w - u * 2, tagTop, tag.h, piece, p);
   pxBox(left, tagTop, tag.w, tag.h, c.outline, c.face);
   fill(c.light);
   rect(left + u, tagTop + u, tag.w - u * 2, u);
   fill(c.shade);
   rect(left + u, tagTop + tag.h - u * 2, tag.w - u * 2, u);
+  // lit up for each coin, and again as the "+10" goes in behind it
+  const paidIn = since - piece.gain - piece.slide;
+  const lit = since < 0.15 || (paidIn > 0 && paidIn < 0.15);
   let at = left + coin / 2 + u * 3;
   for (const rows of digits) {
-    drawBits(rows, at, tagTop + u * 3, since < 0.15 ? c.accentLight : c.text);
+    drawBits(rows, at, tagTop + u * 3, lit ? c.accentLight : c.text);
     at += bitsSize(rows).w + u;
   }
   // twice as fast as one on the ground, and still, face on, the rest of the time
   const type = ITEM_TYPES.dubloon;
   const art = type && getArt(type.image, 'item', 'dubloon');
   if (art) drawArtBox(art, left - coin / 2, top, coin, coin, since < 0.5 ? since * 2 : 0);
+}
+
+// how far out from behind the purse's tag the "+10" is, 0 to 1, the dubloons there were last frame, and the
+// glints knocked off it, { x, y, vx, vy, age } from the middle of its bottom edge
+let gainOut = 0;
+let dubloonsSeen = 0;
+let gainGlints = [];
+
+// how many dubloons you've got this go (Player.dubloonGain): a gold tab that drops out from behind the purse's
+// tag (its right end at right, its top at tagTop, tagH tall). each coin knocks it down, it springs back and
+// glints fly off, then it goes back in after piece.gain seconds. draw it before the tag
+function drawDubloonGain(right, tagTop, tagH, piece, p) {
+  const c = uiLook(); // uilook.js
+  const u = UI_PX;
+  const since = p.sinceDubloon;
+  const dt = deltaTime / 1000;
+  gainOut = constrain(gainOut + ((since < piece.gain ? 1 : -1) * dt) / piece.slide, 0, 1);
+  if (p.dubloons > dubloonsSeen) {
+    for (let i = 0; i < 4; i++) gainGlints.push({ x: randomBetween(-12, 12), y: 0, vx: randomBetween(-70, 70), vy: randomBetween(-90, -20), age: 0 });
+  }
+  dubloonsSeen = p.dubloons;
+  if (gainOut === 0) {
+    gainGlints = [];
+    return;
+  }
+  const letters = [...`+${p.dubloonGain}`].map((letter) => UI_LETTERS[letter]);
+  const w = letters.reduce((sum, rows) => sum + bitsSize(rows).w + u, -u) + u * 6;
+  // knocked 3 ui px down and springing back, in whole ui px so it stays sharp
+  const knock = 3 * Math.exp(-since * 9) * Math.cos(since * 28);
+  const bottom = tagTop + tagH + Math.round(-1 + 10 * (1 - (1 - gainOut) ** 2) + knock * gainOut) * u;
+  const left = right - w;
+  pxBox(left, tagTop + u, w, bottom - tagTop - u, c.outline, since < 0.1 ? c.accentLight : c.accent);
+  fill(c.accentEdge);
+  rect(left + u, bottom - u * 2, w - u * 2, u);
+  let at = left + u * 3;
+  for (const rows of letters) {
+    drawBits(rows, at, bottom - u * 8, c.accentText);
+    at += bitsSize(rows).w + u;
+  }
+  gainGlints = gainGlints.filter((glint) => (glint.age += dt) < 0.45);
+  for (const glint of gainGlints) {
+    glint.vy += 420 * dt;
+    glint.x += glint.vx * dt;
+    glint.y += glint.vy * dt;
+    fill(glint.age < 0.2 ? c.accentLight : c.accent);
+    rect(left + Math.round((w / 2 + glint.x) / u) * u, bottom + Math.round(glint.y / u) * u, u, u);
+  }
 }
 
 // how far onto the screen a pickup's tag is, 0 to 1

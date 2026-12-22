@@ -173,14 +173,16 @@ const HUD = {
     // seconds it stays after the last one, and takes to drop in or go
     stay: 3.5,
     slide: 0.22,
+    // seconds the "+10" under it stays after the last one. any you get before then add to it
+    gain: 2,
   },
-  // a tag for each thing you've just picked up, going down from under the dubloons (the bottom right is the
+  // a tag for each thing you've just picked up, going down from under the dubloons and their "+10" (the bottom right is the
   // captions', access.js)
   pickups: {
     show: true,
     anchor: 'top right',
     x: 16,
-    y: 56,
+    y: 66,
     // the widest and how tall a tag is, and the gap between them
     w: 240,
     h: 40,

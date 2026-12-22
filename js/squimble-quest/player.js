@@ -9,9 +9,10 @@ class Player extends Character {
 
     // the hotbar, the bag, then what you're wearing (inventory.js). empty until giveStartingItems()
     this.inventory = new Inventory(HOTBAR_SIZE + BAG_SIZE, EQUIPMENT_SLOTS);
-    // the money it's got, seconds since it last got some (the hud shows it for a bit after), and how far through
-    // the jig it is (DUBLOONS in inventory.js)
+    // the money it's got, how much of it is from this go (the hud's "+10"), seconds since it last got some (the
+    // hud shows it for a bit after), and how far through the jig it is (DUBLOONS in inventory.js)
     this.dubloons = 0;
+    this.dubloonGain = 0;
     this.sinceDubloon = Infinity;
     this.dubloonNote = 0;
     // what they've just picked up, for the hud's tags (noticePickup())
@@ -41,6 +42,7 @@ class Player extends Character {
   takeDubloons(n) {
     const { streak, tune } = DUBLOONS;
     this.dubloonNote = this.sinceDubloon < streak ? (this.dubloonNote + 1) % tune.length : 0;
+    this.dubloonGain = (this.sinceDubloon < HUD.dubloons.gain ? this.dubloonGain : 0) + n;
     this.sinceDubloon = 0;
     this.dubloons += n;
     uiSound('dubloon', { rate: 2 ** (tune[this.dubloonNote] / 12), vary: 0 }); // sound.js

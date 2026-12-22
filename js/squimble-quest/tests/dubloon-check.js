@@ -6,7 +6,7 @@ const { load, FLAT_FLOOR } = require('./load');
 
 const rates = [];
 const ITEM_TYPES = { dubloon: { name: 'dubloon', money: 1 }, sword: { name: 'sword', money: 0 } };
-const { Drops, DUBLOONS, Player } = load(['config.js', 'utils.js', 'inventory.js', 'player.js'], {
+const { Drops, DUBLOONS, HUD, Player } = load(['config.js', 'utils.js', 'inventory.js', 'player.js'], {
   UIElement: class {},
   Button: class {},
   Character: class { constructor(x, y) { this.x = x; this.y = y; } feetBox() { return { x: this.x - 12, y: this.y - 7, w: 24, h: 14 }; } },
@@ -58,6 +58,7 @@ assert.strictEqual(me.dubloons, 0, 'not when dead');
 me.dead = false;
 run(2);
 assert.strictEqual(me.dubloons, 5, 'they all come to you');
+assert.strictEqual(me.dubloonGain, 5, 'the "+5" adds up a pile');
 assert.strictEqual(map.drops.length, 0);
 assert(me.inventory.slots.every((slot) => slot === null), 'none in the bag');
 rates.forEach((rate, i) => assert(Math.abs(rate - 2 ** (DUBLOONS.tune[i] / 12)) < 0.001, 'each one the next note'));
@@ -68,3 +69,12 @@ Drops.spill(map, 0, 0, 20, 1);
 run(DUBLOONS.streak + 1);
 assert.strictEqual(me.dubloons, 6, 'with a full bag');
 assert.strictEqual(rates.at(-1), 1, 'from the top');
+
+// the "+1" starts again once it's gone, and not before
+me.dubloonGain = 5;
+me.sinceDubloon = HUD.dubloons.gain - 0.1;
+me.takeDubloons(2);
+assert.strictEqual(me.dubloonGain, 7, 'adds to the one showing');
+me.sinceDubloon = HUD.dubloons.gain;
+me.takeDubloons(3);
+assert.strictEqual(me.dubloonGain, 3, 'starts again');

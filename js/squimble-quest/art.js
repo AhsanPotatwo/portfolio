@@ -140,6 +140,7 @@ function remakePictures() {
   tilePatches = new WeakMap();
   Plants.stills = new WeakMap();
   Plants.drawnAt = -1;
+  Mist.slots = [];
   LilyPads.forgetColours();
   Surface.shoreKey = null;
   Surface.mirrorAtlas = null;

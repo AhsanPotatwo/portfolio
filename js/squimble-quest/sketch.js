@@ -29,6 +29,7 @@
 //   plants.js     grass, flowers and shrubs: stems that sway, part round legs, get cut, burn and grow back
 //   lilypads.js   lily pads: pushed aside by waders, rocking on their wakes, drifting home
 //   critters.js   butterflies, birds and fireflies, and the birdsong and crickets you only hear, only for show
+//   mist.js       low mist lying in banks on the ground, that things stand up out of and walkers part
 //   ducks.js      ducks and ducklings on the water round a duck house (after critters.js)
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
 //   heldlights.js flashlights, torches and lanterns in the hand, where their light shines from
@@ -377,6 +378,7 @@ function loadMap(name, warpName = '') {
     Particles.clear();
     Wakes.clear(); // wakes.js
     Footprints.clear(); // footprints.js
+    Mist.clear(); // mist.js
     Surface.clear(); // surface.js
     DamageNumbers.clear(); // weapons.js
     Remains.clear(); // character.js
@@ -621,6 +623,7 @@ function draw() {
     Particles.update(dt, worldMap, waders([player, ...enemies, ...npcs])); // surface.js
     Wakes.update(dt); // wakes.js
     Footprints.update(dt); // footprints.js
+    Mist.update(dt, worldMap, [player, ...enemies, ...npcs]); // mist.js
     HeldLights.update(dt); // heldlights.js
     Lighting.update(dt, worldMap); // lighting.js
     DamageNumbers.update(dt);
@@ -717,11 +720,13 @@ function draw() {
       ...LilyPads.things(),
       ...Critters.things(view),
       ...Ducks.things(view),
+      ...Mist.things(worldMap, view),
     ];
     things.sort((a, b) => a.y - b.y);
     Particles.drawFlyingWith(things, view, worldMap);
     // light and shadow over the map and its things (lighting.js)
     Lighting.draw(gameCamera, worldMap);
+    Mist.drawGlow(); // mist.js
     // fog, colour and the rest of the map's atmosphere over all of it, then its areas' (atmosphere.js),
     // but under damage numbers, prompts and the editor's cursor so they stay readable
     Atmosphere.draw(gameCamera, worldMap);

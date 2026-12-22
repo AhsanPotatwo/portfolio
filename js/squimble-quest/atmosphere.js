@@ -46,6 +46,7 @@
 //                 you are), and Atmosphere.draw() after the things on the map, before damage numbers
 //                 and the editor's cursor
 //   particles.js  ParticleEmitters.update() makes the air and weather, the map's and each area's
+//   mist.js       low mist, which lies in among the things on the map instead of over the screen
 //   lighting.js   Lighting.settings() lights the map with lookOf()
 //   tilemap.js, mapfile.js   map.atmosphere, map.place and map.areas, saved as "atmosphere",
 //                 "place" and "areas"
@@ -172,6 +173,11 @@ const ATMOSPHERE_SETTINGS = [
   { tab: 'Air', section: 'Sound', when: (a) => a.sound3, key: 'sound3Volume', label: 'Volume', normal: 60, min: 0, max: 100, unit: '%', tip: 'How loud the third sound is' },
 
   ...atmosphereSheetSettings('fog', 'Fog', { colour: '#dfe6ee', pattern: 'clouds', blend: 'cover', size: 320, cover: 50, softness: 60, speed: 10, direction: 0, layers: 2, churn: 40, breathe: 30 }, 'Fog drifting over the map. 0 is none'),
+  { tab: 'Fog', section: 'Low mist', key: 'mistAmount', label: 'Low mist', normal: 0, min: 0, max: 100, unit: '%', tip: 'Mist lying on the ground in banks. Things stand up out of it, lamps light it and walking parts it. 0 is none' },
+  { tab: 'Fog', section: 'Low mist', when: (a) => a.mistAmount > 0, key: 'mistColour', label: 'Colour', normal: '#dfe6ee', colour: true, tip: 'The colour of it by day' },
+  { tab: 'Fog', section: 'Low mist', when: (a) => a.mistAmount > 0, key: 'mistCover', label: 'Cover', normal: 60, min: 0, max: 100, unit: '%', tip: 'How much of the ground it covers' },
+  { tab: 'Fog', section: 'Low mist', when: (a) => a.mistAmount > 0, key: 'mistHeight', label: 'Height', normal: 28, min: 8, max: 80, unit: 'px', tip: 'How high its thickest parts stand. A tile is 32' },
+  { tab: 'Fog', section: 'Low mist', when: (a) => a.mistAmount > 0, key: 'mistSpeed', label: 'Speed', normal: 8, min: 0, max: 100, curve: 'square', unit: 'px/s', tip: 'How fast it drifts downwind' },
   ...atmosphereSheetSettings('overlay', 'Overlay', { colour: '#ffffff', pattern: 'ripples', blend: 'glow', size: 160, cover: 30, softness: 40, speed: 6, direction: 45, layers: 1, churn: 50, breathe: 0 }, 'A second sheet over the fog: ripples of light underwater, cloud shadows, stars. 0 is none'),
 
   { tab: 'Colour', key: 'colours', label: 'Colours', normal: '', choices: () => Object.keys(MAP_COLOURS), say: (name) => MAP_COLOURS[name]?.say ?? `${name} (missing)`, tip: "Pulls the colours of the ground, buildings, plants and water towards a few that go together. Characters keep theirs, so they stand out (MAP_COLOURS in mapcolours.js). An area can't have its own" },
