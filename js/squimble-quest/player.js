@@ -198,7 +198,6 @@ class Player extends Character {
 
   // a teleporter takes them apart, and only draws what's still in one piece (teleport.js)
   drawBehind() {
-    Teleport.drawFar(this);
     Teleport.cut(this, () => super.drawBehind());
   }
 

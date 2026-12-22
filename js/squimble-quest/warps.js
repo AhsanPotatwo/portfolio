@@ -74,7 +74,7 @@ const Warps = {
   // that goes somewhere, or null
   inReach(player, map) {
     const out = map.warps.filter((warp) => warp.to);
-    return out.find((warp) => warp.activate === 'teleport' && onPad(player, warp, map)) // teleport.js
+    return out.find((warp) => warp.activate === 'teleport' && !Teleport.now && onPad(player, warp, map)) // teleport.js
       ?? closestInReach(player, out.filter((warp) => warp.activate === 'interact'));
   },
 

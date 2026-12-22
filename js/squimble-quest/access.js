@@ -31,7 +31,7 @@ const SOUND_CAPTIONS = {
   cricket: '',
   splash: 'Splash',
   'lava-splash': 'Lava splash',
-  // one caption for a whole trip (teleport.js), not one a chunk
+  // one caption for a whole trip (teleport.js), not one a pixel
   'teleport-hum': 'Teleporter',
   'teleport-pop': '',
   'teleport-knock': '',
