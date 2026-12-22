@@ -4,6 +4,9 @@
   "maxHealth": 100,
   "colour": "#c9a36b",
   "outline": "#6b4f2a",
+  "image": "assets/squimble-quest/enemies/dummy.png",
+  "hitParticles": "straw",
+  "squashes": false,
   "knockbackTaken": 0,
   "onDeath": "refill"
 }

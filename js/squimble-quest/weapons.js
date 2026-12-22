@@ -483,7 +483,7 @@ function hitWith(attacker, target, weapon, angle) {
   target.hurt(weapon.damage);
   // hurting things gets breath back for rolling (ROLL in config.js). a car's no character, so it has none
   attacker.gainBreath?.(Math.min(health, weapon.damage) / ROLL.breathDamage + (target.dead ? ROLL.killBreath : 0));
-  target.squash = COMBAT.squashTime;
+  if (target.settings.squashes !== false) target.squash = COMBAT.squashTime;
   target.invincible = target.settings.hitInvincible ?? 0;
   // the dummy refills instead of dying (ENEMY_DEATHS in enemies.js), so it's never a kill
   const kill = target.dead;

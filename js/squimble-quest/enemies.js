@@ -38,6 +38,7 @@
 //   knockbackTaken         how much of a hit's knockback it takes, 0 never moves (the dummy), 2 flies
 //                          twice as far (hitWith() in weapons.js)
 //   staggerTaken           the same for how long hits stagger it
+//   squashes               whether a hit squashes it for a moment (COMBAT.squash), false for hard things like a dummy
 //   sightRange             how many px away it can see you from, if there's no wall in the way
 //                          (sensePlayer() below). world px, so it's the same on any screen size. less behind its back
 //                          (15 tiles is half the design screen's width)
@@ -112,6 +113,7 @@ const ENEMY_DEFAULTS = {
   tell: 0.32,
   knockbackTaken: 1,
   staggerTaken: 1,
+  squashes: true,
   sightRange: 15 * TILE,
   hearing: 5 * TILE,
   chaseRange: 15 * TILE,
