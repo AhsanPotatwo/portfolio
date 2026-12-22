@@ -480,7 +480,7 @@ class LightPreview extends UIElement {
 
     // the scene's sky, on a map lit with every other light setting as normal
     const scene = P.scenes[LightPreviewState.scene] ?? P.scenes.night;
-    const a = { ...ATMOSPHERE_DEFAULTS, lightSun: scene.sun, lightAmbient: '#000000', lightPlayer: 0 }; // atmosphere.js
+    const a = { ...ATMOSPHERE_DEFAULTS, lightSun: scene.sun, lightAmbient: '#000000' }; // atmosphere.js
 
     if (this.g?.width !== w || this.g?.height !== h) {
       this.g?.remove();

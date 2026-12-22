@@ -2,7 +2,6 @@
   "sound": "wind",
   "soundVolume": 15,
   "lightAmbient": "#1a2a40",
-  "lightPlayer": 90,
   "lightBounce": 40,
   "lightCorners": 30,
   "tintColour": "#cfe4ff",

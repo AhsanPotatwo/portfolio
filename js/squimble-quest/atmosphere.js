@@ -150,7 +150,6 @@ const ATMOSPHERE_SETTINGS = [
   { tab: 'Light', when: (a, { place }) => place === 'outside', key: 'lightSky', label: 'Sky colours', normal: '', choices: () => Object.keys(LIGHT_SKIES), say: (name) => LIGHT_SKIES[name]?.say ?? `${name} (missing)`, tip: 'What colours the light goes through in a day: the morning, sunset and night (LIGHT_SKIES in lightkinds.js)' },
   { tab: 'Light', key: 'lightAmbient', label: 'Glow', normal: '#000000', colour: true, tip: "Light everywhere on top of the sky: a room's dim light, a cave's glow, a city's orange night. Black is none, so only lamps light it" },
   { tab: 'Light', key: 'lightShadows', label: 'Shadows', normal: 80, min: 0, max: 100, unit: '%', tip: 'How much light shadows block. 0 turns them off' },
-  { tab: 'Light', key: 'lightPlayer', label: 'Your light', normal: 80, min: 0, max: 300, step: 5, unit: 'px', tip: "A faint light round you in the dark, so you can always see yourself and what's next to you. 0 for none" },
   { tab: 'Light', section: 'Bounce and corners', more: true, key: 'lightBounce', label: 'Bounce', normal: 0, min: 0, max: 100, unit: '%', tip: 'Light bouncing back off whatever it lights, in its colour, so a sunny patch of floor brightens the room round it and a lit red rug glows red. Rooms want some, outside barely needs it' },
   { tab: 'Light', section: 'Bounce and corners', more: true, key: 'lightBounceReach', label: 'Bounce reach', normal: 64, min: 8, max: 240, step: 4, unit: 'px', tip: 'How far bounced light spreads' },
   { tab: 'Light', section: 'Bounce and corners', more: true, key: 'lightCorners', label: 'Corners', normal: 0, min: 0, max: 100, unit: '%', tip: 'How much darker corners, the foot of walls and round furniture are, since less of the sky and bounced light gets in there. Lamps still light them' },
@@ -1651,7 +1650,7 @@ class AtmospherePreview extends UIElement {
       if (lit) {
         Atmosphere.flash = this.flash;
         try {
-          f = Lighting.build(camera, map, a, { lights: [], characters: [this.person], hour, you: this.person });
+          f = Lighting.build(camera, map, a, { lights: [], characters: [this.person], hour });
           Lighting.compose(f, false);
         } finally {
           Object.assign(Lighting, { darkness: keep.darkness, stats: keep.stats, frameWorld: keep.frameWorld });

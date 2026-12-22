@@ -2,7 +2,6 @@
   "sound": "drone",
   "soundVolume": 15,
   "lightAmbient": "#0e1a10",
-  "lightPlayer": 100,
   "lightCorners": 50,
   "tintColour": "#7a9a5a",
   "tintAmount": 25,

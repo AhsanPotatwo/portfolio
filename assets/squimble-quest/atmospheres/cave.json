@@ -1,7 +1,6 @@
 {
   "lightAmbient": "#1f1d2b",
   "lightShadows": 85,
-  "lightPlayer": 110,
   "lightCorners": 40,
   "edgeAmount": 35,
   "edgeSize": 60,

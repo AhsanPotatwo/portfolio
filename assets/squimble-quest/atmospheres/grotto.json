@@ -2,7 +2,6 @@
   "sound": "hum",
   "soundVolume": 25,
   "lightAmbient": "#06283a",
-  "lightPlayer": 90,
   "lightCorners": 30,
   "tintColour": "#3d86c6",
   "tintAmount": 35,

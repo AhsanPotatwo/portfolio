@@ -2,7 +2,6 @@
   "sound": "lava-bubbling",
   "soundVolume": 40,
   "lightAmbient": "#3a0c04",
-  "lightPlayer": 60,
   "lightCorners": 30,
   "tintColour": "#ff7a3a",
   "tintAmount": 30,

@@ -28,7 +28,7 @@
 //   fire.js       fire: one sheet of it over the map, a cell a picture px, rising and spreading like a sand game
 //   plants.js     grass, flowers and shrubs: stems that sway, part round legs, get cut, burn and grow back
 //   lilypads.js   lily pads: pushed aside by waders, rocking on their wakes, drifting home
-//   critters.js   butterflies, birds and fireflies, and the birdsong and crickets you only hear, only for show
+//   critters.js   butterflies and birds, and the birdsong and crickets you only hear, only for show
 //   mist.js       low mist lying in banks on the ground, that things stand up out of and walkers part
 //   ducks.js      ducks and ducklings on the water round a duck house (after critters.js)
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people

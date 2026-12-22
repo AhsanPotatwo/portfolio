@@ -21,7 +21,6 @@
 //             where they aim
 //   particles every particle effect that glows (its Glow setting) lights up round itself
 //   drops     items on the ground glow faintly in their rarity's colour, so they're findable in the dark
-//   the player  a faint light round them (Light > Your light) so you never lose yourself in the dark
 //
 //
 // ---------- adding things ----------
@@ -196,7 +195,8 @@ const MOON_COLOUR = [0.32, 0.4, 0.58];
 
 // the skies a look can be under (Sky colours on the atmosphere box's Light tab). each has hours like
 // LIGHT_SKY's and its moon's colour. lamps, if it has it, turns everything that comes on at night that
-// colour ([r, g, b], 1 is as it was). its hours can have these too:
+// colour ([r, g, b], 1 is as it was, over 1 brighter), and lampReach has it reach that many times further.
+// its hours can have these too:
 //   dark   how far lamps and windows have come on, 0 to 1 (it goes by how dark the sky is otherwise)
 //   haze   [r, g, b] light hanging in the air, strongest on the side the sun's on (drawSkyHaze() in
 //          atmosphere.js)
@@ -208,12 +208,13 @@ const LIGHT_SKIES = {
   // while it's still light, and a deep blue night that's all lamplight
   'honey-and-rose': {
     say: 'honey and rose',
-    moon: [0.26, 0.35, 0.54],
-    lamps: [1.12, 0.84, 0.6],
+    moon: [0.3, 0.4, 0.62],
+    lamps: [1.28, 0.97, 0.7],
+    lampReach: 1.35,
     edgeColour: '#1a1238',
     hours: [
-      { hour: 0, sky: [0.13, 0.14, 0.28], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
-      { hour: 4.8, sky: [0.15, 0.15, 0.3], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.36, water: [0.5, 0.55, 0.66, 0.35] },
+      { hour: 0, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
+      { hour: 4.8, sky: [0.19, 0.19, 0.37], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.36, water: [0.5, 0.55, 0.66, 0.35] },
       { hour: 6, sky: [0.58, 0.46, 0.54], sun: [1.5, 0.95, 0.8], dark: 0.5, haze: [0.14, 0.08, 0.08], edge: 0.1, water: [1, 0.76, 0.76, 0.7] },
       { hour: 7.5, sky: [0.64, 0.56, 0.6], sun: [1.2, 0.95, 0.76], dark: 0, haze: [0.07, 0.05, 0.03], edge: 0, water: [1, 0.8, 0.7, 0] },
       { hour: 10, sky: [0.72, 0.68, 0.68], sun: [1, 0.94, 0.8], dark: 0, haze: [0, 0, 0], edge: 0, water: [1, 0.8, 0.5, 0] },
@@ -223,8 +224,8 @@ const LIGHT_SKIES = {
       { hour: 18, sky: [0.8, 0.53, 0.5], sun: [2.6, 1.1, 0.6], dark: 0.8, haze: [0.19, 0.07, 0.05], edge: 0.12, water: [0.96, 0.6, 0.55, 0.8] },
       { hour: 18.8, sky: [0.56, 0.4, 0.48], sun: [2, 0.9, 0.7], dark: 1, haze: [0.12, 0.04, 0.06], edge: 0.24, water: [0.86, 0.55, 0.6, 0.66] },
       { hour: 19.8, sky: [0.29, 0.24, 0.43], sun: [1, 0.6, 0.5], dark: 1, haze: [0.02, 0.01, 0.03], edge: 0.36, water: [0.5, 0.5, 0.62, 0.35] },
-      { hour: 21, sky: [0.13, 0.14, 0.28], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
-      { hour: 24, sky: [0.13, 0.14, 0.28], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
+      { hour: 21, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
+      { hour: 24, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
     ],
   },
 };
@@ -385,7 +386,7 @@ function lightFrom(type, x, y, { height = type.height, aim = radians(type.aim), 
     x, y, z: height,
     rgb: type.rgb.map((c, i) => c * level * (type.night && Lighting.lamps ? Lighting.lamps[i] : 1)),
     flicker: on,
-    radius: type.radius,
+    radius: type.radius * (type.night ? Lighting.lampReach : 1),
     length: type.length,
     angle: radians(type.angle),
     cone: type.cone >= 360 ? null : radians(type.cone),

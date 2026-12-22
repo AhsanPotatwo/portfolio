@@ -1,5 +1,5 @@
 // little animals on outside maps with plants: butterflies going from flower to flower, birds that come down
-// to peck about and fly off when anyone's near, fireflies over the grass after dark. some you only hear:
+// to peck about and fly off when anyone's near. some you only hear:
 // birds singing in the trees by day, and crickets in the grass at night that hush as you come up. they're only
 // for show: nothing can hit them, they aren't saved, and the editor hides them. no flowers on a map, no
 // butterflies, no trees, no birdsong, and no plants at all, none of them. nothing sings in an area with a look
@@ -25,8 +25,6 @@ const CRITTERS = {
   // plants taller than this (art px) they won't land in
   hides: 9,
   birdSpeed: 210,
-  // fireflies a second over a screen of plants on a dark night
-  fireflies: 5,
   // birdsong (sounds/): how many sing at once, what they sing, how loud, how many times one does before it stops,
   // the seconds between, and the seconds till another starts up somewhere else
   singers: 2,
@@ -96,10 +94,6 @@ const Critters = {
     this.flockAbout(dt, map, view, plants, people, night > 0.4);
     this.sing(dt, map, night > 0.4);
     this.chirp(dt, map, plants, people, night > 0.4);
-    if (night > 0.5 && Plants.shown.length && Math.random() < CRITTERS.fireflies * Math.min(1, Plants.shown.length / 120) * dt) {
-      const bed = Plants.shown[Math.floor(Math.random() * Plants.shown.length)];
-      Particles.burst('fireflies', (bed.x0 + Math.random() * 16) * ART_SCALE, bed.y1 * ART_SCALE);
-    }
   },
 
   // is anyone within r px of x, y?

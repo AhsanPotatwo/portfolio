@@ -2,7 +2,6 @@
   "sound": "wind",
   "soundVolume": 15,
   "lightAmbient": "#0a0c16",
-  "lightPlayer": 80,
   "lightCorners": 60,
   "drain": 40,
   "edgeColour": "#05080a",

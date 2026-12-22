@@ -119,7 +119,7 @@
 //
 // shortcut: other characters' shadows from lamps don't darken you, only the sun's do (trees' shade),
 // since each thing's light is sampled before lamp shadows are laid down so it never darkens itself.
-// shortcut: lights that don't cast shadows (glowing particles, items, the light round you, glowing
+// shortcut: lights that don't cast shadows (glowing particles, items, glowing
 // tiles) aren't stopped by walls, they're small enough that it doesn't show. wall tops only get the
 // sky, never a lamp (but low walls do), and a roof only gets the sky too
 
@@ -217,12 +217,16 @@ const LIGHTING = {
   // stop getting longer below it)
   sunHighest: 62,
   moonHighest: 48,
-  // how much of the night sky's and moon's light reaches the ground, [r, g, b] 0 to 1 (bluer, like
-  // moonlight): low enough that you want a torch away from the lamps, and never so low you can't make out
-  // where you're going. lower is darker. it comes on over the first of the moon's climb (up to nightFull of
-  // the way to its highest), so sunsets and sunrises keep their light
-  night: [0.46, 0.54, 0.64],
-  nightFull: 0.5,
+  // the light outdoors in the dead of night, [r, g, b] 0 to 1, the same under every sky. like Stardew Valley's
+  // it has hardly any red or green in it, so things lose their own colours and sink into one deep blue: you
+  // can make out where you're going, and not much else without a light. lower is darker
+  night: [0.045, 0.055, 0.26],
+  // how much of the moon's light and shadows is left then, 0 to 1. they pick out the shape of everything, so
+  // the more there is the easier it is to see
+  nightMoon: 0.1,
+  // how far up the moon is when it's fully dark, 0 to 1 of the way to its highest. it gets darker bit by bit
+  // till then (0.75 is about 21:15), and sunsets and sunrises keep their light
+  nightFull: 0.75,
   lowest: 10,
   // the longest a shadow gets, px
   longestShadow: 360,
@@ -264,8 +268,6 @@ const LIGHTING = {
   laserBolt: { radius: 56, strength: 0.7 },
   // a gun's muzzle flash (guns.js) lights round it this far, this brightly, for its moment
   muzzleFlash: { radius: 110, strength: 1.1 },
-  // the faint light round the player, its colour and brightness (its size is Light > Your light)
-  you: { colour: [1, 0.95, 0.86], strength: 0.4, height: 30 },
   // windows: how much of the sky spills in as their soft beam, how bright the sky is for their glass
   // to glow fully, and how side on the sun can be (0 to 1, along the wall) and still come through
   windowSpill: 0.55,
@@ -294,31 +296,33 @@ const LIGHTING = {
 // ---------- the sun and moon ----------
 
 // the hour's sky light, and the sun or moon: { sky, sun, elevation (degrees), angle (radians, the way
-// along the ground towards it), dark (how far lamps are on, null to go by the sky's brightness) }, sun null
-// when neither's up. a is the atmosphere. outdoors nights are darkened (LIGHTING.night), and what comes in
-// through windows isn't (Lighting.outside), so moonbeams still show in a dark room
-function skyAt(a, hour, night = LIGHTING.night) {
+// along the ground towards it), dark (how far lamps are on, 0 to 1) }, sun null
+// when neither's up. a is the atmosphere. outdoors nights are darkened (LIGHTING.night), unless darken is false: what comes in
+// through windows (Lighting.outside) isn't, so moonbeams still show in a dark room
+function skyAt(a, hour, darken = true) {
   const h = ((hour % 24) + 24) % 24;
   const colours = LIGHT_SKIES[a.lightSky] ?? LIGHT_SKIES['']; // lightkinds.js
   const mix = skyHour(colours, hour);
-  const dark = mix('dark');
   const reach = a.lightSun / 100;
   const sky = mix('sky').map((c) => c * reach);
+  // by the sky before the night darkens it, or a bluer night would turn the lamps down
+  const dark = mix('dark') ?? Math.max(0, Math.min(1, (0.42 - Math.max(...sky)) / 0.2));
   // up is 0 at the horizon and 1 at midday (or midnight for the moon)
   const day = h >= 6 && h <= 18;
   const up = Math.sin(Math.PI * (((day ? h : h + 24 - 18) % 24) - (day ? 6 : 0)) / 12);
   if (up <= 0 || reach <= 0) return { sky, sun: null, dark };
   const colour = day ? mix('sun') : colours.moon;
-  const t = day ? 0 : Math.min(1, up / LIGHTING.nightFull);
-  const dim = night.map((k) => 1 - (1 - k) * t * t * (3 - 2 * t));
+  const t = day || !darken ? 0 : Math.min(1, up / LIGHTING.nightFull);
+  const night = t * t * (3 - 2 * t);
+  const moonlit = 1 - (1 - LIGHTING.nightMoon) * night;
   // it rises a quarter turn round from where it is at midday and sets a quarter turn the other way
   const through = day ? (h - 6) / 12 : ((h + 6) % 24) / 12;
   const angle = radians(a.lightSunFrom + 90 - through * 180);
   const highest = day ? LIGHTING.sunHighest : LIGHTING.moonHighest;
   return {
-    sky: sky.map((c, i) => c * dim[i]),
+    sky: sky.map((c, i) => c + (LIGHTING.night[i] * reach - c) * night),
     dark,
-    sun: colour.map((c, i) => c * reach * up ** 0.5 * (day ? 1 : 0.6) * dim[i]),
+    sun: colour.map((c) => c * reach * up ** 0.5 * (day ? 1 : 0.6) * moonlit),
     elevation: Math.max(LIGHTING.lowest, highest * up),
     angle,
   };
@@ -668,6 +672,8 @@ const Lighting = {
   darkness: 0,
   // what colour the look's sky turns what comes on at night (LIGHT_SKIES in lightkinds.js), or null
   lamps: null,
+  // how many times further they reach under it
+  lampReach: 1,
   // the light map is stored divided by this, to leave room for lights adding up (LIGHTING.headroom).
   // 1 in browsers that can't filter a canvas, which then just go white where lights overlap
   headroom: 1,
@@ -908,14 +914,15 @@ const Lighting = {
     const sky = skyAt(sunAt, hour);
     this.frameWorld = { world: inWorld, hour };
     this.lamps = LIGHT_SKIES[a.lightSky]?.lamps ?? null;
-    this.darkness = sky.dark ?? Math.max(0, Math.min(1, (0.42 - Math.max(...sky.sky)) / 0.2));
+    this.lampReach = LIGHT_SKIES[a.lightSky]?.lampReach ?? 1;
+    this.darkness = sky.dark;
     // lightning, which only lights as much of here as the sky reaches, and the windows
     const flash = Atmosphere.flash * ATMOSPHERE_FLASH.bright * GAME_SETTINGS.flashes; // atmosphere.js
     const flashRgb = hexToRgb(inWorld.flashColour).map((c) => (c / 255) * flash);
     this.flashRgb = flashRgb;
     const reachSky = a.lightSun / 100;
     // the sky outside, for windows to let in (before the lights, which read it)
-    const out = skyAt({ ...sunAt, lightSun: 100 }, hour, [1, 1, 1]);
+    const out = skyAt({ ...sunAt, lightSun: 100 }, hour, false);
     this.outside = {
       sky: out.sky.map((c, i) => c + flashRgb[i] * 0.6),
       sun: out.sun || flash > 0 ? (out.sun ?? [0, 0, 0]).map((c, i) => c + flashRgb[i]) : null,
@@ -975,11 +982,6 @@ const Lighting = {
       const reach = l.radius + l.length / 2;
       return l.x + reach > span.left && l.x - reach < span.right && l.y + reach > view.top && l.y - reach < span.bottom + l.z;
     });
-    // the light round you, only in the dark. a preview's scene.you has it instead
-    const you = scene ? scene.you : !player.dead && !Editor.active && player;
-    if (a.lightPlayer > 0 && this.darkness > 0 && you) {
-      lights.push({ x: you.x, y: you.y + you.h / 2, z: LIGHTING.you.height, rgb: LIGHTING.you.colour.map((c) => c * LIGHTING.you.strength * this.darkness), flicker: 1, radius: a.lightPlayer, length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: you, glow: 0, glowSize: 0, you: true });
-    }
     // lights with shadows and beams get their own canvas, the closest ones to the middle first
     const middle = { x: camera.x, y: camera.y };
     const closest = (p, q) => Math.hypot(p.x - middle.x, p.y - middle.y) - Math.hypot(q.x - middle.x, q.y - middle.y);

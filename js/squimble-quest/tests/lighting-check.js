@@ -127,9 +127,13 @@ const night = skyAt(outside, 0);
 assert(night.sun && Math.max(...night.sun) < Math.max(...noon.sun), 'the moon is out at night, dimmer');
 assert(Math.max(...night.sky) < Math.max(...noon.sky), 'the night sky is darker');
 // nights are dark on the ground but not through windows, and it comes on smoothly after sunset
-const bright = skyAt(outside, 0, [1, 1, 1]);
-night.sky.forEach((c, i) => assert(c > 0 && c < bright.sky[i] * 0.7 && night.sun[i] < bright.sun[i] * 0.7, 'night is darkened, never to nothing'));
-assert.deepStrictEqual([...noon.sky], [...skyAt(outside, 12, [1, 1, 1]).sky], 'days are not');
+const bright = skyAt(outside, 0, false);
+const lightOf = (sky, i) => sky.sky[i] + sky.sun[i];
+[0, 1, 2].forEach((i) => assert(night.sky[i] > 0 && lightOf(night, i) < lightOf(bright, i) * 0.7, 'night is darkened, never to nothing'));
+assert(night.sky[2] > night.sky[0] * 2 && night.sky[2] > night.sky[1] * 2, "it's blue, so things lose their colours");
+assert([18.5, 19, 20].every((h) => lightOf(skyAt(outside, h), 1) > lightOf(skyAt(outside, h + 1), 1)), 'and it gets darker bit by bit through the evening');
+assert.strictEqual(night.dark, 1, 'every lamp is full on, however blue it is');
+assert.deepStrictEqual([...noon.sky], [...skyAt(outside, 12, false).sky], 'days are not');
 assert(Math.abs(skyAt(outside, 17.99).sky[0] - skyAt(outside, 18.01).sky[0]) < 0.01, 'no jump at sunset');
 assert.strictEqual(skyAt({ lightSun: 0, lightSunFrom: 270 }, 12).sun, null, 'no sun underground');
 assert.deepStrictEqual([...skyAt({ lightSun: 0, lightSunFrom: 270 }, 12).sky], [0, 0, 0]);

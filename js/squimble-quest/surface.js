@@ -696,7 +696,7 @@ const Surface = {
       if (pic && near(ax, ay, pic.w / 2, pic.h)) list.push({ ax, ay, level: first.get(obj)?.flicker ?? 1, pic });
     }
     for (const l of f.lights) {
-      if (l.you || l.window || pictured.has(l.owner)) continue;
+      if (l.window || pictured.has(l.owner)) continue;
       const level = Math.max(...l.rgb);
       const ax = Math.round(l.x / ART_SCALE);
       const ay = Math.round(l.y / ART_SCALE);

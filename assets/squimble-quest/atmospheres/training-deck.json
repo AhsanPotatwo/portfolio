@@ -8,6 +8,5 @@
   "lightAmbient": "#434c63",
   "lightShadows": 60,
   "lightBounce": 25,
-  "lightCorners": 45,
-  "lightPlayer": 40
+  "lightCorners": 45
 }
