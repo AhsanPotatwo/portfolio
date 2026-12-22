@@ -25,9 +25,11 @@ const HELD_LIGHTS = {
     lamp: [12, 1.5],
   },
   torch: {
-    // a fire particle effect (fire.js), how many art px wide it burns and how hot
+    // a fire particle effect (fire.js), how many art px wide it burns (even, like its head), how far down
+    // its head from the lamp it starts, and how hot
     fire: 'campfire-fire',
-    wide: 5,
+    wide: 6,
+    deep: 1,
     heat: 0.6,
     rows: [
       '..............gG',
@@ -120,7 +122,10 @@ const HeldLights = {
     if (look.hangs) lamp = { x: x + Math.tan(s.angle) * across, y: y + across };
     else {
       angle = -Math.PI / 2 + radians(facing.x ? HELD_LIGHT.leanSide : HELD_LIGHT.lean) * way;
-      lamp = { x: x + Math.cos(angle) * along, y: y + Math.sin(angle) * along };
+      // from the middle of the px in their paw, flipped over like its picture (gunSprite() in guns.js)
+      const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+      const side = cos < 0 ? -across : across;
+      lamp = { x: x + 0.5 + cos * along - sin * side, y: y + 0.5 + sin * along + cos * side };
     }
     return { look, name: type.heldLight, x, y, angle, sway: s.angle, lamp: { x: lamp.x * ART_SCALE, y: lamp.y * ART_SCALE }, down, out, behind: away, aside: away };
   },
@@ -183,7 +188,8 @@ const HeldLights = {
   // ---------- the torch's fire ----------
 
   // a step of the fire on c's torch (Fires.stepMap()): a little sheet of its own that goes where they go, like a
-  // burning person's (stepPerson() in fire.js), so its flames stream back instead of leaving a trail
+  // burning person's (stepPerson() in fire.js), so its flames stream back instead of leaving a trail. it's kept
+  // from the px in their paw (fireAt()), so it's always on the torch's own px and bobs with it
   stepFire(c) {
     const at = this.at(c);
     const e = PARTICLE_EFFECTS[at?.look.fire]; // particles.js
@@ -202,15 +208,22 @@ const HeldLights = {
     field.step();
     // its torch is in pieces, so what's left burns out
     if (Teleport.left(c) < 0.9) return; // teleport.js
-    // from their feet, where the sheet's kept from (Fires.originOf()), standing on the floor under it
-    const y = at.lamp.y - c.h / 2 + c.sunkBy(c.h);
-    const heat = at.look.heat * at.out;
-    field.feed(at.lamp.x, y, at.look.wide, heat, Fires.numberOf(e), 0, false);
-    field.feed(at.lamp.x, y - ART_SCALE, at.look.wide, heat, Fires.numberOf(e), 0, false);
+    const { look, angle } = at;
+    const x = at.lamp.x - (at.x + Math.cos(angle) * look.deep) * ART_SCALE;
+    const y = at.lamp.y - (at.y + Math.sin(angle) * look.deep) * ART_SCALE;
+    // it stands on the floor under it, a px in front so bobbing never puts it behind them
+    const floor = c.y + c.h / 2 - this.fireAt(c, at).y * ART_SCALE + ART_SCALE;
+    // its bottom row's as wide as its head, and it swells out over that
+    for (const up of [0, 1]) field.feed(x, y - up * ART_SCALE, look.wide - 2 + up * 2, look.heat * at.out, Fires.numberOf(e), floor, false);
   },
 
   // the sheets of fire on people's torches, for Fires.people() to draw
   fireOf: (c) => (c.dead ? null : c.lightOut?.field ?? null),
+
+  // where that sheet is (art px): the px in their paw, right where draw() puts it
+  fireAt(c, at = this.at(c)) {
+    return { x: Math.round(c.x) / ART_SCALE + (at?.x ?? 0), y: (Math.round(c.y) + c.sunkBy(c.h)) / ART_SCALE + (at?.y ?? 0) };
+  },
 
   // ---------- drawing ----------
 

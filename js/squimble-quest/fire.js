@@ -985,8 +985,11 @@ const Fires = {
   people() {
     return [player, ...enemies, ...npcs].flatMap((c) => {
       if (c.dead) return [];
-      const o = this.originOf(c);
-      return [c.burning?.field, HeldLights.fireOf(c)].filter(Boolean).flatMap((field) => field.picturesOf(null)).map((pic) => ({ y: pic.y + o.y * ART_SCALE, box: firePictureBox(pic, o.x, o.y), draw: (ctx = drawingContext) => drawFirePicture(pic, ctx, o.x, o.y) }));
+      const torch = HeldLights.fireOf(c); // heldlights.js
+      const sheets = [];
+      if (c.burning?.field) sheets.push([c.burning.field, this.originOf(c)]);
+      if (torch) sheets.push([torch, HeldLights.fireAt(c)]);
+      return sheets.flatMap(([field, o]) => field.picturesOf(null).map((pic) => ({ y: pic.y + o.y * ART_SCALE, box: firePictureBox(pic, o.x, o.y), draw: (ctx = drawingContext) => drawFirePicture(pic, ctx, o.x, o.y) })));
     });
   },
 
