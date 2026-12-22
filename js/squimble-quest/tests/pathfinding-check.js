@@ -4,7 +4,7 @@
 const assert = require('assert');
 const { load } = require('./load');
 
-// the same lava and spikes as tiles/lava.json and tiles/spikes.json, filled in like TILE_DEFAULTS would
+// the same lava and spikes as tiles/lava.json and objects/spikes.json, filled in like TILE_DEFAULTS would
 const tile = (name, settings) => ({ name, solid: false, speed: 1, damagePerStep: 0, damagePerSecond: 0, ...settings });
 const TILE_TYPES = {
   '#': tile('wall', { solid: true }),
@@ -25,7 +25,7 @@ function plan(rows, caution, health = 60, crowd, feet = NORMAL_FEET) {
   const map = {
     left: 0, top: 0, cols,
     index: (c, r) => r * cols + c,
-    get: (c, r) => (c >= 0 && r >= 0 && c < cols && r < rows.length ? TILE_TYPES[tiles[r * cols + c]] : null),
+    footing(...at) { return this.get(...at); }, get: (c, r) => (c >= 0 && r >= 0 && c < cols && r < rows.length ? TILE_TYPES[tiles[r * cols + c]] : null),
     isSolid(c, r) { const t = this.get(c, r); return !t || t.solid; },
   };
   const enemy = { speed: 95, health, maxHealth: 60, settings: feet };
@@ -147,7 +147,7 @@ assert(!plan(gaps.map((r) => r.replace('#..#', '##.#')), 0.15, 60, undefined, WI
 // an enemy somewhere that isn't a number (a word in its file for its height made it NaN) gets no route.
 // this used to loop forever and freeze the page
 {
-  const map = { left: 0, top: 0, cols: 3, index: (c, r) => r * 3 + c, get: () => TILE_TYPES['.'], isSolid: () => false };
+  const map = { left: 0, top: 0, cols: 3, index: (c, r) => r * 3 + c, footing(...at) { return this.get(...at); }, get: () => TILE_TYPES['.'], isSolid: () => false };
   assert.strictEqual(game.planPath(map, { speed: 95, health: 60, maxHealth: 60, settings: NORMAL_FEET }, NaN, NaN, 1, 1, 0.15).path.length, 0, 'a NaN start gives back no route');
 }
 

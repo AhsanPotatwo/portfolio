@@ -64,7 +64,8 @@ const TILE_DEFAULTS = {
   seeThrough: false,
   // walking speed multiplier, 0.5 is half speed
   speed: 1,
-  // hurts whoever's on it every second (lava), and every time they step onto it (spikes)
+  // hurts whoever's on it every second (lava), and every time they step onto it. spikes are an object, so
+  // they go on any ground (damagePerStep in objects.js)
   damagePerSecond: 0,
   damagePerStep: 0,
   // heals whoever's on it every second, up to their max (a healing spring)

@@ -710,7 +710,7 @@ const Townsfolk = {
     const costs = new Float32Array(cols * rows);
     const planted = new Set(map.objects.filter((obj) => OBJECT_TYPES[obj.type].plant).map((obj) => (obj.row - map.top) * cols + obj.col - map.left));
     const open = (col, row) => {
-      const tile = map.get(col, row);
+      const tile = map.footing(col, row);
       return tile && !tile.liquid && !tile.damagePerSecond && !tile.damagePerStep && !map.isSolid(col, row);
     };
     for (let i = 0; i < costs.length; i++) {

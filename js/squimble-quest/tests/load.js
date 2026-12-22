@@ -37,7 +37,7 @@ function loadFighting(fakes = {}, more = []) {
 
 // a flat endless floor with nothing in the way, like PREVIEW_FLOOR (weaponeditor.js), for a
 // character's world.map
-const FLAT_FLOOR = { get: () => ({ speed: 1 }), colAt: () => 0, rowAt: () => 0, moveAlongX: (b, dx) => dx, moveAlongY: (b, dy) => dy, clearLine: () => true, bounds: () => ({ top: -Infinity, bottom: Infinity }) };
+const FLAT_FLOOR = { footing(...at) { return this.get(...at); }, get: () => ({ speed: 1 }), colAt: () => 0, rowAt: () => 0, moveAlongX: (b, dx) => dx, moveAlongY: (b, dy) => dy, clearLine: () => true, bounds: () => ({ top: -Infinity, bottom: Infinity }) };
 
 function asset(path) {
   return JSON.parse(fs.readFileSync(`${ASSETS}${path}`, 'utf8'));

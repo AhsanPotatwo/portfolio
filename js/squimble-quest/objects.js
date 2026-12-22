@@ -44,6 +44,11 @@
 //                   bumping its whole tile. null blocks all its tiles. paths still go round it
 //   shootOver       for a low solid thing (a campfire): arrows and shots fly over it (and through its fire)
 //                   rather than stopping at it
+//   damagePerStep   hurts whoever steps onto a tile it's on, whatever the tile is (spikes), added to the tile's own.
+//                   enemies plan round it like any tile that hurts (TileMap.footing()), and the editor paints it
+//                   with the brush like a plant
+//   variants        its picture is a sheet of different ones, with "fps": 0 so it doesn't play. each on the map
+//                   shows one, picked by where it is, so a patch of them doesn't look stamped
 //   stopsCars       a traffic light: [first, last], the frames of its picture (counting from 1) when
 //                   cars stop for it, or null for never. a car stops before the crossing tile just
 //                   past it (SoundBlocks.drive() in soundblocks.js). traffic-light is [6, 12]
@@ -93,6 +98,8 @@ const OBJECT_DEFAULTS = {
   tree: false,
   solid: false,
   hitbox: null,
+  damagePerStep: 0,
+  variants: false,
   stopsCars: null,
   particles: null,
   particleRate: 1,
@@ -137,6 +144,11 @@ const STORAGE_DEFAULTS = {
 
 // filled in from the object files (bottom of this file)
 const OBJECT_TYPES = {};
+
+// does the editor paint this object kind like a tile, with the brush, Rectangle and Fill? things that cover ground do
+function paintsLikeTile(type) {
+  return Boolean(type?.plant || type?.damagePerStep);
+}
 
 // defineType() is in utils.js
 function defineObject(name, settings) {

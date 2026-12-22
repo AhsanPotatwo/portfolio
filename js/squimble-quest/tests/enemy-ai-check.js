@@ -30,7 +30,7 @@ function makeMap(rows) {
     left: 0, top: 0, cols: rows[0].length, colAt: at, rowAt: at,
     index: (c, r) => r * rows[0].length + c,
     inside: (c, r) => Boolean(rows[r]?.[c]),
-    get: (c, r) => (rows[r]?.[c] ? TILES[rows[r][c]] ?? FLOOR : null),
+    footing(...at) { return this.get(...at); }, get: (c, r) => (rows[r]?.[c] ? TILES[rows[r][c]] ?? FLOOR : null),
     isSolid: (c, r) => map.get(c, r)?.solid ?? true,
     lastCovered: (v) => Math.ceil(v / TILE) - 1,
     bounds: () => ({ top: 0, bottom: rows.length * TILE }),

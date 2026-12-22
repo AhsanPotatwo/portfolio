@@ -18,7 +18,7 @@ const { Townsfolk, FOLK_DOINGS, FOLK_TOOLS, Music, SONGS, TILE } = game;
 const mapOf = (rows) => ({
   cols: rows[0].length, rows: rows.length, left: 0, top: 0, objects: [], warpAt: () => null,
   colAt: (x) => Math.floor(x / TILE), rowAt: (y) => Math.floor(y / TILE),
-  get: (c, r) => (rows[r]?.[c] ? { name: rows[r][c] === 'g' ? 'grass' : 'cobble' } : null),
+  footing(...at) { return this.get(...at); }, get: (c, r) => (rows[r]?.[c] ? { name: rows[r][c] === 'g' ? 'grass' : 'cobble' } : null),
   isSolid: (c, r) => !rows[r]?.[c] || rows[r][c] === '#',
 });
 const middle = (v) => (v + 0.5) * TILE;

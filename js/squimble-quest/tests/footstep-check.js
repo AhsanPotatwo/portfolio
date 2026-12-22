@@ -19,7 +19,7 @@ const { Character, FOOTSTEPS, STAND_STILL } = game;
 // an endless floor of one tile, with nothing in the way unless wall is true
 const tile = { speed: 1, stepSounds: ['a', 'b', 'c'], stepVolume: 1, stepPitch: 1, stepPitchVariety: 0.1, stepRange: 0 };
 let wall = false;
-const floor = { get: () => tile, colAt: () => 0, rowAt: () => 0, moveAlongX: (b, dx) => (wall ? 0 : dx), moveAlongY: (b, dy) => (wall ? 0 : dy), bounds: () => ({ top: -Infinity, bottom: Infinity }) };
+const floor = { footing(...at) { return this.get(...at); }, get: () => tile, colAt: () => 0, rowAt: () => 0, moveAlongX: (b, dx) => (wall ? 0 : dx), moveAlongY: (b, dy) => (wall ? 0 : dy), bounds: () => ({ top: -Infinity, bottom: Infinity }) };
 function walker(mine = true) {
   const c = new Character(0, 0, { ...game.PLAYER, weapon: null });
   c.camera = mine ? {} : null;

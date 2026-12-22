@@ -23,7 +23,7 @@ const ground = { speed: 1 };
 const water = { speed: 1, liquid: true, sink: 0.4, splashParticles: ['drops'], rippleParticles: ['ring'], splashSounds: ['splash'] };
 // ground left of x = 2 tiles, water from there on
 const map = {
-  get: (col) => (col >= 2 ? water : ground),
+  footing(...at) { return this.get(...at); }, get: (col) => (col >= 2 ? water : ground),
   colAt: (x) => Math.floor(x / TILE),
   rowAt: (y) => Math.floor(y / TILE),
   moveAlongX: (b, dx) => dx,

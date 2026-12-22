@@ -14,8 +14,7 @@
     "di": "dirt",
     "sa": "sand",
     "wt": "water",
-    "la": "lava",
-    "sp": "spikes"
+    "la": "lava"
   },
   "rows": [
     "gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr",
@@ -43,8 +42,8 @@
     "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di gr gr gr gr gr gr gr gr gr gr gr di di",
     "gr gr gr gr gr gr gr gr gr gr gr gr di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di di di gr gr gr gr gr gr gr gr gr gr di di",
     "gr gr gr gr gr gr gr gr gr di di di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la di di gr gr gr di di di di di gr di di",
-    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la la la di di gr di sp sp sp sp sp di di di",
-    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la la la di di gr di sp sp sp sp sp di di di",
+    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la la la di di gr di di di di di di di di di",
+    "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la la la di di gr di di di di di di di di di",
     "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di la la la la di di gr gr gr di di di di di gr di di",
     "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di di di gr gr gr gr gr gr gr gr gr gr di di",
     "gr gr gr gr gr gr gr gr gr di di di gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr di di di di gr gr gr gr gr gr gr gr gr gr gr di di",
@@ -965,7 +964,17 @@
     { "type": "short-grass", "col": -16, "row": 15, "id": "pl1676" },
     { "type": "short-grass", "col": -15, "row": 15, "id": "pl1677" },
     { "type": "short-grass", "col": 3, "row": 15, "id": "pl1678" },
-    { "type": "short-grass", "col": 19, "row": 15, "id": "pl1679" }
+    { "type": "short-grass", "col": 19, "row": 15, "id": "pl1679" },
+    { "type": "spikes", "col": 16, "row": 9, "id": "sp0001" },
+    { "type": "spikes", "col": 17, "row": 9, "id": "sp0002" },
+    { "type": "spikes", "col": 18, "row": 9, "id": "sp0003" },
+    { "type": "spikes", "col": 19, "row": 9, "id": "sp0004" },
+    { "type": "spikes", "col": 20, "row": 9, "id": "sp0005" },
+    { "type": "spikes", "col": 16, "row": 10, "id": "sp0006" },
+    { "type": "spikes", "col": 17, "row": 10, "id": "sp0007" },
+    { "type": "spikes", "col": 18, "row": 10, "id": "sp0008" },
+    { "type": "spikes", "col": 19, "row": 10, "id": "sp0009" },
+    { "type": "spikes", "col": 20, "row": 10, "id": "sp0010" }
   ],
   "items": [
     { "type": "torch", "col": -22, "row": -4, "id": "hi0014" },

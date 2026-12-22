@@ -88,8 +88,8 @@ const EditTools = {
 
     const tool = Editor.tool;
     const picked = Editor.selected;
-    // plants (plants.js) paint like tiles do, a tile at a time with the brush, Rectangle and Fill
-    const tile = (picked.kind === 'tile' && TILE_TYPES[picked.name]) || (picked.kind === 'object' && OBJECT_TYPES[picked.name]?.plant);
+    // plants and spikes (paintsLikeTile() in objects.js) paint like tiles do, a tile at a time with the brush, Rectangle and Fill
+    const tile = (picked.kind === 'tile' && TILE_TYPES[picked.name]) || (picked.kind === 'object' && paintsLikeTile(OBJECT_TYPES[picked.name]));
     // a tab that paints (particles) keeps going while the mouse is held, at exactly where it is
     const painter = tool === 'paint' && EDITOR_TABS.find((t) => t.kind === picked.kind)?.paint;
     if (painter) {
@@ -105,9 +105,9 @@ const EditTools = {
         this.drag = { kind: 'select', from: over, to: over };
         return;
       }
-      if (tool === 'fill') return tile ? this.fill(map, over.col, over.row, picked.name) : showMessage('Fill paints tiles and plants, so pick one first');
+      if (tool === 'fill') return tile ? this.fill(map, over.col, over.row, picked.name) : showMessage('Fill paints tiles, plants and spikes, so pick one first');
       if (tool === 'rect' || (Input.shift && (tool === 'erase' || (tool === 'paint' && tile)))) {
-        if (tool !== 'erase' && !tile) return showMessage('Rectangles paint tiles and plants, so pick one first');
+        if (tool !== 'erase' && !tile) return showMessage('Rectangles paint tiles, plants and spikes, so pick one first');
         this.drag = { kind: tool === 'erase' ? 'erase' : 'paint', from: over, to: over, things: tool === 'erase' && Editor.thingsAt(map, over.col, over.row) };
         return;
       }
@@ -395,7 +395,7 @@ const EditTools = {
     const tool = Editor.tool;
     // a plant's ghost has its own outline (Editor.drawCursor()), so only a bigger brush needs one
     const { kind, name } = Editor.selected;
-    if (tool === 'paint' && (kind === 'tile' || (OBJECT_TYPES[name]?.plant && kind === 'object' && Editor.brush > 1)) || tool === 'erase') {
+    if (tool === 'paint' && (kind === 'tile' || (kind === 'object' && paintsLikeTile(OBJECT_TYPES[name]) && Editor.brush > 1)) || tool === 'erase') {
       const tiles = this.brushTiles(over.col, over.row);
       const [left, top] = tiles[0];
       const [right, bottom] = tiles.at(-1);

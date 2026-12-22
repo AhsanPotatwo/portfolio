@@ -437,7 +437,7 @@ function safeStep(enemy, map, way) {
   for (const cy of [y + 1, y + feet.h - 1]) {
     for (const cx of [x + 1, x + feet.w / 2, x + feet.w - 1]) {
       const [col, row] = [map.colAt(cx), map.rowAt(cy)];
-      if (map.isSolid(col, row) || tileHarm(map.get(col, row)) > harm) return false;
+      if (map.isSolid(col, row) || tileHarm(map.footing(col, row)) > harm) return false;
     }
   }
   return true;
@@ -459,7 +459,7 @@ function harmAhead(enemy, map, angle, px) {
   for (let far = TILE / 4; px > 0 && far < px + TILE / 2; far += TILE / 4) {
     const [col, row] = [map.colAt(enemy.x + Math.cos(angle) * far), map.rowAt(y + Math.sin(angle) * far)];
     if (map.isSolid(col, row)) return false;
-    if (tileHarm(map.get(col, row)) > harm) return true;
+    if (tileHarm(map.footing(col, row)) > harm) return true;
   }
   return false;
 }
@@ -481,7 +481,7 @@ function openFloor(map, enemy, player) {
     if (map.colAt(x) === map.colAt(to.x) && map.rowAt(y) === map.rowAt(to.y)) break;
     for (const off of [-1, 1]) {
       const [col, row] = [map.colAt(x + side.x * off), map.rowAt(y + side.y * off)];
-      if (map.isSolid(col, row) || tileHarm(map.get(col, row)) > 0) return false;
+      if (map.isSolid(col, row) || tileHarm(map.footing(col, row)) > 0) return false;
     }
   }
   return true;

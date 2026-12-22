@@ -55,6 +55,8 @@ class TileMap {
     this.posts = [];
     // the tiles of only low ones arrows fly over (shootOver), which are in solidCells too
     this.lowCells = new Set();
+    // index() to the damage of what's sharp there (damagePerStep in objects.js), for footing()
+    this.sharpCells = new Map();
 
     // where characters start, each { type, col, row, id }: a name from enemies.js or npcs.js, its tile
     // and takeId()'s id, plus whatever was picked in the editor (addSpawn()). the actual characters get
@@ -274,6 +276,14 @@ class TileMap {
     return entry;
   }
 
+  // the tile feet on col, row are on: get(), with the damage of anything sharp lying on it (damagePerStep in
+  // objects.js) added. it still is that tile in every other way, but compare tiles with get()
+  footing(col, row) {
+    const tile = this.get(col, row);
+    const sharp = tile && this.sharpCells.size > 0 && this.sharpCells.get(this.index(col, row));
+    return sharp ? Object.create(tile, { damagePerStep: { value: tile.damagePerStep + sharp } }) : tile;
+  }
+
   covers(obj, col, row) {
     const type = OBJECT_TYPES[obj.type];
     return col >= obj.col && col < obj.col + type.width &&
@@ -422,21 +432,24 @@ class TileMap {
     this.solidCells.clear();
     this.postCells.clear();
     this.lowCells.clear();
+    this.sharpCells.clear();
     this.posts = [];
     for (const obj of this.objects) this.markSolid(obj);
   }
 
-  // adds a solid object's tiles to solidCells. skips any bits that are off the map (they're solid
+  // adds a solid object's tiles to solidCells, and a sharp one's to sharpCells. skips any bits that are off the map (they're solid
   // anyway, and index() only works on the map)
   markSolid(obj) {
     const type = OBJECT_TYPES[obj.type];
-    if (!type.solid) return;
+    if (!type.solid && !type.damagePerStep) return;
     const post = type.hitbox;
-    if (post) this.posts.push(this.hitboxOf(obj));
+    if (type.solid && post) this.posts.push(this.hitboxOf(obj));
     for (let r = obj.row; r < obj.row + type.height; r++) {
       for (let c = obj.col; c < obj.col + type.width; c++) {
         if (!this.inside(c, r)) continue;
         const i = this.index(c, r);
+        if (type.damagePerStep) this.sharpCells.set(i, (this.sharpCells.get(i) ?? 0) + type.damagePerStep);
+        if (!type.solid) continue;
         // a whole solid object wins over a post on the same tile
         if (!post) this.postCells.delete(i);
         else if (!this.solidCells.has(i)) this.postCells.add(i);
@@ -1019,10 +1032,11 @@ class TileMap {
 }
 
 // the frame of its sheet object obj on map shows, or undefined for one that plays by the clock: a tree's
-// is how far it's blown (plants.js), a turning one's the way its light points (lightkinds.js)
+// is how far it's blown (plants.js), one with variants' is picked by where it is, a turning one's the way its light points (lightkinds.js)
 function objectFrame(obj, art, map) {
   const type = OBJECT_TYPES[obj.type];
   if (type.tree) return Plants.swayFrame((obj.col + type.width / 2) * TILE, (obj.row + type.height) * TILE, art, map);
+  if (type.variants && artLoaded(art)) return tileHash(obj.col, obj.row) % art.frames; // art.js, tiles.js
   return objectTurn(obj)?.frame;
 }
 

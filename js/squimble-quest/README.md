@@ -75,6 +75,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 
 - **Tiles, sounds, particles, atmospheres, maps:** make them in the editor and Export, or copy a file and add its name to `index.json`.
 - **Items, enemies, NPCs, objects:** copy a file in their folder (headers of `items.js`, `enemies.js`, `npcs.js`, `objects.js` explain the settings).
+- **Traps that lie on any ground:** an object with `damagePerStep`, like `objects/spikes.json`. It paints with the brush.
 - **Plants:** copy `objects/tall-grass.json` (settings in `PLANT_DEFAULTS`, plants.js), or change one's Plant tab in the object box. A new head is a text grid in `PLANT_HEADS`.
 - **A setting:** a line in that kind's settings list (`PLANT_SETTINGS`, `TILE_BEHAVIOURS`, `HIT_SETTINGS`, `SOUND_SETTINGS`, `PARTICLE_SETTINGS`, `ATMOSPHERE_SETTINGS`, `ENEMY_SPAWN_STATS`, `GAME_SETTINGS`), which also makes its editor row.
 - **An attack type:** a class beside `MeleeSwing`/`Jab`/`Arrow` and a `WEAPON_ATTACKS` line. Hits go through `hitWith()`.

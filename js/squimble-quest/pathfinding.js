@@ -293,7 +293,7 @@ function huntAlongPath(enemy, world, dt, caution, style, leash) {
 
   const next = path[0];
   // the tile under the middle of its feet (Character.checkTile(), character.js)
-  const under = enemy.tile ?? map.get(map.colAt(enemy.x), map.rowAt(feetY));
+  const under = enemy.tile ?? map.footing(map.colAt(enemy.x), map.rowAt(feetY));
   if (!next) {
     // 6. it's there, so go straight at the player to swing like chasePlayer does, but not onto
     // anything worse to stand on, so it waits at the edge of lava they're standing in. if there's no
@@ -301,7 +301,7 @@ function huntAlongPath(enemy, world, dt, caution, style, leash) {
     let move = STAND_STILL.move;
     if (player && !friend && !tooFar && enemy.plan.reached) {
       move = towards(player.x - enemy.x, player.y - enemy.y);
-      const ahead = map.get(map.colAt(enemy.x + (move.x * TILE) / 2), map.rowAt(feetY + (move.y * TILE) / 2));
+      const ahead = map.footing(map.colAt(enemy.x + (move.x * TILE) / 2), map.rowAt(feetY + (move.y * TILE) / 2));
       if (tileHarm(ahead) > tileHarm(under)) move = STAND_STILL.move;
     }
     // never gets left standing in lava
@@ -538,7 +538,7 @@ function planPath(map, enemy, startCol, startRow, goalCol, goalRow, caution, cro
     const col = map.left + (current % map.cols);
     const row = map.top + Math.floor(current / map.cols);
     // the start can be a spot it doesn't quite fit (pushed up against a wall)
-    const tile = spotTile(map, col, row, size) ?? map.get(col, row);
+    const tile = spotTile(map, col, row, size) ?? map.footing(col, row);
     // somewhere to wait, so not in lava and not where someone else is
     const left = guess(col, row) + crowdAt(col, row);
     if (left < bestGuess && !tile?.damagePerSecond) {
@@ -620,12 +620,12 @@ function spotCentre(col, row, size) {
 // what standing on a spot is like: null if any of its tiles is solid, otherwise its worst tile (the
 // slowest speed and most hurt of them all, since the feet can be on any of them)
 function spotTile(map, col, row, size) {
-  if (size.cols === 1 && size.rows === 1) return map.isSolid(col, row) ? null : map.get(col, row); // the same, quicker
+  if (size.cols === 1 && size.rows === 1) return map.isSolid(col, row) ? null : map.footing(col, row); // the same, quicker
   const worst = { speed: Infinity, damagePerStep: 0, damagePerSecond: 0 };
   for (let r = row; r < row + size.rows; r++) {
     for (let c = col; c < col + size.cols; c++) {
       if (map.isSolid(c, r)) return null;
-      const tile = map.get(c, r);
+      const tile = map.footing(c, r);
       worst.speed = Math.min(worst.speed, tile.speed);
       worst.damagePerStep = Math.max(worst.damagePerStep, tile.damagePerStep);
       worst.damagePerSecond = Math.max(worst.damagePerSecond, tile.damagePerSecond);

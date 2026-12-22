@@ -257,6 +257,9 @@ const PREVIEW_FLOOR = {
   get() {
     return this.tile;
   },
+  footing() {
+    return this.get();
+  },
   colAt: () => 0,
   rowAt: () => 0,
   moveAlongX: (box, dx) => dx,

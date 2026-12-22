@@ -18,7 +18,8 @@ let behindSheets = null;
 // in tilemap.js). world positions, inside camera.begin/end
 function drawBehindOutlines(characters, objects, map, view) {
   if (!characters.length) return;
-  const boxes = objects.map((o) => ({ o, foot: (o.row + OBJECT_TYPES[o.type].height) * TILE, box: map.objectBox(o) }));
+  // spikes only hide feet
+  const boxes = objects.filter((o) => !OBJECT_TYPES[o.type].damagePerStep).map((o) => ({ o, foot: (o.row + OBJECT_TYPES[o.type].height) * TILE, box: map.objectBox(o) }));
   // each one's place on the sheets: x, w and h, art px
   const spots = [];
   let [w, h] = [0, 0];

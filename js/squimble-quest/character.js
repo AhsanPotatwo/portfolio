@@ -637,7 +637,7 @@ class Character {
     if (col !== this.tileCol || row !== this.tileRow) {
       this.tileCol = col;
       this.tileRow = row;
-      this.tile = map.get(col, row);
+      this.tile = map.footing(col, row);
       if (this.tile?.damagePerStep) this.hurt(this.tile.damagePerStep);
     }
 

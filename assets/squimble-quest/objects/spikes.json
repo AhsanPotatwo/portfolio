@@ -1,0 +1,13 @@
+{
+  "folder": "Traps",
+  "colour": "#827b9c",
+  "standing": true,
+  "damagePerStep": 15,
+  "variants": true,
+  "shadowDepth": 8,
+  "image": {
+    "image": "assets/squimble-quest/objects/spikes.png",
+    "frames": 4,
+    "fps": 0
+  }
+}
