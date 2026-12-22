@@ -21,8 +21,8 @@
   },
   "colour": "#f1e6d5",
   "outline": "#000000",
-  "image": "assets/squimble-quest/enemies/sqwomp.png",
-  "walkImage": { "image": "assets/squimble-quest/enemies/sqwomp-walk.png", "frames": 4, "fps": 8 },
+  "image": { "image": "assets/squimble-quest/enemies/sqwomp.png", "directions": 4 },
+  "walkImage": { "image": "assets/squimble-quest/enemies/sqwomp-walk.png", "frames": 4, "fps": 8, "directions": 4 },
   "ai": "swarmer",
   "tell": 0.22,
   "attackRange": 36
