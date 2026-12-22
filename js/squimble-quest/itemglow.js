@@ -69,7 +69,7 @@ function glintFrame(rarity, glints, time, seed) {
 }
 
 // the sheets made so far, by the item's picture, then rarity and frame
-const outlinedSheets = new WeakMap();
+let outlinedSheets = new WeakMap();
 
 // a frame of an item's picture with its rarity's outline, then again with a glint at each step across it, side
 // by side: { canvas, w, h, glints }. only made once each, so drawing one is a single picture

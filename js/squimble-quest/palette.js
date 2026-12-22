@@ -410,7 +410,7 @@ function drawCrisp(canvas, sx, sy, sw, sh, x, y, w, h) {
 // how many tiles across a patch is, and the tiles it's cut from the top left corner of: far enough that where they're
 // trodden shows
 const PATCH = { tiles: 4 };
-const tilePatches = new WeakMap();
+let tilePatches = new WeakMap();
 
 // a patch of a tile as a canvas, a picture px a px, drawn by the map's own code, so ground has its edge, its big
 // picture of the ground and where it's trodden. drawn once, and again when the tile's pictures change

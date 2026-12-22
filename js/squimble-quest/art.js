@@ -97,6 +97,7 @@ function loadPicture(path, onLoad, onFail) {
     img.setModified(true);
     // to paint it again from (mapcolours.js)
     img.file = file;
+    repaintIfWiped(img);
     onLoad?.(img);
     done();
   };
@@ -106,6 +107,51 @@ function loadPicture(path, onLoad, onFail) {
   };
   file.src = path;
   return img;
+}
+
+// ---------- when the graphics card resets ----------
+//
+// it crashing, its driver updating or the computer sleeping can wipe every canvas there is, then the browser
+// says 'contextrestored' on each. p5 keeps pictures on canvases, so without this everything but plain shapes
+// is gone till the page is reloaded. pictures from files are painted again, then whatever's been made out of
+// them is let go (remakePictures()), so it's made again the way it was the first time
+
+// paints p5 image img again if its canvas is wiped. it needs a file, or a cutFrom (cutDualTileset() in dualgrid.js)
+function repaintIfWiped(img) {
+  img.canvas.addEventListener?.('contextrestored', () => {
+    MapColours.repaint(img); // mapcolours.js
+    // once they're all back, or things would be made from ones that are still blank
+    clearTimeout(PICTURES.remaking);
+    PICTURES.remaking = setTimeout(remakePictures, 100);
+  });
+}
+
+// lets go of every canvas kept from frame to frame. anything new that keeps one goes in here too, unless it's
+// from lightGraphics() and checks its size (lighting.js)
+function remakePictures() {
+  for (const art of ART_CACHE.values()) if (art) art.still = null;
+  for (const made of [
+    LOOK_IMAGES, SPOILT_ART, HELD_PICTURES, GUN_SPRITES, ARROW_SPRITES, HeldLights.hung, folkFaces, critterPictures,
+    AtmosphereTextures, AtmosphereEdges, AtmosphereMasks, LIGHT_GOBOS, TileCache.chunks,
+  ]) made.clear();
+  LOOKS_FOUND = new WeakMap();
+  outlinedSheets = new WeakMap();
+  flippedPictures = new WeakMap();
+  tilePatches = new WeakMap();
+  Plants.stills = new WeakMap();
+  Plants.drawnAt = -1;
+  LilyPads.forgetColours();
+  Surface.shoreKey = null;
+  Surface.mirrorAtlas = null;
+  Lighting.canvases = null;
+  Lighting.solid = null;
+  Lighting.views?.clear();
+  if (ColourPicker.current) ColourPicker.current.squareFor = null;
+  // the game's own canvas forgets its settings as well as what's on it
+  noSmooth();
+  p5.instance._renderer._applyDefaults();
+  // it might not be drawing by itself (setPace() in sketch.js)
+  if (!isLooping()) redraw();
 }
 
 // a promise for when every picture asked for so far is in or has failed

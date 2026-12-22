@@ -1274,7 +1274,7 @@ const SURFACE_WAYS = [
 // each column from the lowest px it has, so it follows a boat's side round instead of starting in a straight line
 // below it. { canvas, early (rows it starts above the picture's lowest px), blank (empty rows under that) }. it reads
 // the picture back, which is slow, so each one's only done once
-const flippedPictures = new WeakMap();
+let flippedPictures = new WeakMap();
 function upsideDown(canvas, sx, sy, w, h) {
   if (!flippedPictures.has(canvas)) flippedPictures.set(canvas, new Map());
   const kept = flippedPictures.get(canvas);

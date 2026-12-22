@@ -156,15 +156,26 @@ const MapColours = {
   dress(img) {
     if (!img || img.width <= 1 || (this.wearing.get(img) ?? '') === this.name) return;
     this.wearing.set(img, this.name);
+    this.paint(img);
+  },
+
+  // paints img again after its canvas has been wiped (repaintIfWiped() in art.js), in the colours being worn
+  // if it's one that wears them
+  repaint(img) {
+    if (this.wearing.has(img)) this.wearing.set(img, this.name);
+    this.paint(img);
+  },
+
+  paint(img) {
     const { width, height } = img.canvas;
     const { sheet, x, y } = img.cutFrom ?? { sheet: img, x: 0, y: 0 };
-    // one chosen in an editor has no file, so it's kept as it was
+    // one with no file is kept as it was
     sheet.file ??= copyCanvas(sheet.canvas);
     const ctx = img.canvas.getContext('2d');
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalCompositeOperation = 'copy';
-    ctx.drawImage(this.name ? this.coloured(sheet.file) : sheet.file, x, y, width, height, 0, 0, width, height);
+    ctx.drawImage(this.wearing.get(img) ? this.coloured(sheet.file) : sheet.file, x, y, width, height, 0, 0, width, height);
     ctx.restore();
     img.canvas.stamp = (img.canvas.stamp ?? 0) + 1; // (glcanvas.js)
     img.setModified?.(true);

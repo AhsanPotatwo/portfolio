@@ -1195,8 +1195,7 @@ const TileCache = {
     const px = n * res;
     if (this.painter?.width !== px) {
       this.painter?.remove();
-      this.painter = createGraphics(px, px);
-      this.painter.pixelDensity(1);
+      this.painter = lightGraphics(px, px); // lighting.js
       this.painter.noSmooth();
     }
     for (const layer of ['base', 'pieces']) {

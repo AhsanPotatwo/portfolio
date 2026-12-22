@@ -73,7 +73,11 @@ function cutDualTileset(sheet, label) {
   const size = sheet.width / 4;
   const pieces = [];
   // remembering where from, to be painted again in a map's colours (mapcolours.js)
-  const cut = (x, y) => Object.assign(sheet.get(x, y, size, size), { cutFrom: { sheet, x, y } });
+  const cut = (x, y) => {
+    const piece = Object.assign(sheet.get(x, y, size, size), { cutFrom: { sheet, x, y } });
+    if (sheet.file) repaintIfWiped(piece); // art.js
+    return piece;
+  };
   DUAL_TILESET_LAYOUT.forEach((which, i) => {
     pieces[which] = cut((i % 4) * size, Math.floor(i / 4) * size);
   });

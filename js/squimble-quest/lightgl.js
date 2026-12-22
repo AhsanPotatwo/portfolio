@@ -79,6 +79,11 @@ const ShaftGL = {
       e.preventDefault();
       this.gl = false;
     });
+    // start() makes everything again
+    canvas.addEventListener('webglcontextrestored', () => {
+      this.gl = null;
+      this.textures = new WeakMap();
+    });
     const at = {
       pos: gl.getAttribLocation(program, 'a_pos'),
       uv: gl.getAttribLocation(program, 'a_uv'),
@@ -393,6 +398,11 @@ function quadGL() {
       canvas.addEventListener('webglcontextlost', (e) => {
         e.preventDefault();
         this.gl = false;
+      });
+      canvas.addEventListener('webglcontextrestored', () => {
+        this.gl = null;
+        this.textures.clear();
+        this.sent.clear();
       });
       const at = {};
       for (const n of ['corner', 'box', 'inv0', 'inv1', 'inv2', 'src', 'alpha', 'clip', 'sweep']) at[n] = gl.getAttribLocation(program, 'a_' + n);

@@ -376,9 +376,9 @@ const TileEditor = {
   // lets you pick a picture (pickFile() in utils.js), then calls onLoad(File, p5 image)
   choosePicture(onLoad) {
     pickFile('image/png,image/*', (file) => {
-      // a temporary url so p5 can load it
+      // a temporary url to load it from
       const url = URL.createObjectURL(file);
-      loadImage(url, (img) => {
+      loadPicture(url, (img) => { // art.js
         URL.revokeObjectURL(url);
         onLoad(file, img);
       }, () => {

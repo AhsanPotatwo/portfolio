@@ -363,6 +363,8 @@ function fitCanvas(c, w, h) {
 function lightGraphics(w, h) {
   const g = createGraphics(w, h);
   g.pixelDensity(1);
+  // wiped by the graphics card resetting (remakePictures() in art.js): too small for anyone, so they make another
+  g.canvas.addEventListener('contextrestored', () => { g.width = g.height = 0; });
   return g;
 }
 
@@ -809,6 +811,8 @@ const Lighting = {
 
   // can the light from a frame or two back be used again? (lower graphics levels)
   lasts(f, camera, map, level) {
+    // its canvases went with the graphics card's context, or remakePictures() let them go (art.js)
+    if (!this.canvases || this.onGpu !== (LIGHTING.gpu && GLCanvas.on())) return false;
     if (!f || ++f.age >= level.lightEvery || f.map !== map || f.built !== this.built || Editor.active || Atmosphere.flash > 0) return false;
     const v = camera.view();
     return v.left >= f.view.left && v.right <= f.view.right && v.top >= f.view.top && v.bottom <= f.view.bottom;
@@ -868,9 +872,11 @@ const Lighting = {
     const gpu = LIGHTING.gpu && GLCanvas.on();
     if (!this.canvases || gpu !== this.onGpu) {
       this.onGpu = gpu;
-      this.canvases = Object.fromEntries(['light', 'sharp', 'sharpGlow', 'sharpEmit', 'halos', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'shaft', 'bounce', 'spread', 'corners', 'solids', 'unlit', 'body', 'paint'].map((name) => [name, this.sheet()]));
+      this.canvases = Object.fromEntries(['light', 'sharp', 'sharpGlow', 'sharpEmit', 'halos', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'bounce', 'spread', 'corners', 'solids', 'unlit', 'body', 'paint'].map((name) => [name, this.sheet()]));
       // the world shrunk, for its bounce (drawBounce())
       this.canvases.world = lightCanvas();
+      // the beams, when they're worked out here (shaftsInJs())
+      this.canvases.shaft = lightCanvas();
       for (const g of [this.atlas, this.glowAtlas]) g?.remove();
       this.atlas = lightGraphics(1024, gpu ? 128 : 512);
       this.glowAtlas = lightGraphics(1024, gpu ? 128 : 512);

@@ -248,7 +248,7 @@ function recolourSwaps(recolour, picked) {
 const RECOLOURED = new Map();
 const LOOK_IMAGES = new Map();
 // the sheets found for each look (lookSheet())
-const LOOKS_FOUND = new WeakMap();
+let LOOKS_FOUND = new WeakMap();
 
 // dragging round the colour picker makes a new picture every frame, so past `most` (a busy market has a
 // couple of hundred looks) the one that's gone longest without being asked for goes

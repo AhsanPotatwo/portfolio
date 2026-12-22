@@ -70,6 +70,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 - The editor always shows the design: opening it respawns characters and restocks items.
 - Make placed things only with `addObject()`, `addItem()`, `addSpawn()`, and change them in place, so they keep their `id`.
 - A map's name is its file name, and warps link by name. Renaming breaks links (they show red in the editor).
+- A canvas kept from frame to frame gets wiped if the graphics card resets, so anything new that keeps one goes in `remakePictures()` (`art.js`).
 - A new file needs its `<script>` tag in `squimble-quest.html` and a line in sketch.js's list, same order.
 
 ## Adding things

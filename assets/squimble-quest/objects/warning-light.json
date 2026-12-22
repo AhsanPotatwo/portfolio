@@ -4,11 +4,11 @@
   "standing": true,
   "solid": true,
   "image": {
-    "image": "assets/squimble-quest/objects/lighting-test/beacon.png",
+    "image": "assets/squimble-quest/objects/lighting-test/warning-light.png",
     "scale": 2
   },
   "glowImage": {
-    "image": "assets/squimble-quest/objects/lighting-test/beacon-glow.png",
+    "image": "assets/squimble-quest/objects/lighting-test/warning-light-glow.png",
     "scale": 2
   },
   "light": [
