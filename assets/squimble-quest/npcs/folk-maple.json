@@ -7,8 +7,11 @@
     "Oh no. The bread."
   ],
   "mutters": [
-    "Bread. I'm here for bread.",
-    "Ooh, candles."
+    [
+      "What did I write on this list?",
+      "'Don't forget the list.'"
+    ],
+    "My bag's full and I've bought nothing I can eat."
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",

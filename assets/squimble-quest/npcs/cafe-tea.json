@@ -6,7 +6,22 @@
     "Some people say it's only tea. I don't see those people any more."
   ],
   "mutters": [
-    "Two minutes fifty..."
+    [
+      "Too hot.",
+      "Too hot.",
+      "Too cold. How?"
+    ]
+  ],
+  "chats": [
+    {
+      "with": "cafe-old",
+      "lines": [
+        "Lovely day, isn't it?",
+        "It was.",
+        "What happened?",
+        "You started talking."
+      ]
+    }
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

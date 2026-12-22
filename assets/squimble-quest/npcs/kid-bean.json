@@ -6,16 +6,19 @@
     "I forgot what from!"
   ],
   "mutters": [
-    "Run run run run run!"
+    [
+      "I'm the fastest in the whole world!",
+      "My mum said!"
+    ]
   ],
   "chats": [
     {
       "with": "kid-nub",
       "lines": [
-        "Got you!",
-        "Did not!",
-        "Did so!",
-        "Did not infinity!"
+        "Got you! You're it!",
+        "I'm not playing!",
+        "Since when?",
+        "Since you got me!"
       ]
     }
   ],

@@ -7,22 +7,29 @@
     "My sister runs the oven. I run my mouth."
   ],
   "mutters": [
-    "Hot buns! Stop giggling!",
-    "Nobody say the L word."
+    [
+      "Ow. Hot. Ow. Hot.",
+      "Why do I never wait?"
+    ],
+    "If I eat the burnt ones, nobody has to know."
   ],
   "chats": [
     {
       "with": "seller-cheese",
       "lines": [
-        "Morning, Wedge! Morning, Gerald!",
-        "Not so loud. He's only just nodded off."
+        "Cheese on bread. We'd be rich.",
+        "You mean bread under cheese.",
+        "No, cheese on bread.",
+        "And that's why we're not rich."
       ]
     },
     {
       "with": "folk-maple",
       "lines": [
-        "Here for your bread?",
-        "No, I don't think that was it."
+        "What can I get you?",
+        "Surprise me!",
+        "It's bread.",
+        "Oh, lovely!"
       ]
     }
   ],

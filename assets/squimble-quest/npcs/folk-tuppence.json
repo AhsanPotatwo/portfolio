@@ -6,23 +6,31 @@
     "Last week I got a pot down to nothing, felt terrible and bought four."
   ],
   "mutters": [
-    "Two coins? I'll give you three."
+    [
+      "It was half price.",
+      "So I bought four.",
+      "Hang on."
+    ]
   ],
   "chats": [
     {
       "with": "seller-pots",
       "lines": [
-        "Five coins for the pot.",
-        "It's four.",
-        "Six. Final offer."
+        "What does this one do?",
+        "It holds things.",
+        "What sort of things?",
+        "What have you got?",
+        "Mostly worries.",
+        "You'll want the big one."
       ]
     },
     {
       "with": "seller-fruit",
       "lines": [
-        "One coin for an apple? Daylight robbery!",
-        "It's a big apple.",
-        "I'll take three."
+        "Are these fresh?",
+        "Picked this morning.",
+        "Have you got any older, cheaper ones?",
+        "Come back tomorrow."
       ]
     }
   ],

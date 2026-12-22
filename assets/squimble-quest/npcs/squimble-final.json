@@ -5,9 +5,12 @@
     "Do I look like a squimble yet?"
   ],
   "mutters": [
-    "Big day. Probably.",
-    "I'm sure I had a plan.",
-    "Hm hm hmm."
+    [
+      "One day I'll walk all the way over there.",
+      "Not today. But one day."
+    ],
+    "If I stand very still, I'm basically a tree.",
+    "My foot's gone to sleep. Lucky foot."
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

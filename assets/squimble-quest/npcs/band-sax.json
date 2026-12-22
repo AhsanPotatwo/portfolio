@@ -7,15 +7,18 @@
     "That was it. Did you like it?"
   ],
   "mutters": [
-    "Wait for it...",
-    "Missed it."
+    [
+      "Big breath in...",
+      "Fly. I've swallowed a fly."
+    ]
   ],
   "chats": [
     {
       "with": "band-cello",
       "lines": [
-        "Did I come in too early?",
-        "Yesterday, yes."
+        "What do I do with my paws when I'm not playing?",
+        "What do you do now?",
+        "Panic."
       ]
     }
   ],

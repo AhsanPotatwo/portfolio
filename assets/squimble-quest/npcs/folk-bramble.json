@@ -6,7 +6,10 @@
     "You can ask me again if you like. I'll only say it's a nice day for it."
   ],
   "mutters": [
-    "Nice day for it."
+    [
+      "I could say hello to somebody.",
+      "Let's not go mad."
+    ]
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

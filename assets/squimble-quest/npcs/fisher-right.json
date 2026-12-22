@@ -6,16 +6,19 @@
     "Susan's been caught nine times this week. I think she just likes the trip."
   ],
   "mutters": [
-    "Evening, Susan."
+    [
+      "If I were a fish, I'd never fall for this.",
+      "Ooh, is that cheese?"
+    ]
   ],
   "chats": [
     {
       "with": "fisher-left",
       "lines": [
-        "Anything?",
-        "Shh.",
-        "Anything now?",
-        "There was."
+        "What do fish do all day?",
+        "Same as us, but wetter.",
+        "Do you think they talk about us?",
+        "I would."
       ]
     }
   ],

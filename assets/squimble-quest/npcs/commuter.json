@@ -6,8 +6,11 @@
     "I ride it home every night. Nobody here believes me that grass is real."
   ],
   "mutters": [
-    "Eleven minutes, it said. An hour ago.",
-    "Nearly home. Nearly."
+    [
+      "Did I lock the front door?",
+      "Did I SHUT the front door?"
+    ],
+    "I've been carrying this bag for years. I should look in it."
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

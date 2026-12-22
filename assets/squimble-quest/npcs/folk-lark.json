@@ -6,15 +6,20 @@
     "Dum de dum, CHEESE, la la, mind my elbow! Everybody!"
   ],
   "mutters": [
-    "Dum de dum, CHEESE!",
-    "La la something something PIE!"
+    [
+      "What rhymes with cabbage?",
+      "Damage? Baggage?",
+      "CABBAGE!"
+    ],
+    "I've had this song in my head since I was born!"
   ],
   "chats": [
     {
       "with": "folk-mustard",
       "lines": [
-        "La la, everybody sing, la la!",
-        "Could you sing on the right, please?"
+        "Do you take requests?",
+        "You're the one who's singing.",
+        "Then I request that you listen!"
       ]
     }
   ],

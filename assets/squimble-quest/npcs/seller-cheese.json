@@ -6,8 +6,11 @@
     "His name's Gerald. He's not for sale. If anything, I work for him."
   ],
   "mutters": [
-    "Morning, Gerald.",
-    "Are you sweating? Gerald, are you sweating?"
+    [
+      "Is that smell the cheese or me?",
+      "I've lost track."
+    ],
+    "No, madam, the holes are supposed to be there."
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

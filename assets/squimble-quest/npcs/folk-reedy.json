@@ -6,15 +6,18 @@
     "They've given me one too. It's Quack."
   ],
   "mutters": [
-    "Quack to you too, Kevin."
+    [
+      "That duck owes me a sandwich.",
+      "It knows what it did."
+    ]
   ],
   "chats": [
     {
       "with": "folk-fern",
       "lines": [
-        "Kevin's laid an egg.",
-        "Kevin has?",
-        "It came as a surprise to everyone."
+        "That duck just winked at me.",
+        "Ducks don't wink.",
+        "Then it blinked at half of me."
       ]
     }
   ],

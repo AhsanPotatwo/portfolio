@@ -6,18 +6,20 @@
     "I did the sums. Then I did them again in case they came out nicer."
   ],
   "mutters": [
-    "If I had two coins...",
-    "One coin. Still one coin."
+    [
+      "I'm going to buy something sensible.",
+      "What's the most sensible kind of kite?"
+    ],
+    "If I find a coin, do I have to tell anybody?"
   ],
   "chats": [
     {
       "with": "seller-sweets",
       "lines": [
-        "How much for all of them?",
-        "How much have you got?",
-        "One.",
-        "One what?",
-        "I was hoping you wouldn't ask."
+        "Which sweet lasts the longest?",
+        "This one. Three weeks.",
+        "What if I'm in a hurry?",
+        "Then you've picked the wrong sweet."
       ]
     }
   ],

@@ -6,8 +6,21 @@
     "Everybody goes quiet when I walk in lately. I expect it's the flour."
   ],
   "mutters": [
-    "I swept that bit yesterday.",
-    "Where does it all come from?"
+    [
+      "I've given this crumb a name.",
+      "Now I can't sweep it."
+    ],
+    "The wind and I are not on speaking terms."
+  ],
+  "chats": [
+    {
+      "with": "chat-gossip-left",
+      "lines": [
+        "Could you lift your foot, please?",
+        "Which one?",
+        "Both would be ideal."
+      ]
+    }
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

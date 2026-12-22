@@ -6,16 +6,20 @@
     "I did say to meet at the fountain. But then I saw this place does cheese."
   ],
   "mutters": [
-    "Any minute now."
+    [
+      "Don't eat all the cheese before they get here.",
+      "Don't eat all the cheese.",
+      "Don't eat the plate."
+    ]
   ],
   "chats": [
     {
       "with": "cafe-cake",
       "lines": [
-        "Have I got anything on my face?",
-        "Cheese.",
-        "Is it nice cheese?",
-        "It suits you."
+        "Do I seem calm?",
+        "You've buttered your napkin.",
+        "But calmly?",
+        "Very calmly."
       ]
     }
   ],

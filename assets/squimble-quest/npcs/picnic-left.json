@@ -9,10 +9,18 @@
     {
       "with": "picnic-right",
       "lines": [
-        "Did you bring a knife?",
-        "I brought nine.",
-        "And the plates?",
-        "I brought nine knives."
+        "There's a wasp on your sandwich.",
+        "Is it a nice wasp?",
+        "It's eating the crusts first.",
+        "Then it was brought up properly."
+      ]
+    },
+    {
+      "with": "oak-dozer",
+      "lines": [
+        "Are you asleep over there?",
+        "Yes.",
+        "Oh. Sorry."
       ]
     }
   ],

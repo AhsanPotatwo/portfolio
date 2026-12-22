@@ -6,8 +6,11 @@
     "Lemon. Two layers. Candles, not lit yet. Honestly, this nose is wasted on me."
   ],
   "mutters": [
-    "Lemon. Getting warmer.",
-    "Sniff. No. Sniff. Yes."
+    [
+      "I've had lunch. I've had second lunch.",
+      "What comes after that?"
+    ],
+    "If you drop it on the grass, it's a picnic."
   ],
   "voice": "bright-voice",
   "colour": "#fff8c8",

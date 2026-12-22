@@ -7,15 +7,20 @@
     "If you add them up it's a big one, so I don't add them up."
   ],
   "mutters": [
-    "Fourth small one."
+    [
+      "I'll save the rest for later.",
+      "It's later."
+    ]
   ],
   "chats": [
     {
       "with": "cafe-tea",
       "lines": [
-        "Could you watch my cake?",
-        "Where are you off to?",
-        "Nowhere. I just want a witness."
+        "Is it rude to lick the plate?",
+        "Yes.",
+        "What if nobody's looking?",
+        "I'm looking.",
+        "Well, look over there."
       ]
     }
   ],

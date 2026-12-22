@@ -12,8 +12,11 @@
     "The campfire and the rain are at the top left. Open the editor (B) and right click anything to see how it works."
   ],
   "mutters": [
-    "Testing. Testing.",
-    "Was that an ambulance?"
+    [
+      "Ears are strange, aren't they?",
+      "Just stuck on there."
+    ],
+    "If I hum along, does that count as part of the test?"
   ],
   "voice": "villager-voice",
   "colour": "#7bc8d8",

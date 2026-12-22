@@ -6,7 +6,10 @@
     "My mum says it's her favourite of all the notes, and she's heard most of them."
   ],
   "mutters": [
-    "Same note. Still good."
+    [
+      "It's not a big violin.",
+      "I'm going to put up a sign."
+    ]
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

@@ -1,6 +1,6 @@
 // chatter: words floating over npcs' heads as they talk to themselves and each other, with nothing to press. the
 // text box when you talk to one yourself is dialogue.js. what they say is in their files (npcs.js):
-//   "mutters"  lines they say to themselves
+//   "mutters"  lines they say to themselves. a list in there is said one after another
 //   "chats"    talks with somebody else, who has to be close by. { "with": an npc's file name, "lines": [...] } takes
 //              turns, a line each, and whoever's file it's in goes first
 //
@@ -12,6 +12,8 @@ const CHATTER = {
   // the most going on at once, and seconds between one starting and the next, from and to
   most: 3,
   every: [1, 3],
+  // how often it's a chat if there's one to be had, rather than whoever comes up first
+  chatty: 0.7,
   // how close two have to be for a chat, px: when one's out strolling, and when they're both staying put
   near: 110,
   far: 240,
@@ -57,16 +59,14 @@ const Chatter = {
     if (this.now < this.next || this.talks.length >= CHATTER.most || Dialogue.active) return;
     this.next = this.now + randomBetween(...CHATTER.every);
     const view = gameCamera.view();
-    const ready = npcs.filter((c) => this.ready(c, view));
-    while (ready.length) {
-      const [c] = ready.splice(Math.floor(Math.random() * ready.length), 1);
-      const talk = this.pick(c, npcs, view);
-      if (!talk) continue;
-      this.said.set(talk.key, this.now);
-      this.talks.push(talk);
-      this.speak(talk, map, you);
-      return;
-    }
+    // in any order
+    const ready = npcs.filter((c) => this.ready(c, view)).map((c) => [Math.random(), c]).sort((a, b) => a[0] - b[0]);
+    const talks = ready.map(([, c]) => this.pick(c, npcs, view)).filter(Boolean);
+    const talk = (Math.random() < CHATTER.chatty && talks.find((t) => t.who[1])) || talks[0];
+    if (!talk) return;
+    this.said.set(talk.key, this.now);
+    this.talks.push(talk);
+    this.speak(talk, map, you);
   },
 
   // on screen with room over their head, and nobody talking near them
@@ -85,7 +85,7 @@ const Chatter = {
     const talk = fresh(chats.flatMap((chat) => {
       const other = npcs.find((o) => o !== c && o.type.name === chat.with && this.inReach(c, o) && this.ready(o, view));
       return other ? [{ key: chat, who: [c, other], lines: chat.lines }] : [];
-    })) ?? fresh(mutters.map((line) => ({ key: `${name}/${line}`, who: [c], lines: [line] })));
+    })) ?? fresh(mutters.map((line) => ({ key: `${name}/${line}`, who: [c], lines: [line].flat() })));
     return talk && { ...talk, at: 0, t: 0, rows: null, voice: null };
   },
 

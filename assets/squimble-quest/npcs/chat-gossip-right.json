@@ -10,10 +10,19 @@
     {
       "with": "chat-gossip-left",
       "lines": [
-        "Is that the same cardigan?",
-        "Same cardigan. Different buttons.",
-        "She never.",
-        "Wooden ones."
+        "Can you keep a secret?",
+        "No.",
+        "Perfect. I need this one to get around."
+      ]
+    },
+    {
+      "with": "chat-gossip-left",
+      "lines": [
+        "Don't look now, but behind you...",
+        "What? What is it?",
+        "I said don't look!",
+        "Then why did you tell me?",
+        "I got excited."
       ]
     }
   ],

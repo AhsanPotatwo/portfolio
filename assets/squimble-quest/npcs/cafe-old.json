@@ -6,16 +6,21 @@
     "And before you ask, I haven't lost anything, and I don't need ten of anything fetched."
   ],
   "mutters": [
-    "Too loud.",
-    "That pigeon's new. Don't like it."
+    [
+      "I'm not grumpy. This is just my face.",
+      "I'm also grumpy."
+    ],
+    "Is that child SKIPPING? At this hour?"
   ],
   "chats": [
     {
       "with": "cafe-tea",
       "lines": [
-        "Do you have to blow on it so loudly?",
-        "It's hot.",
-        "Then be hot quietly."
+        "What's that noise?",
+        "That's music.",
+        "Can it be stopped?",
+        "People like it.",
+        "Which people? I want names."
       ]
     }
   ],

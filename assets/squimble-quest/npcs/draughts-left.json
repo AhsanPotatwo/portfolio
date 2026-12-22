@@ -10,18 +10,17 @@
     {
       "with": "draughts-right",
       "lines": [
-        "Your move.",
-        "I know it's my move.",
-        "Just saying.",
-        "I'm lulling you."
+        "Are you going to move?",
+        "I'm thinking.",
+        "You're asleep.",
+        "I'm thinking with my eyes shut."
       ]
     },
     {
       "with": "draughts-right",
       "lines": [
-        "You can't move there.",
-        "Why not?",
-        "That's the table."
+        "You just moved two at once.",
+        "They wanted to go together."
       ]
     }
   ],

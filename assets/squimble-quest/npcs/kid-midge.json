@@ -7,7 +7,10 @@
     "...Oh no."
   ],
   "mutters": [
-    "Not it! Not it!"
+    [
+      "I've got a plan!",
+      "It's running!"
+    ]
   ],
   "voice": "little-voice",
   "width": 24,

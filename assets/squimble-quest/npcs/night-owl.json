@@ -6,8 +6,11 @@
     "Somebody keeps turning the searchlights round. I've never seen who."
   ],
   "mutters": [
-    "There it goes again.",
-    "Three, four... five windows lit."
+    [
+      "Go to bed, they said.",
+      "And miss all this nothing?"
+    ],
+    "The moon's following me again."
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

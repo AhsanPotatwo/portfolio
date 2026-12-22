@@ -6,15 +6,20 @@
     "The box says ages three to six. I'm seventy-four and nobody's stopped me yet."
   ],
   "mutters": [
-    "Vrooom. Quality control.",
-    "Nobody saw that."
+    [
+      "This bear keeps looking at me.",
+      "I'll turn it round.",
+      "...It's turned back."
+    ],
+    "The yo-yo went down. It has not come up."
   ],
   "chats": [
     {
       "with": "seller-sweets",
       "lines": [
-        "Is that a queue?",
-        "It's one child, going round again."
+        "I'll swap you a kite for a lolly.",
+        "A kite's worth fifty lollies!",
+        "All right. Fifty."
       ]
     }
   ],

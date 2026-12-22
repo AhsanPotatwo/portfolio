@@ -12,7 +12,8 @@
 //   label                  their name in the text box
 //   folder                 the folder they're in on the editor's NPCs tab, like "Market/Band" (editor.js)
 //   dialogue               lines shown one after another, E goes to the next one
-//   mutters                lines they say to themselves now and then, floating over their head (chatter.js)
+//   mutters                lines they say to themselves now and then, floating over their head (chatter.js).
+//                          ["Too hot.", "Too cold."] in the list is one after the other
 //   chats                  talks they have with somebody else when they're close by, floating too, each
 //                          { "with": "chat-inn-right", "lines": [...] }, taking turns with them, this one first
 //   voice                  the voice (VOICES in sound.js, from voices/) they say their lines

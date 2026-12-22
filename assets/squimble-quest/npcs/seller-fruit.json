@@ -6,17 +6,23 @@
     "Go on, have a sniff. Sniffing's free. Once you've licked it, it's yours."
   ],
   "mutters": [
-    "Apples! Pears! The other ones!",
-    "Who's had a bite of this?"
+    [
+      "Somebody's squeezed every single peach.",
+      "Every one. Who does that?"
+    ],
+    [
+      "Is a tomato a fruit?",
+      "Don't start. Not today."
+    ]
   ],
   "chats": [
     {
       "with": "seller-veg",
       "lines": [
-        "Swap you an apple for a carrot?",
-        "What's wrong with the apple?",
-        "What's wrong with the carrot?",
-        "Good day to you."
+        "Is a pumpkin a fruit or a vegetable?",
+        "It's a pumpkin.",
+        "That's not an answer.",
+        "It's all the pumpkin would tell me."
       ]
     }
   ],

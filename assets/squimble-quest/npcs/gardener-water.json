@@ -6,8 +6,12 @@
     "I watered a stone all last summer by mistake. It's doing ever so well."
   ],
   "mutters": [
-    "Drink up, stone.",
-    "Who's thirsty? You are."
+    [
+      "Grow.",
+      "Grow.",
+      "It's fine. I can wait."
+    ],
+    "I use my posh voice on the roses. They expect it."
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

@@ -9,17 +9,20 @@
     {
       "with": "chat-green-right",
       "lines": [
-        "So what do we do here, exactly?",
-        "We could talk about a book.",
-        "Ha! Good one.",
-        "..."
+        "Would you rather be a bird or a bigger bird?",
+        "What does the bigger bird eat?",
+        "Birds.",
+        "Bigger bird, please."
       ]
     },
     {
       "with": "chat-green-right",
       "lines": [
-        "Same time next week?",
-        "We're still here, Sorrel. It's still this week."
+        "I learned a new word today.",
+        "Go on.",
+        "Wednesday.",
+        "That's a day.",
+        "It can be both."
       ]
     }
   ],

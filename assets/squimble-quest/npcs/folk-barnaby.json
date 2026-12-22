@@ -6,16 +6,21 @@
     "I still go round where it used to be. Out of respect."
   ],
   "mutters": [
-    "Mind the well.",
-    "In my day this was over there."
+    [
+      "That bench used to face the other way.",
+      "I've written to somebody about it."
+    ],
+    "Never sit down. You only have to get up again."
   ],
   "chats": [
     {
       "with": "folk-dot",
       "lines": [
-        "They moved the well, you know.",
-        "Which well?",
-        "Exactly. That's how it starts."
+        "What did we do before the fountain?",
+        "Stood about.",
+        "And now?",
+        "We stand about near a fountain.",
+        "That's progress."
       ]
     }
   ],

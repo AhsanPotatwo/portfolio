@@ -7,16 +7,20 @@
     "Best customer I ever had bought one slice and stayed four hours."
   ],
   "mutters": [
-    "Sausages! Don't ask, just enjoy!",
-    "Now that is a ham."
+    [
+      "Never sneeze near the mince.",
+      "I learned that one the hard way."
+    ],
+    "I had that dream again. The one where I'm a sausage."
   ],
   "chats": [
     {
       "with": "folk-biscuit",
       "lines": [
-        "Go on then, nose. What's in the sausage?",
-        "Confidence. Bit of sage.",
-        "Don't tell Sage."
+        "That's the fourth time you've walked past.",
+        "I'm just out for a stroll.",
+        "You're holding a fork.",
+        "It's a nice fork."
       ]
     }
   ],

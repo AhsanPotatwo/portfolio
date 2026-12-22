@@ -6,8 +6,11 @@
     "The bulbs round the sign chase each other all night. I counted. They never catch up."
   ],
   "mutters": [
-    "One more go.",
-    "That was lag. That was definitely lag."
+    [
+      "I'm not stuck on this level.",
+      "I just live here now."
+    ],
+    "Five more minutes. Then five more after that."
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

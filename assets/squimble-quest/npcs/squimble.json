@@ -5,9 +5,15 @@
     "Right click me in the editor to change how I look!"
   ],
   "mutters": [
-    "Now where did I put the kettle?",
-    "Nice and quiet in here.",
-    "I had a reason for standing here."
+    [
+      "I should get a rug.",
+      "Then I'd need a nicer floor to put it on."
+    ],
+    [
+      "Did I leave the door open?",
+      "No. That's a wall."
+    ],
+    "Somebody's been sitting in my chair. Me, probably."
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

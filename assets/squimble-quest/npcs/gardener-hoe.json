@@ -7,8 +7,11 @@
     "We have dinner every Sunday. It's unbearable."
   ],
   "mutters": [
-    "You're doing wonderfully, pumpkin.",
-    "Not talking to you, carrots. As agreed."
+    [
+      "One potato, two potato, three potato...",
+      "That's a rock."
+    ],
+    "Worms never say thank you, but you can tell."
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

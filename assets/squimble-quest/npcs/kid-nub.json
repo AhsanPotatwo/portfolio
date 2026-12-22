@@ -6,8 +6,17 @@
     "Well, Bean can. And Midge. And my nan, and she's got a stick."
   ],
   "mutters": [
-    "Too slow!",
-    "Nyaaah!"
+    "The floor's lava! It's been lava all day!"
+  ],
+  "chats": [
+    {
+      "with": "kid-midge",
+      "lines": [
+        "I'm invisible!",
+        "I can see you!",
+        "Only because you're looking!"
+      ]
+    }
   ],
   "voice": "little-voice",
   "width": 24,

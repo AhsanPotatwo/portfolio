@@ -7,16 +7,19 @@
     "Nearly had one. It was a boot, but it was a good boot."
   ],
   "mutters": [
-    "Big one. I can feel it. ...Weed."
+    [
+      "I caught one THIS big once.",
+      "Bigger. My arms stop here."
+    ]
   ],
   "chats": [
     {
       "with": "fisher-right",
       "lines": [
-        "What are you using for bait?",
-        "Cheese.",
-        "Fish don't like cheese.",
-        "Susan does."
+        "I've got something! It's massive!",
+        "Me too! Pull!",
+        "...That's your line.",
+        "...That's yours."
       ]
     }
   ],

@@ -6,8 +6,11 @@
     "The steam's real. I can't promise that about anything else on this street."
   ],
   "mutters": [
-    "Order up! ...Anybody?",
-    "More steam. People like steam."
+    [
+      "One noodle. One really long noodle.",
+      "That's the dream."
+    ],
+    "Who ordered the soup with no soup in it?"
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

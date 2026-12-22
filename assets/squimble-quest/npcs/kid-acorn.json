@@ -6,15 +6,22 @@
     "It's on his head. I'm not telling him, because it's rude to point."
   ],
   "mutters": [
-    "Ten hats. No, that's a pigeon."
+    [
+      "Why's it called a square?",
+      "It's got wiggly bits."
+    ],
+    "When I grow up I'm going to be a pond."
   ],
   "chats": [
     {
       "with": "folk-maple",
       "lines": [
-        "Are we lost?",
-        "We're browsing.",
-        "That's just lost with shops."
+        "What's in the bag?",
+        "A candle.",
+        "Is it for dinner?",
+        "You can't eat a candle.",
+        "Then what's for dinner?",
+        "...A candle."
       ]
     }
   ],

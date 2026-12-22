@@ -9,9 +9,20 @@
     {
       "with": "chat-inn-right",
       "lines": [
-        "What's in the pie?",
-        "Pie.",
-        "Good. I don't want them changing it."
+        "This inn's haunted, you know.",
+        "What does the ghost do?",
+        "Moves all the chairs about.",
+        "That's the cleaner.",
+        "At NIGHT?"
+      ]
+    },
+    {
+      "with": "chat-inn-right",
+      "lines": [
+        "What would you do with a hundred coins?",
+        "Buy everybody in town a pie.",
+        "That's lovely.",
+        "Then charge them for the plates."
       ]
     }
   ],

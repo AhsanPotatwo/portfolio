@@ -7,8 +7,25 @@
     "No idea how it ends. Don't tell me."
   ],
   "mutters": [
-    "Oh, don't go in there.",
-    "Ooh, a talking one."
+    [
+      "It was the butler.",
+      "There isn't a butler in it yet. But I know."
+    ],
+    [
+      "I've read this page four times.",
+      "It's getting worse."
+    ]
+  ],
+  "chats": [
+    {
+      "with": "oak-dozer",
+      "lines": [
+        "Shall I read to you?",
+        "Is it exciting?",
+        "Very.",
+        "Then no, thank you."
+      ]
+    }
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

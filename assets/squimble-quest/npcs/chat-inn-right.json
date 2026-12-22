@@ -9,17 +9,18 @@
     {
       "with": "chat-inn-left",
       "lines": [
-        "Is it Thursday?",
-        "You asked me that an hour ago.",
-        "And?",
-        "Still no."
+        "If I had a boat, I'd call it Geoff.",
+        "You're scared of water.",
+        "That's why I'd let Geoff deal with it."
       ]
     },
     {
       "with": "chat-inn-left",
       "lines": [
-        "I think this juice is making the inn move.",
-        "That's the door. Somebody opened it."
+        "Whose turn is it to get the drinks?",
+        "Yours.",
+        "I got them last time.",
+        "And you were so good at it."
       ]
     }
   ],

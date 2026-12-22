@@ -6,7 +6,11 @@
     "Nine people have written underneath, and they've all put 'it's on your head'."
   ],
   "mutters": [
-    "Somebody ought to say something."
+    [
+      "'Please do not read this notice.'",
+      "Well, that's hardly fair."
+    ],
+    "I know something nobody else knows. It's about soup."
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

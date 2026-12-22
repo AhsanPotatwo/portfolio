@@ -6,7 +6,10 @@
     "Somebody gave me a fifth one once. I keep it in a drawer."
   ],
   "mutters": [
-    "Ooh, that chord again. Lovely."
+    [
+      "Which pedal was it?",
+      "Not that one."
+    ]
   ],
   "voice": "old-voice",
   "colour": "#fff8c8",

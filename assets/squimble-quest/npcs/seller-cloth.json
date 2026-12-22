@@ -7,8 +7,11 @@
     "The blue's called blue. I was tired that day."
   ],
   "mutters": [
-    "What do I call you, then? Regret in Beige.",
-    "Clean paws only, please!"
+    [
+      "Measure twice, cut once.",
+      "I've measured nine times. I'm scared."
+    ],
+    "There's a moth in here. I can hear it chewing."
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

@@ -6,8 +6,11 @@
     "I'm not in charge. I just noticed nobody was."
   ],
   "mutters": [
-    "Keep right. Thank you. Keep right.",
-    "That was the left. I saw that."
+    [
+      "That pigeon's walking on the wrong side.",
+      "I'll let it off. This once."
+    ],
+    "Two people nearly bumped just then. I felt sick."
   ],
   "voice": "old-voice",
   "colour": "#fff8c8",

@@ -6,15 +6,19 @@
     "I liked them before they had a stage. It was just Bo and a bucket back then."
   ],
   "mutters": [
-    "I've got all their early buckets."
+    [
+      "I nearly joined a band once.",
+      "They wanted me to talk to people."
+    ]
   ],
   "chats": [
     {
       "with": "fan-sway",
       "lines": [
-        "I knew them when it was just a bucket.",
-        "You said.",
-        "It was a good bucket."
+        "What do you think this song's about?",
+        "It hasn't got any words.",
+        "I think it's about soup.",
+        "...It IS about soup."
       ]
     }
   ],

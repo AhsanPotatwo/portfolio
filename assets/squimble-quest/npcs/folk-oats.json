@@ -7,7 +7,22 @@
     "I tell them it's complicated."
   ],
   "mutters": [
-    "Is that wind? No. Just somebody sighing."
+    [
+      "I've got flour in my ears.",
+      "Everybody sounds like they're in bed."
+    ],
+    "I'd race a snail. I'd want a head start."
+  ],
+  "chats": [
+    {
+      "with": "seller-bread",
+      "lines": [
+        "How was my flour?",
+        "There was a spoon in it.",
+        "So THAT'S where that went.",
+        "And a boot."
+      ]
+    }
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

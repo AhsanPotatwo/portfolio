@@ -6,15 +6,17 @@
     "Everybody's looking! Who cares!"
   ],
   "mutters": [
-    "Wooo!"
+    [
+      "I'm going to do a spin!",
+      "I'm going to be sick!"
+    ]
   ],
   "chats": [
     {
       "with": "fan-stomp",
       "lines": [
-        "Are you enjoying it?",
-        "I'm having the time of my life.",
-        "Have you told your face?"
+        "You're standing on my foot!",
+        "I thought that was the beat."
       ]
     }
   ],

@@ -6,8 +6,12 @@
     "If one of them puts a hand up, I'm getting in the pond."
   ],
   "mutters": [
-    "Not my class. Not today.",
-    "Somebody's running. I can feel it."
+    [
+      "That sign's spelt wrong.",
+      "Leave it. It's not hurting anybody.",
+      "...Has anyone got a pen?"
+    ],
+    "It's gone quiet. Why has it gone quiet?"
   ],
   "voice": "villager-voice",
   "colour": "#fff8c8",

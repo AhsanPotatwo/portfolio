@@ -6,16 +6,21 @@
     "They live up the north path, if you want to wave. Wave slowly."
   ],
   "mutters": [
-    "Thank you, bees.",
-    "Honey! Hardly anybody got stung!"
+    [
+      "Everything I own is sticky.",
+      "The door. The spoons. The other door."
+    ],
+    "Is that bee dancing, or has it got a problem?"
   ],
   "chats": [
     {
       "with": "seller-pots",
       "lines": [
-        "One of your pots has got a bee in it.",
-        "Is it paying rent?",
-        "I'll ask."
+        "How much for the big pot?",
+        "What's it for?",
+        "Bees.",
+        "How many bees?",
+        "How big's the pot?"
       ]
     }
   ],

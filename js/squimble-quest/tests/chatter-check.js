@@ -34,6 +34,9 @@ assert.strictEqual(Chatter.talks.length, 0);
 assert.strictEqual(listen([a, who('b', 100)], 100).length, 3, 'and it comes round again later');
 
 again();
+assert.deepStrictEqual(listen([who('m', 0, { mutters: [['hot', 'cold']] })], 60), ['m: hot', 'm: cold'], 'a mutter can be a few lines');
+
+again();
 assert.deepStrictEqual(listen([a, who('b', CHATTER.far + 10)], 60), [], 'not with somebody too far off');
 assert.deepStrictEqual(listen([a, who('b', CHATTER.near + 10, { does: 'stroll' })], 60), [], 'and nearer still if one is out strolling');
 assert.deepStrictEqual(listen([a, who('c', 50)], 60), [], 'or with somebody else');
@@ -67,7 +70,7 @@ assert(listen(crowd, 60, () => {
 const files = new Map(assetFolder('npcs'));
 const market = asset('maps/marketplace.json').npcs;
 for (const [name, { mutters = [], chats = [] }] of files) {
-  for (const line of [...mutters, ...chats.flatMap((c) => c.lines)]) assert(typeof line === 'string' && line && line.length <= 60 && /^[ -~]+$/.test(line), `${name} has a line that's empty, long or has odd characters: ${line}`);
+  for (const line of [...mutters.flat(), ...chats.flatMap((c) => c.lines)]) assert(typeof line === 'string' && line && line.length <= 60 && /^[ -~]+$/.test(line), `${name} has a line that's empty, long or has odd characters: ${line}`);
   for (const { with: other, lines } of chats) {
     assert(files.has(other) && other !== name, `${name} chats with "${other}", who isn't in npcs/`);
     assert(lines.length >= 2, `${name}'s chat with ${other} needs a line each`);

@@ -7,8 +7,22 @@
     "Come back in an hour. It always needs another hour."
   ],
   "mutters": [
-    "Needs something. Not that.",
-    "Did it just bubble back?"
+    [
+      "Pinch of salt. Pinch of pepper.",
+      "Pinch of... what was that?"
+    ],
+    "This spoon was longer when I put it in."
+  ],
+  "chats": [
+    {
+      "with": "picnic-right",
+      "lines": [
+        "Would anybody like some stew?",
+        "What flavour?",
+        "Brown.",
+        "We've just eaten, thanks."
+      ]
+    }
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

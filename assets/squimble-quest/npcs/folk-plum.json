@@ -6,16 +6,24 @@
     "So I'm doing all the sides. I've got very good legs now."
   ],
   "mutters": [
-    "Not this side either.",
-    "Lap nine."
+    [
+      "Hello. No. HELLO. No.",
+      "Hi? Oh, that's worse."
+    ],
+    [
+      "Should I have brought a flower?",
+      "What if they've brought a flower?",
+      "We'd look ridiculous."
+    ]
   ],
   "chats": [
     {
       "with": "seller-flowers",
       "lines": [
-        "Flowers for my date, please.",
-        "Lovely. Where are they?",
-        "Excellent question."
+        "Which flower says 'sorry I'm late'?",
+        "The big bunch.",
+        "And 'sorry, I think I'm lost'?",
+        "That one comes with a map."
       ]
     }
   ],

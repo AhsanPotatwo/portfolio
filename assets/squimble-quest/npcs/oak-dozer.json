@@ -6,8 +6,11 @@
     "No? Then you never saw me. Zzz..."
   ],
   "mutters": [
-    "Zzz... five more minutes...",
-    "Zzz... pie..."
+    [
+      "Zzz... no, YOU'RE the teapot...",
+      "Zzz... I was the teapot last time..."
+    ],
+    "Zzz... careful, that ladder's full of soup..."
   ],
   "voice": "old-voice",
   "colour": "#fff8c8",

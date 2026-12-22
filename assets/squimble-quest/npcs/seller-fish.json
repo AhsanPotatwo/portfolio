@@ -6,8 +6,11 @@
     "Don't ask what it said. There's children about."
   ],
   "mutters": [
-    "Fresh fish! Slightly smug fish!",
-    "Don't you look at me like that."
+    [
+      "Two for one on the ugly ones!",
+      "No offence, lads."
+    ],
+    "I used to love swimming. It's a bit awkward now."
   ],
   "voice": "gruff-voice",
   "colour": "#fff8c8",

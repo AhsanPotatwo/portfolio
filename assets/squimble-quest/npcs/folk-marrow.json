@@ -6,14 +6,17 @@
     "I've looked everywhere. I'm sure I had it on when I lost it."
   ],
   "mutters": [
-    "Here, hat. Come on, hat.",
-    "It can't have got far. It's got no legs."
+    [
+      "Why is my head so warm?",
+      "Must be the weather."
+    ],
+    "My shadow's got a hat on. Lucky shadow."
   ],
   "chats": [
     {
       "with": "folk-sage",
       "lines": [
-        "Any sign of my hat?",
+        "I've lost my hat. Can you see it?",
         "Try looking up.",
         "Nope. Just sky."
       ]
@@ -21,10 +24,10 @@
     {
       "with": "folk-mustard",
       "lines": [
-        "Have you seen a flat hat?",
-        "Yes.",
-        "Where?",
-        "Keep right, please."
+        "Which way's the pond?",
+        "That way. Keep right.",
+        "The pond's on the right?",
+        "No, YOU'RE on the right."
       ]
     }
   ],

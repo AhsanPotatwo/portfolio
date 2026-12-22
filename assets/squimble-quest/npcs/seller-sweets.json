@@ -6,16 +6,19 @@
     "Every child in town loves me. So does the dentist."
   ],
   "mutters": [
-    "Lollies! Ask a grown up! Or don't!",
-    "One for the jar. One for me."
+    [
+      "I'll have just the one.",
+      "That one was broken. Doesn't count."
+    ],
+    "The green ones are apple. Or soap. I forget."
   ],
   "chats": [
     {
       "with": "seller-toys",
       "lines": [
-        "Are you selling those or playing with them?",
-        "I'm on my break.",
-        "You've been on your break since Monday."
+        "Do you think we'll ever grow up?",
+        "Sorry, what? I had a whistle in.",
+        "Never mind."
       ]
     },
     {

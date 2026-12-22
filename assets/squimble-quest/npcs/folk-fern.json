@@ -6,8 +6,11 @@
     "Moss only sat down for a minute. That was in spring."
   ],
   "mutters": [
-    "That oak looks lonely.",
-    "I should sit down more."
+    [
+      "Shh. That leaf's about to fall.",
+      "...Any minute now."
+    ],
+    "I said good morning to a bush. It started it."
   ],
   "voice": "soft-voice",
   "colour": "#fff8c8",

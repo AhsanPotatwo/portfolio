@@ -6,14 +6,16 @@
     "I've needed the loo since the first song."
   ],
   "mutters": [
-    "Two, three, loo, four..."
+    "My arms have been doing this without me for an hour."
   ],
   "chats": [
     {
       "with": "band-organ",
       "lines": [
-        "Are we nearly at the end?",
-        "There's an end?"
+        "Which song is this?",
+        "Same one as before.",
+        "What was the one before?",
+        "The start of this one."
       ]
     }
   ],

@@ -7,16 +7,20 @@
     "I never found out whose it was. I'd like to shake their paw. Firmly."
   ],
   "mutters": [
-    "Second prize. Second.",
-    "Turnips! Nobody ever asks for a turnip."
+    "This potato looks like me. That one's not for sale.",
+    [
+      "Eat your greens!",
+      "Or just buy them. I'm not your mother."
+    ]
   ],
   "chats": [
     {
       "with": "seller-fruit",
       "lines": [
-        "Who'd grow a nicer carrot than mine?",
-        "Have you asked Furrow?",
-        "Furrow won't even look at a carrot lately."
+        "What time do you get up?",
+        "Four o'clock. You?",
+        "Half past three.",
+        "Did I say four? I meant three."
       ]
     }
   ],
