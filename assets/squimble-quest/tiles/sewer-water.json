@@ -1,0 +1,33 @@
+{
+  "folder": "Ground",
+  "liquid": true,
+  "colour": "#5a6b34",
+  "speed": 0.6,
+  "stepSounds": [
+    "wade"
+  ],
+  "stepVolume": 0.8,
+  "sink": 0.4,
+  "clarity": 0.15,
+  "shallows": 0.2,
+  "waves": 1,
+  "surfaceColour": "#c9d28a",
+  "splashParticles": [
+    "water-splash"
+  ],
+  "rippleParticles": [
+    "water-ripple"
+  ],
+  "splashSounds": [
+    "splash"
+  ],
+  "dropParticles": [
+    "drop-splash"
+  ],
+  "dripParticles": [
+    "drips"
+  ],
+  "reflects": 0.35,
+  "shine": 0.4,
+  "waveSpeed": 0.5
+}

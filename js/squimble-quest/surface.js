@@ -9,9 +9,10 @@
 //     right up against the ground, round its corners too. seen through the moving surface, its edge
 //     wavers a px up and down
 //   - the shallows: lighter along the shore, in two steps with a wandering edge (Shallows on its tile)
-//   - waves: the net of light that ripples bend together, drifting and changing shape, with a darker px under
-//     each line. a full net where there's a breeze on the water, breaking up to a few bits where it's calm
-//     (Waves on its tile). under everything else on it (waves())
+//   - waves: little arches and squiggles of light here and there, each swelling up, rolling along, then parting
+//     in the middle and slipping away. more and longer ones where there's a breeze, hardly any where it's calm. only
+//     ever strokes, never filled in shapes, which look like oil (Waves and Wave speed on its tile). under
+//     everything else on it (waveStrokes())
 //   - foam lapping at the shore: a broken line that comes in to the ground's edge and goes back out,
 //     a bit of shore at a time, so it never reads as an outline
 //   - glints: a short light dash here and there where a wavelet catches the light, gone in a moment.
@@ -55,17 +56,14 @@ const SURFACE = {
   shallows: [5, 11],
   shallowsWander: 3,
   shallowsOver: 9,
-  // the net of light: a square of it size picture px across that repeats, made by ripples [how many fit across the
-  // square, and down it, times each goes by a loop]. more down than across lies flatter, as it's seen from
-  // an angle. bend is how many px they bend light (more folds it over itself). a loop's frames pictures, one
-  // every frameTime seconds, all of it drifting this many px a second across and down
-  waves: { size: 128, ripples: [[5, 3, 2], [-4, 6, 2], [2, -8, 2], [7, -4, 2], [-3, -7, 2], [1, 9, 3]], bend: 4.4, frames: 64, frameTime: 0.13, drift: [2.4, 0.8] },
-  // it shows where there's over line times the usual light, and brighter over bright, times how breezy it is there:
-  // patches about patch px across and down that drift by themselves, from calm to 1
-  waveLight: { line: 1, bright: 2.8, patch: [51, 32], patchDrift: [6, 1.5], calm: 0.15 },
-  // how light the lines and their brightest bits are, as a part of the way to surfaceColour, and how dark the px
-  // under them is, as a part of the liquid's colour. all of it's times the tile's Waves
-  waveTones: { line: 0.16, bright: 0.32, under: 0.93 },
+  // the waves: about one to every cell px across and down, anywhere in it. each lasts life seconds, is length px long
+  // (these are all from, to), bends rise px up or down, and rolls this many px across and down in its life. the
+  // breeze comes and goes over patches about breeze px across and down, blowing along at gust patches a second, and
+  // the higher plenty is the more of them there are. they're painted every frameTime seconds
+  waves: { cell: [34, 15], life: [3, 6], length: [9, 40], rise: 2, roll: [5, 3], breeze: [58, 34], gust: 0.09, plenty: 1.25, frameTime: 0.1 },
+  // how much lighter than the liquid a stroke's underside, the stroke and the brightest ones are, as steps in
+  // lightness (oklab's, 0 to 1), so they're as clear on dark or murky liquids as on blue. all times the tile's Waves
+  waveTones: [0.032, 0.066, 0.1],
   // foam laps between these many picture px out from the ground's edge. lapTime is about how many
   // seconds one wave takes, and foam how much of the shore has some at once
   foamNear: 0,
@@ -359,16 +357,13 @@ const Surface = {
   // the waves on it now (SURFACE.waves), the size of the layer, or null with none. painted again only when
   // they've moved on or the shore's changed
   waves(now) {
-    if (!this.kinds.some((type) => type.waves)) return null;
-    const { size, frames, frameTime, drift } = SURFACE.waves;
-    const { patchDrift } = SURFACE.waveLight;
-    const [line, bright] = [SURFACE.waveLight.line, SURFACE.waveLight.bright].map((v) => v * WAVE_UNIT * 255);
-    const tick = Math.floor(now / frameTime);
-    waveNet((tick + 1) % frames, SURFACE_ART);
+    const kinds = this.kinds.filter((type) => type.waves);
+    if (!kinds.length) return null;
+    const tick = Math.floor(now / SURFACE.waves.frameTime);
     if (this.wavesFor === this.water && this.waveTick === tick) return this.waveCanvas;
     this.wavesFor = this.water;
     this.waveTick = tick;
-    const { w, h, water, depths, qw } = this;
+    const { w, h, water, depths } = this;
     this.waveCanvas ??= document.createElement('canvas');
     if (this.waveCanvas.width !== w || this.waveCanvas.height !== h) {
       Object.assign(this.waveCanvas, { width: w, height: h });
@@ -376,35 +371,13 @@ const Surface = {
     }
     const px = new Uint32Array(this.waveImage.data.buffer);
     px.fill(0);
-    const net = waveNet(tick % frames);
-    const patches = wavePatches();
-    const wrap = size - 1;
-    const time = tick * frameTime;
-    const [nx, ny] = drift.map((v) => Math.floor(v * time));
-    const [mx, my] = patchDrift.map((v) => Math.floor(v * time));
-    const tones = new Map(this.kinds.map((type) => [type, waveTones(type).map((step) => step.map(packColour))]));
-    const half = SURFACE_ART / 2;
-    this.quarters.forEach((type, q) => {
-      if (!type?.waves) return;
-      const steps = tones.get(type);
-      const left = (q % qw) * half;
-      const top = Math.floor(q / qw) * half;
-      for (let y = top; y < top + half; y++) {
-        const ay = y + this.oy;
-        const row = ((ay - ny) & wrap) * size;
-        const above = ((ay - 1 - ny) & wrap) * size;
-        const patch = ((ay - my) & WAVE_PATCHES - 1) * WAVE_PATCHES;
-        for (let x = left; x < left + half; x++) {
-          const i = y * w + x;
-          if (!water[i]) continue;
-          const much = patches[patch + ((x + this.ox - mx) & WAVE_PATCHES - 1)];
-          const at = (x + this.ox - nx) & wrap;
-          const v = net[row + at] * much;
-          if (v > line) px[i] = steps[depths[i]][v > bright ? 1 : 0];
-          else if (net[above + at] * much > line) px[i] = steps[depths[i]][2];
-        }
-      }
-    });
+    for (const type of kinds) {
+      const steps = waveTones(type).map((step) => step.map(packColour));
+      waveStrokes(this.ox, this.oy, w, h, tick * SURFACE.waves.frameTime * (type.waveSpeed ?? 1), (x, y, tone) => {
+        const i = y * w + x;
+        if (water[i] && this.liquidAt(x, y) === type) px[i] = steps[depths[i]][tone];
+      });
+    }
     this.waveCanvas.getContext('2d').putImageData(this.waveImage, 0, 0);
     this.waveCanvas.stamp = (this.waveCanvas.stamp ?? 0) + 1;
     return this.waveCanvas;
@@ -1228,91 +1201,64 @@ const Surface = {
 // how much of a tile's Shallows each step of them has, the nearest the shore first
 const SURFACE_SHALLOWS = [1, 0.45];
 
-// a liquid's waves' colours, [line, bright, under it] in the open and then on each step of shallows
+// a liquid's waves' colours, [underside, stroke, brightest] in the open and then on each step of shallows
 function waveTones(type) {
   const base = hexToRgb(MapColours.hex(type.colour)); // particles.js, mapcolours.js
   const top = hexToRgb(type.surfaceColour);
-  const { line, bright, under } = SURFACE.waveTones;
   return [0, ...SURFACE_SHALLOWS].map((k) => {
     const from = mixRgb(base, top, (type.shallows ?? 0) * k);
-    return [mixRgb(from, top, line * type.waves), mixRgb(from, top, bright * type.waves), from.map((v) => v * (1 - (1 - under) * type.waves))];
+    const range = Math.max(0.01, Math.abs(toOklab(top)[0] - toOklab(from)[0])); // mapcolours.js
+    return SURFACE.waveTones.map((step) => mixRgb(from, top, Math.min(0.6, (step * type.waves) / range)));
   });
 }
 
-// picture n of the net of light: how much lands on each px of the square, WAVE_UNIT for the usual amount. light comes
-// down evenly, four bits a px, and each one's pushed along by the slope of every ripple it goes through, so it
-// bunches up into lines the way it does on the bottom of a pool. each picture's worked out once. with rows, only that many more of its rows are, so the next one's
-// made a bit a frame before it's needed rather than all at once
-const WAVE_UNIT = 40;
-const waveNets = [];
-const waveStarts = new Map();
-function waveNet(n, rows = Infinity) {
-  if (waveNets[n]) return waveNets[n];
-  const { size, ripples, bend, frames } = SURFACE.waves;
-  const wrap = size - 1;
-  const turn = size * 2;
-  const waves = ripples.map(([a, b, times], i) => {
-    const steep = Math.hypot(a, b);
-    const push = Float32Array.from({ length: turn }, (_, k) => (Math.cos((k / turn) * Math.PI * 2) * bend) / Math.sqrt(steep));
-    return { a, b, push, from: Math.round((surfaceHash(i, 3, 9) - (times * n) / frames) * turn), dx: a / steep, dy: b / steep };
-  });
-  const start = waveStarts.get(n) ?? { light: new Float32Array(size * size), y: 0 };
-  waveStarts.set(n, start);
-  const { light } = start;
-  const end = Math.min(turn, start.y + rows * 2);
-  for (let y = start.y; y < end; y++) {
-    for (let x = 0; x < turn; x++) {
-      let px = x / 2;
-      let py = y / 2;
-      for (const wave of waves) {
-        const push = wave.push[(wave.a * x + wave.b * y + wave.from) & (turn - 1)];
-        px += push * wave.dx;
-        py += push * wave.dy;
-      }
-      // shared between the four px it lands across
-      const left = Math.floor(px);
-      const top = Math.floor(py);
-      const fx = px - left;
-      const fy = py - top;
-      const row = (top & wrap) * size;
-      const next = ((top + 1) & wrap) * size;
-      light[row + (left & wrap)] += (1 - fx) * (1 - fy);
-      light[row + ((left + 1) & wrap)] += fx * (1 - fy);
-      light[next + (left & wrap)] += (1 - fx) * fy;
-      light[next + ((left + 1) & wrap)] += fx * fy;
+// every px of the waves showing at time (seconds) in the box w x h px from left, top (picture px from the world's 0, 0):
+// put(x, y, tone), x and y from the box's corner and tone which of waveTones()'s it is
+function waveStrokes(left, top, w, h, time, put) {
+  const { cell: [cw, ch], life, length, rise, roll, breeze, gust, plenty } = SURFACE.waves;
+  const between = ([from, to], v) => from + (to - from) * v;
+  const dot = (x, y, tone) => {
+    if (x >= left && x < left + w && y >= top && y < top + h) put(x - left, y - top, tone);
+  };
+  for (let row = Math.floor(top / ch) - 1; row <= (top + h) / ch + 1; row++) {
+    for (let col = Math.floor(left / cw) - 1; col <= (left + w) / cw + 1; col++) {
+      // each cell has one after another, everything about each its own
+      const lasts = between(life, surfaceHash(col, row, 61));
+      const lives = time / lasts + surfaceHash(col, row, 62);
+      const n = Math.floor(lives);
+      const age = lives - n;
+      const own = (k) => surfaceHash(col, row, 2000 + n * 8 + k);
+      const x = (col + own(0)) * cw;
+      const y = (row + own(1) * 0.7) * ch;
+      // how breezy it was as it began, along two slanted lines so patches of it have no pattern
+      const blown = n * lasts * gust;
+      const windy = (surfaceNoise(x / breeze[0] + y / 90 - blown, 71) + surfaceNoise(y / breeze[1] - x / 110 - blown / 2, 72)) / 2;
+      if (own(2) > windy * plenty) continue;
+      const half = between(length, own(3) * Math.min(1, 0.35 + windy)) / 2;
+      const bright = windy > 0.55 ? 2 : 1;
+      // mostly swooshes, either way round, and a few arches
+      const squiggle = own(6) < 0.8;
+      const turn = squiggle ? (own(4) < 0.5 ? 1 : -1) * Math.PI / 2 : 0;
+      const mx = x + roll[0] * (age - 0.5);
+      const my = Math.round(y + roll[1] * (age - 0.5));
+      // the stroke, thicker in the middle, and a shorter, fainter ripple following behind it
+      const stroke = (cx, cy, long, late, thick, tone) => {
+        const at = Math.max(0, Math.min(1, age * 1.2 - late));
+        const reach = long * Math.min(1, Math.sin(at * Math.PI) * 1.7);
+        const gap = Math.max(0, at - 0.6) * 1.8 * long;
+        if (reach - gap < 2) return; // a speck
+        for (let k = -Math.floor(reach); k <= reach; k++) {
+          const out = Math.abs(k);
+          if (out < gap) continue;
+          const sy = cy - Math.round(rise * Math.min(1, long / 11) * Math.cos((k / long) * Math.PI * (squiggle ? 0.8 : 0.5) + turn));
+          dot(Math.round(cx) + k, sy, tone);
+          if (thick && out < reach * 0.7) dot(Math.round(cx) + k, sy + 1, out < reach * 0.4 ? tone : 0);
+        }
+      };
+      stroke(mx, my, half, 0, true, bright);
+      if (half > 6) stroke(mx + (own(5) - 0.5) * half, my - 4, half * 0.6, 0.2, false, 0);
     }
   }
-  start.y = end;
-  if (end < turn) return null;
-  waveStarts.delete(n);
-  return (waveNets[n] = Uint8Array.from(light, (v) => Math.min(255, (v / 4) * WAVE_UNIT)));
-}
-
-// how breezy each px of a square WAVE_PATCHES across that repeats is, up to 255
-const WAVE_PATCHES = 256;
-let wavePatch = null;
-function wavePatches() {
-  if (wavePatch) return wavePatch;
-  const { patch: [wide, tall], calm } = SURFACE.waveLight;
-  const cols = Math.round(WAVE_PATCHES / wide);
-  const rows = Math.round(WAVE_PATCHES / tall);
-  const smooth = (t) => t * t * (3 - 2 * t);
-  wavePatch = new Uint8Array(WAVE_PATCHES * WAVE_PATCHES);
-  for (let y = 0; y < WAVE_PATCHES; y++) {
-    for (let x = 0; x < WAVE_PATCHES; x++) {
-      const gx = (x / WAVE_PATCHES) * cols;
-      const gy = (y / WAVE_PATCHES) * rows;
-      const c = Math.floor(gx);
-      const r = Math.floor(gy);
-      const at = (dc, dr) => surfaceHash((c + dc) % cols, (r + dr) % rows, 51);
-      const fx = smooth(gx - c);
-      const top = at(0, 0) + (at(1, 0) - at(0, 0)) * fx;
-      const bottom = at(0, 1) + (at(1, 1) - at(0, 1)) * fx;
-      const v = top + (bottom - top) * smooth(gy - r);
-      wavePatch[y * WAVE_PATCHES + x] = (calm + (1 - calm) * Math.min(1, v * 1.25)) * 255;
-    }
-  }
-  return wavePatch;
 }
 
 // the ways the ground's edge can look at the liquid, for foam (Surface.foam()): looking down (ground

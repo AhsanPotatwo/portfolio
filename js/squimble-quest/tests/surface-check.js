@@ -11,7 +11,7 @@ const { load, LIGHTING_FILES } = require('./load');
 
 let drawnImage = 0;
 let now = 0;
-const game = load(['config.js', 'surface.js'], {
+const game = load(['config.js', 'mapcolours.js', 'surface.js'], {
   millis: () => now,
   hexToRgb: (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)],
   ImageData: class { constructor(w, h) { this.data = new Uint8ClampedArray(w * h * 4); } },
@@ -64,14 +64,37 @@ const wavePx = [...new Uint32Array(Surface.waveImage.data.buffer)];
 assert(wavePx.some(Boolean), 'some waves');
 assert(wavePx.every((c, i) => !c || Surface.water[i]), 'no waves off the water');
 assert(new Set(wavePx).size <= 10, 'waves are flat colours');
-// joining up: the step over the net's edge, and from its last picture to its first, is no bigger than any other
-const { size, frames } = game.SURFACE.waves;
-const net = game.waveNet(0);
-const step = (a, b) => { let sum = 0; for (let y = 0; y < size; y++) sum += Math.abs(net[y * size + a] - net[y * size + b]); return sum / size; };
-const steps = Array.from({ length: size - 1 }, (_, x) => step(x, x + 1));
-assert(step(size - 1, 0) <= Math.max(...steps), 'the net repeats without a seam');
-const moved = (a, b) => game.waveNet(a).reduce((sum, v, i) => sum + Math.abs(v - game.waveNet(b)[i]), 0);
-assert(moved(frames - 1, 0) < moved(0, 1) * 1.5, 'the net goes round without a jump');
+// just as clear on any colour: a shape's step in lightness is the same on blue, sludge and near black
+for (const [colour, surfaceColour] of [['#3b7dd8', '#d6ecff'], ['#5a6b34', '#c9d28a'], ['#173040', '#9adcf0']]) {
+  const [[shape]] = game.waveTones({ ...wavy, colour, surfaceColour });
+  const lighter = game.toOklab(shape)[0] - game.toOklab(game.hexToRgb(colour))[0];
+  assert(lighter > 0.02 && lighter < 0.05, `waves show on ${colour} but quietly (${lighter.toFixed(3)})`);
+}
+// a big lake's waves: thin strokes covering a little of it, never filled in shapes (they look like oil), each px moving
+// on smoothly, and the same wherever the box they're drawn in starts, or they'd jump as the camera moves
+const wavesAt = (time, left = 0, top = 0, w = 300, h = 300) => {
+  const px = new Set();
+  game.waveStrokes(left, top, w, h, time, (x, y, tone) => {
+    assert(x >= 0 && x < w && y >= 0 && y < h && tone >= 0 && tone < 3, 'waves stay in their box');
+    px.add(`${x + left},${y + top}`);
+  });
+  return px;
+};
+for (const time of [0, 7.3, 400]) {
+  const px = wavesAt(time);
+  assert(px.size > 900 && px.size < 9000, `waves cover a little of the water (${px.size} px)`);
+  let deep = 0;
+  for (const at of px) {
+    const [x, y] = at.split(',').map(Number);
+    if ([1, 2, 3, 4].every((d) => px.has(`${x},${y + d}`))) deep++;
+  }
+  assert(deep < px.size * 0.02, `waves are strokes, not filled in (${deep} px)`);
+  const next = wavesAt(time + game.SURFACE.waves.frameTime);
+  assert([...px].filter((at) => next.has(at)).length > px.size * 0.75, 'waves move smoothly');
+  const part = wavesAt(time, 100, 100, 100, 100);
+  const same = [...px].filter((at) => at.split(',').every((v) => v >= 100 && v < 200));
+  assert(same.length === part.size && same.every((at) => part.has(at)), 'waves stay put as the camera moves');
+}
 
 // foam (its whitest) only near the shore
 const foam = where.filter(([x, y]) => seen.get(`${x},${y}`) === palette.foam);

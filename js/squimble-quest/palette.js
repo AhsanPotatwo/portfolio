@@ -448,14 +448,10 @@ function tilePatch(type) {
     // its waves and glints here and there, as it has on a map (surface.js)
     if (type.waves) {
       const [tones] = waveTones(type);
-      const net = waveNet(0);
-      const { line, bright } = SURFACE.waveLight;
-      for (let i = 0; i < (n * px) ** 2; i++) {
-        const v = net[Math.floor(i / (n * px)) * SURFACE.waves.size + (i % (n * px))] / WAVE_UNIT;
-        if (v <= line) continue;
-        drawingContext.fillStyle = `rgb(${tones[v > bright ? 1 : 0].map(Math.round).join(', ')})`;
-        drawingContext.fillRect(i % (n * px), Math.floor(i / (n * px)), 1, 1);
-      }
+      waveStrokes(0, 0, n * px, n * px, 3, (x, y, tone) => {
+        drawingContext.fillStyle = `rgb(${tones[tone].map(Math.round).join(', ')})`;
+        drawingContext.fillRect(x, y, 1, 1);
+      });
     }
     const tones = Surface.palette(type).css;
     for (let i = 0; i < n * n; i++) {
