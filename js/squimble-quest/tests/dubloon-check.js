@@ -11,6 +11,10 @@ const { Drops, DUBLOONS, Player } = load(['config.js', 'utils.js', 'inventory.js
   Button: class {},
   Character: class { constructor(x, y) { this.x = x; this.y = y; } feetBox() { return { x: this.x - 12, y: this.y - 7, w: 24, h: 14 }; } },
   ITEM_TYPES,
+  getArt: () => null,
+  artLoaded: () => false,
+  ART_SCALE: 2,
+  millis: () => 0,
   createItem: (name) => ({ type: ITEM_TYPES[name] }),
   lerp: (a, b, t) => a + (b - a) * t,
   uiSound: (name, { rate } = {}) => { if (name === 'dubloon') rates.push(rate); },
@@ -29,6 +33,16 @@ const height = (t) => Drops.where({ ...first, flight: t }).height;
 assert.strictEqual(height(0), 20, 'starts up the body');
 assert(Math.abs(height(DUBLOONS.bounceAt)) < 0.001 && height((1 + DUBLOONS.bounceAt) / 2) === DUBLOONS.bounce && height(1) === 0, 'bounces');
 for (const { x, y } of map.drops) assert(Math.hypot(x, y) >= DUBLOONS.spread[0] - 0.001 && Math.hypot(x, y) <= DUBLOONS.spread[1] + 0.001, 'lands round it');
+// away from each other: the first spot that's clear, or the clearest if none are
+const spots = (...xs) => () => ({ x: xs.shift() ?? 5, y: 0 });
+assert.strictEqual(Drops.clearest({ drops: [{ x: 0, y: 0 }] }, 22, spots(3, 30, 60)).x, 30, 'the first clear one');
+assert.strictEqual(Drops.clearest({ drops: [{ x: 0, y: 0 }] }, 22, spots(3, 15, 8)).x, 15, 'or the clearest');
+
+// each casts a shadow (two lines) from the spot under it, higher up in the air, and none once it's in a liquid
+const shadows = Drops.shadowLines(map);
+assert.strictEqual(shadows.length, 10, 'a shadow each');
+assert(shadows.every(({ from, to }, i) => from.h >= 20 && to.h > from.h && from.x === Math.round(Drops.where(map.drops[i >> 1]).x)), 'up the coin');
+assert.strictEqual(Drops.shadowLines({ drops: [{ ...first, liquid: {} }, { ...first, item: { type: ITEM_TYPES.sword } }] }).length, 0, 'only dry money');
 run(2);
 assert.strictEqual(map.drops.length, 5, 'stay put with nobody near');
 

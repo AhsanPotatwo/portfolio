@@ -15,6 +15,7 @@
 //   dualgrid.js   dual grid tiles: ground that blends into its neighbours
 //   objects.js    object kinds (furniture, decorations...)
 //   pathfinding.js enemy routes round walls and harm, and dev mode's view of them
+//   tactics.js    how enemies fight, a style for each kind of weapon, and what they do when they aren't
 //   enemies.js    enemy kinds and their ai (after pathfinding.js)
 //   npcs.js       npc kinds and what they say
 //   weapons.js    weapons, their swings and arrows
@@ -428,6 +429,21 @@ function spawnCharacters() {
   npcs = worldMap.npcSpawns.map((spawn) => fromSpawn(new Npc(spawn.type, spawn.col, spawn.row, spawn.voice, spawn.look), spawn));
 }
 
+// E at a console (resets, objects.js): the map's fights from the top. everyone's back at their spawns,
+// you're at full health and breath, and dying brings you back to where you're standing
+// (Player.respawn()). it's the whole map's enemies, so nobody's still chasing you from another room
+//
+// multiplayer: like opening the editor, it resets the map for everyone on it
+function restartFights() {
+  spawnCharacters();
+  player.health = player.trailHealth = player.maxHealth;
+  player.breath = ROLL.breaths;
+  player.fighting = 0;
+  player.checkpoint = { map: worldMap, x: player.x, y: player.y };
+  uiSound('ui-respawn'); // sound.js
+  showMessage('Reset. You come back here if you die'); // hud.js
+}
+
 // what every character takes from its spawn: the sound it loops wherever it goes, its own if its spawn
 // picked one, otherwise its kind's (soundblocks.js plays them), and which spawn it came from (its id,
 // takeId() in tilemap.js), so a save game can say whose enemy is dead or where an npc's got to
@@ -701,6 +717,7 @@ function draw() {
     // front of a lit door without lighting the ground round them (npcs and the dead have none)
     for (const c of [player, ...enemies]) if (!c.dead && c.trailHealth < c.maxHealth) c.drawHealthBar();
     if (!player.dead) player.drawBreath();
+    for (const enemy of enemies) enemy.drawMeter(); // enemy.js
     // over everything, so they're never hidden behind someone (weapons.js)
     DamageNumbers.draw();
     // what each tile is to the light: floor, a wall's face or top and how tall (lighting.js)

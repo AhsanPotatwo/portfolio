@@ -1,6 +1,11 @@
 // an enemy. the stuff it shares with everyone else is in Character (character.js), and its kind
 // (size, health, ai...) is in enemies.js. this file has who it can hit, dying, and following you
 // through warps
+
+// a meter's (enemies.js) damage counts as one go until nothing's hit it for METER.quiet seconds. a rate
+// needs at least METER.least seconds of it to mean anything
+const METER = { quiet: 2, least: 0.3, size: 15, colour: '#8ff0f7' };
+
 class Enemy extends Character {
   // type: an ENEMY_TYPES name. col, row: its tile. ai: the ENEMY_AIS name its spawn picked
   // (enemies.js), or undefined to use its kind's own. follows: whether its spawn picked to follow you
@@ -21,6 +26,16 @@ class Enemy extends Character {
     // enemies.js). every ai sets these, and Warps.sendFollowers() (warps.js) and the pathfinders read them
     this.chasing = null;
     this.unseen = 0;
+    // the rest of its senses (enemies.js). known: where it last knew they were ({ map, x, y, heading }). sure: how
+    // sure it is it's seen someone, 0 to 1. curious: something it's having a look at ({ x, y, walk, time, pause }).
+    // alarm: an ally's told it about a player ({ player, in: seconds till it's heard }). struckBy: who's just hit it
+    this.known = null;
+    this.sure = 0;
+    this.curious = null;
+    this.alarm = null;
+    this.struckBy = null;
+    // how its fight's going (mindOf() in tactics.js), made when it needs one
+    this.mind = null;
     // these are for the pathfinders (the header of pathfinding.js explains each one). plan is its
     // current route (planPath()) or null, and other enemies read it to guess where it's going. home is
     // the tile it started on so it can go back ({ map, col, row }, set the first time it thinks).
@@ -43,6 +58,9 @@ class Enemy extends Character {
     // the id of the spawn it was made from (spawnCharacters() sets it, takeId() in tilemap.js), so a
     // save game can say it's been defeated. it keeps it following you to another map
     this.spawnId = null;
+    // what its meter's counted this go: { damage, hits, first (the first hit's damage), time (seconds
+    // since that hit), last (when the latest landed) }, or null
+    this.tally = null;
   }
 
   worn() {
@@ -61,6 +79,7 @@ class Enemy extends Character {
   }
 
   update(dt, world) {
+    if (this.tally) this.tally.time += dt;
     // the ai decides what to do, unless it's following someone through a warp
     const controls = this.following ? this.followThroughWarp(dt) : this.think(world, dt);
     super.update(controls, dt, world);
@@ -78,6 +97,61 @@ class Enemy extends Character {
     const x = (this.following.warp.col + 0.5) * TILE;
     const y = (this.following.warp.row + 0.5) * TILE;
     return { move: towards(x - this.x, y - (this.y + feetBelowCentre(this.settings))), aim: { x, y }, attack: false };
+  }
+
+  // hit by attacker (hitWith() in weapons.js). it always notices (sensePlayer() in enemies.js)
+  struck(attacker) {
+    this.struckBy = attacker;
+  }
+
+  // a mark popping up over its head: ! when it's noticed you, ? when it's curious or it's lost you
+  exclaim(mark) {
+    if (!this.inPreview) DamageNumbers.say(this, mark, 20, mark === '!' ? '#ffcf3f' : '#ffffff'); // weapons.js
+  }
+
+  // you've rolled through its attack, so it's careful with the next one (tactics.js)
+  stumbles() {
+    super.stumbles();
+    if (this.mind) this.mind.fooled = 2;
+  }
+
+  // rolling through yours gets it away, but it doesn't hit back any harder for it like you do
+  dodged() {
+    super.dodged();
+    this.counter = 0;
+  }
+
+  hurt(amount) {
+    if (this.type.meter) {
+      if (!this.tally || this.tally.time - this.tally.last > METER.quiet) this.tally = { damage: 0, hits: 0, first: amount, time: 0, last: 0 };
+      const t = this.tally;
+      t.damage += amount;
+      t.hits++;
+      t.last = t.time;
+    }
+    super.hurt(amount);
+  }
+
+  // damage a second this go, or null before there's enough to tell. the first hit starts the clock, so
+  // it isn't counted: hits land at the ends of the gaps being timed
+  damageRate() {
+    const t = this.tally;
+    return t && t.last >= METER.least ? (t.damage - t.first) / t.last : null;
+  }
+
+  // over its head, the last go staying up till the next. world positions
+  drawMeter() {
+    if (!this.tally) return;
+    const { damage, hits } = this.tally;
+    const rate = this.damageRate();
+    const top = this.y - this.h / 2 - 22;
+    stroke(DAMAGE_NUMBER.outline);
+    strokeWeight(3);
+    fill(METER.colour);
+    setText(METER.size); // utils.js
+    if (rate !== null) text(`${Math.round(rate)}/s`, this.x, top - 16);
+    setText(METER.size - 3);
+    text(`${Math.round(damage)} in ${hits}`, this.x, top);
   }
 
   targets(world) {

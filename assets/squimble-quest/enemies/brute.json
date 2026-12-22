@@ -1,0 +1,31 @@
+{
+  "width": 44,
+  "height": 76,
+  "feetWidth": 36,
+  "feetHeight": 18,
+  "speed": 85,
+  "maxHealth": 400,
+  "weapon": {
+    "damage": 22,
+    "reach": 88,
+    "arc": 150,
+    "swingTime": 0.26,
+    "cooldown": 1.3,
+    "colour": "#ffb38a",
+    "windup": 0.55,
+    "poise": 0.45,
+    "knockback": 620,
+    "stagger": 0.4,
+    "lunge": 160,
+    "shake": 9,
+    "shakeTime": 0.45,
+    "hitStop": 0.09,
+    "soundPitch": 0.75
+  },
+  "colour": "#8e3b4f",
+  "outline": "#451a27",
+  "knockbackTaken": 0.3,
+  "staggerTaken": 0.4,
+  "ai": "smart",
+  "dubloons": 15
+}

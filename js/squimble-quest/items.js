@@ -40,6 +40,7 @@
 //   image     its icon (art.js), like "assets/squimble-quest/items/axe.png": in slots, on the ground,
 //             and dragged, stretched to a square. a sheet of frames plays (a
 //             glinting gem)
+//   groundImage money's picture on the ground, if it's not its icon (a smaller coin)
 //   heldImage a swing or jab weapon in the hands while it attacks (swings.js), drawn pointing right with
 //             the hands on its left end and its edge, if it's only got one, down. without one it's the
 //             icon, turned
@@ -116,6 +117,7 @@ const ITEM_DEFAULTS = {
   rarity: 'common',
   colour: '#ff00ff',
   image: null,
+  groundImage: null,
   heldImage: null,
   hands: 1, // EXPERIMENT(attack-poses): take it out
   wornImage: null,

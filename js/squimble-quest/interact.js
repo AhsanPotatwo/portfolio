@@ -25,6 +25,8 @@ const INTERACTABLES = [
   },
   { find: (player, map) => Warps.inReach(player, map), use: (warp, player) => Warps.use(warp, player), prompt: (warp) => Warps.drawPrompt(warp) },
   { find: (player, map) => StorageObjects.inReach(player, map), use: (obj) => StorageObjects.open(obj), prompt: (obj) => StorageObjects.drawPrompt(obj) },
+  // consoles that start the map's fights again (resets, objects.js)
+  { find: (player, map) => StorageObjects.inReach(player, map, (obj) => OBJECT_TYPES[obj.type].resets), use: () => restartFights(), prompt: (obj) => StorageObjects.drawPrompt(obj) },
   { find: (player, map) => SoundBlocks.inReach(player, map), use: (block, player, map) => SoundBlocks.play(block, map), prompt: (block) => SoundBlocks.drawPrompt(block) },
 ];
 

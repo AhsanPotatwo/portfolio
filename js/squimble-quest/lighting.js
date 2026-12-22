@@ -971,7 +971,7 @@ const Lighting = {
     ];
     const plain = lights.filter((l) => !own.includes(l));
     const boxes = shadowBoxes(map, reach);
-    f.shots = scene ? [] : arrows.flatMap((s) => s.shadowLines()); // weapons.js
+    f.shots = scene ? [] : [...arrows.flatMap((s) => s.shadowLines()), ...Drops.shadowLines(map)]; // weapons.js, inventory.js
     this.stats = { lights: lights.length, shadowed: own.length, things: things.length, ms: this.stats.ms };
     this.markBodies(f, things, own, lights, sky, flash, reachSky, inWorld);
     this.drawSilhouettes(things, cell);

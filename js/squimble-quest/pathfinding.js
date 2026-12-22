@@ -2,7 +2,8 @@
 //
 // how the smart, careful and reckless enemies (ENEMY_AIS in enemies.js) get to the player: round
 // walls, through mazes and corridors, weighing up getting hurt against taking longer like a player
-// would, and working their way round each other. read this before changing any of it.
+// would, and working their way round each other. once they're near enough with nothing in between, tactics.js
+// takes over. read this before changing any of it.
 //
 // ---------- the pieces, and where they live ----------
 //
@@ -12,6 +13,8 @@
 //   ENEMY_AIS        enemies.js  the ais you can pick in the editor (right click an enemy).
 //                                pathfinder(caution) below makes the ones in this file, and the number
 //                                is the only difference between them
+//   fight()          tactics.js  how it fights once it's got to them, instead of following a route
+//   whereNext()      tactics.js  where to walk with nobody in sight: searching, being curious, wandering
 //   huntAlongPath()  here        the ai itself, which runs every frame (see "one frame")
 //   planPath()       here        the A* route. it only reads the map and the enemy and doesn't change
 //                                anything, so tests/pathfinding-check.js can run it in node on little
@@ -32,9 +35,10 @@
 // just see it walking into a wall or another enemy.
 //
 // huntAlongPath(), in order:
-//   1. who to chase (sensePlayer()). if nobody, walk home, or stand still once it's there
+//   1. who to chase (sensePlayer()). if it can fight them from here it does that instead of all the rest
+//      (fight()). one on a leash stays by its post
 //   2. where to go: the player's tile, or once it's close, a free tile next to them that doesn't
-//      hurt (attackSpot())
+//      hurt (attackSpot()). if it's lost them or there's nobody, whereNext()
 //   3. is it stuck? (checkStuck()). if it's giving way to someone, step back from them and then wait
 //      (see below)
 //   4. plan a new route if PATH_REPLAN_TIME is up, it just got stuck, or the map or who it's after
@@ -92,6 +96,7 @@
 //   - a pathfinder: the next PATH_CROWD.ahead tiles of its own plan, costing less further along
 //   - a direct chaser (chasePlayer): a straight line towards who it's after, up to a wall, where it'll
 //     stand
+//   - one that's fighting (tactics.js): where it is, but on the move, so it costs little
 //   - anyone else (no ai, not chasing, npcs): staying where they are, which costs the most
 //     (PATH_CROWD.parked)
 //   - cars (TileMap.movingSolids()): where they are now, as parked, so it goes round one waiting at
@@ -154,9 +159,9 @@
 //
 // ---------- changing it ----------
 //
-//   - another pathfinding ai: a line in ENEMY_AIS with pathfinder(caution). a new kind of behaviour
-//     (one that keeps its distance, say) is its own ai function, which can still use sensePlayer() to
-//     pick who to go for and planPath() for routes
+//   - another pathfinding ai: a line in ENEMY_AIS with pathfinder(caution). a new way of fighting is a
+//     STYLES line in tactics.js. a whole new kind of behaviour is its own ai function, which can still use
+//     sensePlayer() to pick who to go for and planPath() for routes
 //   - a tile setting that routes should care about: stepCost() (time and hp) and tileHarm() (what
 //     counts as harmful for corners, spots next to the player, and getting out of lava)
 //   - a new kind of character getting in the way: expectedRoute() decides how to guess what it'll do
@@ -206,14 +211,15 @@ const PATH_COLOUR_FULL_HURT = 20;
 
 // makes an ai (ENEMY_AIS in enemies.js) that chases along planned routes. caution is how many seconds
 // of detour it thinks 1 hp is worth (top of this file). every call makes a new function, which is how
-// aiName() tells them apart
-function pathfinder(caution) {
-  return (enemy, world, dt) => huntAlongPath(enemy, world, dt, caution);
+// aiName() tells them apart. style is a STYLES name (tactics.js) to always fight in, or null for its weapon's,
+// and leash how many tiles from where it started it'll go, 0 for anywhere
+function pathfinder(caution, { style = null, leash = 0 } = {}) {
+  return (enemy, world, dt) => huntAlongPath(enemy, world, dt, caution, style, leash);
 }
 
 // the pathfinders' ai, run every frame. gives the controls for this enemy (steps 1 to 6 at the top of
 // this file)
-function huntAlongPath(enemy, world, dt, caution) {
+function huntAlongPath(enemy, world, dt, caution, style, leash) {
   const map = world.map;
   // its spot (see "sizes" further down), and where its feet are
   const size = footprint(enemy.settings);
@@ -226,24 +232,35 @@ function huntAlongPath(enemy, world, dt, caution) {
     enemy.home = { map, col: homeCol, row: homeRow };
   }
   // 1, 2. who it's after (enemies.js) and where to go
-  const player = sensePlayer(enemy, world, dt);
-  const goal = player ? attackSpot(enemy, world, player, size) : enemy.home.map === map ? [enemy.home.col, enemy.home.row] : null;
-  if (!goal || (!player && goal[0] === col && goal[1] === row)) {
+  const chasing = sensePlayer(enemy, world, dt);
+  // a coward fetching a friend keeps going once it's out of sight
+  const player = chasing && (enemy.unseen < SENSES.grace || enemy.mind?.friend) ? chasing : null;
+  // one on a leash goes back to its post if you're too far from it, watching you
+  const post = leash && enemy.home.map === map ? spotCentre(enemy.home.col, enemy.home.row, size) : null;
+  const tooFar = player && post && Math.hypot(player.x - post[0], player.y + feetBelowCentre(player.settings) - post[1]) > leash * TILE;
+  const fighting = player && !tooFar ? fight(enemy, world, dt, player, style) : null; // tactics.js
+  if (fighting) {
     enemy.plan = null;
-    return walked(enemy, STAND_STILL);
+    checkStuck(enemy, world, dt, true);
+    return walked(enemy, fighting);
   }
-  const aim = player ? { x: player.x, y: player.y } : null;
-  // canAttack() and isShooting() are in enemies.js
-  const attack = !!player && canAttack(enemy, world, player);
+  const friend = player && !tooFar ? enemy.mind?.friend : null;
+  const calm = player ? null : whereNext(enemy, world, dt, [col, row], size); // tactics.js
+  const goal = calm ? calm.goal : tooFar ? [enemy.home.col, enemy.home.row] : friend ? feetTile(friend, map) : attackSpot(enemy, world, player, size);
+  const aim = calm ? calm.aim : { x: player.x, y: player.y };
+  const pace = calm?.pace ?? 1;
+  // canAttack() and isShooting() are in enemies.js. shooting's all in fight(), apart from from a post
+  const attack = !!player && !friend && (tooFar || !isShooting(enemy)) && canAttack(enemy, world, player) && safeBlow(enemy, map, player); // tactics.js
+  if (!goal || ((calm || tooFar) && goal[0] === col && goal[1] === row)) {
+    // never left standing in lava
+    if (!enemy.tile?.damagePerSecond) {
+      enemy.plan = null;
+      return walked(enemy, { move: STAND_STILL.move, aim, attack });
+    }
+  }
 
   // 3. being stuck, and giving way
   const stuck = checkStuck(enemy, world, dt, attack);
-  // one with a bow and a clear shot stands and shoots instead of walking up. with no plan, the others
-  // guess it's staying put (crowdCosts())
-  if (attack && isShooting(enemy)) {
-    enemy.plan = null;
-    return walked(enemy, { move: STAND_STILL.move, aim, attack });
-  }
   // giving way (checkStuck()) ends once the one with right of way has moved on or died, or the wait's up
   const s = enemy.stuck;
   const leader = s.yieldTo;
@@ -260,7 +277,7 @@ function huntAlongPath(enemy, world, dt, caution) {
   // 4. plan again. crowdCosts() reads every other character, so it gets worked out fresh every time
   const plan = enemy.plan;
   if (stuck || !plan || plan.map !== map || plan.target !== player || (plan.age += dt) > PATH_REPLAN_TIME) {
-    enemy.plan = planPath(map, enemy, col, row, goal[0], goal[1], caution, crowdCosts(enemy, world));
+    enemy.plan = planPath(map, enemy, col, row, ...(goal ?? [col, row]), caution, crowdCosts(enemy, world));
     enemy.plan.target = player;
     enemy.plan.age = randomBetween(0, PATH_REPLAN_TIME / 2); // utils.js
   }
@@ -282,7 +299,7 @@ function huntAlongPath(enemy, world, dt, caution) {
     // anything worse to stand on, so it waits at the edge of lava they're standing in. if there's no
     // way to them it waits at the closest spot
     let move = STAND_STILL.move;
-    if (player && enemy.plan.reached) {
+    if (player && !friend && !tooFar && enemy.plan.reached) {
       move = towards(player.x - enemy.x, player.y - enemy.y);
       const ahead = map.get(map.colAt(enemy.x + (move.x * TILE) / 2), map.rowAt(feetY + (move.y * TILE) / 2));
       if (tileHarm(ahead) > tileHarm(under)) move = STAND_STILL.move;
@@ -303,7 +320,8 @@ function huntAlongPath(enemy, world, dt, caution) {
     if (nextTo) return walked(enemy, { move: STAND_STILL.move, aim, attack });
   }
   const [x, y] = spotCentre(next.col, next.row, size);
-  return walked(enemy, { move: towards(x - enemy.x, y - feetY), aim, attack });
+  const move = towards(x - enemy.x, y - feetY);
+  return walked(enemy, { move: { x: move.x * pace, y: move.y * pace }, aim, attack });
 }
 
 // how much a tile hurts (its tiles.js settings), for comparing tiles. 0 for off the map
@@ -450,6 +468,8 @@ function crowdCosts(enemy, world) {
 // (footprint()), one tile for a direct chaser's line
 function expectedRoute(other, map) {
   if (other.plan?.map === map && other.plan.path.length > 0) return { tiles: other.plan.path.slice(0, PATH_CROWD.ahead), blocked: false, size: other.plan.size };
+  // fighting (tactics.js), so it's on its feet and won't be there long
+  if (other.chasing && !other.plan && other.mind?.style) return { tiles: [], blocked: false, size: footprint(other.settings) };
   if (other.ai !== chasePlayer || !other.chasing) return null; // enemies.js
   // a straight line from its feet towards who it's after, half a tile at a time, until it hits a wall
   const from = { x: other.x, y: other.y + feetBelowCentre(other.settings) };
@@ -726,8 +746,13 @@ function drawEnemyPlans(enemies, camera) {
 function enemyState(enemy) {
   if (enemy.stuck?.yieldTo) return 'giving way';
   if (enemy.stuck?.avoid > 0) return 'stuck, going round';
-  if (enemy.chasing) return enemy.unseen > 0 ? `lost sight ${enemy.unseen.toFixed(1)}s` : 'sees you';
-  return enemy.plan ? 'going home' : 'idle';
+  if (enemy.chasing) {
+    if (enemy.unseen >= SENSES.grace) return `looking for you ${enemy.unseen.toFixed(1)}s`;
+    const doing = enemy.plan || !enemy.mind?.style ? 'coming' : `${enemy.mind.style}, ${enemy.mind.turn ? 'attacking' : 'waiting'}`;
+    return enemy.unseen > 0 ? `${doing}, lost sight` : doing;
+  }
+  if (enemy.curious) return 'curious';
+  return enemy.plan ? 'walking' : 'idle';
 }
 
 function drawPlan(enemy, plan, px) {

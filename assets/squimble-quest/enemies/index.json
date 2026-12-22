@@ -1,5 +1,8 @@
 [
   "grunt",
+  "brute",
   "dummy",
+  "meter-dummy",
+  "trainer",
   "sqwomp"
 ]

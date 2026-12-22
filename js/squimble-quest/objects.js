@@ -59,6 +59,8 @@
 //                   isn't. it's its own settings, only the ones that differ from STORAGE_DEFAULTS, like
 //                   objects/chest.json's { "label": "Chest", "slots": 10 }. E opens it beside your
 //                   inventory (StorageObjects in inventory.js)
+//   resets          E at it puts every enemy back to its start and you back to full health, and you come back
+//                   here if you die (restartFights() in sketch.js), like the training deck's consoles
 //   plant           makes it something that grows (grass, flowers, a shrub): drawn from springy stems
 //                   that people walk through, instead of a picture. its own settings, only the ones that
 //                   differ from PLANT_DEFAULTS in plants.js, like objects/tall-grass.json, or null. the
@@ -101,6 +103,7 @@ const OBJECT_DEFAULTS = {
   fireX: 0,
   fireY: 0,
   storage: null,
+  resets: false,
   plant: null,
   pads: null,
   visit: null,

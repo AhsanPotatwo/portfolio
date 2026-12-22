@@ -46,7 +46,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Dubloons, the money | `DUBLOONS` and `Drops` in `inventory.js`, an item's `money`, an enemy's `dubloons`, `Player.takeDubloons()` |
 | Torches, lanterns and flashlights in the hand | `heldlights.js`, an item's `heldLight` |
 | Townsfolk: jobs, hobbies, strolling about, kids playing tag | `townsfolk.js`, an NPC's `does`, and objects' `visit` and `sells` for where strollers go |
-| Characters, AI | `character.js`, `player.js`, `enemies.js`, `npc.js`, `pathfinding.js` |
+| Characters, AI | `character.js`, `player.js`, `enemies.js`, `npc.js`, `pathfinding.js`, `tactics.js` (fighting styles) |
 | Combat | `weapons.js`, `swings.js`, `poses.js`, `guns.js`, `weaponeditor.js`, `items.js`, `itemglow.js` |
 | Inventory, chests | `inventory.js`, `storageeditor.js`, `interact.js` |
 | Art and looks | `art.js`, `looks.js` |
@@ -89,7 +89,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 ## Known issues
 
 - No saving yet: progress resets on reload, so placed items and chests refill.
-- Dying is a placeholder and where you respawn is undecided (`Player.respawn()`).
+- Dying is a placeholder and where you respawn is undecided (`Player.respawn()`): the map's spawn, or the last console used on it (`"resets"` in an object's file, like the training deck's).
 - Placeholder art is coloured shapes; a character's rectangle is its hitbox.
 - NPCs can be hurt by tiles but don't die properly.
 - Renaming a warp breaks warps to it; nothing stops a warp or spawn ending up on a wall (Map > Check for problems lists them).

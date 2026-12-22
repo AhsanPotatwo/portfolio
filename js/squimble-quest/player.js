@@ -18,6 +18,9 @@ class Player extends Character {
     // warps.js), so step warps and step sound blocks only go off when you step onto them. it's on the
     // player so each player's steps are tracked separately
     this.stepTile = null;
+    // the last console they used, { map, x, y }, where dying brings them back on that map (restartFights()
+    // in sketch.js), or null
+    this.checkpoint = null;
     // what they're allowed to do, a ROLES name (config.js)
     this.role = PLAYER_ROLE;
   }
@@ -77,6 +80,10 @@ class Player extends Character {
     showMessage(`The ${item.type.label.toLowerCase()} is empty. Drop ${ITEM_TYPES[item.type.ammo]?.label.toLowerCase()} on it in the inventory`); // hud.js
   }
 
+  // an enemy rolling through your swing doesn't trip you up like you do them. losing hold of the controls for
+  // it would only be annoying
+  stumbles() {}
+
   targets(world) {
     return world.enemies;
   }
@@ -98,8 +105,8 @@ class Player extends Character {
   // back to full health somewhere safe, from the death screen (deathscreen.js).
   //
   // shortcut: I haven't decided where you should respawn yet (README.md known issues). for now it's
-  // the current map's spawn. it's all in this function, so this is the only thing that needs to
-  // change. the options:
+  // the current map's spawn, or where you last used one of its consoles (restartFights() in sketch.js).
+  // it's all in this function, so this is the only thing that needs to change. the options:
   //   - the current map's spawn (what it does now). dying in the hut puts you in the hut
   //   - always the start of the game: loadMap(START_MAP) (maps.js) instead of the lines below.
   //     loadMap() (sketch.js) places the player and calls Warps.arrived() by itself
@@ -130,7 +137,8 @@ class Player extends Character {
     // worldMap is the game's (sketch.js)
     // multiplayer: that's this computer's map, not necessarily the one this player died on. it'd want
     // the player's own room's spawn (and respawning on another map moves just them, see loadMap())
-    this.placeAt(worldMap.spawn.x, worldMap.spawn.y);
+    const at = this.checkpoint?.map === worldMap ? this.checkpoint : worldMap.spawn;
+    this.placeAt(at.x, at.y);
     Warps.arrived(this, worldMap);
   }
 

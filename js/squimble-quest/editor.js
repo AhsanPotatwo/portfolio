@@ -1023,7 +1023,7 @@ const Editor = {
         {
           label: 'Behaviour',
           rows: [
-            { label: 'AI', field: aiPicker, tip: 'smart, careful and reckless go round walls (and harm), direct goes straight at you' },
+            { label: 'AI', field: aiPicker, tip: 'smart, careful and reckless go round walls (and harm) and fight to suit their weapon. brawler to guard are one way of fighting whatever they hold, direct goes straight at you' },
             { label: 'Warps', field: followsPicker, tip: 'Whether it follows you through warps that let enemies through' },
             ...statRows('Behaviour'),
           ],
@@ -1438,7 +1438,7 @@ const ENEMY_SENSE_RINGS = [
   { key: 'hearing', label: 'hears you', colour: '#6bb5ff' },
   { key: 'alertRange', label: 'alerts allies', colour: '#ffb347' },
   { key: 'sightRange', label: 'sees you', colour: '#ffd23f' },
-  { key: 'chaseRange', label: 'gives up past', colour: '#c9a0ff', dashed: true },
+  { key: 'chaseRange', label: 'loses you past', colour: '#c9a0ff', dashed: true },
 ];
 
 // how an enemy spawn notices you, round its feet where sensePlayer() (enemies.js) measures from: a ring

@@ -1,0 +1,10 @@
+{
+  "width": 28,
+  "height": 48,
+  "maxHealth": 100,
+  "colour": "#8fc7c4",
+  "outline": "#2f6b6e",
+  "knockbackTaken": 0,
+  "onDeath": "refill",
+  "meter": true
+}

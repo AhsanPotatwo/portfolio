@@ -39,13 +39,16 @@
 //                          twice as far (hitWith() in weapons.js)
 //   staggerTaken           the same for how long hits stagger it
 //   sightRange             how many px away it can see you from, if there's no wall in the way
-//                          (sensePlayer() below). world px, so it's the same on any screen size
+//                          (sensePlayer() below). world px, so it's the same on any screen size. less behind its back
 //                          (15 tiles is half the design screen's width)
 //   hearing                how many px away it hears you from, even through walls
-//   chaseRange             once it's after you, how far away you have to be (and unseen for its
-//                          memory) before it gives up
-//   memory                 seconds you have to be out of sight and past chaseRange before it forgets you
-//   alertRange             allies within this many px get told when it spots you
+//   chaseRange             once it's after you, how far away it can still see you, if that's further than
+//                          its sightRange
+//   memory                 seconds it goes on looking for you without seeing or hearing you
+//   alertRange             allies within this many px get told when it spots you, and half as far again when
+//                          it's hit
+//   skill                  0 to 1, how well it fights: aiming ahead of you, dodging and how quickly it
+//                          comes back for more (tactics.js)
 //   attackRange            how close it has to be to swing (or its weapon's reach, if that's further).
 //                          a bow shoots from further away by itself (canAttack() below)
 // each spawn can change any of the ENEMY_SPAWN_STATS ones (right click it in the editor, Stats and
@@ -62,6 +65,8 @@
 //                          (canFollow() in warps.js)
 //   onDeath                what happens at 0 health: an ENEMY_DEATHS name, like "refill" for the
 //                          dummy. if it's still on 0 afterwards it's gone for good. null just dies
+//   meter                  shows the damage it's taking a second over its head, for a dummy to try weapons
+//                          on (Enemy.drawMeter())
 //   dubloons               how many it drops when it dies for good. each spawn can have its own
 //   hitParticles           the particle effect (PARTICLE_EFFECTS, particles/) that bursts out when a
 //                          swing hits it, flying away from the swing. null is none
@@ -75,7 +80,8 @@
 //   ai: (enemy, world, dt) => ({ move: { x, y }, aim: { x, y }, attack: true or false }),
 // world is { map, players, enemies, npcs, characters }. use sensePlayer() below to find who to go
 // for, so every ai notices you and loses you the same way. return STAND_STILL to do nothing.
-// chasePlayer below is a full example. write new ones next to it, and add them to ENEMY_AIS with a
+// chasePlayer below is a full example, and a new way of fighting is a STYLES line in tactics.js. write new
+// ones next to it, and add them to ENEMY_AIS with a
 // name, which is what enemy files and the editor pick them by. walls, bumping into things, damage, tiles and swings already
 // work, the ai just has to decide what to do
 //
@@ -112,10 +118,12 @@ const ENEMY_DEFAULTS = {
   memory: 8,
   alertRange: 8 * TILE,
   attackRange: 44,
+  skill: 0.6,
   sound: null,
   followsThroughWarps: true,
   doorOpenTime: 1,
   onDeath: null,
+  meter: false,
   dubloons: 2,
   hitParticles: 'blood',
   deathParticles: 'blood-burst',
@@ -136,11 +144,12 @@ const ENEMY_SPAWN_STATS = [
   { key: 'knockbackTaken', tab: 'Stats', label: 'Knockback', min: 0, max: 3, step: 0.05, unit: '×', tip: 'How much knockback it takes. 0 never moves, 2 flies twice as far' },
   { key: 'staggerTaken', tab: 'Stats', label: 'Stagger', min: 0, max: 3, step: 0.05, unit: '×', tip: "How long hits stop it walking and attacking. 0 can't be stopped" },
   { key: 'dubloons', tab: 'Stats', label: 'Dubloons', min: 0, max: 50, step: 1, unit: '', tip: 'How many it drops when you beat it' },
-  { key: 'sightRange', tab: 'Behaviour', label: 'Sight', min: 0, max: 1500, step: 10, unit: 'px', tip: "How far it sees you from when there's no wall in the way. A tile's 32" },
-  { key: 'hearing', tab: 'Behaviour', label: 'Hearing', min: 0, max: 600, step: 8, unit: 'px', tip: 'How far it hears you from, even through walls' },
-  { key: 'chaseRange', tab: 'Behaviour', label: 'Chase range', min: 0, max: 2000, step: 10, unit: 'px', tip: "Once it's after you, how far you have to get before it can give up" },
-  { key: 'memory', tab: 'Behaviour', label: 'Memory', min: 0, max: 30, step: 0.5, unit: 's', tip: 'How long you have to be out of sight and past its chase range before it forgets you' },
-  { key: 'alertRange', tab: 'Behaviour', label: 'Alerts', min: 0, max: 1000, step: 8, unit: 'px', tip: 'Allies this close get told when it spots you, even through walls' },
+  { key: 'skill', tab: 'Behaviour', label: 'Skill', min: 0, max: 1, step: 0.05, unit: '', tip: 'How well it fights: aiming ahead of you, dodging and not hanging about' },
+  { key: 'sightRange', tab: 'Behaviour', label: 'Sight', min: 0, max: 1500, step: 10, unit: 'px', tip: "How far it sees you from when there's no wall in the way, about half that behind it. A tile's 32" },
+  { key: 'hearing', tab: 'Behaviour', label: 'Hearing', min: 0, max: 600, step: 8, unit: 'px', tip: 'How far it hears you walking, even through walls. Guns and rolling are louder, standing still is quieter' },
+  { key: 'chaseRange', tab: 'Behaviour', label: 'Chase range', min: 0, max: 2000, step: 10, unit: 'px', tip: "Once it's after you, how far away it can still see you" },
+  { key: 'memory', tab: 'Behaviour', label: 'Memory', min: 0, max: 30, step: 0.5, unit: 's', tip: 'How long it looks for you once it has lost you' },
+  { key: 'alertRange', tab: 'Behaviour', label: 'Alerts', min: 0, max: 1000, step: 8, unit: 'px', tip: 'Allies this close get told when it spots you, even through walls, and half as far again when you hit it' },
   { key: 'attackRange', tab: 'Behaviour', label: 'Attack range', min: 0, max: 300, step: 2, unit: 'px', tip: "How close it gets before swinging, or its weapon's reach if that's further. Bows shoot from further" },
 ];
 
@@ -166,62 +175,178 @@ function checkAi(ai, owner) {
 // ---------- senses ----------
 // works out who an enemy goes for. every ai shares this so they all notice you and lose you the same
 // way. how the pathfinders then actually get to you is in pathfinding.js (its header explains the
-// whole thing).
+// whole thing), and what they do once they're there is tactics.js.
 //
-//   noticing  it goes for the nearest player (nearestPlayer(), so it works with more than one) that
-//             it can either see or hear. seeing means within sightRange with no wall in between
-//             (clearLine() in tilemap.js. seeThrough tiles like deep water don't block it, and objects
-//             never do). hearing means within its hearing, even through walls
+//   seeing    within sightRange with no wall in between (clearLine() in tilemap.js. seeThrough tiles like
+//             deep water don't block it, and objects never do). only SENSES.behind of that outside its view, so
+//             you can come up behind one. ones fixed to their spot see all round. it takes it a moment to be sure
+//             (enemy.sure goes up to 1), longer the further you are, and it turns to look first
+//   hearing   within its hearing, even through walls, and it knows straight away. less if you stand still, and
+//             more for rolling, swinging and guns (loudness()). a noise from outside its hearing makes it curious
+//   curious   it goes to have a look (enemy.curious, whereNext() in tactics.js). from a loud noise, an arrow
+//             landing by it or going past, a friend it can see in a fight, or being on fire
+//   being hit always tells it, wherever it came from (Enemy.struck(), hitWith() in weapons.js), and it shouts
+//             further than usual, even as it dies
 //   alerting  the moment it notices someone, any allies within its alertRange that aren't already
-//             after someone get told too, even through walls. this only happens when it notices you
-//             itself, so it doesn't chain right across the whole map
-//   tracking  once it's after you, it knows where you are as long as you're within its chaseRange,
-//             seen or not. so ducking round a corner or behind a house doesn't shake it off. unseen
-//             counts the seconds since it last saw or heard you
-//   losing    it only gives up after its memory (seconds) unseen while you're further away than its
-//             chaseRange. the pathfinders then walk home, and direct ones just stand where they are
+//             after someone get told too, even through walls, the furthest last (enemy.alarm). this only happens
+//             when it notices you itself, so it doesn't chain right across the whole map
+//   tracking  once it's after you it sees all round, and out to its chaseRange if that's further. for
+//             SENSES.grace seconds after losing sight it still knows where you've got to, so ducking round a corner
+//             doesn't shake it off. after that it only has where it last knew you were (enemy.known) and goes
+//             and searches round there
+//   losing    it gives up after its memory (seconds) without seeing or hearing you. the pathfinders then walk
+//             home, and direct ones just stand where they are
 // the ranges and memory are its kind's settings (ENEMY_DEFAULTS above), and each spawn can change them
-// all of this is stored on the enemy as chasing (the player) and unseen (seconds), which are set up
-// in enemy.js. they also get read by Warps.sendFollowers() (warps.js, which decides who follows you
-// through a warp), crowdCosts() in pathfinding.js (a direct chaser is guessed to be heading for who
-// it's chasing) and the dev mode label.
+// all of this is stored on the enemy (set up in enemy.js). chasing (the player) and unseen (seconds) also get read
+// by Warps.sendFollowers() (warps.js, which decides who follows you through a warp), crowdCosts() in pathfinding.js
+// (a direct chaser is guessed to be heading for who it's chasing) and the dev mode label.
 // limits: sight is just one line from feet to feet, and hearing ignores walls completely, so a thin
-// wall between you and an enemy 5 tiles away doesn't hide you. a new sense (like noticing when it gets
-// hit) would go here.
+// wall between you and an enemy 5 tiles away doesn't hide you
+
+const SENSES = {
+  // degrees either side of the way it's facing that it sees properly, and how much of its sight it has outside that
+  view: 80,
+  behind: 0.55,
+  // seconds to be sure of you right by it and at the edge of its sight, how sure it is before it turns to look,
+  // and how much of that it loses a second with nothing there
+  notice: [0.08, 0.7],
+  look: 0.35,
+  forget: 0.4,
+  // times its hearing: standing still, and doing any of these (an attack is by its weapon's, weapons.js)
+  still: 0.6,
+  roll: 1.5,
+  loud: { swing: 1.4, jab: 1.3, shoot: 1.4, water: 1.2, paintball: 1.8, laser: 2.5, gun: 3 },
+  // px from it an arrow has to come, and seconds it stays curious, after stopping a moment
+  arrow: 2 * TILE,
+  curious: 6,
+  pause: 0.45,
+  // seconds friends take to hear about you, right by it and at the end of its alertRange, and how much further than
+  // that it shouts when it's hit
+  tell: [0.1, 0.5],
+  shout: 1.5,
+  grace: 1.2,
+};
 
 // the player it's after (enemy.chasing), or null. see "senses" above. call it once per frame for
-// each enemy, since it uses dt to count unseen
+// each enemy, since it uses dt
 function sensePlayer(enemy, world, dt) {
-  const feet = (c) => ({ x: c.x, y: c.y + feetBelowCentre(c.settings) }); // character.js
-  const notices = (player) => {
-    const a = feet(enemy);
-    const b = feet(player);
-    const distance = Math.hypot(b.x - a.x, b.y - a.y);
-    return distance <= enemy.type.hearing || (distance <= enemy.type.sightRange && world.map.clearLine(a.x, a.y, b.x, b.y));
-  };
-
-  // a player it's only just noticed (or one nearer than who it's after) takes over, and the allies
-  // get alerted
-  const near = nearestPlayer(world, enemy); // character.js
-  if (near && near !== enemy.chasing && notices(near)) {
-    enemy.chasing = near;
-    near.noticed();
-    for (const ally of world.enemies) {
-      if (ally !== enemy && !ally.chasing && ally.ai && Math.hypot(ally.x - enemy.x, ally.y - enemy.y) <= enemy.type.alertRange) {
-        ally.chasing = near;
-        ally.unseen = 0;
-      }
+  const by = enemy.struckBy;
+  enemy.struckBy = null;
+  if (by && world.players.includes(by)) {
+    spotted(enemy, by);
+    raiseAlarm(enemy, by, world, SENSES.shout);
+  }
+  if (enemy.dead) return null;
+  if (enemy.alarm) {
+    enemy.alarm.in -= dt;
+    if (enemy.alarm.in <= 0) {
+      if (!enemy.chasing && world.players.includes(enemy.alarm.player)) spotted(enemy, enemy.alarm.player);
+      enemy.alarm = null;
     }
+  }
+  // a player it's only just noticed (or one nearer than who it's after) takes over, and the allies get alerted
+  const near = nearestPlayer(world, enemy); // character.js
+  if (near && near !== enemy.chasing && notices(enemy, near, world, dt)) {
+    spotted(enemy, near);
+    raiseAlarm(enemy, near, world);
   }
   // if they've gone from this map (they left, or they aren't a player here) then forget them
   const target = enemy.chasing;
   if (!target || !world.players.includes(target)) {
-    enemy.chasing = null;
+    enemy.chasing = enemy.known = null;
     return null;
   }
-  enemy.unseen = notices(target) ? 0 : enemy.unseen + dt;
-  if (enemy.unseen > enemy.type.memory && Math.hypot(target.x - enemy.x, target.y - enemy.y) > enemy.type.chaseRange) enemy.chasing = null;
+  // it's only just followed them onto this map
+  if (enemy.known.map !== world.map) enemy.unseen = 0;
+  const away = distanceTo(enemy, target);
+  const seen = away <= enemy.type.hearing * Math.max(1, loudness(target)) || (away <= Math.max(enemy.type.sightRange, enemy.type.chaseRange) && inSight(enemy, target, world.map));
+  enemy.unseen = seen ? 0 : enemy.unseen + dt;
+  if (enemy.unseen < SENSES.grace) rememberWhere(enemy, target, world.map);
+  if (enemy.unseen > enemy.type.memory) enemy.chasing = enemy.known = null;
   return enemy.chasing;
+}
+
+// it's after player from now on
+function spotted(enemy, player) {
+  if (enemy.chasing !== player) {
+    enemy.chasing = player;
+    player.noticed();
+    if (!enemy.dead) enemy.exclaim('!');
+  }
+  rememberWhere(enemy, player, enemy.map ?? null);
+  enemy.unseen = enemy.sure = 0;
+  enemy.curious = enemy.alarm = null;
+}
+
+// tells allies about player, within `times` its alertRange. the nearest hear first
+function raiseAlarm(enemy, player, world, times = 1) {
+  const range = enemy.type.alertRange * times;
+  for (const ally of world.enemies) {
+    if (ally === enemy || ally.chasing || ally.alarm || ally.dead || !ally.ai) continue;
+    const away = Math.hypot(ally.x - enemy.x, ally.y - enemy.y);
+    if (away <= range) ally.alarm = { player, in: SENSES.tell[0] + (SENSES.tell[1] - SENSES.tell[0]) * (away / range) * randomBetween(0.7, 1.3) };
+  }
+}
+
+// has it just made its mind up that it's noticed player, who it isn't after yet? also what makes it curious
+function notices(enemy, player, world, dt) {
+  const away = distanceTo(enemy, player);
+  const loud = loudness(player);
+  if (away <= enemy.type.hearing * Math.min(1, loud)) return true;
+  const round = Math.abs(angleDifference(Math.atan2(player.y - enemy.y, player.x - enemy.x), enemy.aimAngle)); // utils.js
+  const range = enemy.type.sightRange * (enemy.speed === 0 || round <= (SENSES.view * Math.PI) / 180 ? 1 : SENSES.behind);
+  if (away <= range && inSight(enemy, player, world.map)) {
+    enemy.sure += dt / (SENSES.notice[0] + (SENSES.notice[1] - SENSES.notice[0]) * (away / range));
+    if (enemy.sure >= 1) return true;
+    if (enemy.sure > SENSES.look) getCurious(enemy, player.x, feetY(player), false);
+    return false;
+  }
+  enemy.sure = Math.max(0, enemy.sure - SENSES.forget * dt);
+  if (away <= enemy.type.hearing * loud || (enemy.burning && away <= enemy.type.sightRange)) getCurious(enemy, player.x, feetY(player));
+  if (enemy.curious?.walk) return false;
+  for (const shot of world.arrows ?? []) {
+    if (!world.players.includes(shot.owner) || Math.hypot(shot.x - enemy.x, shot.y - feetY(enemy)) > SENSES.arrow) continue;
+    // where it came from
+    getCurious(enemy, shot.x - Math.cos(shot.angle) * shot.travelled, shot.y - Math.sin(shot.angle) * shot.travelled);
+    return false;
+  }
+  const fighting = world.enemies.find((ally) => ally !== enemy && ally.chasing && ally.fighting > 0 && distanceTo(enemy, ally) <= enemy.type.sightRange && inSight(enemy, ally, world.map));
+  if (fighting) getCurious(enemy, fighting.x, feetY(fighting));
+  return false;
+}
+
+// something at x, y on the floor is worth a look, and a walk over there unless it's only turning its head
+function getCurious(enemy, x, y, walk = true) {
+  const was = enemy.curious;
+  if (was?.walk && !walk) return;
+  if (walk && !was?.walk) enemy.exclaim('?');
+  enemy.curious = { x, y, walk, time: walk ? SENSES.curious : 1, pause: was?.walk ? was.pause : SENSES.pause };
+}
+
+// where it last knew player was, and the way they were going (radians, null standing still)
+function rememberWhere(enemy, player, map) {
+  const { x, y } = player.velocity;
+  enemy.known = { map, x: player.x, y: feetY(player), heading: Math.hypot(x, y) > 20 ? Math.atan2(y, x) : null };
+}
+
+// how much further than usual player can be heard from, from what they're up to (SENSES)
+function loudness(player) {
+  const { x, y } = player.velocity;
+  let loud = Math.hypot(x, y) > 5 ? 1 : SENSES.still;
+  if (player.roll) loud = SENSES.roll;
+  // till its combo would start over is about how long an attack rings in their ears
+  if (player.comboLeft > 0) loud = Math.max(loud, SENSES.loud[player.comboWeapon?.attack] ?? 1);
+  return loud;
+}
+
+const feetY = (c) => c.y + feetBelowCentre(c.settings); // character.js
+
+function distanceTo(a, b) {
+  return Math.hypot(b.x - a.x, feetY(b) - feetY(a));
+}
+
+function inSight(a, b, map) {
+  return map.clearLine(a.x, feetY(a), b.x, feetY(b));
 }
 
 // ---------- attacking ----------
@@ -276,19 +401,39 @@ function spin(c, world, dt) {
   return { ...STAND_STILL, aim: { x: c.x + Math.cos(angle) * TILE, y: c.y + Math.sin(angle) * TILE } };
 }
 
+// walks up and down, PACE tiles either way from where it started, for something moving to aim at
+const PACE = 3;
+function pace(c) {
+  c.paceFrom ??= c.y;
+  c.paceWay ??= 1;
+  if ((c.y - c.paceFrom) * c.paceWay >= PACE * TILE) c.paceWay *= -1;
+  return { ...STAND_STILL, move: { x: 0, y: c.paceWay } };
+}
+
 // the ais an enemy file or a spawn can pick by name. a spawn's (right click an enemy in the editor) gets
 // saved as its "ai" in the map file and read back by addSpawn() in tilemap.js and Enemy's constructor. the pathfinders
 // (pathfinding.js) go round walls, weigh up getting hurt against taking longer, and work round each
-// other. the number is how cautious it is: how many seconds of detour it thinks 1 hp is worth.
+// other. the number is how cautious it is: how many seconds of detour it thinks 1 hp is worth. they fight in
+// the style that suits their weapon (STYLES in tactics.js), and the ones named after a style always use it.
 // map and enemy files store these names, so renaming one breaks the ones using it (they go back to
 // their kind's ai or stand still, with a console warning). aiName() finds the name for an ai function
 const ENEMY_AIS = {
   smart: pathfinder(0.15),   // like a player would: avoids harm unless the way round is much longer
   careful: pathfinder(0.5),  // goes a long way round rather than get hurt
   reckless: pathfinder(0.03), // takes damage whenever it's quicker (but won't walk to its death)
+  brawler: pathfinder(0.15, { style: 'brawler' }),
+  duelist: pathfinder(0.15, { style: 'duelist' }),
+  lancer: pathfinder(0.15, { style: 'lancer' }),
+  crusher: pathfinder(0.08, { style: 'crusher' }),
+  swarmer: pathfinder(0.15, { style: 'swarmer' }),
+  archer: pathfinder(0.3, { style: 'archer' }),
+  gunner: pathfinder(0.3, { style: 'gunner' }),
+  coward: pathfinder(0.5, { style: 'coward' }), // fetches its friends, and only fights when it's cornered
+  guard: pathfinder(0.15, { leash: 7 }), // never goes more than this many tiles from its post
   direct: chasePlayer,       // the first one: straight at you, gets stuck behind walls
   still: null,
   spin,                      // turns on the spot, for looking at a sheet's directions
+  pace,                      // up and down, a moving target
 };
 
 // what can happen at 0 health, by name (an enemy's onDeath). each one gets the enemy, and if it's

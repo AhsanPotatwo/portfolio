@@ -904,10 +904,15 @@ function drawItemCard({ title, kind = null, colour = null, rows = [], notes = []
 
 // how close in px the middle of your feet has to be to pick something up
 const PICKUP_RANGE = 28;
+// an item's picture on the ground: money's can be its own
+function dropArt(item) {
+  return getArt(item.type.groundImage ?? item.type.image, 'item', item.type.name);
+}
+
 // how big an item on the ground is drawn, px: its picture at ART_SCALE (config.js), so every pixel
 // is the same size as the world's (10 px icons at 20, 16 px ones at 32)
 function dropSize(item) {
-  const art = getArt(item.type.image, 'item', item.type.name);
+  const art = dropArt(item);
   return (artLoaded(art) ? frameSize(art).w : 10) * ART_SCALE;
 }
 // how many px from the middle of your feet a drop gets thrown towards where you're aiming. it's far
@@ -949,6 +954,11 @@ const DUBLOONS = {
   bounce: 9,
   // how far from the middle of whatever dropped them they land, px
   spread: [14, 42],
+  // px they try to land from each other, a bit more than a coin
+  gap: 22,
+  // px off the ground they turn at, and how far they bob
+  hover: 1,
+  bob: 1,
   // they fly to you from this near, px, getting faster by pull (px/s each second) up to top, till they're got
   // this near
   near: 76,
@@ -992,20 +1002,26 @@ const Drops = {
   toss(map, player, item) {
     if (!item) return;
     uiSound('ui-toss'); // sound.js
-    let best = null;
-    for (let i = 0; i < 10; i++) {
-      const spot = this.throwSpot(map, player);
-      // Infinity if there's nothing else on the ground
-      spot.gap = Math.min(Infinity, ...map.drops.map((drop) => Math.hypot(drop.x - spot.x, drop.y - spot.y)));
-      if (!best || spot.gap > best.gap) best = spot;
-      if (best.gap >= DROP_GAP) break;
-    }
+    const best = this.clearest(map, DROP_GAP, () => this.throwSpot(map, player));
     const feet = player.feetBox();
     map.drops.push({
       item, x: best.x, y: best.y, ready: false,
       from: { x: feet.x + feet.w / 2, y: feet.y + feet.h / 2, height: feetBelowCentre(player.settings) },
       flight: 0,
     });
+  },
+
+  // the first of a few spots from pick() that's gap px from every other drop, or the clearest if none are
+  clearest(map, gap, pick) {
+    let best = null;
+    for (let i = 0; i < 10; i++) {
+      const spot = pick();
+      // Infinity if there's nothing else on the ground
+      spot.gap = Math.min(Infinity, ...map.drops.map((drop) => Math.hypot(drop.x - spot.x, drop.y - spot.y)));
+      if (!best || spot.gap > best.gap) best = spot;
+      if (best.gap >= gap) break;
+    }
+    return best;
   },
 
   // puts each item placed in the editor (map.items) on the ground in the middle of its tile, already
@@ -1030,7 +1046,7 @@ const Drops = {
   spill(map, x, y, height, n) {
     if (!ITEM_TYPES.dubloon) return;
     for (let i = 0; i < n; i++) {
-      const spot = this.landing(map, x, y, ((i + Math.random()) / n) * Math.PI * 2, randomBetween(...DUBLOONS.spread));
+      const spot = this.clearest(map, DUBLOONS.gap, () => this.landing(map, x, y, ((i + Math.random()) / n) * Math.PI * 2, randomBetween(...DUBLOONS.spread)));
       map.drops.push({ item: createItem('dubloon'), ...spot, ready: true, from: { x, y, height }, flight: 0 });
     }
   },
@@ -1163,8 +1179,31 @@ const Drops = {
     push();
     worldMap.clipToLiquid({ left: x - size * 2, right: x + size * 2, top: top - size, bottom: surface + size }); // tilemap.js
     drawingContext.globalAlpha *= 1 - t * (1 - Math.min(1, liquid.clarity * 1.5));
-    drawWobbling(top, size + DROP_LIQUID.sinkDepth + 4, Math.round(t * DROP_LIQUID.sinkDepth), () => drawOutlinedItem(drop.item, x, top + size / 2, size, seed));
+    drawWobbling(top, size + DROP_LIQUID.sinkDepth + 4, Math.round(t * DROP_LIQUID.sinkDepth), () => {
+      if (!drop.item.type.money || !drawArtBox(dropArt(drop.item), x - size / 2, top, size, size)) drawOutlinedItem(drop.item, x, top + size / 2, size, seed);
+    });
     pop();
+  },
+
+  // how money's drawn right now: { x, y (its spot on the floor), up (px its bottom's above that), size, time (into
+  // its spin), art }. they're each part way round their own spin
+  coin(drop) {
+    const { x, y, height } = this.where(drop);
+    drop.turn ??= Math.random();
+    const bob = drop.flight >= 1 ? Math.sin(millis() / 1000 * 3 + drop.x) * DUBLOONS.bob : 0;
+    const art = dropArt(drop.item);
+    return { x: Math.round(x), y: Math.round(y), up: Math.round(DUBLOONS.hover + height + bob), size: dropSize(drop.item), time: millis() / 1000 + drop.turn, art };
+  },
+
+  // money's shadows, as Lighting.layShots() takes them: two lines up each coin, as wide as it's
+  // turned: a tall thin one and a short wide one, which make it round
+  shadowLines(map) {
+    return map.drops.filter((drop) => drop.item.type.money && !drop.liquid).flatMap((drop) => {
+      const { x, y, up, size, time, art } = this.coin(drop);
+      const turned = artLoaded(art) ? Math.abs(Math.cos((artFrame(art, time) / art.frames) * Math.PI)) : 1;
+      const thick = Math.max(size / 3, size * turned);
+      return [[0, 0.6], [0.2, 1]].map(([cut, wide]) => ({ from: { x, y, h: up + size * cut }, to: { x, y, h: up + size * (1 - cut) }, thick: thick * wide, owner: drop }));
+    });
   },
 
   // one drop above its shadow. it bobs up and down once it's landed. each
@@ -1177,6 +1216,18 @@ const Drops = {
       this.drawInLiquid(drop);
       return;
     }
+    if (drop.item.type.money) {
+      const { x, y, up, size: across, time, art } = this.coin(drop);
+      // its shadow's laid with everything else's (shadowLines()), or a plain one in picture px without the lighting
+      if (typeof Lighting === 'undefined' || !Lighting.casting) {
+        noStroke();
+        fill(0, 0, 0, 60);
+        rect(x - ART_SCALE * 4, y - ART_SCALE, ART_SCALE * 8, ART_SCALE);
+        rect(x - ART_SCALE * 3, y, ART_SCALE * 6, ART_SCALE);
+      }
+      if (!drawArtBox(art, x - across / 2, y - up - across, across, across, time)) drawItemIcon(drop.item, x - across / 2, y - up - across, across, time);
+      return;
+    }
     const spot = this.where(drop);
     // + x so drops next to each other don't bob in time
     const bob = landed ? Math.sin(millis() / 1000 * 3 + drop.x) * 3 : 0;
@@ -1187,12 +1238,6 @@ const Drops = {
     // the shadow shrinks as it goes up
     fill(0, 0, 0, 70);
     ellipse(x, Math.round(spot.y), Math.max(4, 16 + bob - spot.height / 4), 5);
-    // money's shiny enough, and there can be a lot of it. they're each part way round their own spin
-    if (drop.item.type.money) {
-      drop.turn ??= Math.random();
-      drawItemIcon(drop.item, x - size / 2, y - size / 2, size, millis() / 1000 + drop.turn);
-      return;
-    }
     // the seed is the landing spot, which stays the same for the whole throw, so its glints
     // don't jump about as it moves
     drawOutlinedItem(drop.item, x, y, size, drop.x + drop.y);
@@ -1227,11 +1272,11 @@ function drawPanel(x, y, w, h) {
 // object shows its openImage (TileMap.drawObject() in tilemap.js)
 const StorageObjects = {
   // the closest one with any of its tiles in reach of your feet (closestInReach() in warps.js), so a
-  // wide one opens from anywhere along it
-  inReach(player, map) {
+  // wide one opens from anywhere along it. wanted picks other objects to reach for (interact.js)
+  inReach(player, map, wanted = (obj) => obj.inventory) {
     const tiles = [];
     for (const obj of map.objects) {
-      if (!obj.inventory) continue;
+      if (!wanted(obj)) continue;
       const type = OBJECT_TYPES[obj.type];
       for (let col = obj.col; col < obj.col + type.width; col++) {
         for (let row = obj.row; row < obj.row + type.height; row++) tiles.push({ col, row, obj });

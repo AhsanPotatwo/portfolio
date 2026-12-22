@@ -3,5 +3,6 @@
   "category": "treasure",
   "money": 1,
   "colour": "#f7c23c",
-  "image": { "image": "assets/squimble-quest/items/dubloon.png", "frames": 6, "fps": 12 }
+  "image": { "image": "assets/squimble-quest/items/dubloon.png", "frames": 8, "fps": 16 },
+  "groundImage": { "image": "assets/squimble-quest/items/dubloon-ground.png", "frames": 8, "fps": 11 }
 }

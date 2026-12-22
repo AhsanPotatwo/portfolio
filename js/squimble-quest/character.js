@@ -3,13 +3,13 @@
 //
 // every frame a character gets given controls:
 //   { move: { x, y }, aim: { x, y } or null, attack: true or false }
-//   move    which way to walk, x and y each -1, 0 or 1 (like Input.direction())
+//   move    which way to walk, x and y each -1, 0 or 1 (like Input.direction()). ais scale them to walk
+//           slower or run
 //   aim     a world position to face, or null to keep facing the same way
 //   attack  swing or shoot its weapon (if it's ready, or within COMBAT.attackBuffer of being ready)
 //   charge  optional, attack is being held down, for weapons that draw before shooting (a bow with a
-//           chargeTime, updateCharge()). ais leave it out and just keep attacking, which lets go once
-//           it's fully drawn
-//   roll    optional, dodge roll (startRoll()) as soon as it can (canRoll()). ais leave it out
+//           chargeTime, updateCharge()). leaving it out and just attacking lets go once it's fully drawn
+//   roll    optional, dodge roll (startRoll()) as soon as it can (canRoll())
 // the player's come from the keyboard and mouse (sketch.js) and enemies' come from their ai
 // (enemies.js), so enemies can do anything the player can.
 //
@@ -406,8 +406,10 @@ class Character {
 
   // shoves it speed px/s towards angle (radians), on top of anything already shoving it. knockback,
   // lunges and recoil all use this. takeOver (knockback and recoil) means it can't walk until the shove
-  // has slowed to COMBAT.pushLockEnd, so walking against it doesn't cut it short (pushedHard())
+  // has slowed to COMBAT.pushLockEnd, so walking against it doesn't cut it short (pushedHard()).
+  // something with no speed is fixed to its spot (a trainer dummy), so its own swings don't move it either
   pushTowards(angle, speed, takeOver = false) {
+    if (this.settings.speed === 0) return;
     this.pushVelocity.x += Math.cos(angle) * speed;
     this.pushVelocity.y += Math.sin(angle) * speed;
     if (takeOver && speed > 0) this.pushLocked = true;
@@ -492,6 +494,12 @@ class Character {
     this.counter = ROLL.counterTime;
     this.rollSound(ROLL.dodgeSound);
     if (!this.inPreview) DamageNumbers.say(this, 'Dodged', 13, ROLL.counterColour); // weapons.js
+  }
+
+  // someone rolled through its attack (missed() in weapons.js)
+  stumbles() {
+    this.stagger = Math.max(this.stagger, ROLL.stumble * (this.settings.staggerTaken ?? 1));
+    this.freeze(ROLL.dodgeStop);
   }
 
   // is it in the bit of a roll where attacks go through it?
@@ -747,8 +755,8 @@ class Character {
     this.spendShot();
     const rolled = this.fromRoll > 0;
     if (weapon !== this.comboWeapon || this.comboLeft <= 0 || rolled) this.comboStep = 0;
-    let hit = wieldedHit(poweredHit(comboHit(weapon, this.comboStep), power), this.settings); // weapons.js
-    if (rolled) hit = { ...hit, ...weapon.rollHit };
+    const base = poweredHit(comboHit(weapon, this.comboStep), power); // weapons.js
+    let hit = wieldedHit(rolled ? { ...base, ...weapon.rollHit } : base, this.settings, rolled || this.comboStep > 0);
     if (rolled && this.counter > 0) hit.lunge *= ROLL.counterLunge;
     // and turning back on whoever it rolled past, it isn't still sliding away from them
     if (rolled && this.counter > 0) this.gliding = 0;

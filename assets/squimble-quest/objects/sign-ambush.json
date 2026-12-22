@@ -1,0 +1,14 @@
+{
+  "folder": "Training",
+  "width": 4,
+  "colour": "#12303c",
+  "standing": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/training/sign-ambush.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/training/sign-ambush-glow.png"
+  },
+  "light": "sign-glow"
+}

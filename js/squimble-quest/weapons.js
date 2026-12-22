@@ -348,12 +348,16 @@ function aimStray(weapon, seconds) {
 }
 
 // a hit's settings for whoever's using it: an enemy's damageScale, attackSpeed and tell (enemies.js). the
-// player has none of them, so it's the same hit
-function wieldedHit(hit, settings) {
+// player has none of them, so it's the same hit. following on from another hit or a roll (next) you've been
+// warned already, so it's half the tell. a longer windup makes the next attack wait for this one to be over
+// (a sword's combo used to start each swing again before it landed)
+function wieldedHit(hit, settings, next = false) {
   const damage = settings.damageScale ?? 1;
   const rate = settings.attackSpeed ?? 1;
-  const windup = Math.max(hit.windup, settings.tell ?? 0);
-  return damage === 1 && rate === 1 && windup === hit.windup ? hit : { ...hit, damage: hit.damage * damage, cooldown: hit.cooldown / rate, windup };
+  const windup = Math.max(hit.windup, (settings.tell ?? 0) * (next ? 0.5 : 1));
+  if (damage === 1 && rate === 1 && windup === hit.windup) return hit;
+  const over = isRanged(hit) ? 0 : windup + hit.swingTime;
+  return { ...hit, damage: hit.damage * damage, cooldown: Math.max(hit.cooldown / rate, over), windup };
 }
 
 // a bow being drawn, in picture px (art px, ART_SCALE world px each): from the shooter's shoulders out to
@@ -474,6 +478,7 @@ function hitWith(attacker, target, weapon, angle) {
   attacker.fighting = target.fighting = ROLL.fightTime;
   // before the damage, so it pops up from where the hit landed whatever dying does
   if (!target.inPreview) DamageNumbers.add(target, weapon.damage, Boolean(target.camera), weapon.counter);
+  target.struck?.(attacker);
   const health = target.health;
   target.hurt(weapon.damage);
   // hurting things gets breath back for rolling (ROLL in config.js). a car's no character, so it has none
@@ -646,8 +651,7 @@ class MeleeSwing {
   missed(target) {
     this.hit.add(target);
     target.dodged();
-    this.owner.stagger = Math.max(this.owner.stagger, ROLL.stumble * (this.owner.settings.staggerTaken ?? 1));
-    this.owner.freeze(ROLL.dodgeStop);
+    this.owner.stumbles();
   }
 
   // hits one target, knocking it towards angle (radians). the swinger stops for the hit too, which is

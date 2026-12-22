@@ -1,0 +1,30 @@
+{
+  "width": 28,
+  "height": 48,
+  "speed": 0,
+  "maxHealth": 100,
+  "weapon": {
+    "damage": 8,
+    "reach": 60,
+    "arc": 90,
+    "swingTime": 0.2,
+    "cooldown": 1,
+    "colour": "#ff8a8a",
+    "knockback": 220,
+    "stagger": 0.15,
+    "shake": 5.5,
+    "shakeTime": 0.35,
+    "hitStop": 0.04
+  },
+  "colour": "#6f8fd0",
+  "outline": "#2c3f73",
+  "ai": "direct",
+  "damageScale": 0.25,
+  "knockbackTaken": 0,
+  "sightRange": 160,
+  "hearing": 64,
+  "chaseRange": 200,
+  "memory": 1,
+  "alertRange": 0,
+  "onDeath": "refill"
+}

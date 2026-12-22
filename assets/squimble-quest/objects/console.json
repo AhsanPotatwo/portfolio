@@ -4,6 +4,7 @@
   "colour": "#7a8393",
   "standing": true,
   "solid": true,
+  "resets": true,
   "shadowDepth": 28,
   "image": {
     "image": "assets/squimble-quest/objects/training/console.png"
