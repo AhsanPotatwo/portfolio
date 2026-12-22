@@ -1,0 +1,15 @@
+{
+  "wave": "triangle",
+  "pitch": 196,
+  "drop": 14,
+  "dropTime": 8,
+  "attack": 0,
+  "sustain": 8,
+  "punch": 60,
+  "decay": 120,
+  "fm": 30,
+  "fmRatio": 2.76,
+  "lowPass": 62,
+  "volume": 85,
+  "doppler": 0
+}

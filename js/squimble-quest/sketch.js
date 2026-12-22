@@ -255,7 +255,7 @@ async function loadGame() {
   // loops, birdsong (critters.js), quacks (ducks.js) and teleporters are done now, while the pictures come in, and kept
   const look = lookOf(worldMap); // worlds.js
   const loops = [look.sound, look.sound2, look.sound3, ...worldMap.sounds.filter((block) => block.activate === 'loop').map((block) => block.sound)];
-  for (const [names, loop] of [[loops, true], [[...CRITTERS.songs, 'quack', 'cheep', 'teleport-out', 'teleport-in'], false]]) {
+  for (const [names, loop] of [[loops, true], [[...CRITTERS.songs, 'quack', 'cheep', ...Object.keys(SOUNDS).filter((name) => name.startsWith('teleport-'))], false]]) {
     for (const name of names) {
       if (!SOUNDS[name]) continue;
       Sound.render(SOUNDS[name], loop);

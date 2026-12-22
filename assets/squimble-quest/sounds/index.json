@@ -79,6 +79,10 @@
   "grass-cut",
   "quack",
   "cheep",
-  "teleport-out",
-  "teleport-in"
+  "teleport-hum",
+  "teleport-pop",
+  "teleport-knock",
+  "teleport-clamp",
+  "teleport-launch",
+  "teleport-thud"
 ]

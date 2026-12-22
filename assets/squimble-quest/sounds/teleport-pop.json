@@ -1,0 +1,15 @@
+{
+  "wave": "sine",
+  "pitch": 294,
+  "slide": 110,
+  "attack": 2,
+  "sustain": 18,
+  "punch": 45,
+  "decay": 95,
+  "hiss": 4,
+  "fm": 12,
+  "fmRatio": 1.5,
+  "lowPass": 72,
+  "volume": 55,
+  "doppler": 0
+}

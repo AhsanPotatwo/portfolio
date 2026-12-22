@@ -1,0 +1,17 @@
+{
+  "wave": "organ",
+  "pitch": 55,
+  "slide": 1,
+  "slideAccel": 3,
+  "attack": 380,
+  "sustain": 1450,
+  "decay": 150,
+  "tremolo": 35,
+  "tremoloSpeed": 12,
+  "voices": 2,
+  "detune": 10,
+  "lowPass": 38,
+  "lowPassSweep": 8,
+  "volume": 55,
+  "doppler": 0
+}
