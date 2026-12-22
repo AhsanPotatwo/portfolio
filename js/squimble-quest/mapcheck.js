@@ -173,7 +173,7 @@ function mapProblems(map) {
     if (broken) add(`Warp ${name}: ${broken}`, col, row);
     if (!map.isSolid(col, row)) continue;
     if (arrivals.has(name)) add(`Warp ${name} is on ${stuck(col, row)}, so players arriving there get stuck`, col, row);
-    if (warp.activate === 'step') add(`Warp ${name} opens by stepping, but it's on ${stuck(col, row)} nobody can step on`, col, row);
+    if (warp.activate !== 'interact') add(`Warp ${name} opens by ${warp.activate === 'step' ? 'stepping' : 'standing on it'}, but it's on ${stuck(col, row)} nobody can step on`, col, row);
     else if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => walkable(col + dc, row + dr))) add(`Warp ${name} opens with E, but there's nowhere next to it to stand`, col, row);
   }
 

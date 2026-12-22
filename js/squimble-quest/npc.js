@@ -66,12 +66,23 @@ class Npc extends Character {
 // a little key over something you can press E on (INTERACTABLES, interact.js), showing the interact
 // key's letter (it can be changed in the pause menu). x is its middle and bottom is its bottom edge,
 // in world positions. UI_ART.keyPrompt (config.js, art.js) is the key, with the letter on top, or
-// it's drawKeyCap() in the ui's look
-function drawKeyPrompt(x, bottom) {
+// it's drawKeyCap() in the ui's look. words after the key say what it does, if it isn't plain
+function drawKeyPrompt(x, bottom, label = '') {
   const size = 22;
-  const left = Math.round(x - size / 2);
+  let left = Math.round(x - size / 2);
   const top = Math.round(bottom) - size - UI_PX * 2;
   const words = keyName(KEYS.interact[0]); // debug.js
+  // in a box with the key in it
+  if (label) {
+    setText(13);
+    const pad = 4;
+    const w = Math.ceil(textWidth(label)) + size + pad * 3;
+    left = Math.round(x - w / 2) + pad;
+    drawLookBox(left - pad, top - pad, w, size + UI_PX * 2 + pad * 2, false); // uilook.js
+    fill(uiLook().text);
+    setText(13, NORMAL, LEFT, CENTER);
+    text(label, left + size + pad, top + size / 2 + 1);
+  }
   if (drawArtBox(uiArt('keyPrompt'), left, top, size, size)) {
     noStroke();
     fill(uiLook().keyText);

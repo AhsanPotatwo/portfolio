@@ -376,11 +376,7 @@
   ],
   "npcs": [],
   "warps": [
-    { "name": "lift", "col": -1, "row": -1, "to": "example", "toWarp": "from-combat", "activate": "step", "enemies": true },
-    { "name": "lift-2", "col": 0, "row": -1, "to": "example", "toWarp": "from-combat", "activate": "step", "enemies": true },
-    { "name": "lift-3", "col": -1, "row": 0, "to": "example", "toWarp": "from-combat", "activate": "step", "enemies": true },
-    { "name": "lift-4", "col": 0, "row": 0, "to": "example", "toWarp": "from-combat", "activate": "step", "enemies": true },
-    { "name": "to-hub", "col": -1, "row": 1, "to": "", "toWarp": "", "activate": "step" }
+    { "name": "lift", "col": -1, "row": -1, "to": "example", "toWarp": "combat", "activate": "teleport", "enemies": true }
   ],
   "sounds": []
 }

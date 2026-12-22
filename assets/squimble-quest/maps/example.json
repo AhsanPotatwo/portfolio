@@ -994,11 +994,7 @@
     { "name": "market-1", "col": 23, "row": -1, "to": "marketplace", "toWarp": "hub-1", "activate": "step", "enemies": true },
     { "name": "market", "col": 23, "row": 0, "to": "marketplace", "toWarp": "to-hub", "activate": "step", "enemies": true },
     { "name": "market-3", "col": 23, "row": 1, "to": "marketplace", "toWarp": "hub-3", "activate": "step", "enemies": true },
-    { "name": "combat", "col": 22, "row": 14, "to": "combat-test", "toWarp": "to-hub", "activate": "step", "enemies": true },
-    { "name": "combat-2", "col": 23, "row": 14, "to": "combat-test", "toWarp": "to-hub", "activate": "step", "enemies": true },
-    { "name": "combat-3", "col": 22, "row": 13, "to": "combat-test", "toWarp": "to-hub", "activate": "step", "enemies": true },
-    { "name": "combat-4", "col": 23, "row": 13, "to": "combat-test", "toWarp": "to-hub", "activate": "step", "enemies": true },
-    { "name": "from-combat", "col": 22, "row": 12, "to": "", "toWarp": "", "activate": "step" }
+    { "name": "combat", "col": 22, "row": 13, "to": "combat-test", "toWarp": "lift", "activate": "teleport", "enemies": true }
   ],
   "areas": [
     { "atmosphere": "graveyard", "col": -24, "row": 4, "cols": 18, "rows": 12, "shape": "box", "fade": 3, "strength": 100 }

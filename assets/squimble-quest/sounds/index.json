@@ -78,5 +78,7 @@
   "grass-rustle",
   "grass-cut",
   "quack",
-  "cheep"
+  "cheep",
+  "teleport-out",
+  "teleport-in"
 ]

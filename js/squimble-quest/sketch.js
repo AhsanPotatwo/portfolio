@@ -53,6 +53,7 @@
 //   behind.js     the outline round you and enemies behind walls and objects
 //   dialogue.js   talking to npcs: who's in range, the text box
 //   warps.js      warps (doors, caves, teleporters...): using them, checking targets
+//   teleport.js   what a teleporter does to you: taken apart, beamed over, put back together
 //   warpgraph.js  editor's diagram of linked warps (after button.js)
 //   sound.js      the sound library and synthesiser: working sounds out, playing them, drawing them
 //   music.js      songs playing over a whole map (after sound.js)
@@ -251,10 +252,10 @@ async function loadGame() {
   checkAllWarps();
 
   // long sounds take a moment to work out (sound.js), which would be a stutter once it's going, so the map's
-  // loops, birdsong (critters.js) and quacks (ducks.js) are done now, while the pictures come in, and kept
+  // loops, birdsong (critters.js), quacks (ducks.js) and teleporters are done now, while the pictures come in, and kept
   const look = lookOf(worldMap); // worlds.js
   const loops = [look.sound, look.sound2, look.sound3, ...worldMap.sounds.filter((block) => block.activate === 'loop').map((block) => block.sound)];
-  for (const [names, loop] of [[loops, true], [[...CRITTERS.songs, 'quack', 'cheep'], false]]) {
+  for (const [names, loop] of [[loops, true], [[...CRITTERS.songs, 'quack', 'cheep', 'teleport-out', 'teleport-in'], false]]) {
     for (const name of names) {
       if (!SOUNDS[name]) continue;
       Sound.render(SOUNDS[name], loop);
@@ -382,7 +383,9 @@ function loadMap(name, warpName = '') {
   // a warp that doesn't exist (warpProblem() in warps.js normally catches it first) arrives at the
   // spawn instead
   const warp = warpName ? worldMap.warp(warpName) : null;
-  const arrive = warp ? standingOnTile(PLAYER, warp.col, warp.row) : worldMap.spawn;
+  const arrive = !warp ? worldMap.spawn
+    : warp.activate === 'teleport' ? standingOnPad(padMiddle(warp, worldMap)) // teleport.js
+    : standingOnTile(PLAYER, warp.col, warp.row);
   player.placeAt(arrive.x, arrive.y);
   // the tile you arrive on counts as stepped on, so its warp doesn't send you straight back (warps.js)
   Warps.arrived(player, worldMap);
@@ -465,6 +468,9 @@ function updatePlaying(dt, aim) {
     if (InventoryScreen.active) InventoryScreen.show(false);
     else PauseMenu.open();
   }
+  // before anything's worked out, since it can change the map. they can't do anything while it's got them
+  Teleport.update(dt); // teleport.js
+  const stuck = Teleport.busy();
   // what characters know about the world (top of character.js). characters is made once here
   // instead of once per character. a dead player isn't one of the players, so enemies lose interest
   // (sensePlayer() in enemies.js) and nothing attacks them until they respawn (deathscreen.js)
@@ -482,7 +488,7 @@ function updatePlaying(dt, aim) {
     // what's in which slot, dropping things), round the side of the controls. picking a slot, swapping
     // slots and dropping would each want to be an action sent like { move, aim, attack }, so whoever
     // runs the rules can apply them for any player (Hotbar and InventoryScreen in inventory.js)
-    if (!Dialogue.active) {
+    if (!Dialogue.active && !stuck) {
       Hotbar.update();
       if (Input.wasPressed('drop')) Drops.drop(worldMap, player, player.inventory.selected);
     }
@@ -493,7 +499,7 @@ function updatePlaying(dt, aim) {
     // (dialogue.js). both put a drawn bow down instead of shooting it, since not holding charge would
     // let it go (Character.updateCharge())
     if (InventoryScreen.active || Dialogue.active) player.stopDrawing();
-    player.update(InventoryScreen.active ? STAND_STILL : {
+    player.update(InventoryScreen.active || stuck ? STAND_STILL : {
       move: Input.direction(),
       aim,
       // a gun keeps firing while it's held (Player.firesHeld())
@@ -533,9 +539,9 @@ function updatePlaying(dt, aim) {
   // in the inventory or dead. with nothing in reach E opens or closes the inventory (I always does, and
   // closes a chest too). talking is from before E, so the line E opens with isn't skipped straight away
   const talking = Dialogue.active;
-  const used = Interact.update(player, worldMap, talking || InventoryScreen.active || player.dead, Input.wasPressed('interact'));
+  const used = Interact.update(player, worldMap, talking || InventoryScreen.active || player.dead || stuck, Input.wasPressed('interact'));
   if (talking) Dialogue.update(player, worldMap, dt);
-  else if (!used && !player.dead && Input.wasPressed('inventory')) InventoryScreen.show(!InventoryScreen.active);
+  else if (!used && !player.dead && !stuck && Input.wasPressed('inventory')) InventoryScreen.show(!InventoryScreen.active);
   // step triggers go after E, which might have changed the map, so they never look at the new map in
   // the same frame. sound blocks go before warps, since Warps.checkStep() is what remembers the tile
   // you're on
@@ -719,11 +725,14 @@ function draw() {
     if (!Editor.active) drawBehindOutlines(characters.filter((c) => !c.dead && (c === player || enemies.includes(c))), standing, worldMap, view);
     // health bars over the light, fog and glowing paint, so they stay readable in the dark and in
     // front of a lit door without lighting the ground round them (npcs and the dead have none)
-    for (const c of [player, ...enemies]) if (!c.dead && c.trailHealth < c.maxHealth) c.drawHealthBar();
-    if (!player.dead) player.drawBreath();
+    const stuckInTeleport = Teleport.busy();
+    for (const c of [player, ...enemies]) if (!c.dead && !(c === player && stuckInTeleport) && c.trailHealth < c.maxHealth) c.drawHealthBar();
+    if (!player.dead && !stuckInTeleport) player.drawBreath();
     for (const enemy of enemies) enemy.drawMeter(); // enemy.js
     // over everything, so they're never hidden behind someone (weapons.js)
     DamageNumbers.draw();
+    // your pixels in a teleporter, and the dark closing in
+    if (!Editor.active) Teleport.draw(view);
     // what each tile is to the light: floor, a wall's face or top and how tall (lighting.js)
     if (Debug.shows('heights')) drawTileHeights(worldMap, gameCamera);
     // dev mode: each enemy's ai and its route (pathfinding.js)

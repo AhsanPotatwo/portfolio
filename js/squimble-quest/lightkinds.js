@@ -495,6 +495,10 @@ const LIGHT_SOURCES = {
         l.rgb = l.rgb.map((v) => v * at.out);
         l.glow *= at.out;
       }
+      // it's taken apart along with them (teleport.js)
+      const left = Teleport.left(c);
+      l.rgb = l.rgb.map((v) => v * left);
+      l.glow *= left;
       return l;
     }));
   }),
@@ -519,6 +523,7 @@ const LIGHT_SOURCES = {
     });
     return [...people, ...shots, ...bolts, ...flashes];
   },
+  teleport: () => Teleport.lights(), // teleport.js
   // in the dark only, like night lights
   drops: (map) => map.drops.map((drop) => {
     const spot = Drops.where(drop); // inventory.js

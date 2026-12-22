@@ -2,7 +2,7 @@
 // manholes, trapdoors, secret passages, teleporters. "warp" is just what games usually call them).
 // you place and link them in the editor's Triggers tab (editor.js). a warp to somewhere on the same
 // map is a teleport, and only the player moves. maps stay how they were when you left them (loadMap()
-// in sketch.js).
+// in sketch.js). a teleporter takes you apart and puts you back together (teleport.js).
 //
 // each warp on a map is { name, col, row, to, toWarp, activate, enemies }
 //   name      what other warps link to. no two on the same map can share one
@@ -10,7 +10,8 @@
 //   to        the name of the map it goes to (maps.js). '' goes nowhere, so you can only arrive there
 //   toWarp    the warp you arrive at on that map. '' means its spawn
 //   activate  'step' goes off when you step onto it. 'interact' needs E within WARP_REACH (KEYS
-//             in config.js)
+//             in config.js). 'teleport' needs it too, but only standing on the object on its tile (a
+//             pad), and you arrive in the middle of the other end's
 //   enemies   true lets enemies that are chasing you follow you through (sendFollowers()), if they
 //             can (canFollow())
 //
@@ -69,15 +70,15 @@ const Warps = {
     if (warp && warp.activate === 'step') this.use(warp, player);
   },
 
-  // the closest 'interact' warp that goes somewhere, within WARP_REACH of the feet, or null
+  // the 'teleport' warp they're standing on, or the closest 'interact' one within WARP_REACH of the feet,
+  // that goes somewhere, or null
   inReach(player, map) {
-    return closestInReach(player, map.warps.filter((warp) => warp.activate === 'interact' && warp.to));
+    const out = map.warps.filter((warp) => warp.to);
+    return out.find((warp) => warp.activate === 'teleport' && onPad(player, warp, map)) // teleport.js
+      ?? closestInReach(player, out.filter((warp) => warp.activate === 'interact'));
   },
 
-  // `player` goes through. if where it goes is broken they stay put and a message says why
-  //
-  // multiplayer: it takes a player, but loadMap() moves the game's own player and the whole world with
-  // them (sketch.js). the message is only for whoever used it
+  // `player` uses it. if where it goes is broken they stay put and a message says why
   use(warp, player) {
     if (!warp.to) return;
     const problem = warpProblem(warp);
@@ -86,6 +87,15 @@ const Warps = {
       console.warn(`The warp "${warp.name}" is broken: ${problem}.`);
       return;
     }
+    if (warp.activate === 'teleport') Teleport.start(warp, player); // it calls go() when they've gone
+    else this.go(warp, player);
+  },
+
+  // `player` goes through, now
+  //
+  // multiplayer: it takes a player, but loadMap() moves the game's own player and the whole world with
+  // them (sketch.js). the message is only for whoever used it
+  go(warp, player) {
     this.sendFollowers(warp, player);
     loadMap(warp.to, warp.toWarp); // in sketch.js
   },
@@ -143,8 +153,10 @@ const Warps = {
     }
   },
 
-  // the E over a warp you can reach (interact.js). world positions (before camera.end())
+  // the E over a warp you can reach (interact.js), or over your head on a teleporter, since you're in
+  // front of it. world positions (before camera.end())
   drawPrompt(warp) {
+    if (warp.activate === 'teleport') return drawKeyPrompt(player.x, player.y - player.h / 2 - 16, 'Teleport');
     drawKeyPrompt((warp.col + 0.5) * TILE, warp.row * TILE - 4); // npc.js
   },
 };
@@ -217,7 +229,7 @@ function drawWarpMarker(warp, px) {
   const x = warp.col * TILE;
   const y = warp.row * TILE;
   const colour = warpProblem(warp) ? WARP_COLOURS.broken : WARP_COLOURS.edge;
-  drawWarpSquare(x, y, TILE, colour, warp.activate === 'interact', px);
+  drawWarpSquare(x, y, TILE, colour, warp.activate !== 'step', px);
 
   // its name, with a dark outline so it shows up on anything
   fill(255);

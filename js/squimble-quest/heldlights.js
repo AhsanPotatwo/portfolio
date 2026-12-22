@@ -200,6 +200,8 @@ const HeldLights = {
     s.drift -= shift;
     field.shift(shift);
     field.step();
+    // its torch is in pieces, so what's left burns out
+    if (Teleport.left(c) < 0.9) return; // teleport.js
     // from their feet, where the sheet's kept from (Fires.originOf()), standing on the floor under it
     const y = at.lamp.y - c.h / 2 + c.sunkBy(c.h);
     const heat = at.look.heat * at.out;

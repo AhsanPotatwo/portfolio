@@ -911,11 +911,11 @@ const Editor = {
           label: 'Opens by',
           field: new Picker({
             w: 180,
-            choices: ['step', 'interact'],
+            choices: ['step', 'interact', 'teleport'],
             value: warp.activate,
-            label: (how) => (how === 'step' ? 'stepping on it' : 'pressing E'),
+            label: (how) => ({ step: 'stepping on it', interact: 'pressing E', teleport: 'teleporting, with E' })[how],
           }),
-          tip: 'E works from the next tile too, so a door can go under a solid object',
+          tip: 'E works from the next tile too, so a door can go under a solid object. Teleporting needs you stood on the pad',
         },
         { label: 'Enemies', field: new Checkbox({ w: 180, value: warp.enemies, label: 'follow you through' }), tip: 'Enemies chasing you come through after you' },
         // last, so its value (undefined) doesn't shift the ones onConfirm gets

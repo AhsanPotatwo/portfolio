@@ -142,6 +142,29 @@ class Player extends Character {
     Warps.arrived(this, worldMap);
   }
 
+  // a teleporter takes them apart, and only draws what's still in one piece (teleport.js)
+  drawBehind() {
+    Teleport.drawFar(this);
+    Teleport.cut(this, () => super.drawBehind());
+  }
+
+  drawBody() {
+    Teleport.cut(this, () => super.drawBody());
+  }
+
+  drawHeld() {
+    Teleport.cut(this, () => super.drawHeld());
+  }
+
+  drawWeapon() {
+    Teleport.cut(this, () => super.drawWeapon());
+  }
+
+  // nothing can while they're in pieces
+  hittable() {
+    return !Teleport.busy() && super.hittable();
+  }
+
   // dead, they disappear, or play their deathImage (PLAYER in config.js) where they died: drawBody()
   // shows it, a sheet that doesn't loop staying on its last frame (art.js). no health bar or swing
   draw(healthBar = true) {
