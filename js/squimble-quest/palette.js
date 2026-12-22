@@ -415,7 +415,7 @@ const tilePatches = new WeakMap();
 // a patch of a tile as a canvas, a picture px a px, drawn by the map's own code, so ground has its edge, its big
 // picture of the ground and where it's trodden. drawn once, and again when the tile's pictures change
 function tilePatch(type) {
-  const made = [type.img, type.dualTiles, type.fieldArt, type.variantImgs, type.colour, type.surfaceColour, type.worn, TILE_TYPES[type.worn]?.dualTiles];
+  const made = [type.img, type.dualTiles, type.fieldArt, type.variantImgs, type.colour, type.surfaceColour, type.waves, type.worn, TILE_TYPES[type.worn]?.dualTiles];
   const kept = tilePatches.get(type);
   if (kept && made.every((v, i) => v === kept.made[i])) return kept.canvas;
   const px = TILE / ART_SCALE;
@@ -445,7 +445,18 @@ function tilePatch(type) {
       }
     }
     if (!type.liquid) return;
-    // glints here and there, as it has on a map (surface.js)
+    // its waves and glints here and there, as it has on a map (surface.js)
+    if (type.waves) {
+      const [tones] = waveTones(type);
+      const net = waveNet(0);
+      const { line, bright } = SURFACE.waveLight;
+      for (let i = 0; i < (n * px) ** 2; i++) {
+        const v = net[Math.floor(i / (n * px)) * SURFACE.waves.size + (i % (n * px))] / WAVE_UNIT;
+        if (v <= line) continue;
+        drawingContext.fillStyle = `rgb(${tones[v > bright ? 1 : 0].map(Math.round).join(', ')})`;
+        drawingContext.fillRect(i % (n * px), Math.floor(i / (n * px)), 1, 1);
+      }
+    }
     const tones = Surface.palette(type).css;
     for (let i = 0; i < n * n; i++) {
       const left = (i % n) * px + Math.floor(surfaceHash(i, 1, 31) * 10);

@@ -10,6 +10,7 @@
   "sink": 0.4,
   "clarity": 0.3,
   "surfaceColour": "#bff4f0",
+  "waves": 1,
   "splashParticles": [
     "water-splash"
   ],

@@ -143,6 +143,8 @@ const TILE_DEFAULTS = {
   reflects: 0.6,
   // how much lighter it is along the shore where it's shallow, 0 to 1 of the way to surfaceColour. 0 for none
   shallows: 0,
+  // how clear the net of waves drifting over it is (surface.js's SURFACE.waves). 1 is water, 0 for none
+  waves: 0,
   // how much it shines (surface.js's SURFACE_LIGHT): its glints, the lights mirrored in it and the sky's
   // light it gives back. 1 is water, lower for dull liquids like mud, 0 for none
   shine: 1,

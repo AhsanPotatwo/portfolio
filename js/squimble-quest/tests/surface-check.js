@@ -1,5 +1,5 @@
 // checks liquids' surfaces (surface.js): nothing's drawn off the liquid's tiles (a wake running up
-// the shore stops at it), the band under the bank is darker than the liquid, foam stays near the
+// the shore stops at it), the waves stay on it, join up at their edges and move smoothly, the band under the bank is darker than the liquid, foam stays near the
 // shore, things on the bank are mirrored in it, and with no liquid on screen there's nothing to draw. and with light (lighting.js):
 // a lamp mirrored below where it hangs at night and not by
 // day, lava mirroring a spark as a px or two rather than a streak, and the light given back only on
@@ -55,6 +55,23 @@ const palette = Surface.palette(water);
 const brightness = (packed) => (packed & 255) + ((packed >> 8) & 255) + ((packed >> 16) & 255);
 assert(brightness(palette.shade) < brightness(packed(water.colour)), 'the bank shade is darker');
 assert([...seen.entries()].some(([k, c]) => c === palette.shade && Number(k.split(',')[1]) < ART + game.SURFACE.bank), 'shade under the top bank');
+
+// the waves (Surface.waves()): none unless the tile has them, never off the water, and only in their own few colours
+assert.strictEqual(Surface.waves(0), null, 'no waves without Waves');
+const wavy = { ...water, waves: 1, shallows: 0.2 };
+Surface.draw(mapOf((col, row) => (map.get(col, row) === water ? wavy : map.get(col, row))), 0, 3, 0, 3, edge, edge);
+const wavePx = [...new Uint32Array(Surface.waveImage.data.buffer)];
+assert(wavePx.some(Boolean), 'some waves');
+assert(wavePx.every((c, i) => !c || Surface.water[i]), 'no waves off the water');
+assert(new Set(wavePx).size <= 10, 'waves are flat colours');
+// joining up: the step over the net's edge, and from its last picture to its first, is no bigger than any other
+const { size, frames } = game.SURFACE.waves;
+const net = game.waveNet(0);
+const step = (a, b) => { let sum = 0; for (let y = 0; y < size; y++) sum += Math.abs(net[y * size + a] - net[y * size + b]); return sum / size; };
+const steps = Array.from({ length: size - 1 }, (_, x) => step(x, x + 1));
+assert(step(size - 1, 0) <= Math.max(...steps), 'the net repeats without a seam');
+const moved = (a, b) => game.waveNet(a).reduce((sum, v, i) => sum + Math.abs(v - game.waveNet(b)[i]), 0);
+assert(moved(frames - 1, 0) < moved(0, 1) * 1.5, 'the net goes round without a jump');
 
 // foam (its whitest) only near the shore
 const foam = where.filter(([x, y]) => seen.get(`${x},${y}`) === palette.foam);
