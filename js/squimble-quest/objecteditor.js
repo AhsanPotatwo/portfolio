@@ -109,13 +109,14 @@ const ObjectEditor = {
     const shadowHeightField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 480, step: 2, unit: 'px', value: draft.shadowHeight ?? 0, normal: 0 });
     const gableField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 240, step: 2, unit: 'px', value: draft.gable ?? 0, normal: 0 });
     const shadowDepthField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 128, step: 2, unit: 'px', value: draft.shadowDepth ?? 0, normal: 0 });
-    const roundField = new Checkbox({ w: 180, value: draft.round, label: 'its base is round' });
+    const bases = { box: 'box', round: 'round, flat top', peak: 'round, with a peak' };
+    const baseField = new Picker({ w: 180, choices: Object.keys(bases), value: draft.peak ? 'peak' : draft.round ? 'round' : 'box', label: (k) => bases[k] });
     const shadowRows = [
       { label: 'Shadow', field: shadowField, tip: 'Its picture slanted along the ground for trees, posts and signs. A block for buildings, so light can\'t get through it and its front and roof are lit right' },
       { label: 'Block height', field: shadowHeightField, tip: 'How tall its front wall is, px, with roof above, lit by the sky. Its shadow is its picture\'s shape. 0 works it out from its picture' },
       { label: 'Gable', field: gableField, tip: 'For a block: how far its front rises to a point in the middle above its Block height, px, for a gable end facing you (a crypt, a chapel). The roof either side of the point is lit as roof. 0 for a flat top' },
       { label: 'Base depth', field: shadowDepthField, tip: 'For a picture slanted: how many px of its picture are its top seen from above, like the top of a boulder, a car or a table. Its shadow comes from all of it, and its top stays lit with the light behind. 0 for flat upright things: trees, posts, signs' },
-      { label: 'Round', field: roundField, tip: 'For a Base depth: like a rock or a barrel, so its shadow has no corners. Leave it off for crates, tables and stalls' },
+      { label: 'Base shape', field: baseField, tip: 'For a Base depth. Box: crates, tables and stalls. Round: a flat top, like a barrel. Round, with a peak: narrows as it goes up, like a rock' },
     ];
 
     // the Particles tab: effects it keeps making (a fire's embers, a chimney's smoke), from where
@@ -210,7 +211,8 @@ const ObjectEditor = {
       if (shadowField.value !== 'boxes') draft.shadow = shadowField.value === 'normal' ? null : shadowField.value;
       draft.shadowHeight = shadowHeightField.value > 0 ? shadowHeightField.value : null;
       draft.shadowDepth = shadowDepthField.value;
-      draft.round = roundField.value;
+      draft.round = baseField.value === 'round';
+      draft.peak = baseField.value === 'peak';
       draft.gable = gableField.value;
       draft.particles = particlesField.value;
       draft.particleRate = rateField.value / 100;

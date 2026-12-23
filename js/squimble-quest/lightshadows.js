@@ -35,7 +35,8 @@
 //             a building's blocks are, so it's as thick lit
 //             from the side as from the front, only what's above the base counts as height, and its
 //             top stays lit with the light behind it (facing()). 0 (normal) for flat upright things.
-//             round: that base is round (a rock, a barrel), not a box
+//             round: that base is round, not a box, with a flat top (a barrel). peak: round, and it
+//             narrows as it goes up (a rock), so it stands half its base taller
 //   characters  always "sprite", from their silhouette
 // a building's picture is front wall at the bottom (shadowHeight px of it) and roof above, which is how
 // it knows to light the front by what reaches its base and the roof by the sky.

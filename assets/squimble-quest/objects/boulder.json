@@ -5,7 +5,7 @@
   "standing": true,
   "solid": true,
   "shadowDepth": 14,
-  "round": true,
+  "peak": true,
   "image": {
     "image": "assets/squimble-quest/objects/cave/boulder.png"
   }

@@ -167,8 +167,10 @@ Object.assign(Lighting, {
         height: (size?.h ?? type.height * TILE) - roof,
         width: size?.w ?? type.width * TILE,
         depth,
-        round: type.round && depth > 0,
-        top: depth,
+        round: (type.round || type.peak) && depth > 0,
+        // how much of its picture isn't height. a flat top is drawn a whole base further up than it stands, a
+        // peak only half, as it's over the middle of its base
+        top: type.peak ? depth / 2 : depth,
         squash: roof ? (size.h - roof) / size.h : 1,
         blocks: shadow === 'box' && Boolean(size),
         thick: depth || LIGHTING.thickness,

@@ -7,5 +7,5 @@
     "image": "assets/squimble-quest/objects/nature/stones.png"
   },
   "shadowDepth": 8,
-  "round": true
+  "peak": true
 }

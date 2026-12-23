@@ -8,7 +8,7 @@
     "image": "assets/squimble-quest/objects/nature/mossy-rock.png"
   },
   "shadowDepth": 28,
-  "round": true,
+  "peak": true,
   "hitbox": [
     60,
     24
