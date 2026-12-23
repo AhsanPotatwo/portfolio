@@ -42,7 +42,7 @@
 //   sightRange             how many px away it can see you from, if there's no wall in the way
 //                          (sensePlayer() below). world px, so it's the same on any screen size. less behind its back
 //                          (15 tiles is half the design screen's width)
-//   hearing                how many px away it hears you from, even through walls
+//   hearing                how many px away it hears you from. walls muffle it (SENSES.wall)
 //   chaseRange             once it's after you, how far away it can still see you, if that's further than
 //                          its sightRange
 //   memory                 seconds it goes on looking for you without seeing or hearing you
@@ -148,10 +148,10 @@ const ENEMY_SPAWN_STATS = [
   { key: 'dubloons', tab: 'Stats', label: 'Dubloons', min: 0, max: 50, step: 1, unit: '', tip: 'How many it drops when you beat it' },
   { key: 'skill', tab: 'Behaviour', label: 'Skill', min: 0, max: 1, step: 0.05, unit: '', tip: 'How well it fights: aiming ahead of you, dodging and not hanging about' },
   { key: 'sightRange', tab: 'Behaviour', label: 'Sight', min: 0, max: 1500, step: 10, unit: 'px', tip: "How far it sees you from when there's no wall in the way, about half that behind it. A tile's 32" },
-  { key: 'hearing', tab: 'Behaviour', label: 'Hearing', min: 0, max: 600, step: 8, unit: 'px', tip: 'How far it hears you walking, even through walls. Guns and rolling are louder, standing still is quieter' },
+  { key: 'hearing', tab: 'Behaviour', label: 'Hearing', min: 0, max: 600, step: 8, unit: 'px', tip: 'How far it hears you walking. Walls muffle it. Guns and rolling are louder, standing still is quieter' },
   { key: 'chaseRange', tab: 'Behaviour', label: 'Chase range', min: 0, max: 2000, step: 10, unit: 'px', tip: "Once it's after you, how far away it can still see you" },
   { key: 'memory', tab: 'Behaviour', label: 'Memory', min: 0, max: 30, step: 0.5, unit: 's', tip: 'How long it looks for you once it has lost you' },
-  { key: 'alertRange', tab: 'Behaviour', label: 'Alerts', min: 0, max: 1000, step: 8, unit: 'px', tip: 'Allies this close get told when it spots you, even through walls, and half as far again when you hit it' },
+  { key: 'alertRange', tab: 'Behaviour', label: 'Alerts', min: 0, max: 1000, step: 8, unit: 'px', tip: 'Allies this close get told when it spots you, less far through walls, and half as far again when you hit it' },
   { key: 'attackRange', tab: 'Behaviour', label: 'Attack range', min: 0, max: 300, step: 2, unit: 'px', tip: "How close it gets before swinging, or its weapon's reach if that's further. Bows shoot from further" },
 ];
 
@@ -180,17 +180,18 @@ function checkAi(ai, owner) {
 // whole thing), and what they do once they're there is tactics.js.
 //
 //   seeing    within sightRange with no wall in between (clearLine() in tilemap.js. seeThrough tiles like
-//             deep water don't block it, and objects never do). only SENSES.behind of that outside its view, so
-//             you can come up behind one. ones fixed to their spot see all round. it takes it a moment to be sure
+//             deep water don't block it, and objects never do), to any of your body, so half of you round a corner
+//             counts. outside its view that shrinks, down to SENSES.behind of it right behind, so you can come up behind one. ones fixed to their spot see all round. it takes it a moment to be sure
 //             (enemy.sure goes up to 1), longer the further you are, and it turns to look first
-//   hearing   within its hearing, even through walls, and it knows straight away. less if you stand still, and
-//             more for rolling, swinging and guns (loudness()). a noise from outside its hearing makes it curious
+//   hearing   within its hearing with no wall in between, and it knows straight away. less if you stand still, and
+//             more for rolling, swinging and guns (loudness()). a noise from outside its hearing makes it curious,
+//             and so does one through a wall, which only carries SENSES.wall as far: it can't tell it's you
 //   curious   it goes to have a look (enemy.curious, whereNext() in tactics.js). from a loud noise, an arrow
 //             landing by it or going past, a friend it can see in a fight, or being on fire
 //   being hit always tells it, wherever it came from (Enemy.struck(), hitWith() in weapons.js), and it shouts
 //             further than usual, even as it dies
 //   alerting  the moment it notices someone, any allies within its alertRange that aren't already
-//             after someone get told too, even through walls, the furthest last (enemy.alarm). this only happens
+//             after someone get told too, the furthest last (enemy.alarm), SENSES.wall as far through walls. this only happens
 //             when it notices you itself, so it doesn't chain right across the whole map
 //   tracking  once it's after you it sees all round, and out to its chaseRange if that's further. for
 //             SENSES.grace seconds after losing sight it still knows where you've got to, so ducking round a corner
@@ -202,11 +203,10 @@ function checkAi(ai, owner) {
 // all of this is stored on the enemy (set up in enemy.js). chasing (the player) and unseen (seconds) also get read
 // by Warps.sendFollowers() (warps.js, which decides who follows you through a warp), crowdCosts() in pathfinding.js
 // (a direct chaser is guessed to be heading for who it's chasing) and the dev mode label.
-// limits: sight is just one line from feet to feet, and hearing ignores walls completely, so a thin
-// wall between you and an enemy 5 tiles away doesn't hide you
+// limits: how dark it is where you are makes no difference, and a wall muffles the same however thick it is
 
 const SENSES = {
-  // degrees either side of the way it's facing that it sees properly, and how much of its sight it has outside that
+  // degrees either side of the way it's facing that it sees properly, and how much of its sight it has right behind it
   view: 80,
   behind: 0.55,
   // seconds to be sure of you right by it and at the edge of its sight, how sure it is before it turns to look,
@@ -214,6 +214,8 @@ const SENSES = {
   notice: [0.08, 0.7],
   look: 0.35,
   forget: 0.4,
+  // how much of its hearing, and of a friend's shout, gets through a wall
+  wall: 0.5,
   // times its hearing: standing still, and doing any of these (an attack is by its weapon's, weapons.js)
   still: 0.6,
   roll: 1.5,
@@ -261,7 +263,7 @@ function sensePlayer(enemy, world, dt) {
   // it's only just followed them onto this map
   if (enemy.known.map !== world.map) enemy.unseen = 0;
   const away = distanceTo(enemy, target);
-  const seen = away <= enemy.type.hearing * Math.max(1, loudness(target)) || (away <= Math.max(enemy.type.sightRange, enemy.type.chaseRange) && inSight(enemy, target, world.map));
+  const seen = carries(enemy, target, enemy.type.hearing * Math.max(1, loudness(target)), world.map) || (away <= Math.max(enemy.type.sightRange, enemy.type.chaseRange) && inSight(enemy, target, world.map));
   enemy.unseen = seen ? 0 : enemy.unseen + dt;
   if (enemy.unseen < SENSES.grace) rememberWhere(enemy, target, world.map);
   if (enemy.unseen > enemy.type.memory) enemy.chasing = enemy.known = null;
@@ -285,8 +287,8 @@ function raiseAlarm(enemy, player, world, times = 1) {
   const range = enemy.type.alertRange * times;
   for (const ally of world.enemies) {
     if (ally === enemy || ally.chasing || ally.alarm || ally.dead || !ally.ai) continue;
-    const away = Math.hypot(ally.x - enemy.x, ally.y - enemy.y);
-    if (away <= range) ally.alarm = { player, in: SENSES.tell[0] + (SENSES.tell[1] - SENSES.tell[0]) * (away / range) * randomBetween(0.7, 1.3) };
+    const away = distanceTo(enemy, ally);
+    if (carries(enemy, ally, range, world.map)) ally.alarm = { player, in: SENSES.tell[0] + (SENSES.tell[1] - SENSES.tell[0]) * (away / range) * randomBetween(0.7, 1.3) };
   }
 }
 
@@ -294,9 +296,11 @@ function raiseAlarm(enemy, player, world, times = 1) {
 function notices(enemy, player, world, dt) {
   const away = distanceTo(enemy, player);
   const loud = loudness(player);
-  if (away <= enemy.type.hearing * Math.min(1, loud)) return true;
+  if (away <= enemy.type.hearing * Math.min(1, loud) && inSight(enemy, player, world.map)) return true;
   const round = Math.abs(angleDifference(Math.atan2(player.y - enemy.y, player.x - enemy.x), enemy.aimAngle)); // utils.js
-  const range = enemy.type.sightRange * (enemy.speed === 0 || round <= (SENSES.view * Math.PI) / 180 ? 1 : SENSES.behind);
+  const view = (SENSES.view * Math.PI) / 180;
+  const outside = enemy.speed === 0 ? 0 : Math.max(0, round - view) / (Math.PI - view);
+  const range = enemy.type.sightRange * (1 - (1 - SENSES.behind) * outside);
   if (away <= range && inSight(enemy, player, world.map)) {
     enemy.sure += dt / (SENSES.notice[0] + (SENSES.notice[1] - SENSES.notice[0]) * (away / range));
     if (enemy.sure >= 1) return true;
@@ -304,7 +308,7 @@ function notices(enemy, player, world, dt) {
     return false;
   }
   enemy.sure = Math.max(0, enemy.sure - SENSES.forget * dt);
-  if (away <= enemy.type.hearing * loud || (enemy.burning && away <= enemy.type.sightRange)) getCurious(enemy, player.x, feetY(player));
+  if (carries(enemy, player, enemy.type.hearing * loud, world.map) || (enemy.burning && away <= enemy.type.sightRange)) getCurious(enemy, player.x, feetY(player));
   if (enemy.curious?.walk) return false;
   for (const shot of world.arrows ?? []) {
     if (!world.players.includes(shot.owner) || Math.hypot(shot.x - enemy.x, shot.y - feetY(enemy)) > SENSES.arrow) continue;
@@ -347,8 +351,16 @@ function distanceTo(a, b) {
   return Math.hypot(b.x - a.x, feetY(b) - feetY(a));
 }
 
+// can a see any of b: its middle, or either side of it
 function inSight(a, b, map) {
-  return map.clearLine(a.x, feetY(a), b.x, feetY(b));
+  const side = b.settings.feetWidth * 0.4;
+  return [0, -side, side].some((x) => map.clearLine(a.x, feetY(a), b.x + x, feetY(b)));
+}
+
+// does a sound that goes `range` px in the open get from one to the other?
+function carries(a, b, range, map) {
+  const away = distanceTo(a, b);
+  return away <= range * SENSES.wall || (away <= range && inSight(a, b, map));
 }
 
 // ---------- attacking ----------

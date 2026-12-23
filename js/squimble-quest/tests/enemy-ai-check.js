@@ -135,6 +135,34 @@ const deaf = { sightRange: 100, hearing: 20 };
   run(2.5);
   assert(said.includes('?') && enemies[0].x < 17 * TILE, 'goes to see where it came from');
 }
+{
+  // stood in a doorway in plain view, behind a whole room of them: somebody sees you, and everybody gets told
+  const rows = [...Array(4).fill('#############....#############'), ...room(30, 16).slice(1)];
+  const foes = [4, 9, 14, 19, 24].flatMap((col) => [['sqwomp', col, 11], ['grunt', col, 15]]);
+  const { player, enemies, run } = scene(rows, [14, 3], foes);
+  run(1.5);
+  assert(enemies.every((e) => e.chasing === player), 'the room comes for you');
+}
+{
+  // a wall hides you however near you are. they can hear there's somebody, and come round to look
+  const walled = [...room(24, 6).slice(0, 5), '###########.############', ...room(24, 6).slice(1)];
+  const pacing = (t) => ({ ...STAND_STILL, move: { x: t % 1 < 0.5 ? 1 : -1, y: 0 } });
+  const { enemies, run } = scene(walled, [5, 4], [['grunt', 5, 6, { stats: { speed: 0 } }], ['grunt', 5, 9, { stats: { speed: 0 } }]]);
+  run(3, nothing, pacing);
+  assert(enemies.every((e) => !e.chasing), 'not through a wall');
+  assert(said.includes('?') && !said.includes('!'), 'but it heard something');
+}
+{
+  // half of you showing round a corner is enough
+  const { player, enemies, world } = scene(['#########', '#.......#', '#...#...#', '#...#...#', '#...#...#', '#########'], [3, 1], [['grunt', 5, 4]]);
+  let hidden = 0;
+  for (; player.x < 5 * TILE; player.x++) {
+    const middle = world.map.clearLine(enemies[0].x, game.feetY(enemies[0]), player.x, game.feetY(player));
+    if (!middle && game.inSight(enemies[0], player, world.map)) hidden++;
+    assert(!middle || game.inSight(enemies[0], player, world.map));
+  }
+  assert(hidden > 0 && hidden < TILE / 2, 'an edge of you shows before your middle does: ' + hidden);
+}
 
 // ---------- losing you ----------
 {

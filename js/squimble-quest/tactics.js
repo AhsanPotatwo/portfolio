@@ -456,7 +456,8 @@ function safeBlow(enemy, map, target, stalk = 0) {
 function harmAhead(enemy, map, angle, px) {
   const y = feetY(enemy); // enemies.js
   const harm = tileHarm(enemy.tile);
-  for (let far = TILE / 4; px > 0 && far < px + TILE / 2; far += TILE / 4) {
+  // small steps, or a lunge cuts the corner of a tile between two of them
+  for (let far = 2; px > 0 && far < px + TILE / 2; far += 2) {
     const [col, row] = [map.colAt(enemy.x + Math.cos(angle) * far), map.rowAt(y + Math.sin(angle) * far)];
     if (map.isSolid(col, row)) return false;
     if (tileHarm(map.footing(col, row)) > harm) return true;

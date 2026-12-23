@@ -1479,7 +1479,7 @@ const ENEMY_SENSE_RINGS = [
 
 // how an enemy spawn notices you, round its feet where sensePlayer() (enemies.js) measures from: a ring
 // for each ENEMY_SENSE_RINGS stat (its own, or its kind's), labelled at the top, and the floor it can
-// see lit up, since walls block sight (clearLine(), tilemap.js) but not hearing. so you can see where a
+// see lit up, since walls block sight (clearLine(), tilemap.js) and only muffle hearing. so you can see where a
 // player would get spotted while placing it
 function drawEnemySenses(map, spawn, px) {
   const type = ENEMY_TYPES[spawn.type];
