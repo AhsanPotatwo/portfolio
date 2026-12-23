@@ -4,6 +4,7 @@
   "standing": true,
   "shadowDepth": 8,
   "solid": true,
+  "hitbox": [48, 20],
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/firewood.png"
   }

@@ -38,12 +38,21 @@ const started = Date.now();
 for (let i = 0; i < 10; i++) route(big, [1, 1], [85, 60 + (i % 5)]);
 assert(Date.now() - started < 2000, 'a route over a big map is quick');
 
+// behind a counter, in the top of its tile: out and back in round the end of it, never through the front
+const counter = ['.....', '.###.', '.....'];
+Townsfolk.costs = null;
+const behind = { x: middle(2), y: TILE * 1.2 };
+for (const way of [Townsfolk.route(mapOf(counter), behind.x, behind.y, middle(2), middle(2)), Townsfolk.route(mapOf(counter), middle(2), middle(2), behind.x, behind.y).reverse()]) {
+  assert(way.some((p) => p.x === middle(2) && p.y === middle(0)), 'a counter is left from behind it');
+}
+assert(Townsfolk.blocked(mapOf(counter), middle(2), middle(1)) && !Townsfolk.blocked(mapOf(counter), middle(2), middle(2)), 'a counter is in the way');
+
 // ---------- following one ----------
 
 const c = { x: middle(0), y: middle(2) - 28, h: 56 };
 const f = { route: round.map((p) => ({ ...p })) };
 let steps = 0;
-for (let move; (move = Townsfolk.follow(c, f, { players: [] })) && steps < 2000; steps++) {
+for (let move; (move = Townsfolk.follow(c, f, { map: mapOf(walled), players: [] })) && steps < 2000; steps++) {
   // Character.walk() slows diagonals
   const k = (move.move.x && move.move.y ? Math.SQRT1_2 : 1) * c.speed * (1 / 60);
   c.x += move.move.x * k;

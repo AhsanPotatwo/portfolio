@@ -353,7 +353,7 @@ const ObjectEditor = {
 
   // downloads the files of new or changed objects and the pictures chosen for them (datafiles.js)
   export() {
-    const used = new Set(Object.values(OBJECT_TYPES).flatMap((type) => [...OBJECT_PICTURES, 'openImage'].map((setting) => type[setting] && pictureObject(type[setting]).image)));
+    const used = new Set(Object.values(OBJECT_TYPES).flatMap((type) => [...OBJECT_PICTURES, 'openImage', 'wetImage'].map((setting) => type[setting] && pictureObject(type[setting]).image)));
     const pictures = [];
     for (const [path, { file }] of Object.entries(this.pictures)) {
       if (!used.has(path)) continue;

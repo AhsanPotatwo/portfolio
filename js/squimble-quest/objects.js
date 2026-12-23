@@ -26,6 +26,8 @@
 //                   middle is from the middle of its base (world px), and its size and how far up off the ground it
 //                   is (art px). it opens as they go in and out, and the building's windows are only lit while
 //                   somebody's in and up (routines.js). null has no way in
+//   wetImage        how it shows in wet ground, already upside down (rain.js), its top left in line with its picture's.
+//                   for things whose picture's mostly their top, like a pool. null turns its picture over
 //   standing        true for things that stand up off the floor (trees, wardrobes, lamp posts), so
 //                   characters behind them are hidden by them and ones in front aren't, sorted by its
 //                   bottom edge. false lies on the floor under everyone (rugs, puddles, the
@@ -107,6 +109,7 @@ const OBJECT_DEFAULTS = {
   image: null,
   openImage: null,
   closedImage: null,
+  wetImage: null,
   door: null,
   standing: false,
   floats: false,

@@ -72,10 +72,14 @@ class Npc extends Character {
     else super.drawBody();
   }
 
-  // townsfolk on their way somewhere follow a route that's already clear (Townsfolk.route()). bumping into things as well,
-  // keeping to the right of it wedged them on the corners of stalls
+  // townsfolk follow a route that's already clear (Townsfolk.route()), so all this does is stop them stepping into
+  // something keeping to the right of it, going round you or playing tag. they can always get out of what they're in (a seat)
   moveBy(world, dx, dy) {
     if (!this.folk?.free) return super.moveBy(world, dx, dy);
+    const { into } = this.folk;
+    this.folk.into = false;
+    const open = (x, y) => !Townsfolk.blocked(world.map, this.x + x, this.y + this.h / 2 + y);
+    if (!into && !open(dx, dy) && open(0, 0)) [dx, dy] = open(dx, 0) ? [dx, 0] : open(0, dy) ? [0, dy] : [0, 0];
     this.x += dx;
     this.y += dy;
     return { x: dx, y: dy };

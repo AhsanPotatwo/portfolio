@@ -33,6 +33,11 @@ const FOLK = {
   // px to the right of the middle of the way they're going they keep, and how far off they start leaning round you
   lane: 8,
   room: 46,
+  // px across and deep their feet take up, for not walking through things (a tile less the most a hitbox sticks out
+  // into it on either side, or they'd jam there), and seconds stuck before they look for another way. twice that and
+  // they squeeze through
+  feet: [14, 6],
+  stuck: 0.8,
   // seconds at each thing they visit, from and to, and how far off (tiles) the next can be
   stays: [7, 18],
   roams: 26,
@@ -804,6 +809,15 @@ const Townsfolk = {
     c.speed = FOLK.speed * (c.pace ?? 1);
     const feet = c.y + c.h / 2;
     const { route } = f;
+    const { map } = world;
+    const before = f.still ?? 0;
+    f.still = f.was && Math.hypot(c.x - f.was.x, feet - f.was.y) < 0.1 ? before + (f.dt ?? 0) : 0;
+    f.was = { x: c.x, y: feet };
+    if (before <= FOLK.stuck && f.still > FOLK.stuck && route.length) {
+      const way = this.route(map, c.x, feet, route[0].x, route[0].y);
+      if (way) route.splice(0, 1, ...way);
+      route.from = null;
+    }
     while (route.length) {
       const at = route[0];
       const last = route.length === 1;
@@ -833,6 +847,14 @@ const Townsfolk = {
           const push = 1.2 * (1 - off / FOLK.room);
           [dx, dy] = [dx - dy * side * push, dy + dx * side * push];
         }
+      }
+      // onto a seat or in behind a counter, which are in the things they belong to
+      f.into = f.still > FOLK.stuck * 2 || (last && left < TILE * 1.5 && this.blocked(map, at.x, at.y));
+      // something sticks out into their side of the way, so back to the middle, which is clear
+      if (!f.into && this.blocked(map, c.x + dx * 6, feet + dy * 6)) {
+        const along = Math.min(long, (c.x - from.x) * way.x + (feet - from.y) * way.y + 12);
+        dx = from.x + way.x * along - c.x;
+        dy = from.y + way.y * along - feet;
       }
       return { move: folkWay(dx, dy), aim: null, attack: false };
     }
@@ -928,7 +950,7 @@ const Townsfolk = {
       this.routed = frameCount;
       f.leg = ((f.leg ?? -1) + 1) % points.length;
       const [x, y] = points[f.leg];
-      f.route = this.route(world.map, c.x, c.y + c.h / 2, x, y) ?? [{ x, y }];
+      f.route = this.route(world.map, c.x, c.y + c.h / 2, x, y) ?? [];
     }
     const move = this.follow(c, f, world);
     if (move) return move;
@@ -938,12 +960,47 @@ const Townsfolk = {
 
   // ---------- finding the way ----------
 
+  // is there something solid where someone's feet would be at x, y? the tiles they can't walk on, and what's drawn a
+  // different size to its tiles by its hitbox (TileMap.posts)
+  blocked(map, x, y) {
+    const costs = (this.costs ??= this.costOf(map));
+    const [w, h] = FOLK.feet;
+    const box = { x: x - w / 2, y: y - h, w, h };
+    for (let row = map.rowAt(box.y); row <= map.rowAt(y - 0.01); row++) {
+      for (let col = map.colAt(box.x); col <= map.colAt(box.x + w - 0.01); col++) {
+        const i = (row - map.top) * map.cols + col - map.left;
+        if (!costs[i] && !map.postCells?.has(i)) return true;
+        if (costs.posts.get(i)?.some((post) => boxesOverlap(box, post))) return true;
+      }
+    }
+    return false;
+  },
+
   // how hard each tile is to walk across: paving, dirt and boards are easiest, then grass, flowers are gone round, and
   // it's a bit harder right beside things, so they keep clear of them. 0 can't be walked on
   costOf(map) {
     const { cols, rows } = map;
     const costs = new Float32Array(cols * rows);
-    const planted = new Set(map.objects.filter((obj) => OBJECT_TYPES[obj.type].plant).map((obj) => (obj.row - map.top) * cols + obj.col - map.left));
+    // the hitboxes over each tile (blocked())
+    costs.posts = new Map();
+    for (const post of map.posts ?? []) {
+      for (let row = map.rowAt(post.y); row <= map.rowAt(post.y + post.h - 0.01); row++) {
+        for (let col = map.colAt(post.x); col <= map.colAt(post.x + post.w - 0.01); col++) {
+          const i = (row - map.top) * cols + col - map.left;
+          costs.posts.set(i, [...(costs.posts.get(i) ?? []), post]);
+        }
+      }
+    }
+    // flowers, and what stands there without being solid: gone round if it can be (toadstools, a line of washing), and
+    // never walked through if it's got a base (a stool, stones)
+    const planted = new Set();
+    const based = new Set();
+    for (const obj of map.objects) {
+      const type = OBJECT_TYPES[obj.type];
+      if (!type.plant && (type.solid || !type.standing || type.shadow === 'none')) continue;
+      const on = !type.plant && type.shadowDepth ? based : planted;
+      for (let r = 0; r < (type.height ?? 1); r++) for (let c = 0; c < (type.width ?? 1); c++) on.add((obj.row + r - map.top) * cols + obj.col + c - map.left);
+    }
     // solid things they can get up on (objects' climb), where nothing else is stood on top
     const up = new Set();
     const within = (obj, areas, each) => {
@@ -956,7 +1013,7 @@ const Townsfolk = {
     }
     const open = (col, row) => {
       const tile = map.footing(col, row);
-      return tile && !tile.liquid && !tile.damagePerSecond && !tile.damagePerStep && (!map.isSolid(col, row) || up.has(`${col},${row}`));
+      return tile && !tile.liquid && !tile.damagePerSecond && !tile.damagePerStep && (!map.isSolid(col, row) || up.has(`${col},${row}`)) && !based.has((row - map.top) * cols + col - map.left);
     };
     for (let i = 0; i < costs.length; i++) {
       const col = (i % cols) + map.left;
@@ -980,6 +1037,15 @@ const Townsfolk = {
     const best = new Float64Array(costs.length).fill(Infinity);
     const from = new Int32Array(costs.length).fill(-1);
     if (best[start] === undefined || best[end] === undefined) return null;
+    // where they start or end up can be in something, like a seat or behind a counter. then the tile they step out to is
+    // the open one they're nearest, and only through it to the front or back if both sides are shut
+    const outOf = (at, px, py) => {
+      if (costs[at]) return -1;
+      const [fx, fy] = [px / TILE - Math.floor(px / TILE), py / TILE - Math.floor(py / TILE)];
+      const sides = [[at - cols, fy > 0.5 ? 2 : fy], [at + cols, fy > 0.5 ? 1 - fy : 2], [at - 1, fx], [at + 1, 1 - fx]].filter(([to]) => costs[to]);
+      return sides.sort((a, b) => a[1] - b[1])[0]?.[0] ?? -1;
+    };
+    const [startOut, endOut] = [outOf(start, tx, ty), outOf(end, x, y)];
     // the least it could still be, all on paving
     const [endC, endR] = [end % cols, Math.floor(end / cols)];
     const least = (c, r) => {
@@ -1001,7 +1067,7 @@ const Townsfolk = {
         for (let dc = -1; dc <= 1; dc++) {
           if ((!dc && !dr) || c + dc < 0 || c + dc >= cols || r + dr < 0 || r + dr >= rows) continue;
           const to = at + dr * cols + dc;
-          // where they stand can be a tight spot, like by a counter
+          if ((at === start && startOut >= 0 && to !== startOut) || (to === end && endOut >= 0 && at !== endOut)) continue;
           const cost = costs[to] || (to === end ? 1 : 0);
           // not round a corner they'd clip
           if (!cost || (dc && dr && !(costs[at + dc] && costs[at + dr * cols]))) continue;
@@ -1018,7 +1084,8 @@ const Townsfolk = {
     let way = 0;
     for (let at = end; at !== start; at = from[at]) {
       const step = from[at] - at;
-      if (step !== way && at !== end) route.push({ x: (left + (at % cols) + 0.5) * TILE, y: (top + Math.floor(at / cols) + 0.5) * TILE });
+      // and right beside where they start and end up, which can be in something (a seat), so they get in and out straight
+      if (at !== end && (step !== way || from[at] === start || (at === from[end] && !costs[end]))) route.push({ x: (left + (at % cols) + 0.5) * TILE, y: (top + Math.floor(at / cols) + 0.5) * TILE });
       way = step;
     }
     route.push({ x: tx, y: ty });

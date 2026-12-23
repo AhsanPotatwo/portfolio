@@ -601,8 +601,8 @@ const Rain = {
     if (this.warmed !== box && !ground(0)) return false;
     let missing = false;
     const types = this.warmedArt === map ? [] : [...new Set(map.standingObjects().map((obj) => obj.type))].map((name) => OBJECT_TYPES[name]); // objects.js
-    for (const type of types) {
-      const art = getArt(type.image, 'object', type.name); // art.js
+    for (const [type, image] of types.flatMap((type) => [[type, type.image], [type, type.wetImage]])) {
+      const art = image && getArt(image, 'object', type.name); // art.js
       if (art && !artLoaded(art)) missing = true;
       else if (art && !this.ends.has(art)) {
         if (late()) return false;
@@ -822,6 +822,14 @@ const Rain = {
   standing(map) {
     return Surface.standing.call(this, map).map((t) => {
       const ends = t.art && !t.flip && this.endsOf(t.art, t.type);
+      const wet = ends && t.type.wetImage && getArt(t.type.wetImage, 'object', t.type.name); // art.js
+      if (artLoaded(wet)) {
+        const { w, h } = frameSize(t.art);
+        const { top } = this.endsOf(wet, t.type);
+        const foot = h - ends.blank;
+        const flip = { canvas: wet.img.canvas, x: artFrame(wet, millis() / 1000) * w, w, top, early: foot - top };
+        return { ...t, flip, y: t.y - ends.blank * ART_SCALE, h: (frameSize(wet).h - foot) * ART_SCALE * 1.2, left: t.x - (w * ART_SCALE) / 2 };
+      }
       if (ends?.feet) t = { ...t, flip: this.footed(t.art, artFrame(t.art, millis() / 1000)), left: t.x - (frameSize(t.art).w * ART_SCALE) / 2 }; // art.js
       return ends ? { ...t, y: t.y - ends.blank * ART_SCALE, h: Math.max(8, t.h - 4 - (ends.top + ends.blank) * ART_SCALE - (t.type.shadowDepth ?? 0)) } : t;
     });
@@ -1073,6 +1081,8 @@ const Rain = {
     for (const l of f.lights) {
       const up = Math.round((l.up ?? l.z) / ART_SCALE);
       const most = Math.max(...l.rgb);
+      // down in the water of something, where the ground can't see it
+      if (OBJECT_TYPES[l.owner?.type]?.wetImage) continue;
       const x = Math.round(l.x / ART_SCALE) - this.ox;
       const foot = Math.round(l.y / ART_SCALE) - this.oy;
       const long = up + S.tail;

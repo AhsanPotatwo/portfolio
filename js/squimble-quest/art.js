@@ -54,6 +54,8 @@ const PICTURE_SETTINGS = [
   'openImage', 'wornImage',
   // a stall that's shut (routines.js)
   'closedImage',
+  // an object in wet ground (rain.js)
+  'wetImage',
   // an item in the hands of whoever's swinging it (swings.js), and money on the ground (inventory.js)
   'heldImage', 'groundImage',
   // a weapon's sweep or thrust, and its arrows (weapons.js)

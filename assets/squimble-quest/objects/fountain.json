@@ -9,6 +9,11 @@
     "frames": 6,
     "fps": 9
   },
+  "wetImage": {
+    "image": "assets/squimble-quest/objects/market/fountain-wet.png",
+    "frames": 6,
+    "fps": 9
+  },
   "solid": true,
   "shadowDepth": 84,
   "round": true,

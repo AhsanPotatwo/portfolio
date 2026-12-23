@@ -569,7 +569,7 @@ const Surface = {
       // an upside down picture starts up where its ends leave the water
       for (let r = t.flip ? -t.flip.early : t.wet[0]; r < (t.flip ? t.long : Math.min(t.long, t.wet[1])); r++) {
         // the row r below its feet shows the row r / squash above them
-        const from = t.flip ? r + t.flip.early : t.sh - 1 - Math.floor(r / M.squash);
+        const from = t.flip ? r + t.flip.early + (t.flip.top ?? 0) : t.sh - 1 - Math.floor(r / M.squash);
         if (from < 0 || (t.flip && from >= t.flip.canvas.height)) break;
         const far = Math.max(0, r) / t.long;
         const y = t.ay + r;
@@ -578,7 +578,8 @@ const Surface = {
         const slide = Math.round(Math.sin(now * M.speed - y * 0.55 + seed) * M.wobble * (0.25 + far));
         if (t.flip) {
           mc.globalAlpha = M.strength * (1 - far) ** 0.8;
-          mc.drawImage(t.flip.canvas, 0, from, t.flip.canvas.width, 1, left - this.ox + slide, y + down, t.flip.canvas.width, 1);
+          const wide = t.flip.w ?? t.flip.canvas.width;
+          mc.drawImage(t.flip.canvas, t.flip.x ?? 0, from, wide, 1, left - this.ox + slide, y + down, wide, 1);
         } else if (strip && strip.slide === slide && strip.r + strip.rows === r && strip.from - strip.rows === from) strip.rows++;
         else {
           lay();

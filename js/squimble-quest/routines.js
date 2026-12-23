@@ -222,11 +222,16 @@ const Routines = {
     if (INDOORS.has(f.stop.does)) this.goIn(c, f);
   },
 
-  // the way from one place to another by its via points, as points to walk to (Townsfolk.route()). with no way there,
-  // straight there through everything, which looks as wrong as it is (the map check says so too, mapcheck.js)
+  // the way from one place to another by its via points, as points to walk to (Townsfolk.route()). any there's no way to
+  // are missed out, and with no way there at all they're just there, never through things (the map check says so,
+  // mapcheck.js)
   wayTo(map, from, to, via = []) {
-    const points = [from, ...via.map(([x, y]) => ({ x, y })), to];
-    return points.slice(1).flatMap((point, i) => Townsfolk.route(map, points[i].x, points[i].y, point.x, point.y) ?? [{ ...point }]);
+    let at = from;
+    return [...via.map(([x, y]) => ({ x, y })), to].flatMap((point) => {
+      const way = Townsfolk.route(map, at.x, at.y, point.x, point.y);
+      if (way) at = point;
+      return way ?? [];
+    });
   },
 
   // ---------- getting there ----------
