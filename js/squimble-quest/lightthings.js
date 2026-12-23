@@ -174,6 +174,7 @@ Object.assign(Lighting, {
         shadow: shadow === 'none' ? 'none' : shadow === 'sprite' ? 'sprite' : 'box',
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
         gable: type.gable ?? 0,
+        lightFade: type.lightFade,
         drawBody: () => map.drawObject(obj, huge),
         // its fire is the map's (Fires.loose() in drawThings())
         glowArt,
@@ -619,6 +620,18 @@ Object.assign(Lighting, {
         tc.fillRect(t.slot.x + c, t.slot.y, 1, roof(t.gable * Math.max(0, 1 - across)));
       }
     }
+    // lamps low on something tall fade out up it (lightFade), as dark as it is: by day it's all sky anyway
+    for (const t of lit) {
+      if (!t.lightFade || !(this.darkness > 0)) continue;
+      const [from, to] = t.lightFade;
+      for (let r = 0; r < t.rows; r++) {
+        const up = (t.foot.y - (t.box.y + (r + 0.5) * cell) - from) / (to - from);
+        if (up <= 0) break;
+        tc.globalAlpha = Math.min(1, up) * this.darkness;
+        tc.fillRect(t.slot.x, t.slot.y + r, t.cols, 1);
+      }
+    }
+    tc.globalAlpha = 1;
     // only on them (destination-in clears all the rest of the canvas, so it's done once for them all)
     tc.globalCompositeOperation = 'destination-in';
     tc.drawImage(core, 0, 0);

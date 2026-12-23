@@ -131,6 +131,9 @@ const OBJECT_DEFAULTS = {
   // how far a box's front rises to a point in its middle above shadowHeight, px: a gable end facing
   // us, so the roof either side of it is lit as roof (gable in lightshadows.js). 0 for a flat top
   gable: 0,
+  // a tall thing with lamps low down on it (a windmill): [from, to], how far up it, px, the light at its
+  // foot starts fading and is all gone, leaving the sky's. null is lit the same all the way up
+  lightFade: null,
   glowImage: null,
 };
 

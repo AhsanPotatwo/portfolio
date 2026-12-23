@@ -15,12 +15,10 @@
   "shadowHeight": 188,
   "shadowDepth": 56,
   "hitbox": [124, 60],
+  "lightFade": [60, 260],
   "light": [
-    {
-      "light": "window",
-      "x": 0,
-      "height": 140,
-      "length": 10
-    }
+    { "light": "candle", "x": -27, "height": 50, "radius": 130, "strength": 0.45, "flickerAmount": 0.12, "night": true, "shadows": false },
+    { "light": "candle", "x": 27, "height": 50, "radius": 130, "strength": 0.45, "flickerAmount": 0.12, "night": true, "shadows": false },
+    { "light": "window", "height": 140, "length": 10, "cone": 360, "strength": 0.01, "glow": 0.3, "glowSize": 24 }
   ]
 }
