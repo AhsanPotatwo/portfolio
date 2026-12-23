@@ -12,14 +12,21 @@ const GRAPHICS_LEVELS = {
   // cast: everything casts its own shape as a shadow. without, only buildings do, and the rest have a
   // round one at their feet (Lighting.footShadows())
   // lightCell: light pixels are at least this big (world px)
+  // lightParts: the light's worked out over a few frames instead, all the time, so none of them is a long one
+  // people: characters are in the light, casting shadows. without, they're lit like the ground they're over, with
+  // a plain shadow at their feet (Lighting.peopleShadows()), so nothing trails after them however old the light is
   // plants: how often the grass is drawn again, times its usual (PLANTS.draws)
+  // particles: how much of the weather, smoke, sparks... that keep being made there is, times the usual (ParticleEmitters)
+  // poseEvery: townsfolk's arms are worked out every this many frames (townsfolk.js)
   // density: the most real px a game px is drawn with (fitResolution() in sketch.js)
+  // worldDensity: the same for the world alone, scaled up under the text and ui (worldCanvas() in sketch.js). 0.5 is one
+  // for each of the art's px, the fewest there can be. null draws it like the rest
   // noCard: what's different without a graphics card, where every px drawn costs. with one, a sharp
   // picture takes no longer than a blurry one, so only these make it blurry
-  high: { label: 'High', lightEvery: 1, lightMargin: 0, shadowed: Infinity, beams: Infinity, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, density: 4 },
-  medium: { label: 'Medium', lightEvery: 2, lightMargin: 16, shadowed: 12, beams: 12, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, density: 2 },
-  low: { label: 'Low', lightEvery: 3, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.5, density: 2, noCard: { lightSharp: 1, density: 1 } },
-  lowest: { label: 'Lowest', lightEvery: 4, lightMargin: 32, shadowed: 0, beams: 0, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.4, density: 2, noCard: { lightSharp: 1, cast: false, lightCell: 4, density: 1 } },
+  high: { label: 'High', lightParts: false, people: true, lightEvery: 1, lightMargin: 0, shadowed: Infinity, beams: Infinity, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 4, worldDensity: null },
+  medium: { label: 'Medium', lightParts: false, people: true, lightEvery: 2, lightMargin: 16, shadowed: 12, beams: 12, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 2, worldDensity: null },
+  low: { label: 'Low', lightParts: false, people: true, lightEvery: 3, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.5, particles: 0.7, poseEvery: 2, density: 2, worldDensity: 1, noCard: { lightSharp: 1, lightParts: true, people: false, density: 1, worldDensity: 0.5 } },
+  lowest: { label: 'Lowest', lightParts: true, people: false, lightEvery: 4, lightMargin: 48, shadowed: 0, beams: 0, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.4, particles: 0.5, poseEvery: 2, density: 2, worldDensity: 0.5, noCard: { lightSharp: 1, cast: false, lightCell: 4, density: 1 } },
 };
 const GRAPHICS_PLAIN = { lightBounce: 0, lightCorners: 0, lightRim: 0 };
 
@@ -28,7 +35,7 @@ const GRAPHICS_PLAIN = { lightBounce: 0, lightCorners: 0, lightRim: 0 };
 // something loading). it only stays there if that's fast enough, or at least `better` times as fast. a browser that's holding
 // every page back (a laptop saving its battery) runs the same on any of them, so that goes back to
 // the best picture and stays on it
-const GRAPHICS_AUTO = { noGpu: 'lowest', slow: 48, over: 3000, better: 1.08 };
+const GRAPHICS_AUTO = { noGpu: 'lowest', slow: 57, over: 3000, better: 1.08 };
 const GRAPHICS_STORAGE_KEY = 'sq-graphics';
 
 const Graphics = {

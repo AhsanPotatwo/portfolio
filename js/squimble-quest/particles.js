@@ -1231,7 +1231,7 @@ const ParticleEmitters = {
     }
 
     const room = PARTICLE_LIMIT * PARTICLE_EMITTERS.share;
-    this.turnedDown = (wanted > room ? room / wanted : 1) * this.quality;
+    this.turnedDown = (wanted > room ? room / wanted : 1) * Math.min(this.quality, Graphics.now.particles); // graphics.js
   },
 };
 

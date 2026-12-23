@@ -173,6 +173,8 @@ class PaletteGrid extends UIElement {
 
   update(hovered) {
     this.hovered = hovered;
+    // it's still in the ui while you play, and putting everything in order takes a while
+    if (!Editor.active) return;
     const tab = Editor.tab;
     const size = EDITOR_LAYOUT.swatchSize;
     const rows = this.rows();

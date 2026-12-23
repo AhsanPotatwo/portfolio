@@ -44,6 +44,11 @@ const GroundShade = {
   area: null,
   loose: [],
 
+  // what the canvas was last made from ({ objects, edits, at (its area), frame }), and how many frames till it looks
+  // again anyway, for a picture that's only just loaded
+  from: null,
+  every: 30,
+
   // darkens the ground in view, in the world's px, once what's flat on it is drawn and before what stands on it
   draw(map, view) {
     this.update(map, view);
@@ -75,6 +80,12 @@ const GroundShade = {
     const area = { col: snap(view.left, -1), row: snap(view.top, -1), right: snap(view.right, 2), bottom: snap(view.bottom, 2) };
     const w = (area.right - area.col) * n;
     const h = (area.bottom - area.row) * n;
+    const moving = SoundBlocks.carried(map);
+    const objects = map.builtObjects();
+    const at = `${area.col},${area.row},${w},${h}`;
+    const { from } = this;
+    if (this.key && from && !Editor.active && !moving.length && !this.loose.length && from.objects === objects && from.edits === map.edits && from.at === at && frameCount - from.frame < this.every && frameCount >= from.frame) return;
+    this.from = { objects, edits: map.edits, at, frame: frameCount };
     this.loose = [];
     if (w * h > GROUND_SHADE.largest) {
       this.canvas = null;
@@ -82,8 +93,7 @@ const GroundShade = {
       return;
     }
 
-    const moving = SoundBlocks.carried(map);
-    const all = map.builtObjects().concat(moving).filter((obj) => this.onGround(obj, map));
+    const all = objects.concat(moving).filter((obj) => this.onGround(obj, map));
     // only what's near it, a tile over for what hangs out past its own
     const near = all.filter((obj) => {
       const type = OBJECT_TYPES[obj.type];
@@ -92,10 +102,10 @@ const GroundShade = {
     // the whole map's as you get to it, so walking on doesn't stop to measure any
     this.measure((map === this.map ? near : all).map((obj) => [this.artOf(obj), baseDepth(OBJECT_TYPES[obj.type])]));
     this.map = map;
-    const stages = map.builtObjects().filter((obj) => isStage(OBJECT_TYPES[obj.type])).map((obj) => ({ obj, ...toArtPx(map.objectBox(obj)) }));
+    const stages = objects.filter((obj) => isStage(OBJECT_TYPES[obj.type])).map((obj) => ({ obj, ...toArtPx(map.objectBox(obj)) }));
 
     const still = [];
-    let key = `${area.col},${area.row},${w},${h}`;
+    let key = at;
     for (const obj of near) {
       const shade = this.shades.get(this.artOf(obj));
       if (!shade?.w) continue;

@@ -129,7 +129,7 @@ function setup() {
   }
   const canvas = createCanvas(GAME_W, GAME_H);
   canvas.parent('sqCanvas');
-  // 60 a second at most, however fast the screen is. everything moves by dt, so it's the same speed at any rate
+  // about 60 a second, however fast the screen is (setPace()). everything moves by dt, so it's the same speed at any rate
   frameRate(60);
   // draws at the resolution it's shown at, now and whenever that changes (full screen, resizing the
   // window, browser zoom)
@@ -206,14 +206,37 @@ function setup() {
 // if the game's in sight on the page (setup())
 let onScreen = true;
 
+// how many frames a second to play at on a screen with this many ms between its own: 60, or the next rate up it
+// can keep evenly. asking p5 for 60 on a 75, 90 or 100 Hz screen has it miss frames, which is only 50, 45 or 50
+let playingRate = 60;
+
+function evenRate(gap) {
+  return 1000 / (gap * Math.max(1, Math.floor(17 / gap)));
+}
+
+// times the screen for 60 of its frames. the shortest are the screen's own, since a slow computer misses some
+function timeScreen() {
+  const times = [];
+  const tick = (time) => {
+    times.push(time);
+    if (times.length <= 60) return requestAnimationFrame(tick);
+    const gaps = times.slice(1).map((time, i) => time - times[i]).sort((a, b) => a - b);
+    playingRate = Math.max(60, evenRate(gaps[6]));
+    setPace(false);
+  };
+  requestAnimationFrame(tick);
+}
+
 // the game's only played full screen, so on the page it does just enough to look right, and the page scrolls
 // smoothly: the title screen's squimbles move the same at 30, nothing moves behind the pause menu, and neither
 // is drawn at all once it's scrolled away. it carries on as normal with Auto pause off
-function setPace() {
+function setPace(time = true) {
   // away is about to be paused (updatePlaying())
   const paused = PauseMenu.active || PauseMenu.away;
   const playing = document.fullscreenElement || !(TitleScreen.active || paused);
-  frameRate(playing ? 60 : paused ? 5 : 30);
+  frameRate(playing ? playingRate : paused ? 5 : 30);
+  // it might be on another screen now
+  if (playing && time) timeScreen();
   if (playing || onScreen) loop();
   else noLoop();
 }
@@ -562,6 +585,146 @@ function updatePlaying(dt, aim) {
   DeathScreen.update(dt, Input.wasPressed('interact'));
 }
 
+// the world and everything in it but text, lit, in world positions: { view, characters }, those near the screen
+function drawScene() {
+  gameCamera.begin();
+  drawWorld(gameCamera, worldMap, Debug.shows('grid'));
+  // particles lying on the floor go under everything (particles.js). wakes and ripples are on
+  // liquids' surfaces, with the tiles (surface.js)
+  const view = gameCamera.view();
+  // burnt ground, on the tiles under everything else (fire.js)
+  Fires.drawScorch(view, worldMap);
+  Rain.draw(worldMap, view); // rain.js
+  Footprints.draw(view); // footprints.js
+  GroundShade.draw(worldMap, view); // groundshade.js
+  Lighting.peopleShadows([player, ...enemies, ...npcs].filter((c) => !c.dead && c.x > view.left - TILE && c.x < view.right + TILE && c.y > view.top - TILE && c.y < view.bottom + TILE)); // lighting.js
+  // the shade under plants, which also draws them ready for their bands to be sorted in below (plants.js)
+  Plants.drawFloor(view, worldMap);
+  Particles.drawFloor(view, worldMap);
+  // sort by feet so whatever's lower on screen is in front. drops sort by their shadow (even while
+  // they're being thrown), and so do arrows and flying particles. drops show in the editor too,
+  // since you can place them there. standing objects (trees, wardrobes, objects.js) sort by their
+  // base and dead enemies' remains by where they fell (character.js). there can be thousands of
+  // flying particles, so they keep their own sorted list and get drawn in runs between these
+  // (particles.js). only what can reach onto the screen goes in: a village of npcs is mostly off it
+  const near = (x, y, r) => x + r > view.left && x - r < view.right && y + r > view.top && y - r < view.bottom;
+  const across = (art) => Math.max(artDrawnSize(art)?.w ?? 0, artDrawnSize(art)?.h ?? 0) + TILE;
+  const characters = [];
+  for (const c of [player, ...enemies, ...npcs]) {
+    if (near(c.x, c.y, c.drawnReach())) characters.push(c);
+    // what its picture's showing still moves on, which the lighting goes by for its shadow
+    else c.artState();
+  }
+  // characters and standing objects behind a wall have the wall drawn again over them (wallsInFront()
+  // in tilemap.js), so its height hides them. something on a wall (a sign) is part of it. what's
+  // in their hands is drawn after and keeps itself behind walls (hideBehindWalls() in swings.js). no
+  // swing once dead
+  const character = (c) => {
+    const feet = c.y + c.h / 2;
+    const r = c.drawnReach();
+    return { y: feet, draw: () => {
+      if (!c.dead) c.drawBehind();
+      c.drawBody();
+      worldMap.drawWallsOver({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: feet + 4 }, feet);
+      if (!c.dead && !c.swinging()) c.drawHeld();
+    } };
+  };
+  // the near side of a swing goes over whoever's stood inside it, so it's drawn where it gets to
+  const swing = (c) => ({ y: c.y + c.h / 2 + swingDepth(c.swinging()), draw: () => c.drawHeld() }); // swings.js
+  const object = (o) => {
+    const y = (o.row + OBJECT_TYPES[o.type].height) * TILE;
+    return { y, draw: () => {
+      // a tree you're behind goes see-through (plants.js)
+      drawingContext.globalAlpha = Editor.active ? 1 : Plants.treeAlpha(o, worldMap, player);
+      worldMap.drawObject(o, view);
+      drawingContext.globalAlpha = 1;
+      if (!worldMap.standsOnWall(o)) worldMap.drawWallsOver(worldMap.objectBox(o), y);
+    } };
+  };
+  const standing = worldMap.standingObjects().filter((o) => worldMap.objectOnScreen(o, view));
+  const things = [
+    ...characters.map(character),
+    ...characters.filter((c) => !c.dead && c.swinging()).map(swing),
+    ...standing.map(object),
+    // the dead and dropped things behind a wall are hidden by it too
+    ...Remains.list.filter((r) => near(r.x, r.bottom, across(r.art))).map((r) => ({ y: r.bottom, draw: () => {
+      Remains.draw(r);
+      const a = across(r.art);
+      worldMap.drawWallsOver({ x0: r.x - a, y0: r.bottom - a, x1: r.x + a, y1: r.bottom + 4 }, r.bottom);
+    } })),
+    ...worldMap.drops.map((d) => [d, Drops.where(d)]).filter(([, at]) => near(at.x, at.y, at.height + TILE * 2)).map(([d, at]) => ({ y: at.y, draw: () => {
+      Drops.draw(d);
+      worldMap.drawWallsOver({ x0: at.x - TILE, y0: at.y - at.height - TILE, x1: at.x + TILE, y1: at.y + 4 }, at.y);
+    } })),
+    // an arrow flying behind a wall is hidden by it like anything else, but not one whose spot's gone
+    // over a wall's top edge: its tip's on the top then (Arrow.blocked() in weapons.js)
+    ...arrows.filter((a) => near(a.x, a.y, a.height + ARROW.length * 2)).map((a) => ({ y: a.y, draw: () => {
+      a.draw();
+      if (!a.over) worldMap.drawWallsOver({ x0: a.x - ARROW.length, y0: a.y - a.height - ARROW.length, x1: a.x + ARROW.length, y1: a.y + 4 }, a.y);
+    } })),
+    // the fire on the map, in bands by where it stands (fire.js)
+    ...Fires.things(Particles.fireField, view),
+    ...Fires.people(),
+    // grass, in bands by where it stands
+    ...Plants.things(worldMap),
+    ...LilyPads.things(),
+    ...Critters.things(view),
+    ...Ducks.things(view),
+    ...Mist.things(worldMap, view),
+  ];
+  things.sort((a, b) => a.y - b.y);
+  Particles.drawFlyingWith(things, view, worldMap);
+  // light and shadow over the map and its things (lighting.js)
+  Lighting.draw(gameCamera, worldMap);
+  Mist.drawGlow(); // mist.js
+  // fog, colour and the rest of the map's atmosphere over all of it, then its areas' (atmosphere.js),
+  // but under damage numbers, prompts and the editor's cursor so they stay readable
+  Atmosphere.draw(gameCamera, worldMap);
+  // halos round lights and glowing paint, through the fog
+  Lighting.drawGlow();
+  // you and enemies outlined where something's in front of them (behind.js)
+  if (!Editor.active) drawBehindOutlines(characters.filter((c) => !c.dead && (c === player || enemies.includes(c))), standing, worldMap, view);
+  gameCamera.end();
+  return { view, characters };
+}
+
+// on levels that draw the world with fewer px than the text and ui over it (worldDensity in graphics.js), its own
+// canvas, or null to draw it straight on. zoomed in, art px wouldn't be whole px on it
+let worldSheet = null;
+function worldCanvas() {
+  const density = Graphics.now.worldDensity;
+  if (!density || density >= pixelDensity() || gameCamera.zoom !== 1 || Editor.active) return null;
+  if (worldSheet?.pixelDensity() !== density) {
+    worldSheet?.remove();
+    const g = createGraphics(GAME_W, GAME_H);
+    g.pixelDensity(density);
+    g.noSmooth();
+    // the graphics card reset, and it's forgotten its settings (remakePictures() in art.js)
+    g.canvas.addEventListener('contextrestored', () => { if (worldSheet === g) worldSheet = null; });
+    worldSheet = g;
+  }
+  return worldSheet;
+}
+
+// puts it on the screen. the camera moves in whole px of it, so it's moved by what's left over, or walking
+// would judder, and its edge px fill the gap that leaves
+function layWorld(world) {
+  const { canvas } = world;
+  const ctx = drawingContext;
+  const px = 1 / world.pixelDensity();
+  const whole = (v) => Math.round(v / px) * px;
+  const x = whole(gameCamera.x + gameCamera.shakeX) - gameCamera.pixelSnap(gameCamera.x + gameCamera.shakeX);
+  const y = whole(gameCamera.y + gameCamera.shakeY) - gameCamera.pixelSnap(gameCamera.y + gameCamera.shakeY);
+  const w = canvas.width;
+  const h = canvas.height;
+  const smooth = ctx.imageSmoothingEnabled;
+  ctx.imageSmoothingEnabled = false;
+  if (x) ctx.drawImage(canvas, x > 0 ? 0 : w - 1, 0, 1, h, x > 0 ? 0 : GAME_W - px, 0, px, GAME_H);
+  if (y) ctx.drawImage(canvas, 0, y > 0 ? 0 : h - 1, w, 1, 0, y > 0 ? 0 : GAME_H - px, GAME_W, px);
+  ctx.drawImage(canvas, 0, 0, w, h, x, y, GAME_W, GAME_H);
+  ctx.imageSmoothingEnabled = smooth;
+}
+
 function draw() {
   // the loading screen covers it till then (loadGame())
   if (!mapsReady) return;
@@ -644,102 +807,14 @@ function draw() {
   // (warpgraph.js, soundeditor.js), so skip drawing the world under them. a big map with lots of warps
   // is slow and would slow them down
   if (!WarpGraph.active && !SoundEditor.active) {
+    const world = worldCanvas();
+    let shown;
+    if (world) {
+      drawingInto(world, () => { shown = drawScene(); }); // lighting.js
+      layWorld(world);
+    } else shown = drawScene();
+    const { view, characters } = shown;
     gameCamera.begin();
-    drawWorld(gameCamera, worldMap, Debug.shows('grid'));
-    // particles lying on the floor go under everything (particles.js). wakes and ripples are on
-    // liquids' surfaces, with the tiles (surface.js)
-    const view = gameCamera.view();
-    // burnt ground, on the tiles under everything else (fire.js)
-    Fires.drawScorch(view, worldMap);
-    Rain.draw(worldMap, view); // rain.js
-    Footprints.draw(view); // footprints.js
-    GroundShade.draw(worldMap, view); // groundshade.js
-    // the shade under plants, which also draws them ready for their bands to be sorted in below (plants.js)
-    Plants.drawFloor(view, worldMap);
-    Particles.drawFloor(view, worldMap);
-    // sort by feet so whatever's lower on screen is in front. drops sort by their shadow (even while
-    // they're being thrown), and so do arrows and flying particles. drops show in the editor too,
-    // since you can place them there. standing objects (trees, wardrobes, objects.js) sort by their
-    // base and dead enemies' remains by where they fell (character.js). there can be thousands of
-    // flying particles, so they keep their own sorted list and get drawn in runs between these
-    // (particles.js). only what can reach onto the screen goes in: a village of npcs is mostly off it
-    const near = (x, y, r) => x + r > view.left && x - r < view.right && y + r > view.top && y - r < view.bottom;
-    const across = (art) => Math.max(artDrawnSize(art)?.w ?? 0, artDrawnSize(art)?.h ?? 0) + TILE;
-    const characters = [];
-    for (const c of [player, ...enemies, ...npcs]) {
-      if (near(c.x, c.y, c.drawnReach())) characters.push(c);
-      // what its picture's showing still moves on, which the lighting goes by for its shadow
-      else c.artState();
-    }
-    // characters and standing objects behind a wall have the wall drawn again over them (wallsInFront()
-    // in tilemap.js), so its height hides them. something on a wall (a sign) is part of it. what's
-    // in their hands is drawn after and keeps itself behind walls (hideBehindWalls() in swings.js). no
-    // swing once dead
-    const character = (c) => {
-      const feet = c.y + c.h / 2;
-      const r = c.drawnReach();
-      return { y: feet, draw: () => {
-        if (!c.dead) c.drawBehind();
-        c.drawBody();
-        worldMap.drawWallsOver({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: feet + 4 }, feet);
-        if (!c.dead && !c.swinging()) c.drawHeld();
-      } };
-    };
-    // the near side of a swing goes over whoever's stood inside it, so it's drawn where it gets to
-    const swing = (c) => ({ y: c.y + c.h / 2 + swingDepth(c.swinging()), draw: () => c.drawHeld() }); // swings.js
-    const object = (o) => {
-      const y = (o.row + OBJECT_TYPES[o.type].height) * TILE;
-      return { y, draw: () => {
-        // a tree you're behind goes see-through (plants.js)
-        drawingContext.globalAlpha = Editor.active ? 1 : Plants.treeAlpha(o, worldMap, player);
-        worldMap.drawObject(o, view);
-        drawingContext.globalAlpha = 1;
-        if (!worldMap.standsOnWall(o)) worldMap.drawWallsOver(worldMap.objectBox(o), y);
-      } };
-    };
-    const standing = worldMap.standingObjects().filter((o) => worldMap.objectOnScreen(o, view));
-    const things = [
-      ...characters.map(character),
-      ...characters.filter((c) => !c.dead && c.swinging()).map(swing),
-      ...standing.map(object),
-      // the dead and dropped things behind a wall are hidden by it too
-      ...Remains.list.filter((r) => near(r.x, r.bottom, across(r.art))).map((r) => ({ y: r.bottom, draw: () => {
-        Remains.draw(r);
-        const a = across(r.art);
-        worldMap.drawWallsOver({ x0: r.x - a, y0: r.bottom - a, x1: r.x + a, y1: r.bottom + 4 }, r.bottom);
-      } })),
-      ...worldMap.drops.map((d) => [d, Drops.where(d)]).filter(([, at]) => near(at.x, at.y, at.height + TILE * 2)).map(([d, at]) => ({ y: at.y, draw: () => {
-        Drops.draw(d);
-        worldMap.drawWallsOver({ x0: at.x - TILE, y0: at.y - at.height - TILE, x1: at.x + TILE, y1: at.y + 4 }, at.y);
-      } })),
-      // an arrow flying behind a wall is hidden by it like anything else, but not one whose spot's gone
-      // over a wall's top edge: its tip's on the top then (Arrow.blocked() in weapons.js)
-      ...arrows.filter((a) => near(a.x, a.y, a.height + ARROW.length * 2)).map((a) => ({ y: a.y, draw: () => {
-        a.draw();
-        if (!a.over) worldMap.drawWallsOver({ x0: a.x - ARROW.length, y0: a.y - a.height - ARROW.length, x1: a.x + ARROW.length, y1: a.y + 4 }, a.y);
-      } })),
-      // the fire on the map, in bands by where it stands (fire.js)
-      ...Fires.things(Particles.fireField, view),
-      ...Fires.people(),
-      // grass, in bands by where it stands
-      ...Plants.things(worldMap),
-      ...LilyPads.things(),
-      ...Critters.things(view),
-      ...Ducks.things(view),
-      ...Mist.things(worldMap, view),
-    ];
-    things.sort((a, b) => a.y - b.y);
-    Particles.drawFlyingWith(things, view, worldMap);
-    // light and shadow over the map and its things (lighting.js)
-    Lighting.draw(gameCamera, worldMap);
-    Mist.drawGlow(); // mist.js
-    // fog, colour and the rest of the map's atmosphere over all of it, then its areas' (atmosphere.js),
-    // but under damage numbers, prompts and the editor's cursor so they stay readable
-    Atmosphere.draw(gameCamera, worldMap);
-    // halos round lights and glowing paint, through the fog
-    Lighting.drawGlow();
-    // you and enemies outlined where something's in front of them (behind.js)
-    if (!Editor.active) drawBehindOutlines(characters.filter((c) => !c.dead && (c === player || enemies.includes(c))), standing, worldMap, view);
     // health bars over the light, fog and glowing paint, so they stay readable in the dark and in
     // front of a lit door without lighting the ground round them (npcs and the dead have none)
     const stuckInTeleport = Teleport.busy();

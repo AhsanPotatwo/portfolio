@@ -890,7 +890,7 @@ const Plants = {
     for (const obj of map.standingObjects()) if (map.objectOnScreen(obj, view)) at((obj.row + OBJECT_TYPES[obj.type].height) * TILE);
     for (const d of map.drops) if (near(d.x)) at(Drops.where(d).y); // inventory.js
     for (const r of Remains.list) if (near(r.x)) at(r.bottom);
-    for (let row = map.rowAt(view.top); row <= map.rowAt(view.bottom); row++) {
+    if (map.hasFronts()) for (let row = map.rowAt(view.top); row <= map.rowAt(view.bottom); row++) {
       for (let col = map.colAt(view.left); col <= map.colAt(view.right); col++) {
         const foot = map.frontFoot(col, row); // tilemap.js
         if (foot !== null) at(foot);

@@ -734,11 +734,17 @@ class TileMap {
     const kept = this.builtKept;
     const frame = globalThis.frameCount;
     if (frame !== undefined && kept?.frame === frame && kept.objects === this.objects && kept.length === this.objects.length) return kept.list;
+    // the same list as last frame while they're all the same, which is quicker to check. not in the editor, which
+    // changes what a kind of object is
+    if (frame !== undefined && !Editor.active && kept?.objects === this.objects && kept.length === this.objects.length && this.objects.every((obj, i) => obj === kept.each[i] && obj.type === kept.types[i])) {
+      kept.frame = frame;
+      return kept.list;
+    }
     const list = this.objects.filter((obj) => {
       const type = OBJECT_TYPES[obj.type];
       return !type?.plant || type.light || type.particles || type.fire || type.solid;
     });
-    this.builtKept = { frame, objects: this.objects, length: this.objects.length, list };
+    this.builtKept = { frame, objects: this.objects, length: this.objects.length, each: this.objects.slice(), types: this.objects.map((obj) => obj.type), list };
     return list;
   }
 

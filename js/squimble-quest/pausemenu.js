@@ -34,7 +34,7 @@ const SETTING_ROWS = {
     ['monoSound', 'Mono', 'Both ears hear the same, for hearing on one side or with one earphone', 'tick'],
   ],
   Screen: [
-    ['graphics', 'Graphics', 'Lower is faster, with simpler light. Automatic goes down if the game runs slowly', { auto: 'Automatic', ...Object.fromEntries(Object.entries(GRAPHICS_LEVELS).map(([name, { label }]) => [name, label])) }],
+    ['graphics', 'Graphics', 'Lower is faster, with simpler light. Automatic goes down if the game runs slowly', { get auto() { return `Automatic (${GRAPHICS_LEVELS[Graphics.found].label})`; }, ...Object.fromEntries(Object.entries(GRAPHICS_LEVELS).map(([name, { label }]) => [name, label])) }],
     ['screenShake', 'Shake', 'The screen shakes on big hits', 'tick'],
     ['damageNumbers', 'Damage', 'Numbers pop out of whatever gets hit', 'tick'],
     ['colourBlind', 'Colour blind', 'Protanopia: reds look dark. Deuteranopia: reds and greens mix up. Tritanopia: blues and yellows mix up', Object.fromEntries(Object.entries(COLOUR_BLIND_TYPES).map(([type, { label }]) => [type, label]))],

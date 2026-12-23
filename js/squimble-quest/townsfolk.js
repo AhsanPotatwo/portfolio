@@ -777,8 +777,12 @@ const Townsfolk = {
   draw(c, plain) {
     const f = c.folk;
     const up = (f.hop ?? 0) + (f.pose?.up ?? 0) + (f.pose?.sits ? f.seat ?? c.type.seat : 0);
-    // drawn a few times a frame, for its light and shadow too
-    if (f.posedAt !== frameCount) Object.assign(f, { posedAt: frameCount, posed: f.pose && posedPicture(c) }); // poses.js
+    // drawn a few times a frame, for its light and shadow too. not worked out every frame on a slow computer
+    // (graphics.js), unless it's turned round
+    const row = artRow({ directions: 4 }, c.facing);
+    if (f.posedAt !== frameCount && (!f.pose || !f.posed || f.posedRow !== row || (frameCount + Math.floor(f.seed * 7)) % Graphics.now.poseEvery === 0)) {
+      Object.assign(f, { posedAt: frameCount, posedRow: row, posed: f.pose && posedPicture(c) }); // poses.js
+    }
     const { posed } = f;
     if (up) {
       push();
