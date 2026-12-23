@@ -33,6 +33,7 @@
 //   critters.js   butterflies and birds, and the birdsong and crickets you only hear, only for show
 //   mist.js       low mist lying in banks on the ground, that things stand up out of and walkers part
 //   ducks.js      ducks and ducklings on the water round a duck house (after critters.js)
+//   spacewindow.js  the view out of the training deck's big window: earth, sun, moon and stars
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
 //   heldlights.js flashlights, torches and lanterns in the hand, where their light shines from
 //   items.js      item kinds and their weapons, from items/
@@ -783,6 +784,7 @@ function draw() {
   if (!paused) LilyPads.update(dt, worldMap, gameCamera.view()); // lilypads.js
   if (!paused) Critters.update(dt, worldMap, gameCamera.view()); // critters.js
   if (!paused) Ducks.update(dt, worldMap); // ducks.js
+  if (!paused) SpaceWindow.update(dt, worldMap, gameCamera.view(), gameCamera); // spacewindow.js
   // the map's and its areas' flashes of lightning and background sounds (atmosphere.js), going by
   // where the player's feet are, or the middle of the screen in the editor. their weather is
   // particles, so it's in ParticleEmitters

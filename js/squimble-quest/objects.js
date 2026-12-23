@@ -80,6 +80,8 @@
 //   pads            lily pads that float and get pushed about (lilypads.js), a list like
 //                   [{ "x": 0, "y": -8, "r": 7, "turn": 90, "flower": true }], or null. its image is only for the
 //                   editor then
+//   outlook         a window on space: its glowImage's glass has the earth, sun and stars painted on it
+//                   (spacewindow.js)
 //
 // the editor's Objects tab picks it up by itself. its New, Edit and right click open the object box
 // (ObjectEditor in objecteditor.js), which makes and changes them, pictures and lights too, and its Export
@@ -117,6 +119,7 @@ const OBJECT_DEFAULTS = {
   resets: false,
   plant: null,
   pads: null,
+  outlook: false,
   visit: null,
   sells: null,
   // light and shadow (lightshadows.js explains them): the light it gives off, its shadow ("sprite",

@@ -139,6 +139,9 @@ const LIGHT_FLICKERS = {
     const level = on(beat - 1) + (on(beat) - on(beat - 1)) * Math.min(1, (t * 2 - beat) / 0.12);
     return 1 - amount * (1 - level);
   },
+  // the sun coming in through a window on space, and the light off the earth under it (spacewindow.js)
+  sunrise: (t, seed, amount) => 1 - amount * (1 - SpaceWindow.sunlight),
+  earthshine: (t, seed, amount) => 1 - amount * (1 - SpaceWindow.earthlight),
 };
 
 // a random 0 to 1 for whole number i, the same every time

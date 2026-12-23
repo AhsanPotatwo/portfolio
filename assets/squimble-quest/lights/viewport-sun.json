@@ -1,0 +1,14 @@
+{
+  "colour": "#ff9e4e",
+  "radius": 380,
+  "strength": 2,
+  "height": 60,
+  "length": 260,
+  "cone": 180,
+  "aim": 90,
+  "flicker": "sunrise",
+  "shadows": false,
+  "glow": 0,
+  "glowSize": 0,
+  "flickerAmount": 1
+}

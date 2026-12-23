@@ -1,8 +1,9 @@
 {
   "folder": "Training",
-  "width": 6,
+  "width": 20,
   "colour": "#0a0f1e",
   "standing": true,
+  "outlook": true,
   "shadow": "none",
   "image": {
     "image": "assets/squimble-quest/objects/training/viewport.png"
@@ -13,6 +14,12 @@
   "light": [
     {
       "light": "viewport"
+    },
+    {
+      "light": "viewport-earth"
+    },
+    {
+      "light": "viewport-sun"
     }
   ]
 }

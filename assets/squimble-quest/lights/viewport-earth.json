@@ -1,0 +1,14 @@
+{
+  "colour": "#9cc8ff",
+  "radius": 260,
+  "strength": 0.5,
+  "height": 40,
+  "length": 520,
+  "cone": 180,
+  "aim": 90,
+  "flicker": "earthshine",
+  "flickerAmount": 0.9,
+  "shadows": false,
+  "glow": 0,
+  "glowSize": 0
+}

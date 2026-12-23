@@ -66,6 +66,8 @@
   "pad-glow",
   "wall-strip",
   "viewport",
+  "viewport-earth",
+  "viewport-sun",
   "case-light",
   "sign-glow"
 ]
