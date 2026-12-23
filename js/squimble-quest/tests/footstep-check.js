@@ -94,3 +94,20 @@ for (const shape of ['across', 'down', 'slant']) for (const flip of [false, true
   const px = soft.printPx(shape, flip);
   assert(px.filter((p) => p.y === 0).every((p) => p.kind === 'd') && px.some((p) => p.kind === 'l'), `${shape} is lit from up the screen`);
 }
+
+// ---------- dust (stepParticles in tiles.js) ----------
+const puffs = [];
+const dusty = loadFighting({ TILE: 32, ART_SCALE: 2, OBJECT_TYPES: {}, Particles: { burst: (name, x, y, { angle }) => puffs.push({ name, x, y, angle }) }, Rain: { damp: 0 } }, ['footprints.js']);
+const kicker = { x: 0, y: 0, stepSide: 1, velocity: { x: 100, y: 0 }, feetBox: () => ({ x: -10, y: -4, w: 20, h: 8 }) };
+const kick = (effects) => {
+  puffs.length = 0;
+  dusty.Character.prototype.kickUp.call(kicker, effects);
+  return puffs;
+};
+assert(kick(['dust']).length === 1 && puffs[0].x < 0 && Math.cos(puffs[0].angle) < 0, 'behind them, going back');
+assert.strictEqual(kick(null).length, 0, 'none off ground without any');
+dusty.Rain.damp = 1;
+assert.strictEqual(kick(['dust']).length, 0, 'none off wet ground');
+dusty.Rain.damp = 0;
+kicker.velocity = { x: 0, y: 0 };
+assert.strictEqual(kick(['dust']).length, 0, 'none standing still');

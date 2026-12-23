@@ -3,6 +3,9 @@
   "colour": "#ecdb9d",
   "speed": 0.8,
   "prints": 1,
+  "stepParticles": [
+    "step-sand"
+  ],
   "dualGrid": true,
   "texture": "sand-dry_tileset.png"
 }

@@ -394,6 +394,7 @@ class Character {
     if (!tile || this.inPreview) return;
     this.stepSide = -this.stepSide;
     if (tile.prints > 0) Footprints.step(this, map, this.stepSide); // footprints.js
+    this.kickUp(tile.stepParticles);
     if (!tile.stepSounds?.length) return;
     const choices = tile.stepSounds.length > 1 ? tile.stepSounds.filter((name) => name !== this.lastStep) : tile.stepSounds;
     const name = choices[Math.floor(Math.random() * choices.length)];
@@ -406,6 +407,21 @@ class Character {
     if (!sound || volume <= 0 || Sound.volumeAt(at, range) === 0) return;
     const vary = tile.stepPitchVariety;
     playSound(sound, at, null, { rate: tile.stepPitch * randomBetween(1 - vary, 1 + vary), volume, range, doppler: 0 });
+  }
+
+  // bursts a step's particle effects (a tile's stepParticles) out behind the foot that's just come down. none
+  // off wet ground, like rollDust()
+  kickUp(effects) {
+    const speed = Math.hypot(this.velocity.x, this.velocity.y);
+    if (!effects?.length || !speed || (typeof Rain !== 'undefined' && Rain.damp > 0.5)) return;
+    const dir = { x: this.velocity.x / speed, y: this.velocity.y / speed };
+    const feet = this.feetBox();
+    // the outside of that foot, and half out to its side, half back the way it came
+    const side = { x: -dir.y * this.stepSide, y: dir.x * this.stepSide };
+    const x = this.x + side.x * feet.w * 0.4 - dir.x * feet.w * 0.35;
+    const y = feet.y + feet.h + side.y * feet.w * 0.15;
+    const angle = Math.atan2(side.y * 0.5 - dir.y, side.x - dir.x);
+    for (const name of effects) Particles.burst(name, x, y, { angle });
   }
 
   // shoves it speed px/s towards angle (radians), on top of anything already shoving it. knockback,

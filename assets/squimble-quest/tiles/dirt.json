@@ -3,6 +3,9 @@
   "folder": "Ground",
   "colour": "#a47148",
   "prints": 0.7,
+  "stepParticles": [
+    "step-dust"
+  ],
   "dualGrid": true,
   "texture": "dirt_tileset.png",
   "worn": "dirt-worn"
