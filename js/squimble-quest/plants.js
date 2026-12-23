@@ -1018,13 +1018,28 @@ const Plants = {
     } }));
   },
 
-  // part of the picture (from its row sy) onto the world at art px x, y
-  stamp(x, y, w, h, sy) {
+  // the box a bed's drawn in, for its light (things() in lightthings.js): the middle of its foot and its size, world px
+  reach: (bed) => ({ x: ((bed.x0 + bed.x1) / 2) * ART_SCALE, y: (Math.max(...bed.stems.map((s) => s.y)) + 1) * ART_SCALE, w: (bed.x1 - bed.x0 + 12) * ART_SCALE, h: (bed.y1 - bed.y0 + bed.tall) * ART_SCALE }),
+
+  // just the part of the picture that bed's in, where it is in the world
+  drawBed(bed) {
+    const x0 = Math.max(this.floor.x, bed.x0 - 6);
+    const x1 = Math.min(this.floor.x + this.floor.w, bed.x1 + 6);
+    for (const b of this.bands) {
+      if (!b.h || b.from > bed.y1 || b.to <= bed.y0) continue;
+      const y0 = Math.max(b.top, bed.y0 - bed.tall);
+      const y1 = Math.min(b.top + b.h, bed.y1 + 2);
+      if (x1 > x0 && y1 > y0) this.stamp(x0, y0, x1 - x0, y1 - y0, b.sy + y0 - b.top, x0 - b.x);
+    }
+  },
+
+  // part of the picture (from its row sy, and column sx) onto the world at art px x, y
+  stamp(x, y, w, h, sy, sx = 0) {
     const ctx = drawingContext;
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
     const box = snapBox(x * ART_SCALE, y * ART_SCALE, w * ART_SCALE, h * ART_SCALE); // art.js
-    ctx.drawImage(this.picture, 0, sy, w, h, box.x, box.y, box.w, box.h);
+    ctx.drawImage(this.picture, sx, sy, w, h, box.x, box.y, box.w, box.h);
     ctx.imageSmoothingEnabled = smooth;
   },
 

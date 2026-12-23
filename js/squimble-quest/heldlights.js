@@ -71,8 +71,13 @@ const HELD_LIGHT = {
   leanSide: 45,
   // how far in front of their feet a light held facing you (or behind, facing away) is over the floor, px
   ahead: 8,
+  // seconds its light takes to come most of the way round to a new spot, so everything's shadow swings round when they
+  // turn instead of jumping. its glow stays on the lamp
+  glide: 0.12,
   // seconds it takes to bring it up from their side, and to tuck it in against them as they roll
   raise: 0.2,
+  // and for its light to go once it's put away
+  fade: 0.35,
   tuck: 0.08,
   // the lantern: swings a second, how quickly it stops, radians a second it's thrown for each px/s they speed up,
   // radians it trails behind for each px/s they're going, how hard each step rocks it, and the furthest it swings
@@ -151,6 +156,22 @@ const HeldLights = {
     return { x: 0, y: 0 };
   },
 
+  // where on the ground c's light is lighting from, px from the middle of their feet: x, y, a moment behind (HELD_LIGHT.glide)
+  glide(c, x, y) {
+    const s = c.lightOut;
+    const now = Lighting.time;
+    s.from ??= { x, y, t: now };
+    const k = 1 - Math.exp(-Math.max(0, now - s.from.t) / HELD_LIGHT.glide);
+    s.from = { x: s.from.x + (x - s.from.x) * k, y: s.from.y + (y - s.from.y) * k, t: now };
+    return s.from;
+  },
+
+  // the light of one c's just put away, going out: { l, x, y (from c), left (1 to 0) }, or none
+  fading(c) {
+    const gone = c.lightGone;
+    return gone ? [{ ...gone.l, x: c.x + gone.x, y: c.y + gone.y, rgb: gone.l.rgb.map((v) => v * gone.left), glow: 0 }] : [];
+  },
+
   // does c have to face the way its light points?
   aims: (c) => Boolean(HELD_LIGHTS[c.heldItem()?.heldLight]?.aims),
 
@@ -166,9 +187,12 @@ const HeldLights = {
     for (const c of [player, ...enemies, ...npcs]) {
       const type = c.dead ? null : c.heldItem();
       if (!HELD_LIGHTS[type?.heldLight]) {
+        if (c.lightOut?.shone) c.lightGone = { ...c.lightOut.shone, left: 1 };
+        else if (c.lightGone && (c.lightGone.left -= dt / HELD_LIGHT.fade) <= 0) c.lightGone = null;
         c.lightOut = null;
         continue;
       }
+      c.lightGone = null;
       const s = this.state(c, type);
       s.tucked = c.rolling() ? Math.min(1, s.tucked + dt / HELD_LIGHT.tuck) : Math.max(0, s.tucked - dt / HELD_LIGHT.raise);
       if (HELD_LIGHTS[type.heldLight].hangs) this.swing(s, c, dt);

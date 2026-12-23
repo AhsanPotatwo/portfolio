@@ -659,7 +659,7 @@ const GlowMarks = {
   // a light's halo (drawHalo()), and its window's view (drawWindowView()), with room to spare
   markHalo(l, cell) {
     const r = l.glowSize + l.length / 2 + 2 * cell;
-    this.mark('glow', l.x - r, l.y - (l.up ?? l.z) - r, r * 2, r * 2);
+    this.mark('glow', (l.glowX ?? l.x) - r, l.y - (l.up ?? l.z) - r, r * 2, r * 2);
   },
   markView(l, cell) {
     if (l.window) this.mark('emit', l.x - l.length / 2 - 2 * cell, l.y - l.z - 2 * cell, l.length + 4 * cell, l.z + 4 * cell);
@@ -842,6 +842,8 @@ const Lighting = {
     // nor if they've been wiped by it growing for the rain's
     if (this.onGpu && f?.grown !== GLCanvas.grown) return false;
     if (!f || (++f.age >= level.lightEvery && !level.lightParts) || f.map !== map || f.built !== this.built || Editor.active || Atmosphere.flash > 0) return false;
+    // someone walking with a light swings every shadow round them, which jumps along if it's only now and then
+    if (!level.lightParts && f.age >= level.lightCarried && f.carried.some((c) => c.owner.x !== c.x || c.owner.y !== c.y || c.owner.lightGone)) return false;
     const v = camera.view();
     return v.left >= f.view.left && v.right <= f.view.right && v.top >= f.view.top && v.bottom <= f.view.bottom;
   },
@@ -1014,6 +1016,7 @@ const Lighting = {
     ];
     const plain = lights.filter((l) => !own.includes(l));
     const boxes = shadowBoxes(map, reach);
+    f.carried = own.filter((l) => l.shadows && l.owner instanceof Character).map(({ owner }) => ({ owner, x: owner.x, y: owner.y }));
     f.shots = scene ? [] : [...arrows.flatMap((s) => s.shadowLines()), ...Drops.shadowLines(map)]; // weapons.js, inventory.js
     this.stats = { lights: lights.length, shadowed: own.length, things: things.length, ms: this.stats.ms };
     this.markBodies(f, things, own, lights, sky, flash, reachSky, inWorld);
@@ -1282,7 +1285,7 @@ const Lighting = {
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     for (const t of things) {
-      if (t.held || t.blocks || t.shadow === 'none') continue;
+      if (t.held || t.blocks || t.shadow === 'none' || t.shadow === 'plant') continue;
       ctx.beginPath();
       for (let i = 0; i < 12; i++) ctx[i ? 'lineTo' : 'moveTo'](t.foot.x + Math.cos((i * Math.PI) / 6) * t.width * 0.4, t.foot.y - t.depth / 2 + Math.sin((i * Math.PI) / 6) * Math.max(4, t.depth / 2));
       ctx.closePath();
@@ -1325,11 +1328,11 @@ const Lighting = {
     ctx.restore();
   },
 
-  // the halo round a light (along a bar), up where it hangs (or where it's drawn, up), fading out smoothly
+  // the halo round a light (along a bar), up where it hangs (or where it's drawn: glowX, up), fading out smoothly
   drawHalo(ctx, l) {
     if (l.glow <= 0 || l.glowSize <= 0) return;
     const brightest = Math.max(...l.rgb, 0.001);
-    fillLightShape(ctx, l.x, l.y - (l.up ?? l.z), l.glowSize, l.length, l.angle, (t) => rgbText(lightAt(l, t).map((c) => (c / brightest) * l.glow)), 6);
+    fillLightShape(ctx, l.glowX ?? l.x, l.y - (l.up ?? l.z), l.glowSize, l.length, l.angle, (t) => rgbText(lightAt(l, t).map((c) => (c / brightest) * l.glow)), 6);
   },
 
   // the glowing tiles (their "light"): a light pixel per tile, blurred by their reach. ones reaching

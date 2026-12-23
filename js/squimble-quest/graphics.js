@@ -5,6 +5,7 @@
 const GRAPHICS_LEVELS = {
   // lightEvery: the light's worked out again every this many frames, and the last one's used in between,
   // with the characters' own light moved along with them (Lighting.follow())
+  // lightCarried: the same while someone's walking with a light that casts shadows, or they jump along
   // lightMargin: px it reaches past the screen, so it still covers it when the camera's moved
   // shadowed, beams: the most lights with shadows, and beams, at once (LIGHTING.maxShadowed)
   // lightSharp: light map pixels across one light pixel, at most (Lighting.sharpness())
@@ -23,10 +24,10 @@ const GRAPHICS_LEVELS = {
   // for each of the art's px, the fewest there can be. null draws it like the rest
   // noCard: what's different without a graphics card, where every px drawn costs. with one, a sharp
   // picture takes no longer than a blurry one, so only these make it blurry
-  high: { label: 'High', lightParts: false, people: true, lightEvery: 1, lightMargin: 0, shadowed: Infinity, beams: Infinity, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 4, worldDensity: null },
-  medium: { label: 'Medium', lightParts: false, people: true, lightEvery: 2, lightMargin: 16, shadowed: 12, beams: 12, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 2, worldDensity: null },
-  low: { label: 'Low', lightParts: false, people: true, lightEvery: 3, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.5, particles: 0.7, poseEvery: 2, density: 2, worldDensity: 1, noCard: { lightSharp: 1, lightParts: true, people: false, density: 1, worldDensity: 0.5 } },
-  lowest: { label: 'Lowest', lightParts: true, people: false, lightEvery: 4, lightMargin: 48, shadowed: 0, beams: 0, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.4, particles: 0.5, poseEvery: 2, density: 2, worldDensity: 0.5, noCard: { lightSharp: 1, cast: false, lightCell: 4, density: 1 } },
+  high: { label: 'High', lightParts: false, people: true, lightEvery: 1, lightCarried: 1, lightMargin: 0, shadowed: Infinity, beams: Infinity, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 4, worldDensity: null },
+  medium: { label: 'Medium', lightParts: false, people: true, lightEvery: 2, lightCarried: 1, lightMargin: 16, shadowed: 12, beams: 12, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 2, worldDensity: null },
+  low: { label: 'Low', lightParts: false, people: true, lightEvery: 3, lightCarried: 2, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.5, particles: 0.7, poseEvery: 2, density: 2, worldDensity: 1, noCard: { lightSharp: 1, lightParts: true, people: false, density: 1, worldDensity: 0.5 } },
+  lowest: { label: 'Lowest', lightParts: true, people: false, lightEvery: 4, lightCarried: 4, lightMargin: 48, shadowed: 0, beams: 0, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.4, particles: 0.5, poseEvery: 2, density: 2, worldDensity: 0.5, noCard: { lightSharp: 1, cast: false, lightCell: 4, density: 1 } },
 };
 const GRAPHICS_PLAIN = { lightBounce: 0, lightCorners: 0, lightRim: 0 };
 

@@ -437,10 +437,11 @@ Object.assign(Lighting, {
     for (const l of lights) {
       if (!owners.has(l.owner) || l.glow <= 0 || l.glowSize <= 0) continue;
       const r = l.glowSize + l.length / 2;
-      const x = Math.max(0, Math.floor((l.x - r - f.ox) / cell) - 1);
+      const lx = l.glowX ?? l.x;
+      const x = Math.max(0, Math.floor((lx - r - f.ox) / cell) - 1);
       const up = l.up ?? l.z;
       const y = Math.max(0, Math.floor((l.y - up - r - f.oy) / cell) - 1);
-      const w = Math.min(f.cols, Math.ceil((l.x + r - f.ox) / cell) + 1) - x;
+      const w = Math.min(f.cols, Math.ceil((lx + r - f.ox) / cell) + 1) - x;
       const h = Math.min(f.rows, Math.ceil((l.y - up + r - f.oy) / cell) + 1) - y;
       if (w <= 0 || h <= 0 || w + 2 > W) continue;
       if (sx + w + 1 > W) {

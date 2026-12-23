@@ -1,0 +1,46 @@
+{
+  "folder": "Village",
+  "width": 5,
+  "colour": "#d6a86c",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/log-bench.png"
+  },
+  "solid": true,
+  "shootOver": true,
+  "shadowDepth": 34,
+  "hitbox": [
+    152,
+    18
+  ],
+  "visit": [
+    [
+      -66,
+      8,
+      "down",
+      "sit",
+      7
+    ],
+    [
+      -30,
+      3,
+      "down",
+      "sit",
+      9
+    ],
+    [
+      30,
+      3,
+      "down",
+      "sit",
+      9
+    ],
+    [
+      66,
+      8,
+      "down",
+      "sit",
+      7
+    ]
+  ]
+}

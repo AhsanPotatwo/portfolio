@@ -102,7 +102,7 @@ Object.assign(Lighting, {
   // seen from above, px), top (px of its picture that aren't height: its base's), squash (its height
   // over its picture's: a building's, whose roof is drawn above its front), blocks (a building, whose
   // silhouette's shadow blocks all the light), thick (front to back, px:
-  // layShadow()), box (world px, on the light grid), cols, rows, shadow ('sprite', 'box', 'none' or 'foot': build()),
+  // layShadow()), box (world px, on the light grid), cols, rows, shadow ('sprite', 'box', 'none', 'foot': build(), or 'plant': lit, but casts none),
   // roofAt (where its front's sides stop and roof starts), gable (px its front rises above that in
   // the middle), held (true for the weapon in someone's hands, only about for its shadow), drawBody(), drawGlow(), flicker }. characters are who's about,
   // and an object's flicker is its first light's, from the frame's lights
@@ -187,6 +187,14 @@ Object.assign(Lighting, {
         // see-through while you're behind it, so what's behind it keeps that much of its own light
         alpha: type.tree && map === worldMap && !Editor.active ? Plants.treeAlpha(obj, map, player) : 1,
       });
+    }
+    // plants take the light of whatever's behind them, which is the ground, or near enough. against a building
+    // that's its wall, so a bush by the door was lit in two halves. those get their own, from their feet, and cast nothing
+    const walls = map === worldMap ? list.filter((t) => t.blocks) : [];
+    for (const bed of walls.length ? Plants.shown : []) {
+      const { x, y, w, h } = Plants.reach(bed); // plants.js
+      if (!walls.some((t) => t.foot.y < y && t.foot.y > y - h && Math.abs(t.foot.x - x) < (t.width + w) / 2)) continue;
+      add(bed, x, y, w, h, 8, { height: h, width: w, top: 0, thick: LIGHTING.thickness, shadow: 'plant', drawBody: () => Plants.drawBed(bed), drawGlow: null, flicker: 1 });
     }
     // the same order sketch.js draws them in
     list.sort((p, q) => p.foot.y - q.foot.y);
@@ -416,8 +424,9 @@ Object.assign(Lighting, {
     const glowing = new Set();
     for (const l of f.lights) {
       const r = l.glowSize + l.length / 2 + cell * 2;
+      const x = l.glowX ?? l.x;
       const y = l.y - (l.up ?? l.z);
-      if (l.owner && (l.window || (l.glow > 0 && inPatch({ x0: l.x - r, y0: y - r, x1: l.x + r, y1: y + r })))) glowing.add(l.owner);
+      if (l.owner && (l.window || (l.glow > 0 && inPatch({ x0: x - r, y0: y - r, x1: x + r, y1: y + r })))) glowing.add(l.owner);
     }
     f.only = f.things.filter((t) => glowing.has(t.owner) || (t.seen && inPatch(box(t))));
     return true;
@@ -707,7 +716,7 @@ Object.assign(Lighting, {
     const hidden = new Map();
     if (f.walls) {
       for (const t of lit) {
-        if (!(t.owner instanceof Character) && f.map.standsOnWall(t.owner)) continue;
+        if (!(t.owner instanceof Character) && t.shadow !== 'plant' && f.map.standsOnWall(t.owner)) continue;
         const x0 = t.box.x + t.shift.x;
         const y0 = t.box.y + t.shift.y;
         const box = { x0, y0, x1: x0 + t.box.w, y1: y0 + t.box.h };

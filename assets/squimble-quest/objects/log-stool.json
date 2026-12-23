@@ -1,0 +1,25 @@
+{
+  "folder": "Village",
+  "colour": "#bd8a55",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/log-stool.png"
+  },
+  "solid": true,
+  "shootOver": true,
+  "shadowDepth": 22,
+  "round": true,
+  "hitbox": [
+    30,
+    14
+  ],
+  "visit": [
+    [
+      0,
+      6,
+      "down",
+      "sit",
+      8
+    ]
+  ]
+}
