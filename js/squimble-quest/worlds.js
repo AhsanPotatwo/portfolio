@@ -43,7 +43,7 @@ function placeOf(map) {
 // (atmosphere.js explains the parts). lines with no tab have no row: the box's Map tab sets them
 const WORLD_SETTINGS = [
   { tab: 'Time', key: 'time', label: 'Time', normal: 12, min: 0, max: 24, step: 0.25, unit: 'h', tip: 'The hour it starts at: where the sun or moon is and the colour of the sky. 12 is midday, 0 midnight' },
-  { tab: 'Time', key: 'dayLength', label: 'Day length', normal: 0, min: 0, max: 60, step: 0.5, unit: 'min', tip: 'Minutes for a whole day and night to go round, starting at Time. Every map in the world shares it. 0 holds it at Time' },
+  { tab: 'Time', key: 'dayLength', label: 'Day length', normal: 0, min: 0, max: 60, step: 0.5, unit: 'min', tip: 'Minutes for a whole day and night to go round, starting at Time. Nights go by quicker than days. Every map in the world shares it. 0 holds it at Time' },
   { tab: 'Time', section: 'Sun and sky', more: true, key: 'sunFrom', label: 'Sun from', normal: 270, min: 0, max: 355, step: 5, unit: '°', tip: 'Where the sun is at midday. 270 is the top of the screen, so shadows fall down it and it shines in through windows in the top wall. It rises a quarter turn one way and sets a quarter turn the other' },
   { tab: 'Time', section: 'Sun and sky', more: true, key: 'skyDay', label: 'Day sky', normal: '#6fa8e8', colour: true, tip: "The sky high up in the day, as windows show it. It's paler down at the horizon" },
   { tab: 'Time', section: 'Sun and sky', more: true, key: 'skyDusk', label: 'Dusk sky', normal: '#e8875c', colour: true, tip: 'The sky as the sun rises and sets' },
@@ -140,11 +140,40 @@ function worldOf(map) {
   return typeof Rain === 'undefined' ? w : Rain.over(w);
 }
 
+// the parts of a day, in order: the hour each starts, the hours it lasts, and its share of the day length
+// (they add up to 1). night gets through its hours quicker, since it's hard to see in. a 20 minute day is
+// 2 minutes of dawn, about 9 of daylight, 4 of evening (the sunset, then the light going) and 5 of night.
+// the inventory's clock says which it is (DayClock in inventory.js)
+const DAY_PARTS = [
+  { name: 'Dawn', from: 5, hours: 2, share: 0.1 },
+  { name: 'Morning', from: 7, hours: 5, share: 0.22 },
+  { name: 'Afternoon', from: 12, hours: 5, share: 0.24 },
+  { name: 'Evening', from: 17, hours: 4, share: 0.2 },
+  { name: 'Night', from: 21, hours: 8, share: 0.24 },
+];
+
+// the part of the day (DAY_PARTS) an hour is in, and how far through the whole day that is, 0 at the
+// start of dawn to 1
+function dayPart(hour) {
+  let left = (((hour - DAY_PARTS[0].from) % 24) + 24) % 24;
+  let through = 0;
+  for (const part of DAY_PARTS) {
+    if (left < part.hours) return { ...part, through: through + (part.share * left) / part.hours };
+    left -= part.hours;
+    through += part.share;
+  }
+}
+
 // the hour in world w now, from game seconds (Lighting.time, paused with the game), so every map in it
 // agrees, and coming back to one it's gone on without you
 function worldHour(w, seconds = Lighting.time) {
   if (!(w.dayLength > 0)) return w.time;
-  return (((w.time + (seconds * 24) / (w.dayLength * 60)) % 24) + 24) % 24;
+  let left = (((dayPart(w.time).through + seconds / (w.dayLength * 60)) % 1) + 1) % 1;
+  for (const { from, hours, share } of DAY_PARTS) {
+    if (left < share) return (from + (hours * left) / share) % 24;
+    left -= share;
+  }
+  return DAY_PARTS[0].from; // the shares adding up to a hair under 1
 }
 
 // the sky in world w at hour h, as windows see it: { top, horizon } colours [r, g, b] 0 to 1, and
@@ -217,7 +246,7 @@ const WorldMaker = {
     const kindPicker = new Picker({ w: 180, choices: Object.keys(WORLD_KINDS), value: 'meadow', label: (k) => WORLD_KINDS[k].say, art: drawWorldKind });
     const nameField = new TextField({ w: 180, value: '' });
     const dayPicker = new Picker({ w: 180, choices: Object.keys(WORLD_DAYS), value: 'cycle', label: (d) => WORLD_DAYS[d].say });
-    const lengthSlider = rowSlider({ min: 1, max: 60, step: 0.5, unit: 'min' }, 12, 12); // formbox.js
+    const lengthSlider = rowSlider({ min: 1, max: 60, step: 0.5, unit: 'min' }, 20, 20); // formbox.js
     const has = {
       outside: new Checkbox({ w: 180, value: true, label: 'open air' }),
       inside: new Checkbox({ w: 180, value: true, label: 'rooms and houses' }),

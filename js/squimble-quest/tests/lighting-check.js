@@ -230,13 +230,26 @@ assert.strictEqual(beamBand({ x: 3, y: 4, length: 0, angle: 0, aim: 0 }, 50), nu
 
 // every world file loads, and maps in a world share its clock: held at its time, or going round once
 // a day length, the same for every map in it, from game seconds. a map in no world is at midday
-const { Lighting, WORLDS, defineWorld, worldHour, skyView } = game;
+const { Lighting, WORLDS, DAY_PARTS, dayPart, defineWorld, worldHour, skyView } = game;
 for (const [name, settings] of assetFolder('worlds')) defineWorld(name, settings);
 assert.deepStrictEqual(warnings, [], 'every world file loads with no warnings');
 defineWorld('test-round', { time: 6, dayLength: 2 });
-assert.strictEqual(worldHour(WORLDS['test-round'], 0), 6);
-assert.strictEqual(worldHour(WORLDS['test-round'], 30), 12, 'a quarter of a 2 minute day is 6 hours');
-assert.strictEqual(worldHour(WORLDS['test-round'], 120), 6, 'and it goes all the way round');
+// the parts of the day follow on from each other all the way round, each taking its share of the time
+const nearly = (a, b, why) => assert(Math.abs(a - b) < 1e-6, `${why}: ${a} should be ${b}`);
+nearly(DAY_PARTS.reduce((sum, p) => sum + p.share, 0), 1, 'the shares are a whole day');
+nearly(DAY_PARTS.reduce((sum, p) => sum + p.hours, 0), 24, 'and so are the hours');
+DAY_PARTS.forEach((p, i) => assert.strictEqual((p.from + p.hours) % 24, DAY_PARTS[(i + 1) % DAY_PARTS.length].from, `${p.name} ends as the next starts`));
+assert.deepStrictEqual([4.99, 5, 12, 20.99, 21, 0, 24].map((h) => dayPart(h).name), ['Night', 'Dawn', 'Afternoon', 'Evening', 'Night', 'Night', 'Night']);
+const round = WORLDS['test-round'];
+nearly(worldHour(round, 0), 6, 'it starts at its time');
+nearly(worldHour(round, 6), 7, 'the rest of dawn is half its share');
+nearly(worldHour(round, 6 + 0.22 * 120), 12, 'then the whole morning');
+nearly(worldHour(round, 120), 6, 'and it goes all the way round');
+nearly(worldHour(round, -120), 6, 'either way');
+for (let s = 0; s < 120; s += 0.5) {
+  const on = (worldHour(round, s + 0.5) - worldHour(round, s) + 24) % 24;
+  assert(on > 0 && on < 0.2, `the clock only goes forward, with no jumps, at ${s} s`);
+}
 defineWorld('test-held', { time: 22 });
 assert.strictEqual(worldHour(WORLDS['test-held'], 999), 22, 'no day length holds it');
 Lighting.time = 30;

@@ -481,6 +481,106 @@ const INVENTORY_LAYOUT = {
   storageGap: 10,
 };
 
+// the clock on the top right of your box: an arched window of the sky with the sun or moon crossing it, and the
+// time on a plate under it, which sits over the box's edge. in ui pixels (UI_PX): how wide the window is, the
+// plate's height and how much of that hangs down onto the box, and how far the sun and moon swing
+const DAY_CLOCK = { w: 31, plate: 9, hang: 3, swing: 9, rise: 10 };
+
+// the sky in its window through the day, top and bottom, [r, g, b] 0 to 1, and how far the stars are out. for
+// skyHour() (lightkinds.js). cleaner than the real sky, which is mud this small as day turns to dusk
+const CLOCK_SKY = {
+  hours: [
+    { hour: 0, top: [0.05, 0.08, 0.2], low: [0.13, 0.18, 0.36], stars: 1 },
+    { hour: 4.5, top: [0.05, 0.08, 0.2], low: [0.13, 0.18, 0.36], stars: 1 },
+    { hour: 5.7, top: [0.36, 0.34, 0.58], low: [0.94, 0.62, 0.6], stars: 0.2 },
+    { hour: 6.6, top: [0.5, 0.64, 0.86], low: [1, 0.82, 0.66], stars: 0 },
+    { hour: 8, top: [0.42, 0.68, 0.93], low: [0.75, 0.88, 0.97], stars: 0 },
+    { hour: 15.5, top: [0.42, 0.68, 0.93], low: [0.75, 0.88, 0.97], stars: 0 },
+    { hour: 17, top: [0.55, 0.62, 0.82], low: [1, 0.8, 0.5], stars: 0 },
+    { hour: 18.2, top: [0.55, 0.36, 0.58], low: [1, 0.56, 0.42], stars: 0 },
+    { hour: 19.5, top: [0.18, 0.17, 0.38], low: [0.5, 0.32, 0.52], stars: 0.5 },
+    { hour: 21, top: [0.05, 0.08, 0.2], low: [0.13, 0.18, 0.36], stars: 1 },
+    { hour: 24, top: [0.05, 0.08, 0.2], low: [0.13, 0.18, 0.36], stars: 1 },
+  ],
+};
+
+// "14:30", in tens of minutes so it isn't always ticking
+function clockWords(hour) {
+  return formatHour(Math.floor(hour * 6 + 0.001) / 6 + 0.001); // debug.js
+}
+
+// the window's gold frame, as drawBits() rows: half a locket (locketBits() in hud.js) with sides going straight
+// down to the plate, and nothing where the sky shows
+let clockFrame = null;
+function clockFrameBits() {
+  return clockFrame ??= locketBits(DAY_CLOCK.w).slice(0, Math.ceil(DAY_CLOCK.w / 2)).map((row) => row.replace(/w/g, '.'));
+}
+
+class DayClock extends UIElement {
+  constructor(panel) {
+    const u = UI_PX;
+    const w = (DAY_CLOCK.w + 2) * u;
+    super({ x: panel.bagRight - w, y: panel.y, w, h: (Math.ceil(DAY_CLOCK.w / 2) + DAY_CLOCK.plate) * u, group: 'inventory', visible: false });
+    this.panel = panel;
+  }
+
+  draw() {
+    const c = uiLook(); // uilook.js
+    const u = UI_PX;
+    const { panel, w } = this;
+    // on the box's top edge, which is lower in the folder style, under its tabs
+    this.y = panel.y + (uiStyle() === 'folder' && !uiArt('panel') ? FOLDER_TAB : 0) + DAY_CLOCK.hang * u - this.h;
+    const { x, y } = this;
+    const frame = clockFrameBits();
+    const hour = Lighting.hourOn(worldMap);
+    const sky = skyHour(CLOCK_SKY, hour);
+    const [skyTop, skyLow] = [sky('top'), sky('low')];
+    const rows = frame.length;
+    const left = x + u;
+    const blend = (a, b, t) => a.map((v, i) => (v + (b[i] - v) * t) * 255);
+    // the sky, in bands two ui pixels tall, inside the frame's gold
+    noStroke();
+    frame.forEach((row, j) => {
+      const side = row.search(/[^.]/) + 1;
+      fill(...blend(skyTop, skyLow, (Math.floor(j / 2) * 2) / rows));
+      rect(left + side * u, y + j * u, (DAY_CLOCK.w - side * 2) * u, u);
+    });
+    fill(255, 255, 255, 200 * sky('stars'));
+    for (const [i, j] of [[8, 7], [13, 4], [20, 5], [23, 10], [11, 11], [17, 9]]) rect(left + i * u, y + j * u, u, u);
+    // up at 6 and down at 18, and the moon the other way round, like skyAt()'s (lighting.js)
+    const day = hour >= 6 && hour < 18;
+    const across = Math.PI * (((hour + 18) % 12) / 12);
+    const bits = UI_BITS[day ? 'sun' : 'moon'];
+    const middle = (DAY_CLOCK.w - bits[0].length) / 2;
+    drawBits(bits, left + Math.round(middle - Math.cos(across) * DAY_CLOCK.swing) * u, y + Math.round(rows - 1 - Math.sin(across) ** 0.7 * DAY_CLOCK.rise) * u, day ? '#ffe07a' : '#f4efdc');
+    // hills it goes down behind, dark against the sky
+    fill(...blend(skyLow, [0.1, 0.16, 0.12], 0.6));
+    for (let i = 2; i < DAY_CLOCK.w - 2; i++) {
+      const tall = Math.round(2.2 + Math.sin(i * 0.42 + 0.6) * 1.1);
+      rect(left + i * u, y + (rows - tall) * u, u, tall * u);
+    }
+    drawBits(frame, left, y, { o: c.outline, l: c.accentLight, a: c.accent, e: c.accentEdge });
+
+    // the plate, like the purse's tag (hud.js), with the time in its middle
+    const top = y + rows * u;
+    const h = DAY_CLOCK.plate * u;
+    fill(c.shadow);
+    rect(x + u, top + h, w - u * 2, u);
+    pxBox(x, top, w, h, c.outline, c.face);
+    fill(c.light);
+    rect(x + u, top + u, w - u * 2, u);
+    fill(c.shade);
+    rect(x + u, top + h - u * 2, w - u * 2, u);
+    const digits = [...clockWords(hour)].map((letter) => UI_LETTERS[letter]);
+    const wide = digits.reduce((sum, letter) => sum + letter[0].length + 1, -1);
+    let at = x + Math.floor((w / u - wide) / 2) * u;
+    for (const letter of digits) {
+      drawBits(letter, at, top + u * 2, c.text);
+      at += bitsSize(letter).w + u;
+    }
+  }
+}
+
 // the panel behind the inventory screen's slots. it's a ui element so clicks on it never reach the game.
 // equipmentMiddle and bagMiddle are the x of the middle of each side, and split the line between them
 class InventoryPanel extends UIElement {
@@ -490,6 +590,7 @@ class InventoryPanel extends UIElement {
     this.bagMiddle = options.bagMiddle;
     this.split = options.split;
     this.bagLeft = options.bagLeft;
+    this.bagRight = options.bagRight;
   }
 
   draw() {
@@ -563,10 +664,11 @@ const InventoryScreen = {
     const contentTop = top + titleHeight;
     const bagLeft = left + pad + equipmentW + sectionGap;
     // added first so everything else draws on top of it
-    UI.add(new InventoryPanel({
+    const panel = UI.add(new InventoryPanel({
       x: left, y: top, w, h, group: 'inventory', visible: false,
-      equipmentMiddle: left + pad + equipmentW / 2, bagMiddle: bagLeft + bagW / 2, split: bagLeft - sectionGap / 2, bagLeft,
+      equipmentMiddle: left + pad + equipmentW / 2, bagMiddle: bagLeft + bagW / 2, split: bagLeft - sectionGap / 2, bagLeft, bagRight: bagLeft + bagW,
     }));
+    UI.add(new DayClock(panel));
     const preview = UI.add(new CharacterPreview({
       x: left + pad + size + previewGap, y: contentTop, w: previewWidth, h: contentH, group: 'inventory', visible: false, background: 'characterPreview', turnable: true,
       look: () => ({ settings: player.settings, worn: player.worn(), caption: [`${Math.ceil(player.health)} / ${player.maxHealth} health`] }),
@@ -607,6 +709,10 @@ const InventoryScreen = {
     if (item) return item.type.wear ? `${item.type.label} (${WEAR_PLACES[item.type.wear]})` : item.type.label;
     const equipment = slot?.inventory.equipmentAt(slot.slot);
     if (equipment) return `${equipment.label}: drag something you wear there into it`;
+    if (UI.hovered instanceof DayClock) {
+      const hour = Lighting.hourOn(worldMap);
+      return `${dayPart(hour).name}, ${clockWords(hour)}`; // worlds.js
+    }
     if (this.storage) return 'Drag or Shift click items between the boxes, or drag outside to drop them';
     return 'Drag or Shift click to move items or put things on, or drag outside to drop';
   },
