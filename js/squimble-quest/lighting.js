@@ -829,6 +829,8 @@ const Lighting = {
   lasts(f, camera, map, level) {
     // its canvases went with the graphics card's context, or remakePictures() let them go (art.js)
     if (!this.canvases || this.onGpu !== (LIGHTING.gpu && GLCanvas.on())) return false;
+    // nor if they've been wiped by it growing for the rain's
+    if (this.onGpu && f?.grown !== GLCanvas.grown) return false;
     if (!f || ++f.age >= level.lightEvery || f.map !== map || f.built !== this.built || Editor.active || Atmosphere.flash > 0) return false;
     const v = camera.view();
     return v.left >= f.view.left && v.right <= f.view.right && v.top >= f.view.top && v.bottom <= f.view.bottom;
@@ -1167,6 +1169,7 @@ const Lighting = {
       if (gpu) {
         const shown = GLCanvas.present([final.canvas, f.glowCanvas, f.emitCanvas], cols * k, rows * k);
         f.lightCanvas = f.glowCanvas = f.emitCanvas = shown;
+        f.grown = GLCanvas.grown;
         f.glowAt = rows * k;
         f.emitAt = rows * k * 2;
       }

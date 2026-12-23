@@ -325,7 +325,8 @@ function critterPicture(kind, colours, frame, flipped) {
     img = document.createElement('canvas');
     img.width = rows[0].length;
     img.height = rows.length;
-    const ctx = img.getContext('2d');
+    // kept off the graphics card, as the ducks' get read back for the water (upsideDown() in surface.js)
+    const ctx = img.getContext('2d', { willReadFrequently: true });
     rows.forEach((row, y) => [...row].forEach((letter, x) => {
       if (letter === '.') return;
       ctx.fillStyle = colours[letter];

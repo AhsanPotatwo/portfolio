@@ -14,7 +14,9 @@
 // - fill('evenodd') and clip('evenodd') are the first rect less the others
 // - 'copy' and 'destination-in' clear what's outside what's drawn, as a 2D canvas does
 // - a real canvas drawn on one (the atlas) is sent over once a frame, or when its `stamp` changes if
-//   it has one. draw on it again in the same frame and GLCanvas.changed(canvas) sends it again
+//   it has one. draw on it again in the same frame and GLCanvas.changed(canvas) sends it again. px with no
+//   canvas can be drawn from too: { width, height, bytes, stamp, from, to }, to send the rows from to to, with
+//   alpha set if they're only how solid each px is, a byte each (rain.js)
 
 // is a WebGL context worked out by the processor, with no graphics card? a browser can give one without
 // saying (failIfMajorPerformanceCaveat), and it's several times slower than 2D canvases are
@@ -31,9 +33,14 @@ const GLCanvas = {
   stamp: 0,
   // the texture on each unit, for those that change
   bound: [],
-  // quads being drawn (sendQuads()), written round and round a texture this many rows of 1024 texels
+  // quads to draw (putQuads()), written round and round a texture this many rows of 1024 texels, and what
+  // was flushed but not drawn yet (drawWaiting()), which round of those it is
+  quads: null,
   quadRows: 256,
   quadsAt: 0,
+  quadsSent: 0,
+  flushed: [],
+  round: 1,
   // real canvases' textures
   sent: new Map(),
   // floats a quad: its box (4, px), the way back from px to the picture or fill (3 and 3) with its kind
@@ -45,8 +52,10 @@ const GLCanvas = {
   dataAt: 0,
   dataSent: 0,
   dataAge: 1,
-  // px of the frame's last present()
-  shown: { w: 0, h: 0 },
+  // where on the canvas each one that present()s goes, side by side. what's there stays for later frames, till the
+  // canvas has to grow, which wipes it (grown goes up)
+  places: { light: { x: 0, w: 0, h: 0 }, rain: { x: 0, w: 0, h: 0 } },
+  grown: 0,
   colours: new Map(),
 
   // the context and its programs while the graphics card makes them, or false without one (begin())
@@ -113,6 +122,8 @@ const GLCanvas = {
       this.gl = null;
       this.sent.clear();
       GLSheet.waiting.clear();
+      this.flushed = [];
+      this.round++;
     });
     this.gl = gl;
     for (const [unit, rows] of [[gl.TEXTURE2, 64], [gl.TEXTURE3, this.quadRows]]) {
@@ -133,6 +144,7 @@ const GLCanvas = {
     gl.enable(gl.BLEND);
     this.most = gl.getParameter(gl.MAX_TEXTURE_SIZE);
     Object.assign(this, { canvas, programs, blend: null, program: null, target: null });
+    for (const place of Object.values(this.places)) Object.assign(place, { x: 0, w: 0, h: 0 });
     // cut down shapes for clip(), and a blur's two steps
     this.clipSheet = new GLSheet();
     this.blurSheets = [new GLSheet(), new GLSheet(), new GLSheet()];
@@ -152,6 +164,7 @@ const GLCanvas = {
 
   // a new frame: real canvases have changed
   frame() {
+    this.drawWaiting();
     this.stamp++;
     for (const [canvas, node] of this.sent) {
       if (this.stamp - node.used < 600) continue;
@@ -199,11 +212,18 @@ const GLCanvas = {
     if (node.stamp !== stamp) {
       for (const r of node.readers) r.flush();
       node.readers.clear();
+      if (this.inUse(node)) this.drawWaiting();
       const gl = this.gl;
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, node.tex);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-      if (node.w === img.width && node.h === img.height) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      if (img.bytes) {
+        const [format, each] = img.alpha ? [gl.ALPHA, 1] : [gl.RGBA, 4];
+        if (node.w !== img.width || node.h !== img.height) gl.texImage2D(gl.TEXTURE_2D, 0, format, img.width, img.height, 0, format, gl.UNSIGNED_BYTE, img.bytes);
+        else if (img.from < img.to) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, img.from, img.width, img.to - img.from, format, gl.UNSIGNED_BYTE, img.bytes, img.from * img.width * each);
+        img.from = Infinity;
+        img.to = 0;
+      } else if (node.w === img.width && node.h === img.height) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, img);
       else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       // (not for data: a place or an edge times its alpha, 0, would be nothing)
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
@@ -218,6 +238,7 @@ const GLCanvas = {
     if (this.dataAt + n > most) {
       // round again: everything still to be drawn is drawn first, as it reads what's written over
       for (const s of GLSheet.waiting) s.flush();
+      this.drawWaiting();
       this.dataAt = this.dataSent = 0;
       this.dataAge++;
     }
@@ -236,24 +257,81 @@ const GLCanvas = {
     this.dataSent = this.dataAt;
   },
 
-  // n quads' floats sent over, and the texel they start at. they're drawn straight after, so nothing
-  // still reads what they're written over
-  sendQuads(floats, n) {
-    const gl = this.gl;
+  // n quads' floats put with the ones to send, and the texel they start at
+  putQuads(floats, n) {
     const texels = n * 6;
-    let at = this.quadsAt;
-    // more than fits on the rest of the row starts on the next
-    if ((at & 1023) + texels > 1024) at = (at + 1023) & ~1023;
-    const rows = Math.ceil(texels / 1024);
-    if ((at >> 10) + rows > this.quadRows) at = 0;
-    gl.activeTexture(gl.TEXTURE3);
-    // whole rows, then what's left over
-    const whole = texels >> 10;
-    const rest = texels & 1023;
-    if (whole) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, at >> 10, 1024, whole, gl.RGBA, gl.FLOAT, floats);
-    if (rest) gl.texSubImage2D(gl.TEXTURE_2D, 0, at & 1023, (at >> 10) + whole, rest, 1, gl.RGBA, gl.FLOAT, floats, whole * 4096);
-    this.quadsAt = at + texels;
+    this.quads ??= new Float32Array(this.quadRows * 4096);
+    // round again, over ones that have been drawn
+    if (this.quadsAt + texels > this.quadRows * 1024) {
+      this.drawWaiting();
+      this.quadsAt = this.quadsSent = 0;
+    }
+    const at = this.quadsAt;
+    this.quads.set(floats.subarray(0, texels * 4), at * 4);
+    this.quadsAt += texels;
     return at;
+  },
+
+  // draws the flushed sheets' runs, in the order they were flushed. they wait for each other so all their
+  // quads can be sent over at once, as sending costs about the same however much it is. anything that
+  // changes a texture one of them reads or draws on calls this first (inUse())
+  drawWaiting() {
+    const { flushed } = this;
+    if (!flushed.length) return;
+    this.flushed = [];
+    this.round++;
+    const gl = this.gl;
+    this.sendData();
+    const from = this.quadsSent >> 10;
+    const to = Math.ceil(this.quadsAt / 1024);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, from, 1024, to - from, gl.RGBA, gl.FLOAT, this.quads, from * 4096);
+    this.quadsSent = this.quadsAt;
+    for (const f of flushed) this.drawRuns(f);
+  },
+
+  // does anything waiting to be drawn use sheet or picture node?
+  inUse(node) {
+    return node.round === this.round;
+  },
+
+  drawRuns({ sheet, w, h, base, runs }) {
+    const gl = this.gl;
+    if (this.target !== sheet) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.buffer);
+      gl.viewport(0, 0, w, h);
+      this.target = sheet;
+    }
+    // nothing can be reading what's being drawn on, even if no quad does
+    for (let i = 1; i < this.bound.length; i++) if (this.bound[i] === sheet.tex) this.bind(i, this.blank);
+    for (const run of runs) {
+      const p = this.programs[run.program];
+      if (this.program !== p) {
+        gl.useProgram(p.program);
+        this.program = p;
+      }
+      if (p.w !== w || p.h !== h) gl.uniform2f(p.size, (p.w = w), (p.h = h));
+      if (p.from !== base) gl.uniform1i(p.base, (p.from = base));
+      const masked = run.mask ? 1 : 0;
+      if (p.cuts !== masked) gl.uniform1i(p.masked, (p.cuts = masked));
+      if (run.way) {
+        gl.uniform2f(p.way, run.way[0], run.way[1]);
+        gl.uniform1f(p.sigma, run.sigma);
+      }
+      if (run.program === 'tone' && !p.set) {
+        gl.uniform1fv(p.tone, Float32Array.from({ length: 33 }, (_, i) => lightTone((i / 32) * LIGHTING.headroom)));
+        p.set = true;
+      }
+      if (this.blend !== run.blend) {
+        const [equation, ...how] = GL_BLENDS[run.blend];
+        gl.blendEquation(gl[equation]);
+        gl.blendFuncSeparate(...how.map((k) => gl[k]));
+        this.blend = run.blend;
+      }
+      if (run.mask) this.bind(1, run.mask.tex);
+      for (let i = 0; i < run.nodes.length; i++) this.bind(4 + i, run.nodes[i].tex);
+      gl.drawArrays(gl.TRIANGLES, run.from * 6, (run.to - run.from) * 6);
+    }
   },
 
   // css colour as [r, g, b, a], 0 to 1, a not multiplied in. '#000', '#fff', rgb() and rgba()
@@ -274,13 +352,18 @@ const GLCanvas = {
   },
 
   // sheets one above the other on the real canvas, the top left w x h of each, for the game's canvas
-  // to draw. gives back the canvas: sheet i's at y = i * h
-  present(sheets, w, h) {
+  // to draw. gives back the canvas: sheet i's at y = i * h, and x = places[who].x
+  present(sheets, w, h, who = 'light') {
     const gl = this.gl;
-    const all = h * sheets.length;
-    if (this.canvas.width < w || this.canvas.height < all) {
-      this.canvas.width = Math.max(this.canvas.width, w);
-      this.canvas.height = Math.max(this.canvas.height, all);
+    const { light, rain } = this.places;
+    const place = this.places[who];
+    if (place.w < w || place.h < h * sheets.length) {
+      place.w = Math.max(place.w, w);
+      place.h = Math.max(place.h, h * sheets.length);
+      rain.x = light.w;
+      this.canvas.width = light.w + rain.w;
+      this.canvas.height = Math.max(light.h, rain.h);
+      this.grown++;
     }
     const H = this.canvas.height;
     // (ready() first, as making a sheet's buffer changes what's being drawn on)
@@ -288,10 +371,11 @@ const GLCanvas = {
       s.flush();
       s.ready();
     }
+    this.drawWaiting();
     gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
     sheets.forEach((s, i) => {
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, s.ready().buffer);
-      gl.blitFramebuffer(0, 0, w, h, 0, H - i * h, w, H - (i + 1) * h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.blitFramebuffer(0, 0, w, h, place.x, H - i * h, place.x + w, H - (i + 1) * h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     });
     this.target = null;
     return this.canvas;
@@ -300,8 +384,10 @@ const GLCanvas = {
   // a sheet's px as a canvas gives them (tests)
   pixels(sheet, x, y, w, h) {
     sheet.flush();
+    sheet.ready();
+    this.drawWaiting();
     const gl = this.gl;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.ready().buffer);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.buffer);
     this.target = null;
     const px = new Uint8Array(w * h * 4);
     gl.readPixels(x, y, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -703,6 +789,7 @@ class GLSheet {
   // its texture made, at its size
   ready() {
     if (!this.stale) return this;
+    if (GLCanvas.inUse(this)) GLCanvas.drawWaiting();
     const gl = GLCanvas.gl;
     this.tex ??= GLCanvas.texture();
     gl.activeTexture(gl.TEXTURE0);
@@ -743,48 +830,64 @@ class GLSheet {
     return (this.count - 1) * each;
   }
 
+  // puts quads drawn the same way in one run, when nothing between them that one would swap places with
+  // touches it, so it comes out the same. a new run costs the graphics card far more than a quad: each
+  // thing on the light map is cut out of it then added to it, which was two runs a thing
+  gather() {
+    const each = GLCanvas.floatsEach;
+    const v = this.floats;
+    const runs = [];
+    for (const run of this.runs) {
+      const adds = run.blend === 'lighter';
+      for (let q = run.from; q < run.to; q++) {
+        const i = q * each;
+        const kind = v[i + 7] & 15;
+        // (a colour, a gradient or a shape reads no picture)
+        const node = run.program !== 'draw' || (kind > 0 && kind < 5) || kind > 8 ? run.nodes[v[i + 7] >> 4] : null;
+        let into = null;
+        for (let r = runs.length - 1; r >= 0; r--) {
+          const g = runs[r];
+          if (g.program === run.program && g.blend === run.blend && g.mask === run.mask && g.way === run.way && g.sigma === run.sigma && (!node || g.nodes.includes(node) || g.nodes.length < (run.program === 'draw' ? GL_PICTURES : 1))) {
+            into = g;
+            break;
+          }
+          // adding comes to the same in any order
+          if (adds && g.blend === 'lighter') continue;
+          if (g.quads.some((p) => v[i] < v[p + 2] && v[i + 2] > v[p] && v[i + 1] < v[p + 3] && v[i + 3] > v[p + 1])) break;
+        }
+        if (!into) runs.push((into = { ...run, nodes: [], quads: [] }));
+        into.quads.push(i);
+        if (!node) continue;
+        let unit = into.nodes.indexOf(node);
+        if (unit < 0) unit = into.nodes.push(node) - 1;
+        v[i + 7] = kind + 16 * unit;
+      }
+    }
+    const moved = this.spare?.length === v.length ? this.spare : new Float32Array(v.length);
+    let at = 0;
+    for (const g of runs) {
+      g.from = at;
+      for (const i of g.quads) moved.set(v.subarray(i, i + each), at++ * each);
+      g.to = at;
+    }
+    this.spare = v;
+    this.floats = moved;
+    this.runs = runs;
+  }
+
   flush() {
     if (!this.count) return;
     GLSheet.waiting.delete(this);
+    if (this.runs.length > 3) this.gather();
     this.ready();
-    const gl = GLCanvas.gl;
     const G = GLCanvas;
-    G.sendData();
-    if (G.target !== this) {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.buffer);
-      gl.viewport(0, 0, this.w, this.h);
-      G.target = this;
-    }
-    const base = G.sendQuads(this.floats, this.count);
-    // nothing can be reading what's being drawn on, even if no quad does
-    for (let i = 1; i < G.bound.length; i++) if (G.bound[i] === this.tex) G.bind(i, G.blank);
+    // (first, as it can draw what's waiting and start a new list)
+    const base = G.putQuads(this.floats, this.count);
+    G.flushed.push({ sheet: this, w: this.w, h: this.h, base, runs: this.runs });
+    this.round = G.round;
     for (const run of this.runs) {
-      const p = G.programs[run.program];
-      if (G.program !== p) {
-        gl.useProgram(p.program);
-        G.program = p;
-      }
-      if (p.w !== this.w || p.h !== this.h) gl.uniform2f(p.size, (p.w = this.w), (p.h = this.h));
-      if (p.from !== base) gl.uniform1i(p.base, (p.from = base));
-      const masked = run.mask ? 1 : 0;
-      if (p.cuts !== masked) gl.uniform1i(p.masked, (p.cuts = masked));
-      if (run.way) {
-        gl.uniform2f(p.way, run.way[0], run.way[1]);
-        gl.uniform1f(p.sigma, run.sigma);
-      }
-      if (run.program === 'tone' && !p.set) {
-        gl.uniform1fv(p.tone, Float32Array.from({ length: 33 }, (_, i) => lightTone((i / 32) * LIGHTING.headroom)));
-        p.set = true;
-      }
-      if (G.blend !== run.blend) {
-        const [equation, ...how] = GL_BLENDS[run.blend];
-        gl.blendEquation(gl[equation]);
-        gl.blendFuncSeparate(...how.map((k) => gl[k]));
-        G.blend = run.blend;
-      }
-      if (run.mask) G.bind(1, run.mask.tex);
-      for (let i = 0; i < run.nodes.length; i++) G.bind(4 + i, run.nodes[i].tex);
-      gl.drawArrays(gl.TRIANGLES, run.from * 6, (run.to - run.from) * 6);
+      if (run.mask) run.mask.round = G.round;
+      for (const node of run.nodes) node.round = G.round;
     }
     this.runs = [];
     this.count = 0;

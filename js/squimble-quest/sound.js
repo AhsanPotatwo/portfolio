@@ -70,7 +70,8 @@
 //
 //   1. playSound('coin', { x, y, map }) looks the name up in SOUNDS
 //   2. Sound.play() asks Sound.render() for the samples. it keeps the last 30 it worked out, so a
-//      sound that's played a lot is only worked out once
+//      sound that's played a lot is only worked out once. a loop's are worked out over a few frames
+//      first (Sound.ready()), and it starts once they're done
 //   3. the samples get copied into a browser AudioBuffer (once, kept with the render) and played by
 //      an AudioBufferSourceNode, through a gain (volume from distance) and a panner (left/right)
 //   4. every frame Sound.update() (from sketch.js) moves each voice's volume, pan and pitch (the
@@ -675,7 +676,15 @@ function makeReverb(sound) {
 // steady sound (nothing changing the pitch) gets a loop length that's a whole number of waves, so the
 // join lines up perfectly. a loop with echo or reverb is worked out twice round and only the second
 // is kept, so the echoes from the end of one go round are already there at the start of the next
-function renderSound(sound, loop = false, pitch = sound.pitch) {
+function renderSound(sound, loop, pitch) {
+  const work = renderSoundSteps(sound, loop, pitch);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
+// the same a bit at a time, so a long one can be spread over a few frames (Sound.ready())
+function* renderSoundSteps(sound, loop = false, pitch = sound.pitch) {
   // a fresh copy: soundSettings() builds a sound up a key at a time, and the browser reads an object
   // made like that much more slowly than one made in one go. it reads s every sample, so this makes
   // working a sound out about twice as fast
@@ -815,6 +824,7 @@ function renderSound(sound, loop = false, pitch = sound.pitch) {
   let dcIn = 0;
   let dcOut = 0;
   for (let i = 0; i < out.length; i++) {
+    if (i % 4096 === 4095) yield;
     // t is seconds since the start of the render, u is seconds into the pattern (they only differ when
     // looping), n is which repeat this is (the last one carries on through the tail), and b is seconds
     // into that repeat's beep (it keeps going up through the gap after it, which is how sweeps carry
@@ -1323,7 +1333,7 @@ const Sound = {
   // the key is the settings as json, so the same settings with or without a name (SOUNDS has names,
   // the editor's draft doesn't) are two renders
   render(sound, loop = false, pitch = sound.pitch, say = null) {
-    const key = JSON.stringify([sound, loop, pitch, say, sound.wave === 'file' && Boolean(SOUND_FILES[sound.file])]);
+    const key = this.renderKey(sound, loop, pitch, say);
     let result = this.rendered.get(key);
     if (result) {
       this.rendered.delete(key);
@@ -1336,6 +1346,29 @@ const Sound = {
     }
     this.rendered.set(key, result);
     return result;
+  },
+
+  renderKey(sound, loop, pitch, say) {
+    return JSON.stringify([sound, loop, pitch, say, sound.wave === 'file' && Boolean(SOUND_FILES[sound.file])]);
+  },
+
+  // whether a loop's worked out. if not it does some more of it, 2 ms at a time, as a long one all at once (rain
+  // starting) is a stutter. everything that plays loops tries again each frame till it's playing
+  ready(sound, pitch) {
+    const key = this.renderKey(sound, true, pitch, null);
+    if (this.rendered.has(key)) return true;
+    // one at a time, the first that asked. one nobody wants any more just gets finished
+    this.working ??= { key, steps: renderSoundSteps(sound, true, pitch), frame: -1 };
+    const { working } = this;
+    if (working.frame === frameCount) return false;
+    working.frame = frameCount;
+    const until = performance.now() + 2;
+    let step;
+    do step = working.steps.next(); while (!step.done && performance.now() < until);
+    if (!step.done) return false;
+    this.rendered.set(working.key, step.value);
+    this.working = null;
+    return working.key === key;
   },
 
   // plays some settings (playSound() is the way in, it looks names up). every play makes its own
@@ -1351,6 +1384,7 @@ const Sound = {
   play(sound, at, key, { loop = false, pitch = sound.pitch, say = null, rate = 1, volume = 1, minVolume = 0, range = sound.range, doppler = sound.doppler, channel } = {}) {
     const ctx = this.context();
     if (!ctx) return null;
+    if (loop && say === null && key !== 'preview' && !this.ready(sound, pitch)) return null;
     const result = this.render(sound, loop, pitch, say);
     if (!result.buffer) {
       result.buffer = ctx.createBuffer(1, result.samples.length, SOUND_RATE);

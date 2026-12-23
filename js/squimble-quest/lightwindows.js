@@ -229,14 +229,18 @@ function shaftSlice(image, mask, m, g, tint, f, box, blocks = null, along = 0) {
   const uy = -c / det;
   const vx = -b / det;
   const vy = a / det;
+  // how far a light px's spots get from its middle: further in than this they all are, further out none
+  const mu = 0.375 * (Math.abs(ux) + Math.abs(uy));
+  const mv = 0.375 * (Math.abs(vx) + Math.abs(vy));
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
       const cx = x + 0.5 - e;
       const cy = y + 0.5 - h;
       const u = ux * cx + uy * cy;
       const v = vx * cx + vy * cy;
-      let inside = 0;
-      for (let j = 0; j < 4; j++) {
+      if (u < -mu || v < -mv || u >= gw + mu || v >= gh + mv) continue;
+      let inside = u >= mu && v >= mv && u < gw - mu && v < gh - mv ? 16 : 0;
+      for (let j = 0; j < 4 && inside < 16; j++) {
         for (let i = 0; i < 4; i++) {
           const su = u + ux * ((i + 0.5) / 4 - 0.5) + uy * ((j + 0.5) / 4 - 0.5);
           const sv = v + vx * ((i + 0.5) / 4 - 0.5) + vy * ((j + 0.5) / 4 - 0.5);

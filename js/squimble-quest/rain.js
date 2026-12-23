@@ -30,6 +30,13 @@ const RAIN = {
   // how clearly they do in wet paving, rough and where the water lies smooth
   things: [0.3, 0.55],
   heaven: [0.08, 0.32],
+  // it's all worked out a bit at a time, as doing it at once stopped the game for a moment: ms a frame on what's
+  // coming up, how many tiles past the screen that is, and how many frames the screen takes to get wetter or drier
+  warm: 2,
+  ahead: 3,
+  spread: 5,
+  // frames between doing the sky and glows in the wet again on a slow computer (paint())
+  slow: 16,
   // no more tiles than this, zoomed right out they'd be specks
   maxTiles: 2600,
   // rings a second on the puddles on screen in full rain
@@ -79,21 +86,57 @@ const SAME_GROUND = {
   'dirt-worn': 'dirt', 'plaza-light': 'plaza',
 };
 
+// a picture made a px at a time, and what to draw it from. px are packed colours, or with alpha only how solid each
+// one is, 0 to 255, which is a quarter as much to send to the graphics card
+class RainPlate {
+  constructor(w, h, alpha = false) {
+    this.width = w;
+    this.height = h;
+    this.alpha = alpha;
+    if (!alpha) this.image = new ImageData(w, h);
+    this.bytes = alpha ? new Uint8Array(w * h) : this.image.data;
+    this.px = alpha ? this.bytes : new Uint32Array(this.bytes.buffer);
+    this.stamp = 0;
+    this.changed();
+  }
+
+  // the rows from to to have changed, so they're sent again
+  changed(from = 0, to = this.height) {
+    this.from = Math.min(this.from ?? from, from);
+    this.to = Math.max(this.to ?? to, to);
+    this.stamp++;
+  }
+
+  // the graphics card takes its px as they are (GLCanvas.source(), glcanvas.js), and a 2D canvas needs one of them
+  picture(onGpu) {
+    if (onGpu) return this;
+    if (!this.canvas) {
+      this.canvas = Object.assign(document.createElement('canvas'), { width: this.width, height: this.height });
+      this.changed();
+    }
+    if (this.from < this.to) {
+      if (this.alpha) {
+        this.image ??= new ImageData(this.width, this.height);
+        const { data } = this.image;
+        for (let i = this.from * this.width; i < this.to * this.width; i++) data[i * 4 + 3] = this.px[i];
+      }
+      this.canvas.getContext('2d').putImageData(this.image, 0, 0, 0, this.from, this.width, this.to - this.from);
+    }
+    this.from = Infinity;
+    this.to = 0;
+    return this.canvas;
+  }
+}
+
 const Rain = {
   __proto__: Surface,
   // everything Surface keeps that it mustn't share
-  canvas: null,
-  image: null,
   pixels: null,
   palettes: new Map(),
   splashes: [],
   mirrored: [],
   glowed: [],
   mirrorAtlas: null,
-  mirrorCanvas: null,
-  mirrorMaskCanvas: null,
-  maskFor: null,
-  skyCanvas: null,
   frame: null,
   glow: null,
   glowFor: null,
@@ -101,7 +144,9 @@ const Rain = {
   drawn: null,
   showing: false,
   // draw()'s pictures, and the frame they were made in
-  layers: [],
+  layers: {},
+  // how much of it's been put together since it started (paint())
+  stage: 0,
   painted: 0,
   kinds: [PUDDLE],
   // still water, so what's in it hardly moves, and there's no missing any of it out
@@ -110,7 +155,27 @@ const Rain = {
   water: null,
   // how smooth the water on wet paving lies there, 1 to 255, or 0 where nothing shows in it
   mirrors: null,
-  heavenMaskCanvas: null,
+  // the pictures settle() works out for the box: how wet the ground is (damp), how much shows in it of the sky (heaven),
+  // the lamps' sheen (shine) and what's mirrored (parts): in what lies flat, in the tilted slabs and in the
+  // roads, with whether there's any of each (has). rims are the puddles' edges
+  plates: null,
+  has: [false, false, false],
+  // the box it's worked out for, and how wet each row of its tiles was then, as they're done a few at a time
+  box: null,
+  rowLook: [],
+  nextRow: 0,
+  // what the reflections are put together on: the graphics card with the lighting's (gpu is its context), as they took
+  // longer than the rest of the game did on 2D canvases
+  gpu: false,
+  sheets: {},
+  // GLCanvas.grown when it was painted
+  grown: 0,
+  // warm()'s: the box it's done, the map whose pictures it's done, and whether the rain's held up for it
+  warmed: null,
+  warmedArt: null,
+  waiting: false,
+  // no time to do things bit by bit: it's wet from the start
+  hurry: false,
 
   // the weather dev mode's asked for (a WEATHER_KINDS name) or null for the map's own, what's on now, and
   // how far on it is
@@ -131,6 +196,8 @@ const Rain = {
   fresh: true,
   fields: new Map(),
   pools: new Map(),
+  // groundAt(), by tile
+  grounds: new Map(),
   // what glows as it lies in the wet ground (glowDown()), by its picture (art.js) and frame
   glows: new WeakMap(),
   // endsOf(), by picture
@@ -161,6 +228,7 @@ const Rain = {
   soak(wet = !(this.damp > 0)) {
     this.spots = 0;
     this.damp = this.pool = wet ? 1 : 0;
+    this.hurry = wet;
     this.bowLeft = wet ? RAIN.rainbow : 0;
   },
 
@@ -209,6 +277,8 @@ const Rain = {
     this.dryFor = 99;
     this.fresh = true;
     this.forget();
+    this.warmedArt = null;
+    this.waiting = this.hurry = false;
     this.splashes = [];
     this.showing = false;
   },
@@ -217,7 +287,15 @@ const Rain = {
   forget() {
     this.fields.clear();
     this.pools.clear();
-    this.key = null;
+    this.grounds.clear();
+    this.key = this.warmed = null;
+  },
+
+  // the same if the map's been changed under it in the editor
+  recheck(map) {
+    const made = `${map.edits} ${TileCache.version} ${map.objects.map((obj) => `${obj.type} ${obj.col} ${obj.row}`).join()}`; // tilemap.js
+    if (this.made !== made) this.forget();
+    this.made = made;
   },
 
   // ---------- the ground getting wet ----------
@@ -229,6 +307,7 @@ const Rain = {
       this.damp = 1;
       this.pool = rain;
       this.rainFor = 99;
+      this.hurry = true;
     }
     this.fresh = false;
     this.wet(dt, rain);
@@ -247,7 +326,7 @@ const Rain = {
 
   wet(dt, rain) {
     // spots that have started go on spreading, or stopping halfway would leave them there
-    if (this.damp < 1 && (rain > 0 || this.spots > 0)) this.spots += (dt / RAIN.soaks) * Math.max(0.4, rain);
+    if (this.damp < 1 && (rain > 0 || this.spots > 0) && !this.waiting) this.spots += (dt / RAIN.soaks) * Math.max(0.4, rain);
     if (this.spots >= 1) {
       this.spots = 0;
       this.damp = 1;
@@ -293,19 +372,34 @@ const Rain = {
 
   // ---------- where the puddles are ----------
 
-  // how low the ground is at art px x, y, 0 (lowest) to 1. wider than it's tall, as it's seen from the front
-  lowAt(x, y) {
-    return 0.68 * this.bumps(x / 26, y / 15, 11) + 0.32 * this.bumps(x / 9, y / 6, 12);
-  },
-
-  bumps(x, y, seed) {
-    const c = Math.floor(x);
-    const r = Math.floor(y);
+  // how low the ground is at each px of the tile at col, row, 0 (lowest) to 1. bumps of two sizes, wider than they're
+  // tall, as it's seen from the front
+  lows(col, row) {
+    const S = SURFACE_ART;
+    const out = new Float64Array(S * S);
     const ease = (t) => t * t * (3 - 2 * t);
-    const fx = ease(x - c);
-    const top = surfaceHash(c, r, seed) + (surfaceHash(c + 1, r, seed) - surfaceHash(c, r, seed)) * fx;
-    const under = surfaceHash(c, r + 1, seed) + (surfaceHash(c + 1, r + 1, seed) - surfaceHash(c, r + 1, seed)) * fx;
-    return top + (under - top) * ease(y - r);
+    for (const [much, across, down, seed] of [[0.68, 26, 15, 11], [0.32, 9, 6, 12]]) {
+      const c0 = Math.floor((col * S) / across);
+      const r0 = Math.floor((row * S) / down);
+      const cols = Math.floor((col * S + S - 1) / across) - c0 + 2;
+      const corners = Array.from({ length: cols * (Math.floor((row * S + S - 1) / down) - r0 + 2) }, (_, i) => surfaceHash(c0 + (i % cols), r0 + Math.floor(i / cols), seed));
+      for (let y = 0; y < S; y++) {
+        const v = (row * S + y) / down;
+        const r = Math.floor(v);
+        const fy = ease(v - r);
+        const at = (r - r0) * cols - c0;
+        for (let x = 0; x < S; x++) {
+          const u = (col * S + x) / across;
+          const c = Math.floor(u);
+          const fx = ease(u - c);
+          const i = at + c;
+          const top = corners[i] + (corners[i + 1] - corners[i]) * fx;
+          const under = corners[i + cols] + (corners[i + cols + 1] - corners[i + cols]) * fx;
+          out[y * S + x] += much * (top + (under - top) * fy);
+        }
+      }
+    }
+    return out;
   },
 
   // the ground at col, row that a puddle can lie on, or null: paving with nothing standing or lying on it
@@ -351,7 +445,13 @@ const Rain = {
   // the flatter the puddle. 0 off the ground
   roomAt(map, x, y, far, flat) {
     const S = SURFACE_ART;
-    const ground = this.groundAt(map, Math.floor(x / S), Math.floor(y / S));
+    const groundAt = (col, row) => {
+      const key = row * 65536 + col;
+      let g = this.grounds.get(key);
+      if (g === undefined) this.grounds.set(key, (g = this.groundAt(map, col, row)));
+      return g;
+    };
+    const ground = groundAt(Math.floor(x / S), Math.floor(y / S));
     if (!ground) return 0;
     let room = far;
     for (let row = Math.floor((y - far * flat) / S); row * S <= y + far * flat; row++) {
@@ -359,7 +459,7 @@ const Rain = {
         const dx = Math.max(col * S - x, 0, x - (col + 1) * S);
         const dy = Math.max(row * S - y, 0, y - (row + 1) * S) / flat;
         const away = Math.hypot(dx, dy);
-        if (away < room && this.groundAt(map, col, row) !== ground) room = away;
+        if (away < room && groundAt(col, row) !== ground) room = away;
       }
     }
     return room;
@@ -369,14 +469,18 @@ const Rain = {
   outOf(p, x, y) {
     const dx = (x + 0.5 - p.x) / p.rx;
     const dy = (y + 0.5 - p.y) / p.ry;
+    // (its edge is never further out than 1, and field() has no use for over 1.7)
+    const away = Math.hypot(dx, dy);
+    if (away >= 1.7) return away;
     const a = Math.atan2(dy, dx);
     const edge = 0.79 + 0.21 * (0.5 * Math.sin(2 * a + p.seed) + 0.3 * Math.sin(3 * a + p.seed * 2.3) + 0.2 * Math.sin(5 * a + p.seed * 3.1));
-    return Math.hypot(dx, dy) / edge;
+    return away / edge;
   },
 
   // the tile at col, row a px at a time, each 0 to 255: how late it dries (low), how far out of a puddle it is
   // (150 is its edge) and when a drop gets to it. sheen is how much its stone shines, less towards ground that
-  // doesn't, so nothing stops at a tile's edge, and smooth how smooth the water on it lies. kept until the map changes
+  // doesn't, so nothing stops at a tile's edge, and smooth how smooth the water on it lies. shore is whether there's
+  // liquid on it or next to it. kept until the map changes
   field(map, col, row) {
     const key = row * 65536 + col;
     let f = this.fields.get(key);
@@ -396,8 +500,11 @@ const Rain = {
       return type?.puddles > 0.5 && !type.solid && !type.liquid;
     };
     const dull = [];
-    if (paved(col, row)) for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (!paved(col + c, row + r)) dull.push([c, r]);
-    f = { low: new Uint8Array(S * S), puddle: new Uint8Array(S * S), drop: new Uint8Array(S * S), sheen: new Uint8Array(S * S), smooth: new Uint8Array(S * S), part: new Uint8Array(S * S) };
+    const open = paved(col, row);
+    if (open) for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (!paved(col + c, row + r)) dull.push([c, r]);
+    f = { low: new Uint8Array(S * S), puddle: new Uint8Array(S * S), drop: new Uint8Array(S * S), sheen: new Uint8Array(S * S), smooth: new Uint8Array(S * S), part: new Uint8Array(S * S), shore: false };
+    for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (map.get(col + c, row + r)?.liquid) f.shore = true;
+    const lows = this.lows(col, row);
     const slab = RAIN.slabs[map.get(col, row)?.name];
     const road = this.isRoad(map, col, row);
     const kerb = !road && this.isRoad(map, col, row + 1) ? S - RAIN.road.kerb : S;
@@ -406,21 +513,22 @@ const Rain = {
         const i = y * S + x;
         const ax = col * S + x;
         const ay = row * S + y;
-        const out = Math.min(1.7, ...pools.map((p) => this.outOf(p, ax, ay)));
+        let out = 1.7;
+        for (const p of pools) out = Math.min(out, this.outOf(p, ax, ay));
         f.puddle[i] = out * 150;
         // the last of the wet is round the puddles
-        f.low[i] = 254 * Math.min(0.3 + 0.7 * this.lowAt(ax, ay), out * 0.45);
+        f.low[i] = 254 * Math.min(0.3 + 0.7 * lows[i], out * 0.45);
         // drops land one to a 6 x 4 px patch, and what's between them goes last
         const px = Math.floor(ax / 6);
         const py = Math.floor(ay / 4);
         const dx = ax - px * 6 - 1.5 - surfaceHash(px, py, 21) * 2;
         const dy = ay - py * 4 - 1 - surfaceHash(px, py, 22);
         f.drop[i] = 254 * (dx * dx + dy * dy * 2 < 3.5 ? surfaceHash(px, py, 23) * 0.8 : 0.6 + 0.4 * surfaceHash(ax >> 1, ay >> 1, 24));
-        if (!paved(col, row)) continue;
+        if (!open) continue;
         let sheen = 1;
         for (const [c, r] of dull) sheen = Math.min(sheen, Math.hypot(c && (c < 0 ? x : S - 1 - x), r && (r < 0 ? y : S - 1 - y)) / 10);
         // the water lies smooth where it's lowest, and covers what's rough
-        const smooth = Math.max(0, Math.min(1, (0.55 - this.lowAt(ax, ay)) * 9));
+        const smooth = Math.max(0, Math.min(1, (0.55 - lows[i]) * 9));
         let rough = 1;
         if (road) {
           f.part[i] = 2;
@@ -442,79 +550,204 @@ const Rain = {
     return f;
   },
 
-  // works out this.water and the picture of the wet ground for the box, again only when it's moved a tile or
-  // it's got wetter or drier
-  settle(map, col0, row0, cw, ch) {
-    // the tiles can change under it in the editor
-    if (Editor.active && frameCount % 30 === 0) {
-      this.forget();
+  // works out what's coming up, a little a frame: the ground in the box and round it, then how what stands there and
+  // glows shows in it. gives back whether the box itself is done
+  warm(map, col0, row0, cw, ch) {
+    const until = this.hurry ? Infinity : performance.now() + RAIN.warm;
+    this.hurry = false;
+    const late = () => performance.now() > until;
+    // the fields in the box and so far round it. false if there wasn't time
+    const ground = (ahead) => {
+      for (let r = row0 - ahead; r < row0 + ch + ahead; r++) {
+        for (let c = col0 - ahead; c < col0 + cw + ahead; c++) {
+          if (this.fields.has(r * 65536 + c)) continue;
+          if (late()) return false;
+          this.field(map, c, r);
+        }
+      }
+      return true;
+    };
+    const box = [col0, row0, cw, ch].join();
+    if (this.warmed !== box && !ground(0)) return false;
+    let missing = false;
+    const types = this.warmedArt === map ? [] : [...new Set(map.standingObjects().map((obj) => obj.type))].map((name) => OBJECT_TYPES[name]); // objects.js
+    for (const type of types) {
+      const art = getArt(type.image, 'object', type.name); // art.js
+      if (art && !artLoaded(art)) missing = true;
+      else if (art && !this.ends.has(art)) {
+        if (late()) return false;
+        this.endsOf(art);
+        const { w, h } = frameSize(art);
+        if (type.floats) for (let frame = 0; frame < art.frames; frame++) upsideDown(art.img.canvas, frame * w, 0, w, h, MapColours.painted(art.img)); // surface.js, mapcolours.js
+      }
     }
-    const step = (v) => Math.ceil(v * 80) / 80;
-    const [spots, damp, pool] = [this.spots, this.damp, this.pool].map(step);
-    const key = [col0, row0, cw, ch, spots, damp, pool].join();
-    // the liquids drawn just before (surface.js), which don't get any wetter
-    const liquid = Surface.showing ? Surface.water : null;
-    if (this.key === key && this.liquid === liquid) return;
-    this.key = key;
-    this.liquid = liquid;
-    const S = SURFACE_ART;
-    const { w, h } = this;
-    const water = new Uint8Array(w * h);
-    const mirrors = new Uint8Array(w * h);
-    const paving = new Uint8Array(w * h);
-    const parts = new Uint8Array(w * h);
-    if (this.dampCanvas?.width !== w || this.dampCanvas.height !== h) {
-      this.dampCanvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
-      this.dampImage = new ImageData(w, h);
-    }
-    const ground = new Uint32Array(this.dampImage.data.buffer);
-    ground.fill(0);
-    const [soaked, wet, drying] = [RAIN.soaked, RAIN.wet, RAIN.drying].map(packColour);
-    // it fills from the middle out
-    const filled = pool > 0 ? 150 * Math.sqrt(pool) : 0;
-    const G = RAIN.gloss;
-    const shine = new ImageData(w, h);
-    const shines = new Uint32Array(shine.data.buffer);
-    // the last of the wet is round where the puddles were
-    const wetTo = damp >= 1 ? 256 : damp * 200;
-    const spotted = spots * 256;
-    for (let r = 0; r < ch; r++) {
-      for (let c = 0; c < cw; c++) {
-        const f = this.field(map, col0 + c, row0 + r);
-        for (let y = 0; y < S; y++) {
-          let i = (r * S + y) * w + c * S;
-          for (let j = y * S; j < y * S + S; j++, i++) {
-            if (liquid && Surface.under((col0 + c) * S + (j % S), (row0 + r) * S + y)) continue;
-            const isWet = f.low[j] < wetTo || (spots > 0 && f.drop[j] < spotted);
-            if (isWet) ground[i] = filled && f.puddle[j] < filled + 14 + f.low[j] / 12 ? soaked : wet;
-            else if (damp > 0 && f.low[j] < wetTo + 14) ground[i] = drying;
-            water[i] = f.puddle[j] < filled ? 1 : 0;
-            if (!water[i] && !isWet) continue;
-            paving[i] = f.sheen[j];
-            // a puddle lies flat
-            parts[i] = water[i] && f.part[j] === 1 ? 0 : f.part[j];
-            mirrors[i] = water[i] ? 255 : f.sheen[j] && Math.max(1, f.smooth[j]);
-            shines[i] = ((water[i] ? G.puddle * 255 : f.sheen[j] * G.stone) << 24) >>> 0;
+    if (this.warmed !== box && !ground(RAIN.ahead)) return true;
+    this.warmed = box;
+    for (const type of types) {
+      const glow = type.glowImage ? getArt(type.glowImage, 'object', type.name) : null;
+      if (glow && !artLoaded(glow)) missing = true;
+      else if (glow) {
+        for (let frame = 0; frame < glow.frames; frame++) {
+          for (const kind of ['soft', 'sharp']) {
+            if (this.glows.get(glow)?.[kind][frame]) continue;
+            if (late()) return true;
+            this.glowDown(glow, frame, kind, this.hiddenOf(type));
           }
         }
       }
     }
-    this.dampCanvas.getContext('2d').putImageData(this.dampImage, 0, 0);
-    this.shineCanvas = this.sized(this.shineCanvas, w, h);
-    this.shineCanvas.getContext('2d').putImageData(shine, 0, 0);
-    this.water = water;
-    this.mirrors = mirrors;
-    this.paving = paving;
-    this.partOf = parts;
-    // the far side of a puddle has the ground's edge over it, and the near side catches the light
-    this.rims = { far: [], near: [] };
-    this.wetPx = [];
-    for (let i = w; i < water.length - w; i++) {
-      if (!water[i]) continue;
-      this.wetPx.push(i);
-      if (!water[i - w]) this.rims.far.push(i);
-      else if (!water[i + w]) this.rims.near.push(i);
+    if (!missing) this.warmedArt = map;
+    return true;
+  },
+
+  // works out this.water and the plates for the box. only what's come into it when it's moved, and as it gets wetter
+  // or drier a few rows of tiles at a time
+  settle(map, col0, row0, cw, ch) {
+    // the tiles can change under it in the editor
+    if (Editor.active && frameCount % 30 === 0) this.recheck(map);
+    const step = (v) => Math.ceil(v * 80) / 80;
+    const look = [this.spots, this.damp, this.pool].map(step);
+    const key = look.join();
+    // the liquids drawn just before (surface.js), which don't get any wetter
+    const liquid = Surface.showing ? Surface.water : null;
+    const S = SURFACE_ART;
+    const { w, h } = this;
+    const [dx, dy] = this.box ? [col0 - this.box[0], row0 - this.box[1]] : [0, 0];
+    // boxes of tiles to do: from col, row to col, row
+    const todo = [];
+    if (this.plates?.damp.width !== w || this.plates.damp.height !== h || !this.key || Math.abs(dx) >= cw || Math.abs(dy) >= ch) {
+      if (this.plates?.damp.width !== w || this.plates.damp.height !== h) {
+        this.plates = Object.fromEntries(['damp', 'heaven', 'shine', 'part0', 'part1', 'part2', 'rims'].map((name) => [name, new RainPlate(w, h, name !== 'damp' && name !== 'rims')]));
+        this.dampImage = this.plates.damp.image;
+        this.water = new Uint8Array(w * h);
+        this.mirrors = new Uint8Array(w * h);
+      }
+      this.has = [false, false, false];
+      // the first spots come in a few rows at a time, as they're hardly there yet
+      const dry = !this.damp && this.spots < 0.1;
+      if (dry) for (const px of [this.water, this.mirrors, ...Object.values(this.plates).map((p) => p.px)]) px.fill(0);
+      this.rowLook = Array(ch).fill(dry ? '' : key);
+      if (!dry) todo.push([0, 0, cw, ch]);
+    } else {
+      if (dx || dy) {
+        const by = (dy * w + dx) * S;
+        for (const px of [this.water, this.mirrors, ...Object.values(this.plates).map((p) => p.px)]) {
+          if (by > 0) px.copyWithin(0, by);
+          else px.copyWithin(-by, 0);
+        }
+        this.rowLook = Array.from({ length: ch }, (_, r) => this.rowLook[r + dy] ?? key);
+        if (dx) todo.push(dx > 0 ? [cw - dx, 0, cw, ch] : [0, 0, -dx, ch]);
+        if (dy) todo.push(dy > 0 ? [0, ch - dy, cw, ch] : [0, 0, cw, -dy]);
+      }
+      if (liquid !== this.liquid) {
+        for (let r = 0; r < ch; r++) for (let c = 0; c < cw; c++) if (this.field(map, col0 + c, row0 + r).shore) todo.push([c, r, c + 1, r + 1]);
+      }
     }
+    if (this.rowLook.some((was) => was !== key)) {
+      let rows = Math.ceil(ch / RAIN.spread);
+      for (let n = 0; n < ch && rows > 0; n++) {
+        const r = (this.nextRow + n) % ch;
+        if (this.rowLook[r] === key) continue;
+        this.rowLook[r] = key;
+        todo.push([0, r, cw, r + 1]);
+        if (--rows === 0) this.nextRow = r + 1;
+      }
+    }
+    this.key = key;
+    this.box = [col0, row0];
+    this.liquid = liquid;
+    if (!todo.length) return;
+    for (const box of todo) this.soakTiles(map, look, Boolean(liquid), ...box);
+    if (this.pool) for (const box of todo) this.fillPuddles(...box);
+    const rows = dx || dy ? [0, h] : [Math.max(0, Math.min(...todo.map((b) => b[1])) * S - 3), Math.min(h, Math.max(...todo.map((b) => b[3])) * S + 3)];
+    for (const plate of Object.values(this.plates)) plate.changed(...rows);
+    // (Surface.lightUp())
+    if (this.pool) this.glowFor = null;
+  },
+
+  // how wet the box's tiles from c0, r0 to c1, r1 are, and how much shows in them, apart from in puddles
+  soakTiles(map, [spots, damp, pool], liquid, c0, r0, c1, r1) {
+    const S = SURFACE_ART;
+    const { w, water, mirrors, plates } = this;
+    const [ground, heaven, shine, rims] = [plates.damp.px, plates.heaven.px, plates.shine.px, plates.rims.px];
+    const parts = [plates.part0.px, plates.part1.px, plates.part2.px];
+    const [soaked, wet, drying] = [RAIN.soaked, RAIN.wet, RAIN.drying].map(packColour);
+    // it fills from the middle out
+    const filled = pool > 0 ? 150 * Math.sqrt(pool) : 0;
+    const G = RAIN.gloss;
+    // the last of the wet is round where the puddles were
+    const wetTo = damp >= 1 ? 256 : damp * 200;
+    const spotted = spots * 256;
+    const [thing, sky] = [RAIN.things, RAIN.heaven];
+    for (let r = r0; r < r1; r++) {
+      for (let c = c0; c < c1; c++) {
+        const col = this.box[0] + c;
+        const row = this.box[1] + r;
+        const f = this.field(map, col, row);
+        for (let y = 0; y < S; y++) {
+          let i = (r * S + y) * w + c * S;
+          for (let j = y * S; j < y * S + S; j++, i++) {
+            water[i] = mirrors[i] = ground[i] = rims[i] = heaven[i] = shine[i] = parts[0][i] = parts[1][i] = parts[2][i] = 0;
+            if (liquid && f.shore && Surface.under(col * S + (j % S), row * S + y)) continue;
+            const isWet = f.low[j] < wetTo || (spots > 0 && f.drop[j] < spotted);
+            if (isWet) ground[i] = filled && f.puddle[j] < filled + 14 + f.low[j] / 12 ? soaked : wet;
+            else if (damp > 0 && f.low[j] < wetTo + 14) ground[i] = drying;
+            if (f.puddle[j] < filled) {
+              water[i] = 1;
+              mirrors[i] = 255;
+              shine[i] = G.puddle * 255;
+              continue;
+            }
+            const sheen = f.sheen[j];
+            if (!isWet || !sheen) continue;
+            const smooth = Math.max(1, f.smooth[j]);
+            mirrors[i] = smooth;
+            shine[i] = sheen * G.stone;
+            heaven[i] = Math.round((sky[0] + ((sky[1] - sky[0]) * smooth) / 255) * sheen);
+            parts[f.part[j]][i] = Math.round((thing[0] + ((thing[1] - thing[0]) * smooth) / 255) * sheen);
+            this.has[f.part[j]] = true;
+          }
+        }
+      }
+    }
+  },
+
+  // how clearly things show in the puddles in those tiles: clearer towards the middle, so they fade out at the edge.
+  // and their rims: the far side has the ground's edge over it, and the near side catches the light. a few px round
+  // the tiles as well, as their puddles' edges have changed too
+  fillPuddles(c0, r0, c1, r1) {
+    const S = SURFACE_ART;
+    const { w, h, water, plates } = this;
+    const { shade, light } = this.palette(PUDDLE);
+    const thin = (packed, alpha) => ((packed & 0xffffff) | (alpha << 24)) >>> 0;
+    const [far, near] = [thin(shade, 110), thin(light, 55)];
+    const clear = RAIN.clear.map((c) => Math.round(c * 255));
+    const [heaven, rims] = [plates.heaven.px, plates.rims.px];
+    const parts = [plates.part0.px, plates.part1.px, plates.part2.px];
+    const x1 = Math.min(w, c1 * S + 5);
+    for (let y = Math.max(0, r0 * S - 3); y < Math.min(h, r1 * S + 3); y++) {
+      for (let x = Math.max(0, c0 * S - 5), i = y * w + x; x < x1; x++, i++) {
+        rims[i] = 0;
+        if (!water[i]) continue;
+        // (past the box's edge is as good as water)
+        const inside = (across, down) => (x < across || water[i - across]) && (x + across >= w || water[i + across]) && (y < down || water[i - down * w]) && (y + down >= h || water[i + down * w]);
+        const v = clear[inside(5, 3) ? 2 : inside(2, 1) ? 1 : 0];
+        heaven[i] = v;
+        // a puddle in the road is as low as it is, and any other lies flat, whatever slab it's on
+        const road = this.isWetRoad(x, y);
+        parts[0][i] = road ? 0 : v;
+        parts[2][i] = road ? v : 0;
+        this.has[road ? 2 : 0] = true;
+        if (y > 0 && !water[i - w]) rims[i] = far;
+        else if (y < h - 1 && !water[i + w]) rims[i] = near;
+      }
+    }
+  },
+
+  // is px x, y of the box on a road? (field()'s part)
+  isWetRoad(x, y) {
+    const S = SURFACE_ART;
+    return this.fields.get((this.box[1] + Math.floor(y / S)) * 65536 + this.box[0] + Math.floor(x / S)).part[(y % S) * S + (x % S)] === 2;
   },
 
   // ---------- Surface's, for puddles ----------
@@ -524,7 +757,7 @@ const Rain = {
   },
 
   eachWet(each) {
-    for (const i of this.wetPx) each(i, PUDDLE);
+    for (let i = 0; i < this.water.length; i++) if (this.water[i]) each(i, PUDDLE);
   },
 
   // the last light map, and how much daylight there is to wash out what's reflected
@@ -534,46 +767,21 @@ const Rain = {
     if (this.frame) this.daylight = Math.max(...f.ambient.map((c, i) => c + (f.sky.sun?.[i] ?? 0)));
   },
 
-  // the canvas if it's that big already, or a new one
-  sized(canvas, w, h) {
-    return canvas?.width === w && canvas.height === h ? canvas : Object.assign(document.createElement('canvas'), { width: w, height: h });
+  // the context of one of the pictures it's put together on, cleared, the size of the box or w x h
+  sheet(name, w = this.w, h = this.h) {
+    const { canvas, ctx } = (this.sheets[name] ??= this.gpu ? GLCanvas.sheet() : lightCanvas()); // glcanvas.js, lighting.js
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, w, h);
+    return ctx;
   },
 
-  // how clearly things show in the wet ground: puddles clearer towards the middle, so they fade out at the edge,
-  // and paving where the water lies smooth. heavenMaskCanvas is the same for the sky, and partMasks this one in
-  // three: what lies flat, the tilted slabs and the roads (or null with none of it)
-  mirrorMask() {
-    if (this.maskFor === this.water) return this.mirrorMaskCanvas;
-    const { w, h, water, mirrors, paving } = this;
-    const masks = [RAIN.things, RAIN.heaven].map(([rough, smooth]) => {
-      const image = new ImageData(w, h);
-      const px = new Uint32Array(image.data.buffer);
-      for (let i = 0; i < px.length; i++) if (paving[i] && !water[i]) px[i] = (Math.round((rough + ((smooth - rough) * mirrors[i]) / 255) * paving[i]) << 24) >>> 0;
-      return { image, px };
-    });
-    const inside = (i, x, y) => water[i - x] && water[i + x] && water[i - y * w] && water[i + y * w];
-    for (const i of this.wetPx) for (const { px } of masks) px[i] = (Math.round(RAIN.clear[inside(i, 5, 3) ? 2 : inside(i, 2, 1) ? 1 : 0] * 255) << 24) >>> 0;
-    [this.mirrorMaskCanvas, this.heavenMaskCanvas] = masks.map(({ image }, k) => {
-      const canvas = this.sized([this.mirrorMaskCanvas, this.heavenMaskCanvas][k], w, h);
-      canvas.getContext('2d').putImageData(image, 0, 0);
-      return canvas;
-    });
-    this.partMasks = [0, 1, 2].map((part) => {
-      const image = new ImageData(w, h);
-      const px = new Uint32Array(image.data.buffer);
-      let any = false;
-      for (let i = 0; i < px.length; i++) {
-        if (this.partOf[i] !== part || !masks[0].px[i]) continue;
-        px[i] = masks[0].px[i];
-        any = true;
-      }
-      if (!any) return null;
-      const canvas = this.sized(null, w, h);
-      canvas.getContext('2d').putImageData(image, 0, 0);
-      return canvas;
-    });
-    this.maskFor = this.water;
-    return this.mirrorMaskCanvas;
+  // one of the plates, to draw
+  plate(name) {
+    return this.plates[name].picture(Boolean(this.gpu));
   },
 
   // Surface's, but only what's seen of a thing from the ground, not its top (shadowDepth in objects.js), and
@@ -591,9 +799,8 @@ const Rain = {
     let ends = this.ends.get(art);
     if (!ends) {
       const { w, h } = frameSize(art);
-      const c = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
-      c.drawImage(art.img.canvas, 0, 0);
-      const px = new Uint32Array(c.getImageData(0, 0, w, h).data.buffer);
+      // from its file, as reading a canvas back waits for the graphics card (mapcolours.js)
+      const px = new Uint32Array(copyCanvas(art.img.file ?? art.img.canvas).getContext('2d').getImageData(0, 0, w, h).data.buffer);
       const solid = (v) => v >>> 24 > 127;
       const first = px.findIndex(solid);
       ends = first < 0 ? { top: 0, blank: 0 } : { top: Math.floor(first / w), blank: h - 1 - Math.floor(px.findLastIndex(solid) / w) };
@@ -602,47 +809,66 @@ const Rain = {
     return ends;
   },
 
-  // Surface's, in ground that's at two heights
-  mirror(map, now) {
+  // Surface's, in ground that's at two heights, onto c
+  mirror(map, now, c) {
     const { lower } = RAIN.road;
-    this.mirrorMask();
     const things = this.overLiquid(this.standing(map));
-    if (!things.length) return false;
+    if (!things.length) return;
+    const tile = (v) => Math.floor(v / SURFACE_ART);
+    const roads = new Map();
+    const isRoad = (col, row) => {
+      const key = row * 65536 + col;
+      if (!roads.has(key)) roads.set(key, this.isRoad(map, col, row));
+      return roads.get(key);
+    };
     for (const t of things) {
-      t.low = this.isRoad(map, Math.floor(t.x / TILE), Math.floor((t.y - 1) / TILE));
+      t.low = isRoad(Math.floor(t.x / TILE), Math.floor((t.y - 1) / TILE));
       t.wet = [Math.max(0, t.wet[0] - lower), t.wet[1] + lower];
       // which of the two it reaches
       t.over = [false, false];
-      const tile = (v) => Math.floor(v / SURFACE_ART);
       for (let row = tile(t.ay); row <= tile(t.ay + t.long + lower); row++) {
-        for (let col = tile(t.ax - t.half); col <= tile(t.ax + t.half); col++) t.over[this.isRoad(map, col, row) ? 1 : 0] = true;
+        for (let col = tile(t.ax - t.half); col <= tile(t.ax + t.half); col++) t.over[isRoad(col, row) ? 1 : 0] = true;
       }
     }
-    this.pictures(things);
-    this.highCanvas = this.layDown(this.highCanvas, things.filter((t) => t.over[0]), now, (t) => (t.low ? -lower : 0));
-    if (this.partMasks[2]) this.lowCanvas = this.layDown(this.lowCanvas, things.filter((t) => t.over[1]), now, (t) => (t.low ? 0 : lower));
-    this.mirrorCanvas = this.inParts(this.mirrorCanvas, this.highCanvas, this.lowCanvas);
-    return true;
+    this.pictures(things, !this.gpu);
+    const atlas = this.gpu ? this.faded(things) : this.mirrorAtlas.canvas;
+    const high = this.sheet('high');
+    this.layDown(high, atlas, things.filter((t) => t.over[0]), now, (t) => (t.low ? -lower : 0));
+    const low = this.sheet('low');
+    if (this.has[2]) this.layDown(low, atlas, things.filter((t) => t.over[1]), now, (t) => (t.low ? 0 : lower));
+    this.inParts(c, high.canvas, low.canvas);
   },
 
-  // what's mirrored as it shows in the ground: high in the paving, a bit off in its tilted slabs, and low in the
-  // roads (partMasks)
-  inParts(canvas, high, low) {
-    const { w, h } = this;
-    canvas = this.sized(canvas, w, h);
-    const c = canvas.getContext('2d');
-    c.clearRect(0, 0, w, h);
-    this.partCanvas = this.sized(this.partCanvas, w, h);
-    const p = this.partCanvas.getContext('2d');
-    this.partMasks.forEach((mask, part) => {
-      if (!mask) return;
-      p.globalCompositeOperation = 'copy';
+  // the atlas on the graphics card, where fading everything in it is one go
+  faded(things) {
+    const atlas = this.mirrorAtlas.canvas;
+    atlas.stamp = (atlas.stamp ?? 0) + 1;
+    const c = this.sheet('atlas', atlas.width, atlas.height);
+    const rows = Math.max(1, this.atlasRows);
+    c.drawImage(atlas, 0, 0, atlas.width, rows, 0, 0, atlas.width, rows);
+    for (const t of things) {
+      if (!t.slot) continue;
+      c.save();
+      c.beginPath();
+      c.rect(t.slot.x, t.slot.y, t.sw, t.sh);
+      c.clip();
+      this.fade(c, t);
+      c.restore();
+    }
+    return c.canvas;
+  },
+
+  // adds what's mirrored as it shows in the ground to c: high in the paving, a bit off in its tilted slabs, and low in
+  // the roads
+  inParts(c, high, low) {
+    this.has.forEach((any, part) => {
+      if (!any) return;
+      const p = this.sheet('part');
       p.drawImage(part === 2 ? low : high, ...(part === 1 ? RAIN.tilted.by : [0, 0]));
       p.globalCompositeOperation = 'destination-in';
-      p.drawImage(mask, 0, 0);
-      c.drawImage(this.partCanvas, 0, 0);
+      p.drawImage(this.plate(`part${part}`), 0, 0);
+      c.drawImage(p.canvas, 0, 0);
     });
-    return canvas;
   },
 
   // ---------- drawing ----------
@@ -650,13 +876,21 @@ const Rain = {
   // on the ground, under everything that's on it (sketch.js), in world positions
   draw(map, view) {
     this.drawn = null;
-    this.showing = false;
-    if (!(this.spots || this.damp || this.pool) || !PLACES[placeOf(map)].weather) return;
+    this.showing = this.waiting = false;
+    if (!(this.spots || this.damp || this.pool) || !PLACES[placeOf(map)].weather) {
+      this.stage = 0;
+      return;
+    }
     const ctx = drawingContext;
     const col0 = Math.floor(view.left / TILE);
     const row0 = Math.floor(view.top / TILE);
-    const cw = Math.floor(view.right / TILE) - col0 + 1;
-    const ch = Math.floor(view.bottom / TILE) - row0 + 1;
+    // (the same wherever the view is, and in twos so zooming doesn't start it all again for each tile)
+    const [cw, ch] = [view.right - view.left, view.bottom - view.top].map((v) => Math.ceil((v / TILE + 1) / 2) * 2);
+    if (cw * ch <= RAIN.maxTiles) {
+      // the first spots wait for it
+      this.waiting = !this.warm(map, col0, row0, cw, ch) && !this.damp;
+      if (this.waiting) return;
+    }
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (cw * ch > RAIN.maxTiles) {
@@ -670,82 +904,111 @@ const Rain = {
       ctx.restore();
       return;
     }
-    const lay = (picture) => picture && ctx.drawImage(picture, this.ox * ART_SCALE, this.oy * ART_SCALE, this.w * ART_SCALE, this.h * ART_SCALE);
+    const lay = ([picture, x, y]) => ctx.drawImage(picture, x, y, this.w, this.h, this.ox * ART_SCALE, this.oy * ART_SCALE, this.w * ART_SCALE, this.h * ART_SCALE);
     // not every frame on a slow computer (graphics.js), unless the box has moved
     const moved = this.ox !== col0 * SURFACE_ART || this.oy !== row0 * SURFACE_ART || this.w !== cw * SURFACE_ART || this.h !== ch * SURFACE_ART;
-    if (moved || !this.key || frameCount - this.painted >= Graphics.now.lightEvery - 1 || frameCount < this.painted) this.paint(map, view, col0, row0, cw, ch);
+    const gpu = Lighting.off ? false : LIGHTING.gpu && GLCanvas.on(); // glcanvas.js
+    const wiped = gpu !== this.gpu || (gpu && this.grown !== GLCanvas.grown);
+    if (gpu !== this.gpu) this.sheets = {};
+    this.gpu = gpu;
+    if (moved || wiped || !this.key || this.stage < 3 || frameCount - this.painted >= Graphics.now.lightEvery - 1 || frameCount < this.painted) this.paint(map, view, col0, row0, cw, ch, moved || wiped);
+    const { damp, over, shone, top } = this.layers;
     ctx.globalCompositeOperation = 'multiply';
-    lay(this.dampCanvas);
+    lay(damp);
     ctx.globalCompositeOperation = 'source-over';
-
-    for (const layer of this.layers) {
-      if (layer && layer === this.shone) {
-        // brightens the ground's own texture, so slabs catch the light and the gaps between them stay dark
-        ctx.globalCompositeOperation = 'color-dodge';
-        lay(layer);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.globalAlpha = RAIN.gloss.lift;
-      }
-      lay(layer);
+    if (over) lay(over);
+    if (shone) {
+      // brightens the ground's own texture, so slabs catch the light and the gaps between them stay dark
+      ctx.globalCompositeOperation = 'color-dodge';
+      lay(shone);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = RAIN.gloss.lift;
+      lay(shone);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
     }
+    if (top) lay(top);
     ctx.restore();
     this.drawn = map;
     this.showing = true;
   },
 
-  // makes the pictures draw() lays on the ground (layers), for the box cw x ch tiles from col0, row0
-  paint(map, view, col0, row0, cw, ch) {
+  // makes the pictures draw() lays on the ground (layers), for the box cw x ch tiles from col0, row0: the wet ground
+  // itself (damp), the sky and what's mirrored over it (over), what glows (shone) and what's on the puddles (top).
+  // each is [canvas, x, y], or null with nothing on it. moved is whether it's for somewhere else than last time
+  paint(map, view, col0, row0, cw, ch, moved = true) {
     this.painted = frameCount;
     this.repainted = true;
-    this.begin(cw * SURFACE_ART, ch * SURFACE_ART);
+    this.w = cw * SURFACE_ART;
+    this.h = ch * SURFACE_ART;
     this.ox = col0 * SURFACE_ART;
     this.oy = row0 * SURFACE_ART;
+    const was = this.plates?.damp.stamp;
     this.settle(map, col0, row0, cw, ch);
+    // starting off it's the wet ground, then the sky and glows in it, then what's mirrored, a frame each, as all at
+    // once was a stutter
+    this.stage = Math.min(3, this.stage + 1);
     const now = millis() / 1000;
     this.light(map);
     this.mirrored = [];
     this.gleamOn = null;
-    const { shade, light } = this.palette(PUDDLE);
-    const thin = (packed, alpha) => ((packed & 0xffffff) | (alpha << 24)) >>> 0;
-    for (const i of this.rims.far) this.pixels[i] = thin(shade, 110);
-    for (const i of this.rims.near) this.pixels[i] = thin(light, 55);
-    this.stars(view, now);
-    for (const s of this.splashes) this.ring(s, now - s.born);
-    this.canvas.getContext('2d').putImageData(this.image, 0, 0);
-    const wet = this.wetPx.length > 0 || this.damp > 0;
-    this.layers = [
-      wet && this.heavens(view, now),
-      wet && this.sky(map),
+    // on a slow computer without a graphics card only the puddles' rings are kept up with, and the sky and the
+    // glows, which hardly move, are done now and then
+    const again = this.stage === 3 && Graphics.now.plain && !this.gpu && !moved && this.layers && this.plates.damp.stamp === was && frameCount - this.redone < RAIN.slow && frameCount >= this.redone;
+    if (!again && this.stage > 1) {
+      this.redone = frameCount;
+      const c = this.sheet('over');
+      this.heavens(c, view, now);
+      this.skyOver(c, map);
       // everyone's drawn again for it, so not on a slow computer
-      wet && !Graphics.now.plain && this.mirror(map, now) && this.mirrorCanvas,
+      if (this.stage > 2 && !Graphics.now.plain) this.mirror(map, now, c);
       // over what's mirrored, as light
-      this.sheens(map),
-      this.canvas,
-    ];
+      this.shone = this.sheens(map);
+    }
+    const names = { damp: this.plates.damp };
+    if (this.stage > 1) names.over = this.sheets.over.canvas;
+    else this.shone = null;
+    if (this.shone) names.shone = this.shone;
+    if (this.pool) {
+      // only the few px with anything on them, by where they are (Surface.put() and gleam())
+      this.pixels = {};
+      this.stars(view, now);
+      for (const s of this.splashes) this.ring(s, now - s.born);
+      const top = this.sheet('top');
+      top.drawImage(this.plate('rims'), 0, 0);
+      for (const i in this.pixels) {
+        const v = this.pixels[i];
+        top.fillStyle = `rgb(${v & 255}, ${(v >> 8) & 255}, ${(v >> 16) & 255})`;
+        top.fillRect(i % this.w, Math.floor(i / this.w), 1, 1);
+      }
+      names.top = top.canvas;
+    }
+    this.layers = {};
+    if (!this.gpu) {
+      for (const name in names) this.layers[name] = [names[name] instanceof RainPlate ? this.plate(name) : names[name], 0, 0];
+      return;
+    }
+    const sheets = Object.keys(names).map((name) => {
+      if (!(names[name] instanceof RainPlate)) return names[name];
+      const c = this.sheet(name);
+      c.drawImage(this.plate(name), 0, 0);
+      return c.canvas;
+    });
+    const canvas = GLCanvas.present(sheets, this.w, this.h, 'rain');
+    Object.keys(names).forEach((name, i) => (this.layers[name] = [canvas, GLCanvas.places.rain.x, i * this.h]));
+    this.grown = GLCanvas.grown;
   },
 
   // the neon and the lamps' soft sheen on the wet ground under them, or null by day
   sheens(map) {
-    this.shone = null;
     const f = this.frame;
     const { night, day } = SURFACE_LIGHT.reflect;
     const washed = f ? Math.min(1, night - day * this.daylight) : 0;
     if (washed <= 0.05) return null;
     const { w, h } = this;
-    this.sheenCanvas = this.sized(this.sheenCanvas, w, h);
-    this.mirrorMask();
     // the sharp ones in the paving and in the roads
-    this.sharpHigh = this.sized(this.sharpHigh, w, h);
-    this.sharpLow = this.sized(this.sharpLow, w, h);
-    const [c, ...sharp] = [this.sheenCanvas, this.sharpHigh, this.sharpLow].map((canvas) => canvas.getContext('2d'));
-    for (const each of [c, ...sharp]) {
-      each.globalCompositeOperation = 'source-over';
-      each.globalAlpha = 1;
-      each.clearRect(0, 0, w, h);
-      each.globalCompositeOperation = 'lighter';
-    }
+    const [c, ...sharp] = ['soft', 'sharpHigh', 'sharpLow'].map((name) => this.sheet(name));
+    for (const each of [c, ...sharp]) each.globalCompositeOperation = 'lighter';
     this.neon(c, sharp, map, f, washed);
     const S = RAIN.sheen;
     for (const l of f.lights) {
@@ -760,26 +1023,23 @@ const Rain = {
       // strongest about where the lamp itself is mirrored
       const fade = c.createLinearGradient(0, foot, 0, foot + long);
       fade.addColorStop(0, `rgba(${rgb}, 0)`);
-      fade.addColorStop((up * 0.8) / long, `rgba(${rgb}, ${S.strength * strength})`);
+      fade.addColorStop((up * 0.8) / long, `rgba(${rgb}, ${(S.strength * strength).toFixed(3)})`);
       fade.addColorStop(1, `rgba(${rgb}, 0)`);
       c.fillStyle = fade;
       // softer towards its sides
       for (const wide of [S.wide, Math.round(S.wide * 0.65), Math.round(S.wide * 0.3)]) c.fillRect(x - (wide >> 1), foot, wide, long);
     }
     c.globalCompositeOperation = 'destination-in';
-    c.drawImage(this.shineCanvas, 0, 0);
-    this.sharpCanvas = this.inParts(this.sharpCanvas, this.sharpHigh, this.sharpLow);
+    c.drawImage(this.plate('shine'), 0, 0);
     c.globalCompositeOperation = 'lighter';
-    c.drawImage(this.sharpCanvas, 0, 0);
+    this.inParts(c, ...sharp.map((s) => s.canvas));
     // on black, which brightens nothing, and never bright enough to lose the ground under it
-    c.globalCompositeOperation = 'destination-over';
-    c.fillStyle = '#000';
-    c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = 'multiply';
-    c.fillStyle = `rgb(${Array(3).fill(RAIN.gloss.most * 255)})`;
-    c.fillRect(0, 0, w, h);
-    this.shone = this.sheenCanvas;
-    return this.sheenCanvas;
+    const shone = this.sheet('shone');
+    shone.fillStyle = '#000';
+    shone.fillRect(0, 0, w, h);
+    shone.globalAlpha = RAIN.gloss.most;
+    shone.drawImage(c.canvas, 0, 0);
+    return shone.canvas;
   },
 
   // everything with glowing paint, lying in the ground under its foot as bright as its light is now
@@ -796,17 +1056,24 @@ const Rain = {
       const { w } = frameSize(art);
       if (x + w / 2 < 0 || x - w / 2 > this.w || foot > this.h || foot + RAIN.neon.soft.reach < 0) continue;
       const frame = objectTurn(obj)?.frame ?? artFrame(art, time); // lightkinds.js
-      const ends = this.endsOf(getArt(type.image, 'object', type.name)) ?? { top: 0, blank: 0 };
-      const hidden = ends.top + Math.round((type.shadowDepth ?? 0) / ART_SCALE);
+      const { blank } = this.endsOf(getArt(type.image, 'object', type.name)) ?? { blank: 0 };
       const onRoad = this.isRoad(map, Math.floor(obj.col + type.width / 2), obj.row + type.height - 1);
       const { lower } = RAIN.road;
       for (const [c, kind, drop] of [[soft, 'soft', 0], [high, 'sharp', onRoad ? -lower : 0], [low, 'sharp', onRoad ? 0 : lower]]) {
         const { smear, spread } = RAIN.neon[kind];
         c.globalAlpha = Math.min(1, washed * (lit.get(obj) ?? 1));
-        c.drawImage(this.glowDown(art, frame, kind, hidden), x - (w >> 1) - spread, foot - smear - ends.blank + drop);
+        const glow = this.glows.get(art)?.[kind][frame];
+        // new to the map, so warm() makes it in a moment
+        if (!glow) this.warmedArt = null;
+        else c.drawImage(glow, x - (w >> 1) - spread, foot - smear - blank + drop);
       }
     }
     soft.globalAlpha = 1;
+  },
+
+  // how many of an object's top rows are its top, not its front, or empty
+  hiddenOf(type) {
+    return (this.endsOf(getArt(type.image, 'object', type.name))?.top ?? 0) + Math.round((type.shadowDepth ?? 0) / ART_SCALE);
   },
 
   // a frame of a glowing picture upside down, smeared, wavering more and fading as it gets further from its foot
@@ -852,21 +1119,24 @@ const Rain = {
     fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
     c.fillStyle = fade;
     c.fillRect(0, 0, canvas.width, long);
+    canvas.stamp = 0;
     return (frames[kind][frame] = canvas);
   },
 
   // Surface's, and the sheens'. only worked out again once it's been painted again
   lightUp(ctx, f) {
     if (this.drawn !== f.map) return;
+    // (the lighting's just gone from the graphics card to 2D canvases, or back)
+    if (this.gpu !== Lighting.onGpu) return;
     const again = !this.repainted && this.glow;
-    if (!again) Surface.lightUp.call(this, ctx, f);
+    if (!again && this.pool) Surface.lightUp.call(this, ctx, f);
     this.repainted = false;
     this.drawn = null;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.globalCompositeOperation = 'lighter';
     const add = (picture) => ctx.drawImage(picture, this.ox * ART_SCALE, this.oy * ART_SCALE, this.w * ART_SCALE, this.h * ART_SCALE);
-    if (again) add(this.glow);
+    if (again && this.pool) add(this.glow);
     if (this.shone) {
       ctx.globalAlpha = RAIN.gloss.light;
       add(this.shone);
@@ -874,22 +1144,41 @@ const Rain = {
     ctx.restore();
   },
 
-  // the sky in the puddles. it's far off, so it comes along with you some of the way as the puddles go by
-  heavens(view, now) {
+  // Surface.sky(), onto c
+  skyOver(c, map) {
+    const colour = this.skyColour(map);
+    if (!colour) return;
     const { w, h } = this;
-    if (this.heavenCanvas?.width !== w || this.heavenCanvas.height !== h) this.heavenCanvas = Object.assign(document.createElement('canvas'), { width: w, height: h });
-    const c = this.heavenCanvas.getContext('2d');
+    // where things show, twice, as half a pink sky over grey ground is grey
+    const where = this.sheet('part');
+    this.has.forEach((any, part) => {
+      if (any) for (let n = 0; n < 2; n++) where.drawImage(this.plate(`part${part}`), 0, 0);
+    });
+    const s = this.sheet('low');
+    s.fillStyle = rgbText(colour.slice(0, 3)); // lighting.js
+    s.fillRect(0, 0, w, h);
+    s.globalCompositeOperation = 'destination-in';
+    s.drawImage(where.canvas, 0, 0);
+    c.globalAlpha = colour[3];
+    c.drawImage(s.canvas, 0, 0);
+    c.globalAlpha = 1;
+  },
+
+  // the sky in the puddles, onto c with nothing else on it yet. it's far off, so it comes along with you some of
+  // the way as the puddles go by
+  heavens(c, view, now) {
+    const { w, h } = this;
     const o = this.overcast() || (this.rainFor ? 1 : 0);
-    c.globalCompositeOperation = 'copy';
     // in steps, as each colour of cloud is a picture that's kept
     const steps = (t) => Math.round(t * 8) / 8;
     const colour = ({ fine, rain, night }) => mixRgb(mixRgb(fine, rain, steps(o)), night, steps(this.night)).map(Math.round); // surface.js
     c.fillStyle = `rgb(${colour(RAIN.sky)})`;
     c.fillRect(0, 0, w, h);
-    c.globalCompositeOperation = 'source-over';
     const left = Math.round((view.left / ART_SCALE) * RAIN.follows) - this.ox;
     const top = Math.round((view.top / ART_SCALE) * RAIN.follows) - this.oy;
     const clouds = atmosphereTexture('clouds', `#${colour(RAIN.clouds).map((v) => v.toString(16).padStart(2, '0')).join('')}`, 46, 8, 3); // atmosphere.js
+    // it never changes, so it's only sent over once
+    clouds.stamp ??= 0;
     c.globalAlpha = 0.9;
     const slid = Math.round(left - now * RAIN.drift) % clouds.width;
     for (let y = (top % clouds.height) - clouds.height; y < h; y += clouds.height) {
@@ -901,19 +1190,27 @@ const Rain = {
       const across = (view.right - view.left) / ART_SCALE;
       const down = (view.bottom - view.top) / ART_SCALE;
       c.globalAlpha = bow * 0.5;
-      c.lineWidth = 6;
-      RAIN.bands.forEach((colour, i) => {
-        c.strokeStyle = colour;
-        c.beginPath();
-        c.ellipse(view.left / ART_SCALE - this.ox + across / 2, view.top / ART_SCALE - this.oy + down * 0.02, across * 0.42 - i * 5, down * 0.8 - i * 5, 0, 0, Math.PI);
-        c.stroke();
-      });
+      c.drawImage(this.bowPicture(Math.ceil(across), Math.ceil(down)), Math.round(view.left / ART_SCALE) - this.ox, Math.round(view.top / ART_SCALE) - this.oy);
     }
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'destination-in';
-    this.mirrorMask();
-    c.drawImage(this.heavenMaskCanvas, 0, 0);
-    return this.heavenCanvas;
+    c.drawImage(this.plate('heaven'), 0, 0);
+    c.globalCompositeOperation = 'source-over';
+  },
+
+  // the rainbow, for a screen that many art px across and down
+  bowPicture(across, down) {
+    if (this.bow?.width === across && this.bow.height === down) return this.bow;
+    this.bow = Object.assign(document.createElement('canvas'), { width: across, height: down, stamp: 0 });
+    const c = this.bow.getContext('2d');
+    c.lineWidth = 6;
+    RAIN.bands.forEach((colour, i) => {
+      c.strokeStyle = colour;
+      c.beginPath();
+      c.ellipse(across / 2, down * 0.02, across * 0.42 - i * 5, down * 0.8 - i * 5, 0, 0, Math.PI);
+      c.stroke();
+    });
+    return this.bow;
   },
 
   // how much of a rainbow there is, 0 to 1: once the rain's going off, with the sun up

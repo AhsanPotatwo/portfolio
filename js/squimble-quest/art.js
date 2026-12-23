@@ -148,6 +148,7 @@ function remakePictures() {
   Surface.mirrorAtlas = null;
   Rain.mirrorAtlas = Rain.key = null;
   Rain.glows = new WeakMap();
+  Rain.bow = Rain.warmedArt = null;
   Lighting.canvases = null;
   Lighting.solid = null;
   Lighting.views?.clear();

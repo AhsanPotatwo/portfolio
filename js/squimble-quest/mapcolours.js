@@ -181,6 +181,13 @@ const MapColours = {
     img.setModified?.(true);
   },
 
+  // what img was painted from, in the colours it's in, to read px from: reading its own canvas back waits for the
+  // graphics card
+  painted(img) {
+    if (!img.file) return img.canvas;
+    return this.wearing.get(img) ? this.coloured(img.file) : img.file;
+  },
+
   // a canvas of a picture file in the colours being worn
   coloured(file) {
     const kept = this.colouredFiles.get(file);

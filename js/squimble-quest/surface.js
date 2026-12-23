@@ -444,7 +444,7 @@ const Surface = {
       const size = artDrawnSize(art);
       if (type.floats && size) {
         const { w, h } = frameSize(art);
-        const flip = upsideDown(art.img.canvas, artFrame(art, millis() / 1000) * w, 0, w, h);
+        const flip = upsideDown(art.img.canvas, artFrame(art, millis() / 1000) * w, 0, w, h, MapColours.painted(art.img));
         const x = (obj.col + type.width / 2) * TILE;
         // only its side shows in the water, not its inside or its top
         list.push({ x, y: foot - flip.blank * ART_SCALE, w: size.w, h: size.h * 0.55, flip, left: x - size.w / 2 });
@@ -465,17 +465,20 @@ const Surface = {
     const things = this.overLiquid(this.standing(map));
     if (!things.length) return false;
     this.pictures(things);
-    this.mirrorCanvas = this.layDown(this.mirrorCanvas, things, now);
-    // only where the liquid shows, as much as it mirrors
+    this.mirrorCanvas ??= document.createElement('canvas');
+    if (this.mirrorCanvas.width !== w || this.mirrorCanvas.height !== h) Object.assign(this.mirrorCanvas, { width: w, height: h });
     const mc = this.mirrorCanvas.getContext('2d');
+    this.layDown(mc, this.mirrorAtlas.canvas, things, now);
+    // only where the liquid shows, as much as it mirrors
     mc.globalCompositeOperation = 'destination-in';
     mc.drawImage(this.mirrorMask(), 0, 0);
     mc.globalCompositeOperation = 'source-over';
     return true;
   },
 
-  // draws the things to mirror into this.mirrorAtlas, each in its slot, fading towards its top
-  pictures(things) {
+  // draws the things to mirror into this.mirrorAtlas, each in its slot. fading towards its top (fade()), unless
+  // that's left for later (faded false)
+  pictures(things, faded = true) {
     const M = this.mirroring;
     // each in its own slot of the atlas, packed in rows, from its picture's top to its feet
     if (!this.mirrorAtlas) {
@@ -515,30 +518,33 @@ const Surface = {
         push();
         t.draw();
         pop();
-        // fading the further it is from its feet
         ctx.setTransform(1, 0, 0, 1, 0, 0);
-        const feet = t.slot.y + t.sh;
-        const fade = ctx.createLinearGradient(0, feet, 0, feet - t.long / M.squash);
-        for (let far = 0; far <= 1; far += 0.125) fade.addColorStop(far, `rgba(0, 0, 0, ${M.strength * (1 - far) ** 0.8})`);
-        ctx.globalAlpha = 1;
-        ctx.globalCompositeOperation = 'destination-in';
-        ctx.fillStyle = fade;
-        ctx.fillRect(t.slot.x, t.slot.y, t.sw, t.sh);
+        if (faded) this.fade(ctx, t);
         ctx.restore();
       }
     });
-
+    // how much of it's in use
+    this.atlasRows = Math.min(atlas.height, sy + rowH);
   },
 
-  // the things (pictures()) upside down under their feet on canvas, made if it isn't there or that big yet, each
-  // drop(thing) px further down
-  layDown(canvas, things, now, drop = () => 0) {
+  // fades thing t in its slot of the atlas (ctx, cut to it) the further it is from its feet
+  fade(ctx, t) {
+    const M = this.mirroring;
+    const feet = t.slot.y + t.sh;
+    const fade = ctx.createLinearGradient(0, feet, 0, feet - t.long / M.squash);
+    M.stops ??= Array.from({ length: 9 }, (_, i) => [i / 8, `rgba(0, 0, 0, ${M.strength * (1 - i / 8) ** 0.8})`]);
+    for (const [far, colour] of M.stops) fade.addColorStop(far, colour);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = fade;
+    ctx.fillRect(t.slot.x, t.slot.y, t.sw, t.sh);
+  },
+
+  // the things (pictures(), on the picture atlas) upside down under their feet on mc, a context the size of the
+  // layer, each drop(thing) px further down
+  layDown(mc, atlas, things, now, drop = () => 0) {
     const M = this.mirroring;
     const { w, h } = this;
-    const atlas = this.mirrorAtlas;
-    canvas ??= document.createElement('canvas');
-    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-    const mc = canvas.getContext('2d');
     mc.setTransform(1, 0, 0, 1, 0, 0);
     mc.globalCompositeOperation = 'source-over';
     mc.globalAlpha = 1;
@@ -556,7 +562,7 @@ const Surface = {
         if (!strip) return;
         const top = t.ay + strip.r + down;
         mc.setTransform(1, 0, 0, -1, 0, top * 2 + strip.rows);
-        mc.drawImage(atlas.canvas, t.slot.x, t.slot.y + strip.from - strip.rows + 1, t.sw, strip.rows, left - this.ox + strip.slide, top, t.sw, strip.rows);
+        mc.drawImage(atlas, t.slot.x, t.slot.y + strip.from - strip.rows + 1, t.sw, strip.rows, left - this.ox + strip.slide, top, t.sw, strip.rows);
         mc.setTransform(1, 0, 0, 1, 0, 0);
         strip = null;
       };
@@ -582,7 +588,6 @@ const Surface = {
       lay();
       mc.globalAlpha = 1;
     }
-    return canvas;
   },
 
   // the things (standing()) to mirror: the ones with liquid showing somewhere under them within their
@@ -651,13 +656,20 @@ const Surface = {
     return this.mirrorMaskCanvas;
   },
 
+  // [r, g, b, how much of it] for sky(), or null
+  skyColour(map) {
+    if (typeof Lighting === 'undefined' || !Lighting.frame || Lighting.frame.map !== map) return null;
+    const colours = LIGHT_SKIES[Lighting.frame.settings?.lightSky];
+    const colour = (colours && skyHour(colours, Lighting.hourOn(map))('water')) ?? null;
+    return colour?.[3] >= 0.01 ? colour : null;
+  },
+
   // the sky's colour lying on the water at sunset and sunrise, the size of the layer, or null with none
   // (water in LIGHT_SKIES, lightkinds.js). under the reflections, and lit with the water after
   sky(map) {
-    if (typeof Lighting === 'undefined' || !Lighting.frame || Lighting.frame.map !== map) return null;
-    const colours = LIGHT_SKIES[Lighting.frame.settings?.lightSky];
-    const [r, g, b, much] = (colours && skyHour(colours, Lighting.hourOn(map))('water')) ?? [0, 0, 0, 0];
-    if (much < 0.01) return null;
+    const colour = this.skyColour(map);
+    if (!colour) return null;
+    const [r, g, b, much] = colour;
     const { w, h } = this;
     this.skyCanvas ??= document.createElement('canvas');
     if (this.skyCanvas.width !== w || this.skyCanvas.height !== h) Object.assign(this.skyCanvas, { width: w, height: h });
@@ -1324,9 +1336,10 @@ const SURFACE_WAYS = [
 // the picture at sx, sy, w x h px in canvas, upside down under itself the way still water shows something floating:
 // each column from the lowest px it has, so it follows a boat's side round instead of starting in a straight line
 // below it. { canvas, early (rows it starts above the picture's lowest px), blank (empty rows under that) }. it reads
-// the picture back, which is slow, so each one's only done once
+// the picture back, which is slow, so each one's only done once, and from its file if there's one (from,
+// MapColours.painted())
 let flippedPictures = new WeakMap();
-function upsideDown(canvas, sx, sy, w, h) {
+function upsideDown(canvas, sx, sy, w, h, from = canvas) {
   if (!flippedPictures.has(canvas)) flippedPictures.set(canvas, new Map());
   const kept = flippedPictures.get(canvas);
   const key = `${sx} ${sy}`;
@@ -1336,7 +1349,7 @@ function upsideDown(canvas, sx, sy, w, h) {
   copy.width = w;
   copy.height = h;
   const ctx = copy.getContext('2d', { willReadFrequently: true });
-  ctx.drawImage(canvas, -sx, -sy);
+  ctx.drawImage(from, -sx, -sy);
   const px = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
   const lowest = Array.from({ length: w }, (_, x) => {
     for (let y = h - 1; y >= 0; y--) if (px[y * w + x] >>> 24 > 127) return y;
@@ -1350,6 +1363,8 @@ function upsideDown(canvas, sx, sy, w, h) {
     for (let y = low; y >= 0; y--) out[(low - y + low - bottom + early) * w + x] = px[y * w + x];
   });
   const flip = { canvas: document.createElement('canvas'), early, blank: h - 1 - bottom };
+  // it never changes, so it's only sent to the graphics card once (glcanvas.js)
+  flip.canvas.stamp = 0;
   flip.canvas.width = w;
   flip.canvas.height = image.height;
   flip.canvas.getContext('2d').putImageData(image, 0, 0);

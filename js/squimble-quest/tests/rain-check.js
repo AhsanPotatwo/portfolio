@@ -58,7 +58,7 @@ assert.strictEqual(Rain.damp + Rain.spots, 0, 'not indoors');
 // where puddles lie: on one kind of ground with nothing on it, whole, with room all round
 const kinds = {
   c: { name: 'cobble', puddles: 1 }, r: { name: 'city-road', puddles: 1 }, l: { name: 'road-line-across', puddles: 1 },
-  g: { name: 'grass', puddles: 0 }, w: { name: 'wall', puddles: 1, solid: true },
+  g: { name: 'grass', puddles: 0 }, p: { name: 'pond', liquid: true }, w: { name: 'wall', puddles: 1, solid: true },
 };
 const size = 32;
 const mapOf = (tile, stalls = false) => ({
@@ -97,7 +97,7 @@ game.ImageData = class { constructor(w, h) { this.data = new Uint8ClampedArray(w
 Object.assign(game.Surface, { showing: true, ox: 0, oy: 0, w: 32, h: 16, water: Uint8Array.from({ length: 32 * 16 }, (_, i) => (i % 32 < 20 ? 0 : 1)), liquidAt: () => ({ liquid: true }) });
 Object.assign(Rain, { w: 32, h: 16, spots: 0, damp: 1, pool: 0 });
 Rain.forget();
-Rain.settle(mapOf(() => 'c'), 0, 0, 2, 1);
+Rain.settle(mapOf((c) => (c < 2 ? 'c' : 'p')), 0, 0, 2, 1);
 const wetAt = (x) => Rain.dampImage.data[(5 * 32 + x) * 4 + 3];
 assert(wetAt(19) > 0 && wetAt(20) === 0, "wet right up to the water's edge and no further");
 
@@ -121,6 +121,23 @@ const { kerb } = game.RAIN.road;
 assert(pavement.part.every((p) => p !== 2) && road.part.every((p) => p === 2), 'only the road is low');
 assert(pavement.sheen.slice((S - kerb) * S).every((v) => v === 0), 'the kerb mirrors nothing');
 assert(pavement.sheen.slice(S, 8 * S).some((v) => v > 100), 'the slabs over it do');
+
+// walking along with it getting wetter a few rows at a time (settle()) comes to the same as doing it all at once
+game.hexToRgb = () => [60, 80, 100];
+game.MapColours = { hex: (colour) => colour };
+const long = mapOf((c, r) => (r % 9 < 5 ? 's' : 'r'));
+const plates = () => [Rain.water, Rain.mirrors, ...Object.values(Rain.plates).map((p) => p.px)].map((px) => Buffer.from(px.slice().buffer).toString('base64'));
+const soak = (col, row, wet) => {
+  Object.assign(Rain, { spots: 1, damp: wet, pool: wet });
+  Rain.settle(long, col, row, 8, 6);
+};
+Object.assign(Rain, { w: 8 * S, h: 6 * S, key: null });
+for (const [col, row, wet] of [[0, 0, 0.3], [1, 0, 0.5], [1, 1, 0.7], [3, 0, 1], [2, 2, 1]]) soak(col, row, wet);
+for (let n = 0; n < 6; n++) soak(2, 2, 1);
+const bits = plates();
+Rain.key = Rain.plates = null;
+soak(2, 2, 1);
+assert(plates().every((px, i) => px === bits[i]), 'a bit at a time is the same as all at once');
 
 // the infinite roll and nothing hurts cheats (player.js)
 const cheats = { enabled: true, show: { infiniteRoll: true, unhurt: true }, cheating: Debug.cheating };
