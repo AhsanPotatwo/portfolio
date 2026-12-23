@@ -2,6 +2,7 @@
   "folder": "Market/Flowers",
   "width": 2,
   "colour": "#e88ba2",
+  "front": [10, 3],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/flower-buckets.png"

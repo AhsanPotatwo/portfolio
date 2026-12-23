@@ -1,6 +1,7 @@
 {
   "folder": "Market/Wares",
   "colour": "#8a5a3a",
+  "front": [14, 7],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/barrel.png"

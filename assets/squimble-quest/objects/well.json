@@ -2,6 +2,7 @@
   "folder": "Market/Town square",
   "width": 2,
   "colour": "#a79f92",
+  "front": [10, 16],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/well.png"

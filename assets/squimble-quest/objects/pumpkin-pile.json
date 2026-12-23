@@ -2,6 +2,7 @@
   "folder": "Market/Wares",
   "width": 2,
   "colour": "#ea8440",
+  "front": [5, 6],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/pumpkin-pile.png"

@@ -2,6 +2,7 @@
   "folder": "Market/Wares",
   "width": 3,
   "colour": "#c94f4a",
+  "front": [99, 0],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/rug-rack.png"

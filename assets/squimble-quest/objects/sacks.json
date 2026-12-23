@@ -2,6 +2,7 @@
   "folder": "Market/Wares",
   "width": 2,
   "colour": "#d8bd8c",
+  "front": [99, 0],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/sacks.png"

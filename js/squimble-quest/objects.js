@@ -26,6 +26,12 @@
 //                   middle is from the middle of its base (world px), and its size and how far up off the ground it
 //                   is (art px). it opens as they go in and out, and the building's windows are only lit while
 //                   somebody's in and up (routines.js). null has no way in
+//   front           [height, depth] of its front, art px, for how it shows in wet ground (rain.js): how far up its
+//                   picture its top starts, and how many rows of it are its top seen from above, which the ground
+//                   can't see. what's further up stands in the middle of it, like the plant in a pot. null is flat
+//   raised          a floor that's up off the ground (a stage), for wet ground: { "height": 14, "matte": [80, 46, 57, 23] }.
+//                   its picture's last height rows are its front. matte is an oval on it that nothing shows in (a
+//                   rug): x, how far up, and half its width and height. "steps": true goes up to one. art px
 //   wetImage        how it shows in wet ground, already upside down (rain.js), its top left in line with its picture's.
 //                   for things whose picture's mostly their top, like a pool. null turns its picture over
 //   standing        true for things that stand up off the floor (trees, wardrobes, lamp posts), so
@@ -110,6 +116,8 @@ const OBJECT_DEFAULTS = {
   openImage: null,
   closedImage: null,
   wetImage: null,
+  front: null,
+  raised: null,
   door: null,
   standing: false,
   floats: false,

@@ -8,7 +8,7 @@ const { load, loadFighting } = require('./load.js');
 const Debug = { enabled: false, show: {}, cheating(name) { return this.enabled && this.show[name]; } };
 const Sound = { voices: [{ key: 'weather rain 0.5' }, { key: 'atmosphere birds 1' }], stop(voice) { this.voices = this.voices.filter((v) => v !== voice); } };
 const game = load(['config.js', 'utils.js', 'surface.js', 'worlds.js', 'rain.js'], {
-  DataFiles: { register() {} }, Debug, Sound, Editor: { active: false }, millis: () => 0, frameCount: 1, OBJECT_TYPES: { stall: {}, mosaic: { puddles: true } },
+  DataFiles: { register() {} }, Debug, Sound, Editor: { active: false }, millis: () => 0, lerp: (a, b, t) => a + (b - a) * t, frameCount: 1, OBJECT_TYPES: { stall: {}, mosaic: { puddles: true } },
 });
 const { Rain, WORLDS, WEATHER_KINDS, worldOf } = game;
 const field = { world: 'dry', place: 'outside' };
@@ -140,6 +140,27 @@ const { kerb } = game.RAIN.road;
 assert(pavement.part.every((p) => p !== 2) && road.part.every((p) => p === 2), 'only the road is low');
 assert(pavement.sheen.slice((S - kerb) * S).every((v) => v === 0), 'the kerb mirrors nothing');
 assert(pavement.sheen.slice(S, 8 * S).some((v) => v > 100), 'the slabs over it do');
+
+// a stage stands up off the ground: its floor mirrors what's on it, its front nothing, and it's in what the street
+// mirrors, in front of whoever's up there
+const stage = { obj: { type: 'stage', col: 9, row: 7 }, type: { name: 'stage', width: 1, height: 2, raised: { height: 14 } }, art: 'stage', height: 14, w: S, h: 2 * S, x: 9 * S, foot: 9 * S };
+const square = { ...street, objects: [stage.obj] };
+Rain.forget();
+Rain.decksKept = { objects: square.objects, length: 1, list: [stage] };
+const [middle, foot] = [9.5 * game.TILE, 9 * game.TILE];
+assert.deepStrictEqual([foot - 40, foot - 4, foot + 4].map((y) => Rain.upAt(square, middle, y).up), [14, 0, 0], 'only its floor is up off the ground');
+const boards = Rain.field(square, 9, 8);
+assert(boards.sheen.slice((S - 14) * S).every((v) => v === 0), 'its front mirrors nothing');
+assert(boards.part.slice(0, (S - 14) * S).every((p) => p === 3), 'its floor is its own');
+{
+  const { endsOf, seen } = Rain;
+  Object.assign(Rain, { ox: 0, oy: 0, w: 20 * S, h: 20 * S, endsOf: () => ({ top: 0, blank: 0 }), seen: () => ({ canvas: { width: S, height: 14 }, early: 0 }) });
+  Object.assign(game, { frameSize: () => ({ w: S, h: 2 * S }), artFrame: () => 0 });
+  const [front] = Rain.standing(square);
+  assert.deepStrictEqual([front.up, front.foot, front.h], [0, foot, 28], 'the street mirrors its front');
+  Object.assign(Rain, { endsOf, seen, decksKept: null });
+  Rain.forget();
+}
 
 // walking along with it getting wetter a few rows at a time (settle()) comes to the same as doing it all at once
 game.hexToRgb = () => [60, 80, 100];

@@ -1,6 +1,7 @@
 {
   "folder": "Nature/Rocks and logs",
   "colour": "#8c939e",
+  "front": [99, 0],
   "standing": true,
   "solid": false,
   "image": {

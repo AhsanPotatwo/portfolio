@@ -2,6 +2,7 @@
   "folder": "Market/Stage",
   "width": 3,
   "colour": "#d64b4b",
+  "front": [11, 13],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/xylophone.png"

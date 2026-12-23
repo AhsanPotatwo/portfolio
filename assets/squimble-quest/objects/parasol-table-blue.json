@@ -2,6 +2,7 @@
   "folder": "Market/Seats and tables",
   "width": 2,
   "colour": "#e05050",
+  "front": [14, 8],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/parasol-table-blue.png"

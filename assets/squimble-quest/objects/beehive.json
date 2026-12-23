@@ -1,6 +1,7 @@
 {
   "folder": "Market/Farm and garden",
   "colour": "#e0b45f",
+  "front": [99, 0],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/beehive.png"

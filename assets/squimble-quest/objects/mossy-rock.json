@@ -2,6 +2,7 @@
   "folder": "Nature/Rocks and logs",
   "width": 2,
   "colour": "#8c939e",
+  "front": [14, 11],
   "standing": true,
   "solid": true,
   "image": {

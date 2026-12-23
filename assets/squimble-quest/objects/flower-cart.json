@@ -2,6 +2,7 @@
   "folder": "Market/Flowers",
   "width": 3,
   "colour": "#48a39a",
+  "front": [17, 6],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/flower-cart.png"

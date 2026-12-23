@@ -1,6 +1,7 @@
 {
   "folder": "Market/Wares",
   "colour": "#c8985c",
+  "front": [9, 4],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/basket-fruit.png"

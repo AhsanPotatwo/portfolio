@@ -1,6 +1,7 @@
 {
   "folder": "Market/Wares",
   "colour": "#ea8440",
+  "front": [9, 5],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/crate-oranges.png"

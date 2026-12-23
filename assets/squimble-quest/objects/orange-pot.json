@@ -1,6 +1,7 @@
 {
   "folder": "Market/Flowers",
   "colour": "#ea8440",
+  "front": [17, 5],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/orange-pot.png"

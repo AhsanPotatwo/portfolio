@@ -2,6 +2,7 @@
   "folder": "Market/Wares",
   "width": 2,
   "colour": "#8fb0c4",
+  "front": [6, 10],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/fish-crates.png"

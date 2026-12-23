@@ -2,6 +2,7 @@
   "folder": "Market/Stalls",
   "width": 3,
   "colour": "#6fa850",
+  "front": [14, 12],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/stall-veg.png"

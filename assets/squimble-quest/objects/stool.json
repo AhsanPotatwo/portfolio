@@ -1,6 +1,7 @@
 {
   "folder": "Market/Seats and tables",
   "colour": "#a8744a",
+  "front": [9, 5],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/stool.png"

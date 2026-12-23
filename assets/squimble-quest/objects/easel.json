@@ -1,6 +1,7 @@
 {
   "folder": "Market/Town square",
   "colour": "#a8744a",
+  "front": [99, 0],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/easel.png"

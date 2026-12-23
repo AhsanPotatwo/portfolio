@@ -2,6 +2,7 @@
   "folder": "Market/Seats and tables",
   "width": 2,
   "colour": "#c8965f",
+  "front": [13, 16],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/draughts-table.png"

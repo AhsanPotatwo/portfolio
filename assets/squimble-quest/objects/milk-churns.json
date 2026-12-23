@@ -2,6 +2,7 @@
   "folder": "Market/Wares",
   "width": 2,
   "colour": "#a3b0bd",
+  "front": [99, 0],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/milk-churns.png"

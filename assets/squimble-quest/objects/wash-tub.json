@@ -2,6 +2,7 @@
   "folder": "Market/Pond",
   "width": 2,
   "colour": "#5b93c6",
+  "front": [9, 9],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/wash-tub.png"

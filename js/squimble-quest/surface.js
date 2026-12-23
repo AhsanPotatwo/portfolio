@@ -440,7 +440,7 @@ const Surface = {
       const type = OBJECT_TYPES[obj.type]; // objects.js
       const foot = (obj.row + type.height) * TILE;
       if (foot < highest || foot > lowest) continue;
-      const art = getArt(type.image, 'object', type.name); // art.js
+      const art = getArt(map.pictureOf(obj), 'object', type.name); // art.js
       const size = artDrawnSize(art);
       if (type.floats && size) {
         const { w, h } = frameSize(art);
@@ -541,8 +541,9 @@ const Surface = {
   },
 
   // the things (pictures(), on the picture atlas) upside down under their feet on mc, a context the size of the
-  // layer, each drop(thing) px further down
-  layDown(mc, atlas, things, now, drop = () => 0) {
+  // layer, each drop(thing) px further down. with solid (the atlas before it's faded) each hides what's behind it,
+  // the ones before it in things
+  layDown(mc, atlas, things, now, drop = () => 0, solid = null) {
     const M = this.mirroring;
     const { w, h } = this;
     mc.setTransform(1, 0, 0, 1, 0, 0);
@@ -550,8 +551,11 @@ const Surface = {
     mc.globalAlpha = 1;
     mc.imageSmoothingEnabled = false;
     mc.clearRect(0, 0, w, h);
-    for (const t of things) {
+    const hides = (t, n) => solid && t.slot && things.slice(0, n).some((o) => Math.abs(o.ax - t.ax) < o.half + t.half && o.ay + drop(o) < t.ay + drop(t) + t.long && t.ay + drop(t) < o.ay + drop(o) + o.long);
+    for (const [t, from] of things.flatMap((t, n) => (hides(t, n) ? [[t, solid], [t, atlas]] : [[t, atlas]]))) {
       if (!t.slot && !t.flip) continue;
+      mc.globalCompositeOperation = from === solid ? 'destination-out' : 'source-over';
+      const picture = from;
       const down = drop(t) - this.oy;
       // what floats moves about, so its gaps mustn't go by where it is
       const seed = t.flip ? 0 : (t.ax * 7 + t.ay * 13) % 1000;
@@ -562,14 +566,14 @@ const Surface = {
         if (!strip) return;
         const top = t.ay + strip.r + down;
         mc.setTransform(1, 0, 0, -1, 0, top * 2 + strip.rows);
-        mc.drawImage(atlas, t.slot.x, t.slot.y + strip.from - strip.rows + 1, t.sw, strip.rows, left - this.ox + strip.slide, top, t.sw, strip.rows);
+        mc.drawImage(picture, t.slot.x, t.slot.y + strip.from - strip.rows + 1, t.sw, strip.rows, left - this.ox + strip.slide, top, t.sw, strip.rows);
         mc.setTransform(1, 0, 0, 1, 0, 0);
         strip = null;
       };
       // an upside down picture starts up where its ends leave the water
       for (let r = t.flip ? -t.flip.early : t.wet[0]; r < (t.flip ? t.long : Math.min(t.long, t.wet[1])); r++) {
         // the row r below its feet shows the row r / squash above them
-        const from = t.flip ? r + t.flip.early + (t.flip.top ?? 0) : t.sh - 1 - Math.floor(r / M.squash);
+        const from = t.flip ? r + t.flip.early : t.sh - 1 - Math.floor(r / M.squash);
         if (from < 0 || (t.flip && from >= t.flip.canvas.height)) break;
         const far = Math.max(0, r) / t.long;
         const y = t.ay + r;
@@ -578,8 +582,7 @@ const Surface = {
         const slide = Math.round(Math.sin(now * M.speed - y * 0.55 + seed) * M.wobble * (0.25 + far));
         if (t.flip) {
           mc.globalAlpha = M.strength * (1 - far) ** 0.8;
-          const wide = t.flip.w ?? t.flip.canvas.width;
-          mc.drawImage(t.flip.canvas, t.flip.x ?? 0, from, wide, 1, left - this.ox + slide, y + down, wide, 1);
+          mc.drawImage(t.flip.canvas, 0, from, t.flip.canvas.width, 1, left - this.ox + slide, y + down, t.flip.canvas.width, 1);
         } else if (strip && strip.slide === slide && strip.r + strip.rows === r && strip.from - strip.rows === from) strip.rows++;
         else {
           lay();

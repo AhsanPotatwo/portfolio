@@ -2,6 +2,7 @@
   "folder": "Market/Stalls",
   "width": 3,
   "colour": "#5b93c6",
+  "front": [14, 12],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/stall-fish.png"

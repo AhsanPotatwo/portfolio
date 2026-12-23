@@ -1,6 +1,7 @@
 {
   "folder": "Indoors/Lodge",
   "colour": "#5a3a20",
+  "front": [17, 7],
   "standing": true,
   "shadowDepth": 8,
   "solid": true,

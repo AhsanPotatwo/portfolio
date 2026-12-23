@@ -2,6 +2,7 @@
   "folder": "Market/Farm and garden",
   "width": 2,
   "colour": "#e0b45f",
+  "front": [14, 7],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/hay-bale.png"

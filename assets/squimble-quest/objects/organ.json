@@ -2,6 +2,7 @@
   "folder": "Market/Stage",
   "width": 2,
   "colour": "#d64b4b",
+  "front": [17, 8],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/organ.png"

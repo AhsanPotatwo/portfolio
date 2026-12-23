@@ -1,6 +1,7 @@
 {
   "folder": "Market/Wares",
   "colour": "#f1c75a",
+  "front": [10, 4],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/cheese-stack.png"

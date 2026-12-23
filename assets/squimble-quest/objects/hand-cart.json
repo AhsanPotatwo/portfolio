@@ -2,6 +2,7 @@
   "folder": "Market/Farm and garden",
   "width": 2,
   "colour": "#ea8440",
+  "front": [17, 4],
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/hand-cart.png"
