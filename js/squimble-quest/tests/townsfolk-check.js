@@ -1,6 +1,6 @@
 // checks townsfolk.js and music.js: routes get there round what's in the way, the cheapest way and without taking
 // ages, strollers walk one to its end, every job gives back paws and things it can really hold, and a song's notes are
-// found either side of where it loops. run it with node js/squimble-quest/tests/townsfolk-check.js
+// found either side of where it loops, and night music comes on after dark with no gap. run it with node js/squimble-quest/tests/townsfolk-check.js
 // no output means it all passed
 const assert = require('assert');
 const { load, asset, assetFolder } = require('./load');
@@ -94,3 +94,23 @@ now = 9;
 note = Music.note('two', 'drum');
 assert(note.which === 6 && note.next === 5 && Math.abs(note.until - 2) < 1e-9, 'and after the last, the first one again');
 assert.strictEqual(Music.note('two', 'flute'), null);
+
+// after dark it's the look's night song, if it's got one, and one song carries on till the next has loaded
+Object.assign(game, { Sound: { volumes: { all: 1, music: 1 } }, SOUND_MASTER_VOLUME: 1 });
+const look = { music: 'tune', musicNight: 'two' };
+assert.deepStrictEqual([0, 4.9, 5, 12, 18.9, 19, 23].map((hour) => Music.wanted(look, hour)), ['two', 'two', 'tune', 'tune', 'tune', 'two', 'two']);
+assert.strictEqual(Music.wanted({ music: 'tune', musicNight: '' }, 23), 'tune', "a look with no night song keeps its own");
+const knob = () => ({ value: 0, setTargetAtTime(v) { this.value = v; }, cancelScheduledValues: () => {} });
+const wire = { connect: (to) => to };
+const ctx = { state: 'running', currentTime: 0, destination: wire, createGain: () => ({ ...wire, gain: knob() }), createBufferSource: () => ({ ...wire, start: () => {}, stop(at) { this.ends = at; } }) };
+Object.assign(game.Sound, { ctx, context: () => ctx });
+const asked = [];
+Music.load = (name) => asked.push(name);
+Music.buffers.set('tune', {});
+Music.update('tune');
+const day = Music.now;
+Music.update('two');
+assert(Music.now === day && asked.join() === 'two' && day.out.gain.value > 0, 'the day song plays on while the night one loads');
+Music.buffers.set('two', {});
+Music.update('two');
+assert(Music.now.name === 'two' && Music.now.out.gain.value > 0 && day.out.gain.value === 0 && day.source.ends > 0, 'then one fades into the other');

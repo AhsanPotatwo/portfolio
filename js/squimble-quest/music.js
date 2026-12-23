@@ -1,6 +1,6 @@
 // music: a song playing over a whole map, looping without a gap, faded out and the next one in as you go from
 // map to map. which one is the map's look's (Music on the Air tab of Map > Atmosphere, atmosphere.js), so a look
-// shared by a few maps carries on playing between them.
+// shared by a few maps carries on playing between them. a look can have another for after dark (Night music).
 //
 // songs are recordings that live in the game, so nothing's fetched from anywhere else or made up as it plays. each
 // is a json file in assets/squimble-quest/music/ and an mp3 beside it, saved out of the music maker:
@@ -12,8 +12,8 @@
 //             of silence put on each end, so it can't just loop: the file has half a second of the song's end
 //             before its start, and of its start after its end, and any `seconds` of that joins up exactly
 //   notes     optional, when each instrument plays, in ms from its start: { "drums": [[0, 2], ...] }, each [when,
-//             which (its drum, or its midi note), how long (ms, only where it matters)]. a band on the map plays
-//             along with it (townsfolk.js)
+//             which (its drum, or its midi note), how long (ms, only where it matters)]. a band on the map goes
+//             through the motions of it (townsfolk.js), but the song plays whether they're there or not
 //
 // to add one: both files in the folder, its name in index.json, and pick it for a look
 
@@ -22,6 +22,10 @@ const MUSIC = {
   volume: 1.25,
   fadeIn: 1.4,
   fadeOut: 1.6,
+  // seconds one song takes to turn into another, like day to night
+  swap: 5,
+  // the hours night music plays between: from dark till dawn
+  night: [19, 5],
   // how much of that's left while someone's talking, and while it's paused
   talking: 0.55,
   paused: 0.4,
@@ -35,7 +39,8 @@ DataFiles.register('music', {
 });
 
 const Music = {
-  // what's playing: { name, song, source, out, started (the audio clock when it was at `at`), at (seconds into it) },
+  // what's playing: { name, song, source, out, started (the audio clock when it was at `at`), at (seconds into it),
+  // fade (seconds it comes in over) },
   // or null, and the name of the one that's loading
   now: null,
   loading: null,
@@ -44,18 +49,33 @@ const Music = {
   // seconds into each song it was when it last stopped, so coming back carries on
   left: {},
 
+  // the song look a (lookOf()) wants at an hour, or ''
+  wanted(a, hour) {
+    const night = hour >= MUSIC.night[0] || hour < MUSIC.night[1];
+    return (night && SONGS[a.musicNight] && !SONGS[a.musicNight].missing && a.musicNight) || a.music;
+  },
+
   // every frame (sketch.js): name is the song that should be playing, or ''. quiet (0 to 1) turns it down
   update(name, quiet = 1) {
     if (!SONGS[name]) name = '';
-    if (this.now && this.now.name !== name) this.stop();
+    if (this.now && this.now.name !== name) {
+      // the next one's loaded before this one goes, so there's no silence between them
+      if (name && !this.buffers.has(name) && !SONGS[name].missing) this.load(name, Sound.ctx);
+      else {
+        this.stop(name ? MUSIC.swap : MUSIC.fadeOut);
+        if (name) this.start(name, MUSIC.swap);
+      }
+    }
     if (name && !this.now) this.start(name);
     if (!this.now) return;
-    const { song, out } = this.now;
+    const { song, out, started, fade } = this.now;
     const loud = SOUND_MASTER_VOLUME * MUSIC.volume * song.volume * Sound.volumes.all * Sound.volumes.music * quiet; // sound.js
-    out.gain.setTargetAtTime(loud, Sound.ctx.currentTime, MUSIC.fadeIn / 4);
+    const t = Sound.ctx.currentTime;
+    out.gain.setTargetAtTime(loud, t, (t - started < fade ? fade : MUSIC.fadeIn) / 4);
   },
 
-  start(name) {
+  // fade: seconds it takes to come in
+  start(name, fade = MUSIC.fadeIn) {
     const ctx = Sound.context();
     // not till the page has been clicked, so it starts at the start
     if (!ctx || ctx.state !== 'running') return;
@@ -72,17 +92,17 @@ const Music = {
     source.connect(out).connect(ctx.destination);
     const at = this.left[name] ?? 0;
     source.start(0, song.from + at);
-    this.now = { name, song, source, out, started: ctx.currentTime, at };
+    this.now = { name, song, source, out, started: ctx.currentTime, at, fade };
   },
 
-  // fades out what's playing
-  stop() {
+  // fades out what's playing, over `fade` seconds
+  stop(fade) {
     const { name, source, out } = this.now;
     this.left[name] = this.seconds();
     const t = Sound.ctx.currentTime;
     out.gain.cancelScheduledValues(t);
-    out.gain.setTargetAtTime(0, t, MUSIC.fadeOut / 4);
-    source.stop(t + MUSIC.fadeOut);
+    out.gain.setTargetAtTime(0, t, fade / 4);
+    source.stop(t + fade * 1.5);
     this.now = null;
   },
 

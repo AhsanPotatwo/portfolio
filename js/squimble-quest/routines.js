@@ -47,7 +47,6 @@ const ROUTINE_DOINGS = {
 const INDOORS = new Set(['inside', 'sleep']);
 // the ones that are never stood still at a place
 const ROAMING = new Set(['stroll', 'trail']);
-const BAND = new Set(['drums', 'xylophone', 'vibraphone', 'sax', 'organ', 'cello']);
 
 const isDoing = (does) => does in ROUTINE_DOINGS || does in FOLK_DOINGS;
 
@@ -105,9 +104,6 @@ const Routines = {
   homes: new Map(),
   stalls: new Map(),
   opening: new Map(),
-  // is there a band on this map with a day of its own, and is it playing?
-  band: false,
-  playing: false,
 
   // every frame, before the npcs (Townsfolk.update()). makes the game's list of npcs everyone who's out and about
   update(dt, map) {
@@ -132,7 +128,7 @@ const Routines = {
 
   // what's on the map: called again when it's a different one, or its npcs or objects change
   learn(map) {
-    Object.assign(this, { map, npcs: map.npcs, homes: new Map(), stalls: new Map(), opening: new Map(), band: false });
+    Object.assign(this, { map, npcs: map.npcs, homes: new Map(), stalls: new Map(), opening: new Map() });
     this.doors = this.doorsOf(map);
     for (const c of map.npcs) {
       for (const stop of c.day ?? []) {
@@ -141,7 +137,6 @@ const Routines = {
         if (door) this.homes.set(door.obj, { level: null, awake: false });
         const post = stop.does === 'vend' && Townsfolk.spotAt(x, y);
         if (post?.obj) this.stalls.set(post.obj, false);
-        if (BAND.has(stop.does)) this.band = true;
       }
     }
   },
@@ -331,13 +326,11 @@ const Routines = {
   lights(dt, map) {
     for (const home of this.homes.values()) home.awake = false;
     for (const stall of this.stalls.keys()) this.stalls.set(stall, false);
-    this.playing = false;
     for (const c of map.npcs) {
       const f = c.folk;
       if (!f) continue;
       if (c.indoors && f.stop.does !== 'sleep' && this.homes.has(f.house)) this.homes.get(f.house).awake = true;
       if (f.placed && f.post && this.stalls.has(f.post)) this.stalls.set(f.post, true);
-      if (f.placed && BAND.has(f.stop.does)) this.playing = true;
     }
     for (const home of this.homes.values()) {
       const to = home.awake ? 1 : 0;
@@ -355,11 +348,6 @@ const Routines = {
   // is stall obj shut up?
   shut(obj) {
     return this.stalls.get(obj) === false && !(Editor.active && !DayPlanner.showing());
-  },
-
-  // is there a song for the band to play that it isn't playing? (Music.update() in sketch.js)
-  quiet(map) {
-    return this.map === map && this.band && !this.playing;
   },
 
   // object obj's doorway while it's open, over its picture (TileMap.drawObject()): the dark inside, or the glow of

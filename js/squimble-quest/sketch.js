@@ -809,9 +809,8 @@ function draw() {
   // the player move (the doppler effect, sound.js). this runs in the editor too, so finished sounds
   // (like the sound editor's previews) still get tidied up
   Sound.update({ x: player.x, y: player.y + feetBelowCentre(PLAYER), map: worldMap }, dt);
-  // the map's song, quieter under someone talking or the pause menu (music.js), and stopped once the band playing it has
-  // packed up for the night (routines.js)
-  if (!warmingUp) Music.update(Editor.active ? '' : lookOf(worldMap).music, Routines.quiet(worldMap) ? 0 : PauseMenu.active ? MUSIC.paused : Dialogue.active ? MUSIC.talking : 1);
+  // the map's song for the hour, quieter under someone talking or the pause menu (music.js)
+  if (!warmingUp) Music.update(Editor.active ? '' : Music.wanted(lookOf(worldMap), Lighting.hourOn(worldMap)), PauseMenu.active ? MUSIC.paused : Dialogue.active ? MUSIC.talking : 1);
 
   // 3. draw, from back to front. the warp graph and the sound editor cover the whole screen
   // (warpgraph.js, soundeditor.js), so skip drawing the world under them. a big map with lots of warps
