@@ -54,7 +54,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Art and looks | `art.js`, `looks.js` |
 | Music over a whole map | `music.js`, songs in `assets/squimble-quest/music/`, picked by the map's look |
 | Sound | `sound.js`, `soundblocks.js`, `soundeditor.js` |
-| Effects | `particles.js`, `atmosphere.js`, `worlds.js`, `lighting.js` (split by topic, file map in its header) |
+| Effects | `particles.js`, `atmosphere.js`, `worlds.js`, `lighting.js` (split by topic, file map in its header), `groundshade.js` (the shade where things meet the floor) |
 | Speed: lighting on the graphics card, High to Lowest graphics, and how Automatic picks | `glcanvas.js`, `graphics.js` |
 | UI | `ui.js`, `button.js`, `uilook.js`, `textfield.js`, `formbox.js`, `hud.js`, `pausemenu.js`, `access.js` |
 | Editor | `editor.js`, `palette.js` (folders, tile pictures), `editormenu.js`, `edittools.js`, `edithistory.js`, `mapcheck.js`, `artguide.js` (Help > Art guide) |
