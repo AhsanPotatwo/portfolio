@@ -504,11 +504,6 @@ const CLOCK_SKY = {
   ],
 };
 
-// "14:30", in tens of minutes so it isn't always ticking
-function clockWords(hour) {
-  return formatHour(Math.floor(hour * 6 + 0.001) / 6 + 0.001); // debug.js
-}
-
 // the window's gold frame, as drawBits() rows: half a locket (locketBits() in hud.js) with sides going straight
 // down to the plate, and nothing where the sky shows
 let clockFrame = null;
@@ -571,7 +566,7 @@ class DayClock extends UIElement {
     rect(x + u, top + u, w - u * 2, u);
     fill(c.shade);
     rect(x + u, top + h - u * 2, w - u * 2, u);
-    const digits = [...clockWords(hour)].map((letter) => UI_LETTERS[letter]);
+    const digits = [...formatHour(hour)].map((letter) => UI_LETTERS[letter]); // debug.js
     const wide = digits.reduce((sum, letter) => sum + letter[0].length + 1, -1);
     let at = x + Math.floor((w / u - wide) / 2) * u;
     for (const letter of digits) {
@@ -711,7 +706,7 @@ const InventoryScreen = {
     if (equipment) return `${equipment.label}: drag something you wear there into it`;
     if (UI.hovered instanceof DayClock) {
       const hour = Lighting.hourOn(worldMap);
-      return `${dayPart(hour).name}, ${clockWords(hour)}`; // worlds.js
+      return `${dayPart(hour).name}, ${formatHour(hour)}`; // worlds.js
     }
     if (this.storage) return 'Drag or Shift click items between the boxes, or drag outside to drop them';
     return 'Drag or Shift click to move items or put things on, or drag outside to drop';
