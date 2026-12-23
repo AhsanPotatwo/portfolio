@@ -811,7 +811,7 @@ function draw() {
   Sound.update({ x: player.x, y: player.y + feetBelowCentre(PLAYER), map: worldMap }, dt);
   // the map's song, quieter under someone talking or the pause menu (music.js), and stopped once the band playing it has
   // packed up for the night (routines.js)
-  if (!warmingUp) Music.update(Editor.active ? '' : lookOf(worldMap).music, PauseMenu.active ? MUSIC.paused : Dialogue.active ? MUSIC.talking : Routines.quiet(worldMap) ? 0 : 1);
+  if (!warmingUp) Music.update(Editor.active ? '' : lookOf(worldMap).music, Routines.quiet(worldMap) ? 0 : PauseMenu.active ? MUSIC.paused : Dialogue.active ? MUSIC.talking : 1);
 
   // 3. draw, from back to front. the warp graph and the sound editor cover the whole screen
   // (warpgraph.js, soundeditor.js), so skip drawing the world under them. a big map with lots of warps
