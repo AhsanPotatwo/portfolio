@@ -11,7 +11,7 @@ Map editor (**B**), then the Sounds or Voices tab: **New**, or right click one t
 - **Make one** buttons make a random sound of a kind (arcade, tunes, drums, choir, combat, magic, sci-fi, things, motors, squishy, birds, beasts, breath, nature, voices). Press until you like one, then adjust it on the **Character** tab.
 - The other tabs (Pitch, Volume, Tone & effects, Voice) are the raw synth settings. Right click a slider to reset it.
 - **Loop** replays it on every change so you can hear sliders as you drag. The piano plays it at other notes.
-- **file** plays an audio file instead, and all the effects still work on it (only the first 5 seconds are used).
+- **file** plays an audio file instead, and all the effects still work on it (only the first 20 seconds are used).
 
 ## Voices
 

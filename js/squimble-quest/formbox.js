@@ -866,7 +866,8 @@ class FormNote extends UIElement {
 //   step      what it rounds to (1 for whole numbers, 0.1 for one decimal place...)
 //   curve     how the values spread along the bar. 'linear' is even. 'log' gives every doubling the
 //             same room (good for pitch). 'square' gives the small values more room, and for a range
-//             like -100 to 100 the ones near 0, so small amounts are easy to pick
+//             like -100 to 100 the ones near 0, so small amounts are easy to pick. 'cube' (from 0 up) gives them
+//             more still
 //   value     where it starts
 //   normal    what right click puts it back to (otherwise value)
 //   showNormal  optional, true marks normal on the bar and turns the value yellow once it's been moved
@@ -966,6 +967,7 @@ class Slider extends UIElement {
   valueAt(p) {
     const { min, max } = this;
     if (this.curve === 'log') return min * (max / min) ** p;
+    if (this.curve === 'cube') return min + (max - min) * p ** 3;
     if (this.curve === 'square') {
       // a range either side of 0 squares outwards from the middle
       if (min === -max) return Math.sign(2 * p - 1) * (2 * p - 1) ** 2 * max;
@@ -979,6 +981,7 @@ class Slider extends UIElement {
     const { min, max } = this;
     const v = Math.min(max, Math.max(min, value));
     if (this.curve === 'log') return Math.log(v / min) / Math.log(max / min);
+    if (this.curve === 'cube') return Math.cbrt((v - min) / (max - min));
     if (this.curve === 'square') {
       if (min === -max) return (Math.sign(v) * Math.sqrt(Math.abs(v) / max) + 1) / 2;
       return Math.sqrt((v - min) / (max - min));

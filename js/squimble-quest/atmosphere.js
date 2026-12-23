@@ -777,16 +777,17 @@ const Atmosphere = {
         const strike = this.flashes(world, dt, hear);
         if (strike) this.flash = strike;
       }
-      // 0 volume would be stopped and started every frame
-      const loop = (sound, volume, what) => {
-        if (Editor.active || !SOUNDS[sound] || volume <= 0) return;
+      // 0 volume would be stopped and started every frame. swell (0 to 1) fades it in and out
+      const loop = (sound, volume, what, swell = 1) => {
+        if (Editor.active || !SOUNDS[sound] || volume * swell <= 0) return;
         const key = `${what} ${sound} ${volume}`;
-        if (!Sound.isPlaying(key)) playSound(sound, { x: 0, y: 0, map }, key, { loop: true, volume, range: Infinity, doppler: 0 });
+        const voice = Sound.voices.find((v) => v.key === key) ?? playSound(sound, { x: 0, y: 0, map }, key, { loop: true, volume: volume * swell, range: Infinity, doppler: 0 });
+        if (voice) voice.volume = volume * swell;
       };
       loop(a.sound, a.soundVolume / 100, 'atmosphere');
       loop(a.sound2, a.sound2Volume / 100, 'atmosphere 2');
       loop(a.sound3, a.sound3Volume / 100, 'atmosphere 3');
-      loop(world.weatherSound, (world.weatherVolume / 100) * hear, 'weather');
+      loop(world.weatherSound, (world.weatherVolume / 100) * hear, 'weather', Rain.kind ? Rain.ramp : 1); // rain.js
     }
     for (const { area, a: own } of this.showingAreas(map)) {
       const state = this.areaState(area);

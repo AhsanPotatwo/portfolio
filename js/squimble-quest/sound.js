@@ -374,7 +374,7 @@ const SOUND_SETTINGS = [
   { key: 'lastNote', section: 'Tune', label: 'Last note', min: 1, max: 6, step: 0.1, curve: 'linear', unit: '×', normal: 1, off: 1, tip: 'Holds the last repeat and lets it ring this many times longer, so a tune finishes on a long note. 1 is off' },
 
   { key: 'attack', section: 'Volume shape', label: 'Fade in', min: 0, max: 2000, step: 1, curve: 'square', unit: 'ms', normal: 5, tip: 'How long it takes to get loud. Long fades in sound soft, like a swell' },
-  { key: 'sustain', section: 'Volume shape', label: 'Hold', min: 0, max: 5000, step: 1, curve: 'square', unit: 'ms', normal: 150, tip: 'How long it stays loud' },
+  { key: 'sustain', section: 'Volume shape', label: 'Hold', min: 0, max: 20000, step: 1, curve: 'cube', unit: 'ms', normal: 150, tip: 'How long it stays loud' },
   { key: 'punch', section: 'Volume shape', label: 'Punch', min: 0, max: 100, step: 1, curve: 'linear', unit: '%', normal: 0, off: 0, tip: 'Makes the start of the hold extra loud, then it settles. Gives hits and coins a snap' },
   { key: 'decay', section: 'Volume shape', label: 'Fade out', min: 0, max: 5000, step: 1, curve: 'square', unit: 'ms', normal: 100, tip: 'How long it takes to go quiet at the end. Long fades out ring like a bell' },
   { key: 'repeats', section: 'Volume shape', label: 'Repeats', min: 1, max: 16, step: 1, curve: 'linear', unit: 'x', normal: 1, tip: 'Plays the whole thing this many times in a row, for alarms, footsteps and birdsong' },
@@ -1355,6 +1355,8 @@ const Sound = {
   // whether a loop's worked out. if not it does some more of it, 2 ms at a time, as a long one all at once (rain
   // starting) is a stutter. everything that plays loops tries again each frame till it's playing
   ready(sound, pitch) {
+    // its audio file's still on its way. started now it'd loop silence for good
+    if (sound.wave === 'file' && !SOUND_FILES[sound.file]) return false;
     const key = this.renderKey(sound, true, pitch, null);
     if (this.rendered.has(key)) return true;
     // one at a time, the first that asked. one nobody wants any more just gets finished
