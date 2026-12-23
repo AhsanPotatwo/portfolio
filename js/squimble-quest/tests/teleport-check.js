@@ -6,7 +6,7 @@
 const assert = require('assert');
 const { load } = require('./load');
 
-const maps = [0, 1].map((i) => ({ objects: [], warp: () => ({ col: 9, row: i }), objectsAt: () => [{ type: 'pad', col: 8, row: 0 }] }));
+const maps = [0, 1].map((i) => ({ objects: [], warp: () => ({ col: 9, row: i, cols: 1, rows: 1 }), objectsAt: () => [{ type: 'pad', col: 8, row: 0 }] }));
 const sounds = [];
 const printed = [];
 const game = load(['config.js', 'teleport.js'], {
@@ -35,7 +35,7 @@ for (let x = -14; x < 14; x += ART_SCALE) for (let y = -50; y < 4; y += ART_SCAL
 Teleport.takeApart = (n) => { n.readAt = { x: n.player.x, y: n.player.y }; game.cutUp(n, atoms); made = n; };
 const kicks = [];
 const player = { x: 8.2 * TILE, y: 10, settings: {}, stopDrawing() {}, placeAt() {}, camera: { kick: (angle, px) => kicks.push(px) } };
-const warp = { col: 8, row: 0, to: 'there', toWarp: 'back' };
+const warp = { col: 8, row: 0, cols: 1, rows: 1, to: 'there', toWarp: 'back' };
 assert(game.onPad(player, warp, maps[0]), 'standing on the edge of the pad counts');
 assert(!game.onPad({ ...player, x: 7.9 * TILE }, warp, maps[0]), 'standing beside it does not');
 

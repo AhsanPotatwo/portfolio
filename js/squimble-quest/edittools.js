@@ -16,8 +16,8 @@
 // pasting (Ctrl + V): the copy follows the mouse with its top left on the mouse's tile, and every
 // click stamps it, until Escape, right click or another tool. empty tiles in a copy don't paste over
 // anything, so it stamps like a sticker. it brings tiles, objects (any that overlap the box, chests with
-// what starts in them), items on the ground, characters with their settings, warps, sound blocks and
-// areas that fit inside. pasted warps get a
+// what starts in them), items on the ground, characters with their settings, warps (any that overlap
+// the box too), sound blocks and areas that fit inside. pasted warps get a
 // name of their own, and warps and sound blocks replace any already on their tile (one per tile).
 // objects, items and characters keep their ids if nothing on the map has them any more, so cut and
 // paste moves them, and a copy of something still there gets a new one (takeId() in tilemap.js). the
@@ -291,7 +291,7 @@ const EditTools = {
       items: map.items.filter(inBox).map(moved),
       enemySpawns: map.enemySpawns.filter(inBox).map(moved),
       npcSpawns: map.npcSpawns.filter(inBox).map(moved),
-      warps: map.warps.filter(inBox).map(moved),
+      warps: map.warps.filter((warp) => tilesOverlap(warp, { col: box.left, row: box.top, cols: box.right - box.left + 1, rows: box.bottom - box.top + 1 })).map(moved), // warps.js
       sounds: map.sounds.filter(inBox).map(moved),
       areas: map.areas.filter((area) => inBox(area) && area.col + area.cols - 1 <= box.right && area.row + area.rows - 1 <= box.bottom).map(moved),
     };
@@ -343,8 +343,8 @@ const EditTools = {
     }
     for (const warp of copy.warps) {
       const at = { col: col + warp.col, row: row + warp.row };
-      if (!map.inside(at.col, at.row)) continue;
-      map.removeWarpAt(at.col, at.row);
+      if (!map.inside(at.col, at.row) || !map.inside(at.col + warp.cols - 1, at.row + warp.rows - 1)) continue;
+      map.warps = map.warps.filter((other) => !tilesOverlap(other, { ...warp, ...at }));
       // warp names are unique on a map, so a copy gets a number on the end
       let name = warp.name;
       for (let n = 2; map.warp(name); n++) name = `${warp.name}-${n}`;

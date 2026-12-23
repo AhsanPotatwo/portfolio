@@ -997,12 +997,8 @@
     { "name": "playhouse", "col": 2, "row": -9, "to": "light-playhouse", "toWarp": "door", "activate": "interact", "enemies": false },
     { "name": "city-door", "col": 6, "row": -9, "to": "light-city", "toWarp": "to-hub", "activate": "interact", "enemies": false },
     { "name": "cave", "col": -11, "row": -9, "to": "light-cave", "toWarp": "door", "activate": "interact", "enemies": false },
-    { "name": "village-1", "col": -24, "row": -1, "to": "light-village", "toWarp": "to-hub", "activate": "step", "enemies": true },
-    { "name": "village", "col": -24, "row": 0, "to": "light-village", "toWarp": "to-hub", "activate": "step", "enemies": true },
-    { "name": "village-3", "col": -24, "row": 1, "to": "light-village", "toWarp": "to-hub", "activate": "step", "enemies": true },
-    { "name": "market-1", "col": 23, "row": -1, "to": "marketplace", "toWarp": "hub-1", "activate": "step", "enemies": true },
-    { "name": "market", "col": 23, "row": 0, "to": "marketplace", "toWarp": "to-hub", "activate": "step", "enemies": true },
-    { "name": "market-3", "col": 23, "row": 1, "to": "marketplace", "toWarp": "hub-3", "activate": "step", "enemies": true },
+    { "name": "village", "col": -24, "row": -1, "rows": 3, "to": "light-village", "toWarp": "to-hub", "activate": "step", "enemies": true },
+    { "name": "market", "col": 23, "row": -1, "rows": 3, "to": "marketplace", "toWarp": "to-hub", "activate": "step", "enemies": true },
     { "name": "combat", "col": 22, "row": 13, "to": "combat-test", "toWarp": "lift", "activate": "teleport", "enemies": true }
   ],
   "areas": [

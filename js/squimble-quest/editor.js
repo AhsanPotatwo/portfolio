@@ -55,8 +55,8 @@
 //     closing it puts everyone back at their spawns on full health (outside the editor, maps remember
 //     their characters, loadMap() in sketch.js)
 //   - triggers, click to place: the spawn (yellow ring, there's only one so it moves) and warps (purple
-//     square, warps.js). placing a warp opens its settings, or right click it later. Show links opens
-//     warpgraph.js. drag to make an atmosphere area (dashed outline, atmosphere.js), which opens its
+//     box, warps.js). drag to make a warp bigger than a tile. its settings open once it's placed, or
+//     right click it later. Show links opens warpgraph.js. drag to make an atmosphere area (dashed outline, atmosphere.js), which opens its
 //     settings, or right click inside it later
 //   - the File and Map menus ask for things with a FormBox (formbox.js): New (any size and fill),
 //     Open (from a file), Save as (to a file), Resize (never smaller than the area with tiles), and
@@ -150,7 +150,7 @@ const EDITOR_COLOURS = {
 const TRIGGER_TYPES = {
   // the player's start and respawn point. there's only one, so placing it moves it
   spawn: { place: (map, col, row) => Editor.placeSpawn(map, col, row) },
-  // a way to another map or somewhere else on this one (warps.js). one per tile
+  // a way to another map or somewhere else on this one (warps.js), dragged out over the map. one per tile
   warp: { place: (map, col, row) => Editor.placeWarp(map, col, row) },
   // a box or oval with an atmosphere of its own (atmosphere.js), dragged out over the map
   area: { place: (map, col, row) => AtmosphereAreas.start(col, row) },
@@ -191,7 +191,7 @@ const EDITOR_TABS = [
 // each kind's catalogue, so EDITOR_CATALOGUES.enemy is ENEMY_TYPES
 const EDITOR_CATALOGUES = Object.fromEntries(EDITOR_TABS.map(({ kind, types }) => [kind, types]));
 
-// a field for a map's width or height, from min up to EDITOR_MAX_MAP_SIZE (NumberField in textfield.js)
+// a field for a map's or warp's width or height, from min up to EDITOR_MAX_MAP_SIZE (NumberField in textfield.js)
 function sizeField(value, min = 1) {
   return new NumberField({ w: 90, value, min, max: EDITOR_MAX_MAP_SIZE });
 }
@@ -710,6 +710,7 @@ const Editor = {
     }
     // an area being dragged out (atmosphere.js) follows the mouse, and opens its settings when let go
     AtmosphereAreas.update(map, over);
+    this.updateWarpDrag(map, over);
 
     // right click: the settings for what's there (a warp, then a sound block, then an enemy, then an
     // npc, then a chest, then a light, then an atmosphere area, then any other object). any new
@@ -734,7 +735,7 @@ const Editor = {
 
     // undo notices changes once nothing's held: straight after a click, key or box, otherwise now and
     // then (edithistory.js)
-    if (!FormBox.active && !SoundEditor.active && Input.buttonsHeld.size === 0 && !AtmosphereAreas.drawing) {
+    if (!FormBox.active && !SoundEditor.active && Input.buttonsHeld.size === 0 && !AtmosphereAreas.drawing && !this.warpDrag) {
       const nudged = this.boxWasOpen || Input.buttonsReleased.size > 0 || Input.keysPressed.size > 0 || Input.typed.length > 0;
       this.boxWasOpen = false;
       EditHistory.update(map, dt, nudged);
@@ -857,23 +858,44 @@ const Editor = {
     SoundBlocks.play(placed, map);
   },
 
-  // adds a warp (warps.js) on any tile on the map, even under an object or npc, and opens its
-  // settings. if there's already a warp there it just opens that one's settings
+  // the warp being dragged out, { from, to } tiles, or null
+  warpDrag: null,
+
+  // starts dragging out a warp (warps.js) from any tile on the map, even under an object or npc. if
+  // there's already a warp there it just opens that one's settings
   placeWarp(map, col, row) {
     if (!map.inside(col, row)) return;
-    let warp = map.warpAt(col, row);
-    if (!warp) {
-      // the first free name out of warp1, warp2...
-      let number = 1;
-      while (map.warp(`warp${number}`)) number++;
-      // goes nowhere and works by stepping, until you change it
-      warp = { name: `warp${number}`, col, row, to: '', toWarp: '', activate: 'step', enemies: true };
-      map.warps.push(warp);
-    }
+    const warp = map.warpAt(col, row);
+    if (warp) this.editWarp(map, warp);
+    else this.warpDrag = { from: { col, row }, to: { col, row } };
+  },
+
+  // the tiles being dragged over, as { col, row, cols, rows }
+  warpDragBox(map) {
+    const box = EditTools.onMap(map, EditTools.boxBetween(this.warpDrag.from, this.warpDrag.to));
+    return { col: box.left, row: box.top, cols: box.right - box.left + 1, rows: box.bottom - box.top + 1 };
+  },
+
+  // while dragging, every frame: follows the mouse's tile (over, null off the game), and once it's let
+  // go makes the warp and opens its settings. a plain click makes one that's a single tile
+  updateWarpDrag(map, over) {
+    if (!this.warpDrag) return;
+    if (over) this.warpDrag.to = over;
+    if (Input.mouseHeld('left')) return;
+    const box = this.warpDragBox(map);
+    this.warpDrag = null;
+    const other = map.warps.find((warp) => tilesOverlap(warp, box));
+    if (other) return showMessage(`That would cover the warp "${other.name}"`);
+    // the first free name out of warp1, warp2...
+    let number = 1;
+    while (map.warp(`warp${number}`)) number++;
+    // goes nowhere and works by stepping, until you change it
+    const warp = { name: `warp${number}`, ...box, to: '', toWarp: '', activate: 'step', enemies: true };
+    map.warps.push(warp);
     this.editWarp(map, warp);
   },
 
-  // a warp's settings: its name, which map and warp it goes to, step or E, and whether enemies follow.
+  // a warp's settings: its name, which map and warp it goes to, step or E, whether enemies follow, and its size.
   // the changes happen when you press Save, and Cancel leaves it alone. Show links opens the warp graph
   // on top (warpgraph.js), which shows the warps as they were last saved
   editWarp(map, warp) {
@@ -918,6 +940,8 @@ const Editor = {
           tip: 'E works from the next tile too, so a door can go under a solid object. Teleporting needs you stood on the pad',
         },
         { label: 'Enemies', field: new Checkbox({ w: 180, value: warp.enemies, label: 'follow you through' }), tip: 'Enemies chasing you come through after you' },
+        { label: 'Width', field: sizeField(warp.cols), after: 'tiles', tip: 'How many tiles across, from its left edge. It has to fit on the map without covering another warp' },
+        { label: 'Height', field: sizeField(warp.rows), after: 'tiles', tip: 'How many tiles down, from its top edge. It has to fit on the map without covering another warp' },
         // last, so its value (undefined) doesn't shift the ones onConfirm gets
         {
           label: 'Links',
@@ -925,10 +949,14 @@ const Editor = {
           tip: 'A map of every warp linked to this one',
         },
       ],
-      // a name no other warp on this map has, so warps can link to it
-      canConfirm: ([name]) => name.trim() !== '' && !map.warps.some((other) => other !== warp && other.name === name.trim()),
-      onConfirm: ([name, to, toWarp, activate, enemies]) => {
-        Object.assign(warp, { name: name.trim(), to, toWarp: to ? toWarp : '', activate, enemies });
+      // a name no other warp on this map has, so warps can link to it, and a size that fits
+      canConfirm: ([name, , , , , cols, rows]) => {
+        const box = { col: warp.col, row: warp.row, cols, rows };
+        return name.trim() !== '' && map.inside(warp.col + cols - 1, warp.row + rows - 1)
+          && !map.warps.some((other) => other !== warp && (other.name === name.trim() || tilesOverlap(other, box)));
+      },
+      onConfirm: ([name, to, toWarp, activate, enemies, cols, rows]) => {
+        Object.assign(warp, { name: name.trim(), to, toWarp: to ? toWarp : '', activate, enemies, cols, rows });
       },
     });
   },
@@ -1244,6 +1272,12 @@ const Editor = {
     AtmosphereAreas.drawAll(map, px);
     for (const block of map.sounds) drawSoundMarker(block, px);
     for (const warp of map.warps) drawWarpMarker(warp, px);
+    // one being dragged out, red if it'd cover another
+    if (this.warpDrag) {
+      const box = this.warpDragBox(map);
+      const covers = map.warps.some((warp) => tilesOverlap(warp, box));
+      drawWarpBox(box.col * TILE, box.row * TILE, box.cols * TILE, box.rows * TILE, covers ? WARP_COLOURS.broken : WARP_COLOURS.edge, false, px);
+    }
     drawSpawnRing(map.spawn.x, map.spawn.y + feetBelowCentre(PLAYER), px);
 
     // a tile Check for problems went to (mapcheck.js), flashing
@@ -1312,6 +1346,8 @@ const Editor = {
     // erasing: outline whatever would get removed
     if (tool === 'erase') {
       noFill();
+      const warp = map.warpAt(col, row);
+      if (warp) this.outline(warp.col * TILE, warp.row * TILE, warp.cols * TILE, warp.rows * TILE, EDITOR_COLOURS.erase, px);
       for (const obj of map.objectsAt(col, row)) {
         const type = OBJECT_TYPES[obj.type];
         this.outline(obj.col * TILE, obj.row * TILE, type.width * TILE, type.height * TILE, EDITOR_COLOURS.erase, px);
@@ -1582,7 +1618,7 @@ class EditorMinimap extends UIElement {
       fill(colour);
       rect(x + (col - map.left + 0.5) * this.scale - size / 2, y + (row - map.top + 0.5) * this.scale - size / 2, size, size);
     };
-    for (const warp of map.warps) dot(warp.col, warp.row, WARP_COLOURS.edge);
+    for (const warp of map.warps) dot(warp.col + (warp.cols - 1) / 2, warp.row + (warp.rows - 1) / 2, WARP_COLOURS.edge);
     for (const spawn of map.enemySpawns) dot(spawn.col, spawn.row, C.erase);
     for (const spawn of map.npcSpawns) dot(spawn.col, spawn.row, '#7bd88f');
     dot(map.colAt(map.spawn.x), map.rowAt(map.spawn.y + feetBelowCentre(PLAYER)), C.picked, 4);
@@ -1788,7 +1824,7 @@ function inspectorInfo(selected) {
     return { title: 'area', kind: 'Trigger', rows: [], note: 'Drag over the map for a box with its own atmosphere: fog, colour, weather, sound. Right click inside one to change it' };
   }
   if (kind === 'trigger') {
-    return { title: 'warp', kind: 'Trigger', rows: [], note: 'A way to another map. Placing one opens its settings, right click it on the map to change them later' };
+    return { title: 'warp', kind: 'Trigger', rows: [], note: 'A way to another map. Click a tile, or drag over a whole path. Right click it later to change it' };
   }
   // tabs added later: just the name and the tab's label
   return { title: name, kind: EDITOR_TABS.find((tab) => tab.kind === kind).label, rows: [] };
@@ -2239,7 +2275,7 @@ function drawPaletteArt(kind, name, x, y, size) {
   } else if (kind === 'trigger') {
     // a warp, same as its marker on the map (warps.js)
     const w = size * 0.6;
-    drawWarpSquare(middleX - w / 2, middleY - w / 2, w, WARP_COLOURS.edge, false);
+    drawWarpBox(middleX - w / 2, middleY - w / 2, w, w, WARP_COLOURS.edge, false);
   } else if (kind === 'sound') {
     // the whole sound from start to end (sound.js)
     noFill();

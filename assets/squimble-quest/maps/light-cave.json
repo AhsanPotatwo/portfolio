@@ -379,15 +379,7 @@
       "name": "door",
       "col": -1,
       "row": -11,
-      "to": "example",
-      "toWarp": "cave",
-      "activate": "step",
-      "enemies": false
-    },
-    {
-      "name": "door-2",
-      "col": 0,
-      "row": -11,
+      "cols": 2,
       "to": "example",
       "toWarp": "cave",
       "activate": "step",
@@ -397,15 +389,7 @@
       "name": "from-village",
       "col": -24,
       "row": -11,
-      "to": "light-village",
-      "toWarp": "to-cave",
-      "activate": "step",
-      "enemies": true
-    },
-    {
-      "name": "from-village-2",
-      "col": -23,
-      "row": -11,
+      "cols": 2,
       "to": "light-village",
       "toWarp": "to-cave",
       "activate": "step",

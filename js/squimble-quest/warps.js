@@ -1,12 +1,13 @@
-// warps: tiles that move the player to another map or somewhere else on this one (doors, caves,
+// warps: tiles, or boxes of them, that move the player to another map or somewhere else on this one (doors, caves,
 // manholes, trapdoors, secret passages, teleporters. "warp" is just what games usually call them).
 // you place and link them in the editor's Triggers tab (editor.js). a warp to somewhere on the same
 // map is a teleport, and only the player moves. maps stay how they were when you left them (loadMap()
 // in sketch.js). a teleporter takes you apart and puts you back together (teleport.js).
 //
-// each warp on a map is { name, col, row, to, toWarp, activate, enemies }
+// each warp on a map is { name, col, row, cols, rows, to, toWarp, activate, enemies }
 //   name      what other warps link to. no two on the same map can share one
-//   col, row  its tile. it can share the tile with objects, enemies and npcs
+//   col, row  its top left tile. it can share its tiles with objects, enemies and npcs
+//   cols, rows  how many tiles it covers, so one warp can fill a whole path or a double door
 //   to        the name of the map it goes to (maps.js). '' goes nowhere, so you can only arrive there
 //   toWarp    the warp you arrive at on that map. '' means its spawn
 //   activate  'step' goes off when you step onto it. 'interact' needs E within WARP_REACH (KEYS
@@ -18,9 +19,12 @@
 // every warp is both a way out and a place to arrive, so a house needs two that lead to each other.
 // links go by name, so moving a warp is fine, but renaming one breaks any links to it (warpProblem()).
 //
-// step warps only go off when the player's tile changes onto them (like damagePerStep in
-// character.js), and the tile you arrive on counts as already stepped on, so arriving doesn't bounce
-// you straight back.
+// step warps only go off when the player steps onto them from outside, and the tile you arrive on
+// counts as already stepped on, so arriving (and walking about on a big one) doesn't bounce you
+// straight back.
+//
+// you arrive as far along the other end as you were along this one (alongWarp(), arriveOn()), so
+// walking off the left side of a path comes out on the left side of the next, whatever their sizes.
 //
 // warps live on the map rather than in tiles or objects, because those can't store where to go. what
 // shows you there's a warp is whatever's on its tile (a door or trapdoor object, a gap in a wall). an
@@ -59,15 +63,15 @@ const Warps = {
   },
 
   // every frame while playing, after everyone's moved. sets off a step warp if the player just stepped
-  // onto one. player.stepTile (player.js) is the tile their feet were on last frame, so just standing
-  // on one does nothing. SoundBlocks.checkStep() (soundblocks.js) reads it too, so it has to go first
+  // onto one. player.stepTile (player.js) is the tile their feet were on last frame, so standing on one
+  // or walking from one of its tiles to another does nothing. SoundBlocks.checkStep() (soundblocks.js) reads it too, so it has to go first
   checkStep(player, map) {
     const [col, row] = feetTile(player, map);
     const [lastCol, lastRow] = player.stepTile ?? [];
     if (col === lastCol && row === lastRow) return;
     player.stepTile = [col, row];
     const warp = map.warpAt(col, row);
-    if (warp && warp.activate === 'step') this.use(warp, player);
+    if (warp && warp.activate === 'step' && warp !== map.warpAt(lastCol, lastRow)) this.use(warp, player);
   },
 
   // the 'teleport' warp they're standing on, or the closest 'interact' one within WARP_REACH of the feet,
@@ -75,7 +79,7 @@ const Warps = {
   inReach(player, map) {
     const out = map.warps.filter((warp) => warp.to);
     return out.find((warp) => warp.activate === 'teleport' && !Teleport.now && onPad(player, warp, map)) // teleport.js
-      ?? closestInReach(player, out.filter((warp) => warp.activate === 'interact'));
+      ?? closestInReach(player, out.filter((warp) => warp.activate === 'interact').flatMap(warpTiles))?.warp ?? null;
   },
 
   // `player` uses it. if where it goes is broken they stay put and a message says why
@@ -97,7 +101,8 @@ const Warps = {
   // them (sketch.js). the message is only for whoever used it
   go(warp, player) {
     this.sendFollowers(warp, player);
-    loadMap(warp.to, warp.toWarp); // in sketch.js
+    const along = alongWarp(warp, player.x, player.y + feetBelowCentre(player.settings));
+    loadMap(warp.to, warp.toWarp, along); // in sketch.js
   },
 
   // enemies chasing `player` follow them through, if canFollow() says they can. each one takes as long
@@ -108,13 +113,13 @@ const Warps = {
   // chasing means enemy.chasing (sensePlayer() in enemies.js). enemies and worldMap are the game's
   // (sketch.js)
   sendFollowers(warp, player) {
-    const x = (warp.col + 0.5) * TILE;
-    const y = (warp.row + 0.5) * TILE;
     const chasing = enemies.filter((enemy) => !enemy.following && enemy.chasing === player && enemy.speed > 0 && canFollow(enemy, warp));
     for (const enemy of chasing) {
-      const walk = Math.hypot(x - enemy.x, y - (enemy.y + feetBelowCentre(enemy.settings))) / enemy.speed;
+      const feetY = enemy.y + feetBelowCentre(enemy.settings);
+      const { x, y } = nearestOnWarp(warp, enemy.x, feetY);
+      const walk = Math.hypot(x - enemy.x, y - feetY) / enemy.speed;
       const open = warp.activate === 'interact' ? enemy.type.doorOpenTime : 0;
-      enemy.following = { warp, time: walk + open };
+      enemy.following = { warp, time: walk + open, along: alongWarp(warp, x, y) };
     }
     if (getMap(warp.to) === worldMap) return;
     this.followers.push(...chasing);
@@ -133,13 +138,14 @@ const Warps = {
   // (an animation or sound) would start here. it joins enemies if the player's on that map, otherwise
   // it goes in the characters that map is keeping (loadMap() in sketch.js)
   comeOut(enemy) {
-    const warp = enemy.following.warp;
+    const { warp, along } = enemy.following;
     enemy.following = null;
     this.followers = this.followers.filter((other) => other !== enemy);
     const map = getMap(warp.to);
     const arrive = map.warp(warp.toWarp);
     if (arrive) {
-      enemy.placeFeetOnTile(arrive.col, arrive.row);
+      const { col, row } = arriveOn(arrive, map, along);
+      enemy.placeFeetOnTile(col, row);
     } else {
       // the spawn is the player's middle, so find the tile under their feet
       enemy.placeFeetOnTile(map.colAt(map.spawn.x), map.rowAt(map.spawn.y + feetBelowCentre(PLAYER)));
@@ -157,9 +163,53 @@ const Warps = {
   // front of it. world positions (before camera.end())
   drawPrompt(warp) {
     if (warp.activate === 'teleport') return drawKeyPrompt(player.x, player.y - player.h / 2 - 16, 'Teleport');
-    drawKeyPrompt((warp.col + 0.5) * TILE, warp.row * TILE - 4); // npc.js
+    drawKeyPrompt((warp.col + warp.cols / 2) * TILE, warp.row * TILE - 4); // npc.js
   },
 };
+
+// every tile a warp covers, as { col, row, warp }
+function warpTiles(warp) {
+  const tiles = [];
+  for (let row = warp.row; row < warp.row + warp.rows; row++) {
+    for (let col = warp.col; col < warp.col + warp.cols; col++) tiles.push({ col, row, warp });
+  }
+  return tiles;
+}
+
+// do two boxes of tiles ({ col, row, cols, rows }) share any?
+function tilesOverlap(a, b) {
+  return a.col < b.col + b.cols && b.col < a.col + a.cols && a.row < b.row + b.rows && b.row < a.row + a.rows;
+}
+
+// the closest spot on a warp to a world position, at least half a tile in from its edges
+function nearestOnWarp(warp, x, y) {
+  const nearest = (at, start, size) => Math.min(Math.max(at, (start + 0.5) * TILE), (start + size - 0.5) * TILE);
+  return { x: nearest(x, warp.col, warp.cols), y: nearest(y, warp.row, warp.rows) };
+}
+
+// how far across and down a warp a world position is, 0 to 1 each. always the middle of a side that's
+// only one tile, where it'd just be which edge you stepped over
+function alongWarp(warp, x, y) {
+  const along = (at, start, size) => (size === 1 ? 0.5 : Math.min(Math.max((at / TILE - start) / size, 0), 1));
+  return { x: along(x, warp.col, warp.cols), y: along(y, warp.row, warp.rows) };
+}
+
+// where to arrive on a warp, coming from `along` (alongWarp()) the one that led here, or its middle.
+// { col, row } like a tile, but it can be part way between two. if something solid's in the way it's
+// the closest of its tiles that's free
+function arriveOn(warp, map, along = { x: 0.5, y: 0.5 }) {
+  // to 1/100 of a tile, so rounding errors don't count as touching the next one
+  const place = (start, size, t) => start + Math.round(Math.min(Math.max(t * size - 0.5, 0), size - 1) * 100) / 100;
+  const col = place(warp.col, warp.cols, along.x);
+  const row = place(warp.row, warp.rows, along.y);
+  const tiles = warpTiles(warp);
+  const free = tiles.filter((tile) => !map.isSolid(tile.col, tile.row));
+  const under = tiles.filter((tile) => Math.abs(tile.col - col) < 1 && Math.abs(tile.row - row) < 1);
+  if (free.length === 0 || under.every((tile) => free.includes(tile))) return { col, row };
+  const distance = (tile) => Math.hypot(tile.col - col, tile.row - row);
+  const closest = free.reduce((best, tile) => (distance(tile) < distance(best) ? tile : best));
+  return { col: closest.col, row: closest.row };
+}
 
 // can `enemy` follow the player through `warp`? the one place that decides, so new rules go here (a
 // locked door, a hole too small for big enemies, a key it has to carry...). the warp has to let
@@ -223,33 +273,33 @@ function checkAllWarps() {
   }
 }
 
-// the editor's marker: a see-through purple tile (red if it's broken), an E if it opens with E, and
+// the editor's marker: a see-through purple box (red if it's broken), an E if it opens with E, and
 // its name above it. px is one screen pixel (Editor.drawCursor())
 function drawWarpMarker(warp, px) {
   const x = warp.col * TILE;
   const y = warp.row * TILE;
   const colour = warpProblem(warp) ? WARP_COLOURS.broken : WARP_COLOURS.edge;
-  drawWarpSquare(x, y, TILE, colour, warp.activate !== 'step', px);
+  drawWarpBox(x, y, warp.cols * TILE, warp.rows * TILE, colour, warp.activate !== 'step', px);
 
   // its name, with a dark outline so it shows up on anything
   fill(255);
   stroke(0, 0, 0, 200);
   strokeWeight(3 * px);
   setText(10, BOLD, CENTER, BOTTOM);
-  text(warp.name, x + TILE / 2, y - 2);
+  text(warp.name, x + (warp.cols * TILE) / 2, y - 2);
   noStroke();
 }
 
-// the marker's square, which is also the warp's picture in the editor palette
-function drawWarpSquare(x, y, size, colour, showE, px = 1) {
+// the marker's box, which is also the warp's picture in the editor palette
+function drawWarpBox(x, y, w, h, colour, showE, px = 1) {
   fill(WARP_COLOURS.fill);
   stroke(colour);
   strokeWeight(2 * px);
-  rect(x + px, y + px, size - 2 * px, size - 2 * px, 3);
+  rect(x + px, y + px, w - 2 * px, h - 2 * px, 3);
   if (showE) {
     noStroke();
     fill(255);
-    setText(size * 0.5, BOLD, CENTER, CENTER);
-    text('E', x + size / 2, y + size / 2 + 1);
+    setText(Math.min(w, h) * 0.5, BOLD, CENTER, CENTER);
+    text('E', x + w / 2, y + h / 2 + 1);
   }
 }

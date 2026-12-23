@@ -688,7 +688,7 @@ function paintFloor(n) {
   }
 }
 
-// the middle of the ring a teleport warp's on, world px: the object over its tile, or just the tile
+// the middle of the ring a teleport warp's on, world px: the object over its top left tile, or just its tiles
 function padMiddle(warp, map) {
   const { x0, y0, x1, y1 } = padBox(warp, map);
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - TELEPORT.ringUp };
@@ -696,7 +696,7 @@ function padMiddle(warp, map) {
 
 function padBox(warp, map) {
   const pad = map.objectsAt(warp.col, warp.row)[0];
-  const { width, height } = pad ? OBJECT_TYPES[pad.type] : { width: 1, height: 1 };
+  const { width, height } = pad ? OBJECT_TYPES[pad.type] : { width: warp.cols, height: warp.rows };
   const { col, row } = pad ?? warp;
   return { x0: col * TILE, y0: row * TILE, x1: (col + width) * TILE, y1: (row + height) * TILE };
 }

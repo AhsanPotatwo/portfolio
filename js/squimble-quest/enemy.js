@@ -45,7 +45,7 @@ class Enemy extends Character {
     this.home = null;
     this.stuck = null;
     this.placeFeetOnTile(col, row);
-    // { warp, time } while it's following the player through a warp, where time is the seconds until
+    // { warp, time, along } while it's following the player through a warp, where time is the seconds until
     // it comes out (Warps.sendFollowers() in warps.js). null otherwise
     this.following = null;
     // what it's wearing: item names by EQUIPMENT_SLOTS key (inventory.js), picked for its spawn in the
@@ -94,9 +94,9 @@ class Enemy extends Character {
       Warps.comeOut(this);
       return STAND_STILL;
     }
-    const x = (this.following.warp.col + 0.5) * TILE;
-    const y = (this.following.warp.row + 0.5) * TILE;
-    return { move: towards(x - this.x, y - (this.y + feetBelowCentre(this.settings))), aim: { x, y }, attack: false };
+    const feetY = this.y + feetBelowCentre(this.settings);
+    const { x, y } = nearestOnWarp(this.following.warp, this.x, feetY); // warps.js
+    return { move: towards(x - this.x, y - feetY), aim: { x, y }, attack: false };
   }
 
   // hit by attacker (hitWith() in weapons.js). it always notices (sensePlayer() in enemies.js)

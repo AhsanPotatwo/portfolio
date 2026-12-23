@@ -55,7 +55,9 @@
 //                                           its own look (looks.js) instead of its kind's, only if picked
 //     ],
 //     "warps": [                            (warps.js)
-//       { "name": "hut", "col": -11, "row": -5, "to": "hut", "toWarp": "exit", "activate": "interact", "enemies": true }
+//       { "name": "hut", "col": -11, "row": -5, "to": "hut", "toWarp": "exit", "activate": "interact", "enemies": true },
+//       { "name": "path", "col": 23, "row": -1, "rows": 3, "to": "town", "toWarp": "gate" }
+//                                           cols and rows are its size in tiles, only if they aren't 1
 //     ],
 //     "areas": [                            atmosphere areas (atmosphere.js): a box or oval of tiles
 //       { "atmosphere": "graveyard", "col": 24, "row": -8, "cols": 16, "rows": 14, "shape": "box", "fade": 3, "strength": 100 }
@@ -131,7 +133,8 @@ function mapToData(map) {
     // ai, voice, sound, follows, particles, wears, holds, stats and look only go in if one was picked (JSON leaves out undefined)
     data[info.fileKey] = map[info.list].map(({ type, col, row, ai, voice, sound, follows, hitParticles, deathParticles, wears, holds, stats, look, id }) => ({ type, col, row, ai, voice, sound, follows, hitParticles, deathParticles, wears, holds, stats, look, id }));
   }
-  data.warps = map.warps.map(({ name, col, row, to, toWarp, activate, enemies }) => ({ name, col, row, to, toWarp, activate, enemies }));
+  // cols and rows only go in if they aren't 1
+  data.warps = map.warps.map(({ name, col, row, cols, rows, to, toWarp, activate, enemies }) => ({ name, col, row, cols: cols > 1 ? cols : undefined, rows: rows > 1 ? rows : undefined, to, toWarp, activate, enemies }));
   // atmosphere first, so mapDataToText() squashes each one onto one line. only maps with some
   if (map.areas.length > 0) data.areas = map.areas.map(({ atmosphere, col, row, cols, rows, shape, fade, strength }) => ({ atmosphere, col, row, cols, rows, shape, fade, strength }));
   // sound first, so mapDataToText() squashes each one onto one line. moving and seen ones only
@@ -241,9 +244,11 @@ function mapFromData(data) {
     }
   }
 
-  // "warps", which older maps don't have either. only the name and tile are needed. with no "to" it
+  // "warps", which older maps don't have either. only the name and tile are needed. with no
+  // "cols" or "rows" it's one tile, with no "to" it
   // goes nowhere (you can only arrive there), with no "toWarp" you arrive at the spawn, anything that
   // isn't "interact" or "teleport" counts as step, and enemies only follow with "enemies": true (warps.js)
+  const warpSize = (size) => (Number.isInteger(size) && size > 1 ? size : 1);
   for (const warp of data.warps ?? []) {
     if (typeof warp.name !== 'string' || !Number.isInteger(warp.col) || !Number.isInteger(warp.row)) {
       unknown.add(`a warp without a name, col or row`);
@@ -253,6 +258,8 @@ function mapFromData(data) {
       name: warp.name,
       col: warp.col,
       row: warp.row,
+      cols: warpSize(warp.cols),
+      rows: warpSize(warp.rows),
       to: warp.to ?? '',
       toWarp: warp.toWarp ?? '',
       activate: ['interact', 'teleport'].includes(warp.activate) ? warp.activate : 'step',

@@ -33,12 +33,13 @@ Unsaved changes are kept in the browser (yellow dot by the map's name), and **Fi
 
 ## Warps
 
-A warp is a tile that takes the player somewhere: a door, cave, manhole or teleporter. Every warp is both an exit and an arrival point, so a house needs two, one leading to the other (like the hut on `example`).
+A warp is a tile, or a box of them, that takes the player somewhere: a door, path, cave, manhole or teleporter. Click to place one tile, or drag to cover a whole path or double door with one warp. Every warp is both an exit and an arrival point, so a house needs two, one leading to the other (like the hut on `example`).
 
 - **Name**: what other warps use to point here. Unique per map.
 - **Goes to** / **Arrive at**: the map, and the warp (or spawn point) there.
 - **Opens by**: stepping on it, or pressing E nearby (works from the next tile, so it can sit on a wall).
 - **Enemies**: let chasing enemies follow you through.
+- **Width** / **Height**: its size in tiles, from its top left. You come out as far along the other end as you went in, so the two ends can be different sizes.
 
 Warps link by **name**, so moving one is fine but renaming breaks links to it (they show red). **Show links** draws every connected warp as a tree, and **Map > World map** shows every map.
 
@@ -79,7 +80,7 @@ Every map is lit, by its look and its world's time of day. **Help > Lights and b
   "items": [{ "type": "sword", "col": 0, "row": 1, "id": "m29xbe" }],
   "enemies": [{ "type": "grunt", "col": 4, "row": 0, "ai": "careful", "id": "a3pv7k" }],
   "npcs": [{ "type": "villager", "col": -3, "row": 0, "voice": "old-man", "id": "r1y8sj" }],
-  "warps": [{ "name": "front", "col": 0, "row": 2, "to": "house", "toWarp": "exit", "activate": "interact" }],
+  "warps": [{ "name": "front", "col": 0, "row": 2, "to": "house", "toWarp": "exit", "activate": "interact" }, { "name": "path", "col": 9, "row": -1, "rows": 3, "to": "town", "toWarp": "gate" }],
   "areas": [{ "atmosphere": "graveyard", "col": 1, "row": -1, "cols": 4, "rows": 3, "shape": "box", "fade": 1, "strength": 100 }],
   "sounds": [{ "sound": "coin", "col": 3, "row": 0, "activate": "step" }]
 }

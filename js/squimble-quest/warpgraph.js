@@ -264,7 +264,8 @@ const WarpGraph = {
     this.close();
     if (FormBox.active) FormBox.close();
     const warp = node.name ? getMap(node.map).warp(node.name) : null;
-    Editor.goToMap(node.map, warp?.col ?? null, warp?.row ?? null);
+    if (warp) Editor.goToMap(node.map, warp.col + Math.floor(warp.cols / 2), warp.row + Math.floor(warp.rows / 2));
+    else Editor.goToMap(node.map);
   },
 
   // every frame while it's open, from Editor.update(). opened from a settings box, that has Input.typing
@@ -403,16 +404,15 @@ class WarpGraphView extends UIElement {
     // getMap() is in maps.js
     const map = getMap(node.map);
     const warp = node.name ? map.warp(node.name) : null;
-    // the tile in the middle: the warp's, or the one the player spawns standing on
-    const col = warp ? warp.col : map.colAt(map.spawn.x);
-    const row = warp ? warp.row : map.rowAt(map.spawn.y + feetBelowCentre(PLAYER));
+    // the tiles in the middle: the warp's, or the one the player spawns standing on
+    const { col, row, cols, rows } = warp ?? { col: map.colAt(map.spawn.x), row: map.rowAt(map.spawn.y + feetBelowCentre(PLAYER)), cols: 1, rows: 1 };
 
-    // the middle of the window: that tile, kept away from the map's edges like the game camera does.
+    // the middle of the window: the middle of those, kept away from the map's edges like the game camera does.
     // a map that's smaller than the window (the hut) gets centred as a whole (clampAxis() in camera.js)
     const camera = this.previewCamera;
     const bounds = map.bounds();
-    const middleX = camera.clampAxis((col + 0.5) * TILE, w / 2 / zoom, bounds.left, bounds.right);
-    const middleY = camera.clampAxis((row + 0.5) * TILE, h / 2 / zoom, bounds.top, bounds.bottom);
+    const middleX = camera.clampAxis((col + cols / 2) * TILE, w / 2 / zoom, bounds.left, bounds.right);
+    const middleY = camera.clampAxis((row + rows / 2) * TILE, h / 2 / zoom, bounds.top, bounds.bottom);
     // a camera centres on the middle of the screen, so shift it by how far the window is from there
     camera.zoom = zoom;
     camera.x = middleX - (x + w / 2 - GAME_W / 2) / zoom;
@@ -426,13 +426,13 @@ class WarpGraphView extends UIElement {
     camera.begin();
     drawWorld(camera, map, true); // world.js
     for (const character of this.charactersOn(map)) character.draw();
-    // the editor's markers (Editor.drawCursor() in editor.js), then the tile ringed in yellow like its
+    // the editor's markers (Editor.drawCursor() in editor.js), then the warp ringed in yellow like its
     // box, 2px thick so it stands out
     const px = 1 / zoom;
     for (const other of map.warps) drawWarpMarker(other, px);
     drawSpawnRing(map.spawn.x, map.spawn.y + feetBelowCentre(PLAYER), px);
     noFill();
-    Editor.outline(col * TILE, row * TILE, TILE, TILE, EDITOR_COLOURS.picked, px * 2);
+    Editor.outline(col * TILE, row * TILE, cols * TILE, rows * TILE, EDITOR_COLOURS.picked, px * 2);
     camera.end();
     drawingContext.restore();
 

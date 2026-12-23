@@ -381,7 +381,8 @@ function enterFullscreen() {
 
 // goes to map `name` (MAPS, maps.js), arriving on warp `warpName` (warps.js), or on the map's spawn
 // if there isn't one. dying always respawns you at the spawn (Player.respawn(), player.js). the camera
-// jumps to a new map but glides on the same one. warps and dev mode's M use this.
+// jumps to a new map but glides on the same one. warps and dev mode's M use this. along is how far
+// along the warp they left by they were, to arrive as far along this one (alongWarp() in warps.js)
 //
 // maps stay how you left them until you reload: the tiles and any editor changes (getMap(), maps.js),
 // and the characters, which get stored on the map when you leave and put back when you return
@@ -391,7 +392,7 @@ function enterFullscreen() {
 // multiplayer: this swaps the whole world (everyone's enemies, npcs, arrows, particles) over to the new
 // map, because it assumes the one player is the only one there. with more players a warp would move
 // just that player from one room to another, and the old map keeps running if anyone's still on it
-function loadMap(name, warpName = '') {
+function loadMap(name, warpName = '', along = undefined) {
   if (Dialogue.active) Dialogue.close();
   // worldMap is undefined the very first time
   if (worldMap) worldMap.characters = { enemies, npcs };
@@ -414,9 +415,10 @@ function loadMap(name, warpName = '') {
   // a warp that doesn't exist (warpProblem() in warps.js normally catches it first) arrives at the
   // spawn instead
   const warp = warpName ? worldMap.warp(warpName) : null;
+  const spot = warp && arriveOn(warp, worldMap, along); // warps.js
   const arrive = !warp ? worldMap.spawn
     : warp.activate === 'teleport' ? standingOnPad(padMiddle(warp, worldMap)) // teleport.js
-    : standingOnTile(PLAYER, warp.col, warp.row);
+    : standingOnTile(PLAYER, spot.col, spot.row);
   player.placeAt(arrive.x, arrive.y);
   // the tile you arrive on counts as stepped on, so its warp doesn't send you straight back (warps.js)
   Warps.arrived(player, worldMap);

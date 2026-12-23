@@ -1663,9 +1663,7 @@
     { "type": "draughts-right", "col": 10, "row": 6, "id": "sn016" }
   ],
   "warps": [
-    { "name": "hub-1", "col": -42, "row": -1, "to": "example", "toWarp": "market-1", "activate": "step", "enemies": false },
-    { "name": "to-hub", "col": -42, "row": 0, "to": "example", "toWarp": "market", "activate": "step", "enemies": false },
-    { "name": "hub-3", "col": -42, "row": 1, "to": "example", "toWarp": "market-3", "activate": "step", "enemies": false }
+    { "name": "to-hub", "col": -42, "row": -1, "rows": 3, "to": "example", "toWarp": "market", "activate": "step", "enemies": false }
   ],
   "sounds": [
     { "sound": "water-lapping", "col": -1, "row": 3, "activate": "loop" },

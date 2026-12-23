@@ -66,7 +66,7 @@ class TileMap {
     this.enemySpawns = [];
     this.npcSpawns = [];
 
-    // each one is { name, col, row, to, toWarp, activate, enemies } (explained at the top of warps.js)
+    // each one is { name, col, row, cols, rows, to, toWarp, activate, enemies } (explained at the top of warps.js)
     this.warps = [];
     // sound blocks, each { sound, col, row, activate } (explained at the top of soundblocks.js)
     this.sounds = [];
@@ -181,7 +181,14 @@ class TileMap {
     for (const info of Object.values(SPAWN_KINDS)) {
       this[info.list] = this[info.list].filter((spawn) => this.inside(spawn.col, spawn.row));
     }
-    this.warps = this.warps.filter((warp) => this.inside(warp.col, warp.row));
+    // a warp that's half cut off keeps its tiles that are still on the map
+    this.warps = this.warps
+      .map((warp) => {
+        const col = Math.max(warp.col, left);
+        const row = Math.max(warp.row, top);
+        return { ...warp, col, row, cols: Math.min(warp.col + warp.cols, left + cols) - col, rows: Math.min(warp.row + warp.rows, top + rows) - row };
+      })
+      .filter((warp) => warp.cols > 0 && warp.rows > 0);
     this.sounds = this.sounds.filter((block) => this.inside(block.col, block.row));
     // placed items too, or the ones cut off went on lying outside the map (Drops.restock())
     this.items = this.items.filter((entry) => this.inside(entry.col, entry.row));
@@ -400,9 +407,9 @@ class TileMap {
   // at most one per tile, and no two on a map with the same name (warps.js). to add one just push it
   // onto this.warps
 
-  // or null
+  // the one covering this tile, or null
   warpAt(col, row) {
-    return this.warps.find((warp) => warp.col === col && warp.row === row) ?? null;
+    return this.warps.find((warp) => col >= warp.col && col < warp.col + warp.cols && row >= warp.row && row < warp.row + warp.rows) ?? null;
   }
 
   // or null
@@ -410,7 +417,7 @@ class TileMap {
     return this.warps.find((warp) => warp.name === name) ?? null;
   }
 
-  // gives true if there was one
+  // removes the whole warp, however big. gives true if there was one
   removeWarpAt(col, row) {
     const warp = this.warpAt(col, row);
     this.warps = this.warps.filter((other) => other !== warp);
