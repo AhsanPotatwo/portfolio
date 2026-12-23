@@ -252,6 +252,12 @@ Lighting.layShadow({ ...plain, setTransform: (...m) => m.length > 1 && across.pu
 const most = Math.max(...across);
 assert(Math.abs(most - 2) < 0.05 && across[0] < most * 0.8 && across.at(-1) < most * 0.8, 'narrower at its front and back');
 
+// its base seen from above isn't height: 50 px of picture with a 28 px base throws the shadow of something 22 px tall
+const post = { x: 0, y: 0, z: 96 };
+const boulder = Lighting.awayFrom(post, { height: 50, top: 28 })(60, 0);
+assert.strictEqual(boulder.x, Lighting.awayFrom(post, { height: 22 })(60, 0).x, 'only what stands above its base is height');
+assert(Math.abs(boulder.x - 60 / (96 - 22)) < 0.05, 'and it goes as far as it really would');
+
 // a raised wall (64 px, short of the ceiling, TileMap.raisedWall()) stands on its foot: a front wall
 // (row 2 its top, rows 3 and 4 its faces) and a divider up the screen (col 1) meeting a back wall's face
 // (col 1, row 0 under a 96 px top off the map). its top and upper face are drawn over open floor

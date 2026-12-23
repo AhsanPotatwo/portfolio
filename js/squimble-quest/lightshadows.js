@@ -1212,11 +1212,14 @@ Object.assign(Lighting, {
   // spot of it (layShadow()): straight away from the light, further the further away it is and the
   // lower the light, or null right under it
   awayFrom(l, t) {
+    // how high it stands: its picture less its base seen from above (shadowDepth). counting that as height too
+    // threw a boulder's shadow half as far again as it should
+    const tall = t.height - (t.top || 0);
     const away = (x, y) => {
       const ground = Math.hypot(x - l.x, y - l.y);
       if (ground < 3) return null;
-      const per = l.z > t.height + 1 ? ground / (l.z - t.height) : Infinity;
-      const length = t.blocks ? Math.min(per, LIGHTING.longestShadow / t.height) : shadowLength(per, t.height, LIGHTING.lampShadow, LIGHTING.lampShadowMost);
+      const per = l.z > tall + 1 ? ground / (l.z - tall) : Infinity;
+      const length = t.blocks ? Math.min(per, LIGHTING.longestShadow / tall) : shadowLength(per, tall, LIGHTING.lampShadow, LIGHTING.lampShadowMost);
       return { x: ((x - l.x) / ground) * length, y: ((y - l.y) / ground) * length };
     };
     // which light, for shadowFrom()
