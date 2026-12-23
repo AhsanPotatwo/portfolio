@@ -111,8 +111,22 @@ class Player extends Character {
     DamageNumbers.say(this, `+${Math.ceil(this.health - before)}`, 16, PLAYER.healthBarColour); // weapons.js
   }
 
+  // one of dev mode's cheats (DEV_CHEATS in debug.js)
+  cheating(name) {
+    return typeof Debug !== 'undefined' && Debug.cheating(name);
+  }
+
+  breathe(dt, world) {
+    if (this.cheating('infiniteRoll')) this.breath = ROLL.breaths;
+    super.breathe(dt, world);
+  }
+
+  hurt(amount) {
+    if (!this.cheating('unhurt')) super.hurt(amount);
+  }
+
   endlessAmmo() {
-    return typeof Debug !== 'undefined' && Debug.cheating('infiniteAmmo');
+    return this.cheating('infiniteAmmo');
   }
 
   // a gun fires again as soon as it can while the mouse is held (sketch.js), as long as it's got a shot

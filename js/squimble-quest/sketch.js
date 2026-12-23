@@ -25,6 +25,7 @@
 //   wakes.js      the V behind whoever wades through a liquid
 //   footprints.js the prints feet leave in sand and dirt, filling back in
 //   surface.js    liquids' surfaces a picture px at a time: foam at the shore, glints, wakes and ripples
+//   rain.js       rain on the ground: wet stone, puddles with the sky in them, neon in the wet road, dev mode's weather
 //   fire.js       fire: one sheet of it over the map, a cell a picture px, rising and spreading like a sand game
 //   plants.js     grass, flowers and shrubs: stems that sway, part round legs, get cut, burn and grow back
 //   lilypads.js   lily pads: pushed aside by waders, rocking on their wakes, drifting home
@@ -380,6 +381,7 @@ function loadMap(name, warpName = '') {
     Footprints.clear(); // footprints.js
     Mist.clear(); // mist.js
     Surface.clear(); // surface.js
+    Rain.clear(); // rain.js
     DamageNumbers.clear(); // weapons.js
     Remains.clear(); // character.js
     arrows = [];
@@ -624,6 +626,7 @@ function draw() {
     Wakes.update(dt); // wakes.js
     Footprints.update(dt); // footprints.js
     Mist.update(dt, worldMap, [player, ...enemies, ...npcs]); // mist.js
+    Rain.update(dt, worldMap, [player, ...enemies, ...npcs]); // rain.js
     HeldLights.update(dt); // heldlights.js
     Lighting.update(dt, worldMap); // lighting.js
     DamageNumbers.update(dt);
@@ -647,6 +650,7 @@ function draw() {
     const view = gameCamera.view();
     // burnt ground, on the tiles under everything else (fire.js)
     Fires.drawScorch(view, worldMap);
+    Rain.draw(worldMap, view); // rain.js
     Footprints.draw(view); // footprints.js
     // the shade under plants, which also draws them ready for their bands to be sorted in below (plants.js)
     Plants.drawFloor(view, worldMap);

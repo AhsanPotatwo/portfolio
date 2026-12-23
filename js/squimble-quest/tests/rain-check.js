@@ -1,0 +1,135 @@
+// checks the rain (rain.js): none unless a world or dev mode asks, the ground soaks, puddles and dries, and
+// puddles keep to paving. run it with
+// node js/squimble-quest/tests/rain-check.js
+// no output means it all passed
+const assert = require('assert');
+const { load, loadFighting } = require('./load.js');
+
+const Debug = { enabled: false, show: {}, cheating(name) { return this.enabled && this.show[name]; } };
+const Sound = { voices: [{ key: 'weather rain 0.5' }, { key: 'atmosphere birds 1' }], stop(voice) { this.voices = this.voices.filter((v) => v !== voice); } };
+const game = load(['config.js', 'utils.js', 'surface.js', 'worlds.js', 'rain.js'], {
+  DataFiles: { register() {} }, Debug, Sound, Editor: { active: false }, millis: () => 0, frameCount: 1, OBJECT_TYPES: { stall: {}, mosaic: { puddles: true } },
+});
+const { Rain, WORLDS, WEATHER_KINDS, worldOf } = game;
+const field = { world: 'dry', place: 'outside' };
+WORLDS.dry = { weather: [], weatherAmount: 0 };
+WORLDS.wet = { weather: ['rain'], weatherAmount: 35 };
+const run = (seconds, map = field) => { for (let t = 0; t < seconds; t += 0.05) Rain.update(0.05, map, []); };
+
+// nothing by itself, or with dev mode off
+run(30);
+assert.strictEqual(Rain.damp + Rain.pool + Rain.spots, 0, 'dry by default');
+Rain.next();
+assert.strictEqual(Rain.forced, 'rain', 'rain is the first press away');
+run(30);
+assert.strictEqual(worldOf(field), WORLDS.dry, "dev mode's weather only counts in dev mode");
+
+// it comes on, soaks and fills, and the world's own settings are left alone
+Debug.enabled = true;
+run(2);
+assert(worldOf(field).weatherAmount > 0 && worldOf(field).weatherAmount < WEATHER_KINDS.rain.weatherAmount, 'it comes on slowly');
+run(5);
+assert(Rain.pool === 0 && Rain.spots > 0, 'spots before puddles');
+run(40);
+assert.deepStrictEqual([Rain.damp, Rain.pool, Rain.spots], [1, 1, 0], 'soaked');
+assert.strictEqual(WORLDS.dry.weatherAmount, 0);
+assert.strictEqual(worldOf({ ...field, worldDraft: WORLDS.wet }), WORLDS.wet, "never into the world editor's draft");
+
+// off again: its sound stops, there's a rainbow, and it dries
+Rain.next(true);
+run(4);
+assert.strictEqual(worldOf(field), WORLDS.dry);
+assert.deepStrictEqual(Sound.voices.map((v) => v.key), ['atmosphere birds 1'], "only the weather's sound stops");
+run(6);
+assert(Rain.rainbow() > 0.5, 'a rainbow after');
+Rain.night = 1;
+assert.strictEqual(Rain.rainbow(), 0, 'not at night');
+run(150);
+assert.strictEqual(Rain.damp + Rain.pool, 0, 'dry again');
+
+// a rainy world's ground is wet when you get there, and never indoors
+Rain.clear();
+run(0.05, { world: 'wet', place: 'outside' });
+assert(Rain.damp === 1 && Rain.pool > 0.9);
+Rain.clear();
+run(5, { world: 'wet', place: 'inside' });
+assert.strictEqual(Rain.damp + Rain.spots, 0, 'not indoors');
+
+// where puddles lie: on one kind of ground with nothing on it, whole, with room all round
+const kinds = {
+  c: { name: 'cobble', puddles: 1 }, r: { name: 'city-road', puddles: 1 }, l: { name: 'road-line-across', puddles: 1 },
+  g: { name: 'grass', puddles: 0 }, w: { name: 'wall', puddles: 1, solid: true },
+};
+const size = 32;
+const mapOf = (tile, stalls = false) => ({
+  get: (c, r) => (c < 0 || r < 0 || c >= size || r >= size ? null : kinds[tile(c, r)]),
+  objectsAt: (c, r) => (stalls && c % 9 === 4 && r % 7 === 3 ? [{ type: 'stall' }] : []),
+});
+const S = 16;
+// every px under a full puddle on map, as [col, row, x, y], and which kinds of ground each puddle's on
+const puddled = (map) => {
+  Rain.forget();
+  const spots = [];
+  for (let r = 0; r < size; r++) for (let c = 0; c < size; c++) Rain.field(map, c, r).puddle.forEach((v, i) => { if (v < 150) spots.push([c, r, i % S, Math.floor(i / S)]); });
+  return spots;
+};
+const share = puddled(mapOf(() => 'c')).length / (size * size * S * S);
+assert(share > 0.03 && share < 0.2, `some of the paving is puddle in full rain and most isn't, got ${share.toFixed(3)}`);
+
+// a pavement beside a road beside grass and a wall, with stalls about
+const town = mapOf((c, r) => ['c', 'c', 'c', 'c', 'c', 'r', 'r', 'l', 'r', 'r', 'g', 'g', 'w'][r % 13], true);
+const spots = puddled(town);
+assert(spots.length > 500, 'there are still puddles with less room');
+for (const [c, r, x, y] of spots) {
+  assert(Rain.groundAt(town, c, r), 'only on open paving');
+  for (const [dc, dr, at] of [[-1, 0, x], [1, 0, S - 1 - x], [0, -1, y], [0, 1, S - 1 - y]]) {
+    if (at < 2) assert.strictEqual(Rain.groundAt(town, c + dc, r + dr), Rain.groundAt(town, c, r), 'none reaches a kerb or anything standing there');
+  }
+}
+assert.strictEqual(Rain.groundAt(town, 0, 7), Rain.groundAt(town, 0, 6), "a road's lines are road");
+assert(spots.some(([, r]) => r % 13 >= 5 && r % 13 <= 9), 'roads have their own');
+assert.strictEqual(Rain.groundAt({ ...mapOf(() => 'c'), objectsAt: () => [{ type: 'mosaic' }] }, 1, 1), 'cobble', 'a mosaic is paving');
+
+// the ground gets wet and the water in it doesn't
+const canvas = { width: 0, height: 0, getContext: () => ({ putImageData() {} }) };
+game.document = { createElement: () => ({ ...canvas }) };
+game.ImageData = class { constructor(w, h) { this.data = new Uint8ClampedArray(w * h * 4); } };
+Object.assign(game.Surface, { showing: true, ox: 0, oy: 0, w: 32, h: 16, water: Uint8Array.from({ length: 32 * 16 }, (_, i) => (i % 32 < 20 ? 0 : 1)), liquidAt: () => ({ liquid: true }) });
+Object.assign(Rain, { w: 32, h: 16, spots: 0, damp: 1, pool: 0 });
+Rain.forget();
+Rain.settle(mapOf(() => 'c'), 0, 0, 2, 1);
+const wetAt = (x) => Rain.dampImage.data[(5 * 32 + x) * 4 + 3];
+assert(wetAt(19) > 0 && wetAt(20) === 0, "wet right up to the water's edge and no further");
+
+// things show in wet paving, not only in puddles, but not in grass or dry ground
+const mirrored = (tile, damp = 1) => {
+  Rain.forget();
+  Rain.damp = damp;
+  Rain.settle(mapOf(() => tile), 9, 9, 2, 1);
+  return Rain.mirrors.filter((v) => v).length;
+};
+assert.strictEqual(mirrored('c'), 32 * 16, 'all of the wet paving mirrors');
+assert.strictEqual(mirrored('g'), 0, "grass doesn't");
+assert.strictEqual(mirrored('c', 0), 0, 'nor does dry paving');
+
+// a road's lower than the pavement beside it, and nothing shows in the kerb between them
+kinds.s = { name: 'sidewalk', puddles: 1 };
+Rain.forget();
+const street = mapOf((c, r) => (r < 10 ? 's' : 'r'));
+const [pavement, road] = [9, 10].map((r) => Rain.field(street, 9, r));
+const { kerb } = game.RAIN.road;
+assert(pavement.part.every((p) => p !== 2) && road.part.every((p) => p === 2), 'only the road is low');
+assert(pavement.sheen.slice((S - kerb) * S).every((v) => v === 0), 'the kerb mirrors nothing');
+assert(pavement.sheen.slice(S, 8 * S).some((v) => v > 100), 'the slabs over it do');
+
+// the infinite roll and nothing hurts cheats (player.js)
+const cheats = { enabled: true, show: { infiniteRoll: true, unhurt: true }, cheating: Debug.cheating };
+const { Player, ROLL } = loadFighting({ Debug: cheats }, ['player.js']);
+const p = Object.assign(Object.create(Player.prototype), { breath: 0, health: 50, settings: { hurtFlashTime: 0 } });
+p.breathe(0.1, { characters: [] });
+assert.strictEqual(p.breath, ROLL.breaths);
+p.hurt(10);
+assert.strictEqual(p.health, 50);
+cheats.enabled = false;
+p.hurt(10);
+assert.strictEqual(p.health, 40, 'only in dev mode');

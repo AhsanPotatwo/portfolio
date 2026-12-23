@@ -135,6 +135,8 @@ const SURFACE_MIRROR = {
   roll: 0.7,
   // at most this many things, the closest to the middle of the screen first
   most: 24,
+  // the size of the picture they're all drawn in first. what doesn't fit isn't mirrored
+  atlas: [512, 256],
 };
 
 // the size of a tile in picture px
@@ -145,6 +147,8 @@ const Surface = {
   canvas: null,
   pixels: null,
   palettes: new Map(),
+  // how things are mirrored in it, which rain's puddles do more calmly (rain.js)
+  mirroring: SURFACE_MIRROR,
   // where particles landed in a liquid (splash())
   splashes: [],
 
@@ -422,7 +426,7 @@ const Surface = {
   standing(map) {
     const list = [];
     // feet (world y) this far up or down the screen could have their reflection on the layer
-    const highest = (this.oy - SURFACE_MIRROR.longest - 1) * ART_SCALE;
+    const highest = (this.oy - this.mirroring.longest - 1) * ART_SCALE;
     const lowest = (this.oy + this.h + 1) * ART_SCALE;
     if (typeof worldMap !== 'undefined' && map === worldMap) {
       for (const c of [player, ...enemies, ...npcs]) {
@@ -446,7 +450,7 @@ const Surface = {
         list.push({ x, y: foot - flip.blank * ART_SCALE, w: size.w, h: size.h * 0.55, flip, left: x - size.w / 2 });
         continue;
       }
-      list.push({ x: (obj.col + type.width / 2) * TILE, y: (obj.row + type.height) * TILE, w: Math.max(type.width * TILE, size?.w ?? 0) + 4, h: Math.max(type.height * TILE, size?.h ?? 0) + 4, draw: () => map.drawObject(obj, everywhere) });
+      list.push({ x: (obj.col + type.width / 2) * TILE, y: (obj.row + type.height) * TILE, w: Math.max(type.width * TILE, size?.w ?? 0) + 4, h: Math.max(type.height * TILE, size?.h ?? 0) + 4, draw: () => map.drawObject(obj, everywhere), art, type });
     }
     if (typeof Ducks !== 'undefined' && map === worldMap) list.push(...Ducks.mirrored()); // ducks.js
     return list;
@@ -457,13 +461,25 @@ const Surface = {
   // much as its tile mirrors (reflects). each is drawn into an atlas by its own code first (like
   // lightthings.js's silhouettes), then copied back a row at a time. false if nothing's mirrored
   mirror(map, now) {
-    const M = SURFACE_MIRROR;
     const { w, h } = this;
     const things = this.overLiquid(this.standing(map));
     if (!things.length) return false;
+    this.pictures(things);
+    this.mirrorCanvas = this.layDown(this.mirrorCanvas, things, now);
+    // only where the liquid shows, as much as it mirrors
+    const mc = this.mirrorCanvas.getContext('2d');
+    mc.globalCompositeOperation = 'destination-in';
+    mc.drawImage(this.mirrorMask(), 0, 0);
+    mc.globalCompositeOperation = 'source-over';
+    return true;
+  },
+
+  // draws the things to mirror into this.mirrorAtlas, each in its slot, fading towards its top
+  pictures(things) {
+    const M = this.mirroring;
     // each in its own slot of the atlas, packed in rows, from its picture's top to its feet
     if (!this.mirrorAtlas) {
-      this.mirrorAtlas = lightGraphics(512, 256); // lighting.js
+      this.mirrorAtlas = lightGraphics(...M.atlas); // lighting.js
       this.mirrorAtlas.noSmooth();
     }
     const atlas = this.mirrorAtlas;
@@ -473,7 +489,8 @@ const Surface = {
     const drawn = things.filter((t) => !t.flip);
     for (const t of drawn) {
       t.sw = t.half * 2 + 2;
-      t.sh = Math.ceil(t.h / ART_SCALE) + 1;
+      // no taller than what's mirrored of it, so a row of buildings doesn't fill the atlas
+      t.sh = Math.min(Math.ceil(t.h / ART_SCALE), Math.ceil(t.long / M.squash)) + 1;
       if (sx + t.sw > atlas.width) {
         sx = 0;
         sy += rowH + 1;
@@ -498,16 +515,30 @@ const Surface = {
         push();
         t.draw();
         pop();
+        // fading the further it is from its feet
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        const feet = t.slot.y + t.sh;
+        const fade = ctx.createLinearGradient(0, feet, 0, feet - t.long / M.squash);
+        for (let far = 0; far <= 1; far += 0.125) fade.addColorStop(far, `rgba(0, 0, 0, ${M.strength * (1 - far) ** 0.8})`);
+        ctx.globalAlpha = 1;
+        ctx.globalCompositeOperation = 'destination-in';
+        ctx.fillStyle = fade;
+        ctx.fillRect(t.slot.x, t.slot.y, t.sw, t.sh);
         ctx.restore();
       }
     });
 
-    if (this.mirrorCanvas?.width !== w || this.mirrorCanvas.height !== h) {
-      this.mirrorCanvas ??= document.createElement('canvas');
-      this.mirrorCanvas.width = w;
-      this.mirrorCanvas.height = h;
-    }
-    const mc = this.mirrorCanvas.getContext('2d');
+  },
+
+  // the things (pictures()) upside down under their feet on canvas, made if it isn't there or that big yet, each
+  // drop(thing) px further down
+  layDown(canvas, things, now, drop = () => 0) {
+    const M = this.mirroring;
+    const { w, h } = this;
+    const atlas = this.mirrorAtlas;
+    canvas ??= document.createElement('canvas');
+    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
+    const mc = canvas.getContext('2d');
     mc.setTransform(1, 0, 0, 1, 0, 0);
     mc.globalCompositeOperation = 'source-over';
     mc.globalAlpha = 1;
@@ -515,11 +546,22 @@ const Surface = {
     mc.clearRect(0, 0, w, h);
     for (const t of things) {
       if (!t.slot && !t.flip) continue;
+      const down = drop(t) - this.oy;
       // what floats moves about, so its gaps mustn't go by where it is
       const seed = t.flip ? 0 : (t.ax * 7 + t.ay * 13) % 1000;
       const left = t.flip ? Math.round(t.left / ART_SCALE) : t.ax - t.half - 1;
+      // rows next to each other that slide as far go as one strip: its first row, how many, where from and how far
+      let strip = null;
+      const lay = () => {
+        if (!strip) return;
+        const top = t.ay + strip.r + down;
+        mc.setTransform(1, 0, 0, -1, 0, top * 2 + strip.rows);
+        mc.drawImage(atlas.canvas, t.slot.x, t.slot.y + strip.from - strip.rows + 1, t.sw, strip.rows, left - this.ox + strip.slide, top, t.sw, strip.rows);
+        mc.setTransform(1, 0, 0, 1, 0, 0);
+        strip = null;
+      };
       // an upside down picture starts up where its ends leave the water
-      for (let r = t.flip ? -t.flip.early : 0; r < t.long; r++) {
+      for (let r = t.flip ? -t.flip.early : t.wet[0]; r < (t.flip ? t.long : Math.min(t.long, t.wet[1])); r++) {
         // the row r below its feet shows the row r / squash above them
         const from = t.flip ? r + t.flip.early : t.sh - 1 - Math.floor(r / M.squash);
         if (from < 0 || (t.flip && from >= t.flip.canvas.height)) break;
@@ -528,38 +570,47 @@ const Surface = {
         // a gap, more of them further down
         if (far > 0.15 && Math.sin((y / M.crests - now * M.roll) * Math.PI * 2 + seed) < -1 + 2 * far * M.gaps) continue;
         const slide = Math.round(Math.sin(now * M.speed - y * 0.55 + seed) * M.wobble * (0.25 + far));
-        mc.globalAlpha = M.strength * (1 - far) ** 0.8;
-        if (t.flip) mc.drawImage(t.flip.canvas, 0, from, t.flip.canvas.width, 1, left - this.ox + slide, y - this.oy, t.flip.canvas.width, 1);
-        else mc.drawImage(atlas.canvas, t.slot.x, t.slot.y + from, t.sw, 1, left - this.ox + slide, y - this.oy, t.sw, 1);
+        if (t.flip) {
+          mc.globalAlpha = M.strength * (1 - far) ** 0.8;
+          mc.drawImage(t.flip.canvas, 0, from, t.flip.canvas.width, 1, left - this.ox + slide, y + down, t.flip.canvas.width, 1);
+        } else if (strip && strip.slide === slide && strip.r + strip.rows === r && strip.from - strip.rows === from) strip.rows++;
+        else {
+          lay();
+          strip = { r, rows: 1, from, slide };
+        }
       }
+      lay();
+      mc.globalAlpha = 1;
     }
-    // only where the liquid shows, as much as it mirrors
-    mc.globalAlpha = 1;
-    mc.globalCompositeOperation = 'destination-in';
-    mc.drawImage(this.mirrorMask(), 0, 0);
-    mc.globalCompositeOperation = 'source-over';
-    return true;
+    return canvas;
   },
 
   // the things (standing()) to mirror: the ones with liquid showing somewhere under them within their
   // reflection, the closest to the middle of the layer first, at most SURFACE_MIRROR.most. each with
   // its feet in picture px (ax, ay), its reflection's length (long) and half its width (half)
   overLiquid(standing) {
-    const M = SURFACE_MIRROR;
-    const { w, h, water } = this;
+    const M = this.mirroring;
+    const { w, h } = this;
+    const water = this.mirrors ?? this.water;
     const middle = { x: (this.ox + w / 2) * ART_SCALE, y: (this.oy + h / 2) * ART_SCALE };
     const things = standing.map((t) => {
       const ax = Math.round(t.x / ART_SCALE);
       const ay = Math.round(t.y / ART_SCALE);
       const long = Math.min(M.longest, Math.ceil((t.h / ART_SCALE) * M.squash));
       const half = Math.ceil(t.w / ART_SCALE / 2);
-      const wet = [-half / 2, 0, half / 2].some((dx) => {
-        const lx = Math.round(ax + dx) - this.ox;
-        if (lx < 0 || lx >= w) return false;
-        for (let ly = Math.max(0, ay - this.oy); ly < Math.min(h, ay - this.oy + long); ly++) if (water[ly * w + lx]) return true;
+      // all the way across, or it'd come and go walking past something small
+      const left = Math.max(0, ax - half - this.ox);
+      const right = Math.min(w - 1, ax + half - this.ox);
+      const wetAt = (ly) => {
+        for (let lx = left; lx <= right; lx += 2) if (water[ly * w + lx]) return true;
         return false;
-      });
-      return wet ? { ...t, ax, ay, long, half } : null;
+      };
+      let first = Math.max(0, ay - this.oy);
+      let last = Math.min(h, ay - this.oy + long) - 1;
+      while (first <= last && !wetAt(first)) first++;
+      while (last > first && !wetAt(last)) last--;
+      // the rows under its feet with liquid in them, a couple over for how they sway
+      return first <= last ? { ...t, ax, ay, long, half, wet: [first + this.oy - ay, last + this.oy - ay + 2] } : null;
     }).filter(Boolean);
     things.sort((p, q) => Math.hypot(p.x - middle.x, p.y - middle.y) - Math.hypot(q.x - middle.x, q.y - middle.y));
     things.length = Math.min(things.length, M.most);

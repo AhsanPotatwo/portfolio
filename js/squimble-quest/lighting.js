@@ -911,7 +911,7 @@ const Lighting = {
     const inWorld = worldOf(map);
     const hour = scene ? scene.hour : this.hourOn(map);
     const sunAt = { lightSun: a.lightSun, lightSunFrom: inWorld.sunFrom, lightSky: a.lightSky };
-    const sky = skyAt(sunAt, hour);
+    const sky = Rain.cloudOver(skyAt(sunAt, hour)); // rain.js
     this.frameWorld = { world: inWorld, hour };
     this.lamps = LIGHT_SKIES[a.lightSky]?.lamps ?? null;
     this.lampReach = LIGHT_SKIES[a.lightSky]?.lampReach ?? 1;
@@ -1017,6 +1017,7 @@ const Lighting = {
     // what liquids give back: the sky, and the lights mirrored in them (surface.js)
     Object.assign(f, { ambient, sky, lights });
     Surface.lightUp(lc, f);
+    Rain.lightUp(lc, f); // rain.js
     // the glow's halos for lights not on a thing (the rest go on with their thing, step 6)
     const gc = glow.ctx;
     for (const c of [glow.ctx, emit.ctx]) {

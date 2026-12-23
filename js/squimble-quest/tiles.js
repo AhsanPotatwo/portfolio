@@ -122,6 +122,8 @@ const TILE_DEFAULTS = {
   stepRange: 0,
   // how clearly feet leave prints in it, 0 to 1: 1 is loose sand, 0 is none (footprints.js)
   prints: 0,
+  // how much rain lies in puddles on it, 0 to 1: paving's 1, and 0 is none, it all soaks in (rain.js)
+  puddles: 0,
 
   // ---------- liquids (water, lava, slime...) and things you sink into (mud, quicksand) ----------
   // a liquid has a surface (surface.js: foam, glints, wakes, reflections) and things that land in it

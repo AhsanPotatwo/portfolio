@@ -620,6 +620,8 @@ const KEYS = {
   // goes back to the map's own time (Lighting.windClock())
   clockBack:    ['Semicolon'],
   clockForward: ['Quote'],
+  // the weather round to the next, and with Shift the map's own (rain.js)
+  weather:         ['KeyY'],
   clockReset:   ['KeyO'],
   nextMap:   ['KeyM'],
   // B for build (E is already used for talking). works without dev mode too, for builders

@@ -144,6 +144,8 @@ function remakePictures() {
   LilyPads.forgetColours();
   Surface.shoreKey = null;
   Surface.mirrorAtlas = null;
+  Rain.mirrorAtlas = Rain.key = null;
+  Rain.glows = new WeakMap();
   Lighting.canvases = null;
   Lighting.solid = null;
   Lighting.views?.clear();

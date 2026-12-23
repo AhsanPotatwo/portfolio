@@ -134,6 +134,8 @@ const OBJECT_DEFAULTS = {
   // a tall thing with lamps low down on it (a windmill): [from, to], how far up it, px, the light at its
   // foot starts fading and is all gone, leaving the sky's. null is lit the same all the way up
   lightFade: null,
+  // paving let into the ground, that rain lies on like the tiles under it (rain.js)
+  puddles: false,
   glowImage: null,
 };
 

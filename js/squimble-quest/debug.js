@@ -122,6 +122,9 @@ const DEV_OVERLAYS = [
 const DEV_CHEATS = [
   // guns and bows fire without using up their ammo, even empty (Player.loaded() in player.js)
   { name: 'infiniteAmmo', label: 'Infinite ammo', note: 'guns and bows', on: false },
+  // a dodge roll never costs any breath (ROLL in config.js)
+  { name: 'infiniteRoll', label: 'Infinite roll', note: 'never out of breath', on: false },
+  { name: 'unhurt', label: 'Nothing hurts', note: 'you, not them', on: false },
 ];
 
 // the menu's tools. keys are the KEYS actions that do it, and run is what clicking it does (none for
@@ -137,6 +140,9 @@ const DEV_TOOLS = [
   { label: 'Lighting on and off', keys: ['lighting'], run: () => Lighting.toggle() },
   // clicking puts the map's own time back
   { label: 'Time of day, reset', keys: ['clockBack', 'clockForward', 'clockReset'], run: () => { Lighting.devHour = null; } },
+  // rain.js. Shift with the key puts the map's own back
+  { label: 'Weather', note: () => Rain.saying(), keys: ['weather'], run: () => Rain.next() },
+  { label: 'Ground', note: () => (Rain.damp > 0 ? 'wet, dry it' : 'dry, soak it'), keys: [], run: () => Rain.soak() },
   { label: 'Dev mode off', keys: ['devMode'], run: () => Debug.toggle(player, gameCamera) },
 ];
 
@@ -258,6 +264,8 @@ const Debug = {
     // lighting.js
     if (Input.wasPressedWithShift('lighting')) Lighting.onlyLight = !Lighting.onlyLight;
     else if (Input.wasPressed('lighting')) Lighting.toggle();
+    if (Input.wasPressedWithShift('weather')) showMessage(`Weather: ${Rain.next(true)}`);
+    else if (Input.wasPressed('weather')) showMessage(`Weather: ${Rain.next()}`); // rain.js, hud.js
     this.fps = approach(this.fps, frameRate(), 4, dt);
 
     if (Input.wasPressed('nextMap')) {
@@ -387,7 +395,8 @@ class DevMenu extends UIElement {
     const left = column(this.x + M.padding, [
       ['Info panel', DEV_INFO.map(tick)],
       ['On the map', DEV_OVERLAYS.map(tick)],
-      ['Cheats', DEV_CHEATS.map(tick)],
+      // there's no playing in the editor, and no room under its bar
+      ...(Editor.active ? [] : [['Cheats', DEV_CHEATS.map(tick)]]),
     ]);
     const right = column(this.x + M.padding * 2 + M.columnWidth, [
       ['Tools', DEV_TOOLS.map((tool) => ({ kind: 'tool', tool, click: tool.run }))],
@@ -448,7 +457,7 @@ class DevMenu extends UIElement {
       } else if (item.kind === 'tool') {
         const chipsLeft = drawKeyChips(item.tool.keys.flatMap(shownKeys), right, middleY);
         // the ones you can't click (teleport) are dimmer
-        drawLabelAndNote(item.tool.label, '', item.x + 2, chipsLeft - 8, middleY, item.click ? C.text : C.dimText);
+        drawLabelAndNote(item.tool.label, item.tool.note?.() ?? '', item.x + 2, chipsLeft - 8, middleY, item.click ? C.text : C.dimText);
       } else if (item.kind === 'key') {
         drawKeyChips([item.key], item.x + M.keyColumn, middleY, true);
         drawLabelAndNote(item.does, '', item.x + M.keyColumn + 8, right, middleY);

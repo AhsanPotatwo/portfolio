@@ -549,6 +549,8 @@ class Character {
 
   // on dry land only, water has its own splashes
   rollDust(angle) {
+    // none off wet ground (rain.js)
+    if (typeof Rain !== 'undefined' && Rain.damp > 0.5) return;
     if (!this.inPreview && !this.tile?.sink) Particles.burst(ROLL.dust, this.x, this.y + this.h / 2, { angle });
   }
 

@@ -134,7 +134,10 @@ DataFiles.register('world', {
 // the world map is in: the atmosphere box's draft of it while that's open on the map (map.worldDraft,
 // atmosphere.js), its own, or the defaults
 function worldOf(map) {
-  return map?.worldDraft ?? WORLDS[map?.world] ?? WORLD_DEFAULTS;
+  if (map?.worldDraft) return map.worldDraft;
+  const w = WORLDS[map?.world] ?? WORLD_DEFAULTS;
+  // dev mode's weather (rain.js)
+  return typeof Rain === 'undefined' ? w : Rain.over(w);
 }
 
 // the hour in world w now, from game seconds (Lighting.time, paused with the game), so every map in it
