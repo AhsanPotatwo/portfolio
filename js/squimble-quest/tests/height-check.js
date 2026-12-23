@@ -78,6 +78,9 @@ assert.strictEqual(wide.wallsInFront({ x0: 0, y0: 0, x1: 128, y1: 32 }, -10).len
 // something on a wall is part of it, something on the floor isn't
 assert(map.standsOnWall({ type: 'sign', col: 1, row: 2 }), 'a sign on a face is on the wall');
 assert(!map.standsOnWall({ type: 'sign', col: 0, row: 2 }), 'a sign on the floor is not');
+// so it sorts by the wall's foot, or someone behind the wall would have it drawn again over them and the sign
+assert.strictEqual(map.objectFoot({ type: 'sign', col: 1, row: 2 }), 160, "a sign on a wall sorts by the wall's foot");
+assert.strictEqual(map.objectFoot({ type: 'sign', col: 0, row: 2 }), 96, 'one on the floor by its own base');
 
 // tiles looked for by what they do are found where they are, as long as the box looked in, and again
 // when a tile's changed (eachTileWith())

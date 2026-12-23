@@ -1022,6 +1022,15 @@ class TileMap {
     return tileHeight(tile) > 0 || wallFace(tile);
   }
 
+  // where standing object obj sorts by among characters, world px: its base, or the foot of the wall it's on.
+  // by its base, someone behind that wall would go after it, and the wall drawn again over them would cut it
+  objectFoot(obj) {
+    const type = OBJECT_TYPES[obj.type];
+    const row = obj.row + type.height - 1;
+    const wall = this.standsOnWall(obj) ? this.frontFoot(obj.col + Math.floor(type.width / 2), row) : null;
+    return wall ?? (row + 1) * TILE;
+  }
+
   // draws the walls in front of something (wallsInFront()) over it again, world positions, from the
   // tile layer the map was drawn from this frame (TileCache.drawn). only the map being played has one
   drawWallsOver(box, feetY) {

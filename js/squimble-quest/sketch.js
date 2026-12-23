@@ -606,7 +606,7 @@ function drawScene() {
   // sort by feet so whatever's lower on screen is in front. drops sort by their shadow (even while
   // they're being thrown), and so do arrows and flying particles. drops show in the editor too,
   // since you can place them there. standing objects (trees, wardrobes, objects.js) sort by their
-  // base and dead enemies' remains by where they fell (character.js). there can be thousands of
+  // base (or their wall's, objectFoot() in tilemap.js) and dead enemies' remains by where they fell (character.js). there can be thousands of
   // flying particles, so they keep their own sorted list and get drawn in runs between these
   // (particles.js). only what can reach onto the screen goes in: a village of npcs is mostly off it
   const near = (x, y, r) => x + r > view.left && x - r < view.right && y + r > view.top && y - r < view.bottom;
@@ -634,7 +634,7 @@ function drawScene() {
   // the near side of a swing goes over whoever's stood inside it, so it's drawn where it gets to
   const swing = (c) => ({ y: c.y + c.h / 2 + swingDepth(c.swinging()), draw: () => c.drawHeld() }); // swings.js
   const object = (o) => {
-    const y = (o.row + OBJECT_TYPES[o.type].height) * TILE;
+    const y = worldMap.objectFoot(o);
     return { y, draw: () => {
       // a tree you're behind goes see-through (plants.js)
       drawingContext.globalAlpha = Editor.active ? 1 : Plants.treeAlpha(o, worldMap, player);
