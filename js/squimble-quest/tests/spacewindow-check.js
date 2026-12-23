@@ -1,4 +1,4 @@
-// checks spacewindow.js: one sunrise each time round, coming up from behind the earth, with the room's sunlight
+// checks spacewindow.js: one sunrise each time round, coming up from behind the planet, with the room's sunlight
 // only while it's in the window, a night and a day under it, and nothing painted but the glass, however far the camera's gone.
 // run it with node js/squimble-quest/tests/spacewindow-check.js
 // no output means it all passed
@@ -31,7 +31,7 @@ let was = 0;
 let brightest = 0;
 for (let t = 0; t < SPACE_WINDOW.orbit; t += 0.5) {
   SpaceWindow.move(0.5);
-  for (const v of [...SpaceWindow.sun, SpaceWindow.sunlight, SpaceWindow.earthlight, SpaceWindow.sunUp]) assert(Number.isFinite(v));
+  for (const v of [...SpaceWindow.sun, SpaceWindow.sunlight, SpaceWindow.planetlight, SpaceWindow.sunUp]) assert(Number.isFinite(v));
   if (SpaceWindow.sunUp > 0.5 && was <= 0.5) {
     rises++;
     assert(Math.abs(SpaceWindow.sunAt.x - SPACE_WINDOW.top.x) < 60, `it comes up over the middle (${SpaceWindow.sunAt.x})`);

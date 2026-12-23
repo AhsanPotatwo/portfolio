@@ -10,7 +10,7 @@ const { load, LIGHTING_FILES, asset, assetFolder } = require('./load');
 const warnings = [];
 const game = load(['utils.js', 'tiles.js', ...LIGHTING_FILES, 'worlds.js'], {
   console: { warn: (w) => warnings.push(w) },
-  SpaceWindow: { sunlight: 0, earthlight: 0 },
+  SpaceWindow: { sunlight: 0, planetlight: 0 },
   DataFiles: { register: () => {} },
   hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
   radians: (d) => (d * Math.PI) / 180,

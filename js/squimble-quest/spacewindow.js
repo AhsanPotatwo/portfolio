@@ -1,14 +1,14 @@
-// the view out of a window on space, like the big one at the end of the training deck: the earth going by
+// the view out of a window on space, like the big one at the end of the training deck: the planet going by
 // underneath, the sun coming up over its edge, cities and northern lights on its night side, the moon, the stars,
 // a turning space station and what flies between. it's an object with "outlook": true (objects.js), and
 // everything in its glowImage that's exactly SPACE_WINDOW.glass is glass. the view's painted onto that picture
 // a few times a second while it's on screen, so the lighting shows it like any glowing paint and whoever stands
 // in front of it hides it.
 //
-// it's one trip round the earth, SPACE_WINDOW.orbit seconds, and it stops while nobody's looking, so
+// it's one trip round the planet, SPACE_WINDOW.orbit seconds, and it stops while nobody's looking, so
 // you always walk in just before a sunrise. what's further away keeps up with the camera more as you walk
-// past (`follow`), like the moon out of a car window. the window's lights go by it too: `sunrise` and `earthshine`
-// in LIGHT_FLICKERS (lightkinds.js) are SpaceWindow.sunlight and SpaceWindow.earthlight.
+// past (`follow`), like the moon out of a car window. the window's lights go by it too: `sunrise` and `planetshine`
+// in LIGHT_FLICKERS (lightkinds.js) are SpaceWindow.sunlight and SpaceWindow.planetlight.
 //
 // screen positions here are px of the window's picture. directions are x right, y up and z towards you
 //
@@ -16,7 +16,7 @@
 
 const SPACE_WINDOW = {
   glass: '#0a0f1e',
-  earth: 'assets/squimble-quest/objects/training/earth.png',
+  planet: 'assets/squimble-quest/objects/training/planet.png',
   // times a second it's painted, and on graphics levels that save on light (graphics.js)
   fps: 10,
   slowFps: 5,
@@ -25,7 +25,7 @@ const SPACE_WINDOW = {
   start: -0.09,
   // how much slower than the rest of it the sunrise goes, 0 to 1
   linger: 0.6,
-  // the earth: the middle of its top edge, its radius, how far north that edge is and its tilt, degrees
+  // the planet: the middle of its top edge, its radius, how far north that edge is and its tilt, degrees
   top: { x: 160, y: 43 },
   radius: 170,
   north: 58,
@@ -41,7 +41,7 @@ const SPACE_WINDOW = {
   drift: 1,
   sky: 512,
   // how much of the camera's way each keeps up with
-  follow: { stars: 0.34, moon: 0.3, earth: 0.18, station: 0.08 },
+  follow: { stars: 0.34, moon: 0.3, planet: 0.18, station: 0.08 },
   station: { x: 52, y: 58 },
   // where the glass ends at the bottom
   floor: 97,
@@ -51,12 +51,12 @@ const SPACE_WINDOW = {
   storms: [0.8, 3.5],
 };
 
-// what each kind of ground in earth.png is by day: deep sea, sea, shallows, forest, woods, grass, savanna, dry,
+// what each kind of ground in planet.png is by day: deep sea, sea, shallows, forest, woods, grass, savanna, dry,
 // desert, rock, tundra, ice
-const EARTH_COLOURS = ['#143a8c', '#1d52ac', '#3591cc', '#1f6b46', '#2f8a4c', '#5aa352', '#9aa850', '#d0a45c', '#eccb84', '#a4764c', '#7f8468', '#eef6ff'];
+const PLANET_COLOURS = ['#11457f', '#176a9c', '#45b3bd', '#1c6655', '#2c8a63', '#62a860', '#b3a656', '#d98a62', '#efb48a', '#86597c', '#7d8a86', '#eef6ff'];
 // how light it is from night to noon: where each step starts (how squarely the sun's on it), how much red, green and
 // blue is left, and its tint. the night's lit by the moon, so it's blue
-const EARTH_LIGHT = [
+const PLANET_LIGHT = [
   { from: -2, by: [0.07, 0.12, 0.17], tint: [5, 9, 27] },
   { from: -0.12, by: [0.2, 0.2, 0.26], tint: [22, 14, 42] },
   { from: -0.03, by: [0.44, 0.44, 0.44], tint: [52, 22, 30] },
@@ -78,12 +78,12 @@ const SpaceWindow = {
   // seconds round, and since it was last painted
   time: 0,
   wait: 0,
-  // how bright the sun through the glass and the earth's own light are, 0 to 1 (LIGHT_FLICKERS)
+  // how bright the sun through the glass and the planet's own light are, 0 to 1 (LIGHT_FLICKERS)
   sunlight: 0,
-  earthlight: 0,
+  planetlight: 0,
   // the picture being painted: { img, w, h, px, glass, sheen, image }
   pane: null,
-  // earth.png's px, { w, h, px } with ground, cloud and city in a byte each, and what's worked out from it (chart())
+  // planet.png's px, { w, h, px } with ground, cloud and city in a byte each, and what's worked out from it (chart())
   ground: null,
   disc: null,
   shifts: null,
@@ -108,7 +108,7 @@ const SpaceWindow = {
     const shifts = Object.fromEntries(Object.entries(SPACE_WINDOW.follow).map(([what, by]) => [what, Math.round(off * by)]));
     this.wait -= dt;
     const moved = !this.shifts || Object.keys(shifts).some((what) => shifts[what] !== this.shifts[what]);
-    // the earth's worked out on one frame and painted on the next, so neither's a long one
+    // the planet's worked out on one frame and painted on the next, so neither's a long one
     if (this.wait <= 0) {
       this.wait = 1 / (Graphics.now.lightEvery > 1 ? SPACE_WINDOW.slowFps : SPACE_WINDOW.fps);
       this.turn();
@@ -123,7 +123,7 @@ const SpaceWindow = {
     canvas.stamp = (canvas.stamp ?? 0) + 1; // send it to the graphics card again (glcanvas.js)
   },
 
-  // the numbers in earth.png, once
+  // the numbers in planet.png, once
   loadGround() {
     if (this.loading) return;
     this.loading = true;
@@ -136,8 +136,8 @@ const SpaceWindow = {
       ctx.drawImage(file, 0, 0);
       this.readGround(ctx.getImageData(0, 0, c.width, c.height));
     };
-    file.onerror = () => console.warn(`${SPACE_WINDOW.earth} couldn't load, so the window on space stays dark`);
-    file.src = SPACE_WINDOW.earth;
+    file.onerror = () => console.warn(`${SPACE_WINDOW.planet} couldn't load, so the window on space stays dark`);
+    file.src = SPACE_WINDOW.planet;
   },
 
   readGround({ width: w, height: h, data }) {
@@ -172,7 +172,7 @@ const SpaceWindow = {
     return { w, h, px, glass: Uint32Array.from(glass), sheen, image, view: new Uint32Array(w * h) };
   },
 
-  // ---------- once: the stars, and where each px of the earth is ----------
+  // ---------- once: the stars, and where each px of the planet is ----------
 
   chart() {
     const { radius: R, top, north, tilt, sky } = SPACE_WINDOW;
@@ -207,8 +207,8 @@ const SpaceWindow = {
       w, h, y0, px: new Uint32Array(w * h), land: Float32Array.from(land.flat()), air: Float32Array.from(air.flat()), glow: new Uint8Array(w * h * 3),
     };
     // each kind of ground, under each cloud, in each light
-    this.shades = new Uint32Array(EARTH_LIGHT.length * 64);
-    EARTH_LIGHT.forEach(({ by, tint }, l) => CLOUD_COVER.forEach((cover, c) => EARTH_COLOURS.forEach((hex, k) => {
+    this.shades = new Uint32Array(PLANET_LIGHT.length * 64);
+    PLANET_LIGHT.forEach(({ by, tint }, l) => CLOUD_COVER.forEach((cover, c) => PLANET_COLOURS.forEach((hex, k) => {
       const rgb = hexToRgb(hex).map((v, j) => Math.round((v + ([246, 249, 255][j] - v) * cover) * by[j] + tint[j]));
       this.shades[l * 64 + c * 16 + k] = packPx(...rgb);
     })));
@@ -263,15 +263,15 @@ const SpaceWindow = {
     const t = this.time;
     const s = SPACE_WINDOW;
     const between = ([a, b]) => a + (b - a) * Math.random();
-    // where the sun is: it comes up over the middle of the earth's edge, goes off up to the left, and round behind you
+    // where the sun is: it comes up over the middle of the planet's edge, goes off up to the left, and round behind you
     const round = (s.start + t / s.orbit) * Math.PI * 2;
     const a = round - s.linger * Math.sin(round);
-    // (steeply while it's behind the earth, so it isn't seen round the right of it first)
+    // (steeply while it's behind the planet, so it isn't seen round the right of it first)
     const steep = 0.31 + 0.59 * zeroToOne((0.1 - Math.atan2(Math.sin(a), Math.cos(a))) / 0.35);
     this.sun = unitVector([0.0155 - Math.sin(a) * 0.95, 0.0475 + Math.sin(a) * (Math.cos(a) > 0 ? steep : 0.31), -Math.cos(a)]);
     const [sx, sy, sz] = this.sun;
     this.sunAt = sz < -0.2 ? { x: s.top.x + (s.far * sx) / -sz, y: s.top.y + 9 - (s.far * sy) / -sz } : null;
-    // how much of it is clear of the earth, and still in the window
+    // how much of it is clear of the planet, and still in the window
     this.sunUp = 0;
     let inside = 0;
     if (this.sunAt && this.sunAt.y < 112 && this.sunAt.x < 330) {
@@ -280,7 +280,7 @@ const SpaceWindow = {
       inside = zeroToOne((this.sunAt.y + 14) / 24) * zeroToOne((this.sunAt.x + 10) / 40);
     }
     this.sunlight = this.sunUp * inside;
-    this.earthlight = zeroToOne(0.5 + sz * 0.7 + (sz < 0 ? sy * 0.3 : 0));
+    this.planetlight = zeroToOne(0.5 + sz * 0.7 + (sz < 0 ? sy * 0.3 : 0));
 
     if (this.ship && (this.ship.t += dt) > this.ship.takes) this.ship = null;
     if (!this.ship && (this.nextShip -= dt) <= 0) {
@@ -301,7 +301,7 @@ const SpaceWindow = {
     }
   },
 
-  // the earth as it's turned and lit now, and the air round its edge
+  // the planet as it's turned and lit now, and the air round its edge
   turn() {
     if (!this.sun) this.move(0);
     const s = SPACE_WINDOW;
@@ -314,7 +314,7 @@ const SpaceWindow = {
     const wrap = (v) => ((Math.floor(v) % gw) + gw) % gw;
     // the sun off the sea: where it'd bounce straight to you
     const half = unitVector([sx, sy, sz + 1.0001]);
-    const [l1, l2, l3, l4, l5] = EARTH_LIGHT.slice(1).map((l) => l.from);
+    const [l1, l2, l3, l4, l5] = PLANET_LIGHT.slice(1).map((l) => l.from);
     const storms = [];
     for (let k = 0; k < land.length; k += 7) {
       const nx = land[k + 1];
@@ -405,15 +405,15 @@ const SpaceWindow = {
       view.set(sky.subarray(y * s.sky + at, y * s.sky + at + first), y * w);
       if (first < w) view.set(sky.subarray(y * s.sky, y * s.sky + w - first), y * w + first);
     }
-    const sun = this.sunAt && { x: Math.round(this.sunAt.x) + shifts.earth, y: Math.round(this.sunAt.y) };
+    const sun = this.sunAt && { x: Math.round(this.sunAt.x) + shifts.planet, y: Math.round(this.sunAt.y) };
     if (sun) this.paintSun(sun, add);
     this.paintMoon(shifts.moon, put);
 
-    // the earth over them
+    // the planet over them
     const { disc } = this;
-    const left = Math.round(disc.w / 2 - s.top.x) - shifts.earth;
+    const left = Math.round(disc.w / 2 - s.top.x) - shifts.planet;
     const aurora = zeroToOne(-this.sun[2] * 2 - 0.1) * (1 - this.sunUp * 0.85);
-    if (aurora > 0.02) this.paintAurora(shifts.earth, aurora, add);
+    if (aurora > 0.02) this.paintAurora(shifts.planet, aurora, add);
     for (let y = 0; y < disc.h && y + disc.y0 < h; y++) {
       for (let x = 0; x < w; x++) {
         const i = y * disc.w + x + left;
@@ -422,7 +422,7 @@ const SpaceWindow = {
         else if (disc.glow[i * 3 + 2] || disc.glow[i * 3]) add(x, y + disc.y0, disc.glow[i * 3], disc.glow[i * 3 + 1], disc.glow[i * 3 + 2]);
       }
     }
-    this.paintMeteor(shifts.earth, add);
+    this.paintMeteor(shifts.planet, add);
     if (this.ship) this.paintShip(shifts.station, put, add);
     this.paintStation(shifts.station, put, add);
     // the sun's too bright for what's round it
@@ -458,7 +458,7 @@ const SpaceWindow = {
     }
   },
 
-  // lit from where the sun is, so it goes through its phases, with a little of the earth's light on its dark side
+  // lit from where the sun is, so it goes through its phases, with a little of the planet's light on its dark side
   paintMoon(shift, put) {
     const s = SPACE_WINDOW;
     const R = s.moon;

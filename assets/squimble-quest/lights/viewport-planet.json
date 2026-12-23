@@ -6,7 +6,7 @@
   "length": 520,
   "cone": 180,
   "aim": 90,
-  "flicker": "earthshine",
+  "flicker": "planetshine",
   "flickerAmount": 0.9,
   "shadows": false,
   "glow": 0,

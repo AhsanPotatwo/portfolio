@@ -44,7 +44,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Lily pads | `lilypads.js`, objects with a `pads` setting |
 | Butterflies, birds, birdsong, crickets | `critters.js`, on any outside map with plants |
 | Ducks | `ducks.js`, on the water by any `duck-house` |
-| The view of earth out of the training deck's window | `spacewindow.js`, for any object with `outlook` |
+| The view of a planet out of the training deck's window | `spacewindow.js`, for any object with `outlook` |
 | Dubloons, the money | `DUBLOONS` and `Drops` in `inventory.js`, an item's `money`, an enemy's `dubloons`, `Player.takeDubloons()` |
 | Torches, lanterns and flashlights in the hand | `heldlights.js`, an item's `heldLight` |
 | Townsfolk: jobs, hobbies, strolling about, kids playing tag | `townsfolk.js`, an NPC's `does`, and objects' `visit` and `sells` for where strollers go |

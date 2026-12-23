@@ -33,7 +33,7 @@
 //   critters.js   butterflies and birds, and the birdsong and crickets you only hear, only for show
 //   mist.js       low mist lying in banks on the ground, that things stand up out of and walkers part
 //   ducks.js      ducks and ducklings on the water round a duck house (after critters.js)
-//   spacewindow.js  the view out of the training deck's big window: earth, sun, moon and stars
+//   spacewindow.js  the view out of the training deck's big window: a planet, sun, moon and stars
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
 //   heldlights.js flashlights, torches and lanterns in the hand, where their light shines from
 //   items.js      item kinds and their weapons, from items/
