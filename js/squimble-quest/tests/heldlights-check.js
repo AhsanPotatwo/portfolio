@@ -1,6 +1,6 @@
 // checks heldlights.js: each light item has a look whose picture is whole, it's held where an arm reaches and
 // its light's at its lamp on every side, a lantern swings back when they set off and hangs still after they've
-// stopped. run it with node js/squimble-quest/tests/heldlights-check.js
+// stopped, and it's tucked in with them for a roll. run it with node js/squimble-quest/tests/heldlights-check.js
 // no output means it all passed
 const assert = require('assert');
 const { load, asset, assetFolder } = require('./load');
@@ -24,7 +24,7 @@ for (const [name, item] of lights) {
   if (look.fire) assert(asset(`particles/${look.fire}.json`).shape === 'fire', `${name} burns a fire`);
 }
 
-const holder = (name, item = { name, heldLight: name }) => ({ x: 0, y: 0, h: 56, w: 28, settings: PLAYER, velocity: { x: 0, y: 0 }, facing: { x: 0, y: 1 }, aimAngle: Math.PI / 2, walking: false, walkedFor: () => 0, heldItem: () => item });
+const holder = (name, item = { name, heldLight: name }) => ({ x: 0, y: 0, h: 56, w: 28, settings: PLAYER, velocity: { x: 0, y: 0 }, facing: { x: 0, y: 1 }, aimAngle: Math.PI / 2, walking: false, walkedFor: () => 0, rolling: () => false, heldItem: () => item });
 assert.strictEqual(HeldLights.at({ ...holder('torch'), heldItem: () => ({ name: 'sword' }) }), null, 'a sword gives no light');
 for (const [name] of lights) {
   for (const [fx, fy] of [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1]]) {
@@ -75,3 +75,18 @@ c.velocity.x = 0;
 assert(run(0.3)[1] > 0.1, 'and forward as they stop');
 run(5);
 assert.strictEqual(c.lightOut.angle, 0, 'then it hangs still');
+
+// rolling, every light comes from the middle of them with its lamp hidden, and goes back out to it after
+for (const [name] of lights) {
+  const roller = game.player = holder(name);
+  HeldLights.update(1 / 60);
+  roller.rolling = () => true;
+  for (let i = 0; i < 10; i++) HeldLights.update(1 / 60);
+  const rolled = HeldLights.at(roller);
+  assert(rolled.tucked === 1 && Math.hypot(rolled.shine.x, rolled.shine.y) === 0, `${name}'s tucked in for a roll`);
+  assert(HeldLights.beamStart({ ...roller, sunkBy: () => 0 }, rolled.shine, 26, { colAt: (x) => x, rowAt: (y) => y, isSolid: () => false }).x === 0, `${name} shines from the middle of them`);
+  roller.rolling = () => false;
+  for (let i = 0; i < 20; i++) HeldLights.update(1 / 60);
+  const { tucked, shine, lamp } = HeldLights.at(roller);
+  assert(tucked === 0 && shine.x === lamp.x && shine.y === lamp.y, `${name}'s back out after`);
+}

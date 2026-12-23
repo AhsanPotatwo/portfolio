@@ -71,8 +71,9 @@ const HELD_LIGHT = {
   leanSide: 45,
   // how far in front of their feet a light held facing you (or behind, facing away) is over the floor, px
   ahead: 8,
-  // seconds it takes to bring it up from their side
+  // seconds it takes to bring it up from their side, and to tuck it in against them as they roll
   raise: 0.2,
+  tuck: 0.08,
   // the lantern: swings a second, how quickly it stops, radians a second it's thrown for each px/s they speed up,
   // radians it trails behind for each px/s they're going, how hard each step rocks it, and the furthest it swings
   swings: 1.5,
@@ -87,7 +88,8 @@ const HELD_LIGHT = {
 
 const HeldLights = {
   // what c's holding up now, or null: { look, x, y (its grip, whole art px from their middle), angle (a pointing one's),
-  // lamp: { x, y } (where its light is, world px from their middle), down (where it's over the floor, px from their feet, not a pointing one's: beamStart()),
+  // lamp: { x, y } (where its lamp is, world px from their middle), shine: { x, y } (where its light comes from: that,
+  // or their middle with it tucked in for a roll), tucked (how far in it is, 0 to 1), down (where it's over the floor, px from their feet, not a pointing one's: beamStart()),
   // out (how far up it's been brought, 0 to 1), behind (drawn before their body), aside (held out past their
   // side with their back to you) }
   at(c) {
@@ -99,6 +101,8 @@ const HeldLights = {
     // up and down a bit with the body as they walk
     const bob = c.walking && artFrame({ ...c.settings.walkImage, loop: true }, c.walkedFor()) % 2 ? 1 : 0; // art.js
     const lift = (1 - out) * 4;
+    const { tucked } = s;
+    const shineAt = (lamp) => ({ x: lamp.x * (1 - tucked), y: lamp.y * (1 - tucked) });
     const [along, across] = [look.lamp[0] - look.grip[0], look.lamp[1] - look.grip[1]];
     if (look.aims) {
       const angle = c.aimAngle;
@@ -107,7 +111,8 @@ const HeldLights = {
       const x = Math.round((Math.cos(angle) * hold) / ART_SCALE);
       const y = Math.round((Math.sin(angle) * hold) / ART_SCALE + lift) - bob;
       const reach = hold + long;
-      return { look, name: type.heldLight, x, y, angle, lamp: { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach }, out, behind: Math.sin(angle) < -0.4, aside: false };
+      const lamp = { x: Math.cos(angle) * reach, y: Math.sin(angle) * reach };
+      return { look, name: type.heldLight, x, y, angle, lamp, shine: shineAt(lamp), tucked, out, behind: Math.sin(angle) < -0.4, aside: false };
     }
     const { facing } = c;
     const away = facing.x === 0 && facing.y < 0;
@@ -127,11 +132,12 @@ const HeldLights = {
       const side = cos < 0 ? -across : across;
       lamp = { x: x + 0.5 + cos * along - sin * side, y: y + 0.5 + sin * along + cos * side };
     }
-    return { look, name: type.heldLight, x, y, angle, sway: s.angle, lamp: { x: lamp.x * ART_SCALE, y: lamp.y * ART_SCALE }, down, out, behind: away, aside: away };
+    lamp = { x: lamp.x * ART_SCALE, y: lamp.y * ART_SCALE };
+    return { look, name: type.heldLight, x, y, angle, sway: s.angle, lamp, shine: shineAt(lamp), tucked, down: down * (1 - tucked), out, behind: away, aside: away };
   },
 
   // where the beam of c's pointing light starts, px from the middle of their feet (world y feet): at its lens
-  // (lamp, from at()) as you see it, not on the floor under it, which had it come out beside it aimed diagonally.
+  // (shine, from at()) as you see it, not on the floor under it, which had it come out beside it aimed diagonally.
   // with that in a wall or a solid thing on map, it's as far back along the beam as it takes, and only then lower
   beamStart(c, lamp, feet, map) {
     const reach = Math.hypot(lamp.x, lamp.y);
@@ -149,13 +155,13 @@ const HeldLights = {
   aims: (c) => Boolean(HELD_LIGHTS[c.heldItem()?.heldLight]?.aims),
 
   // what's kept about c's light while it's out: when it was (seconds), how far its lantern's swung (radians, + to
-  // the right) and how fast that's changing, and its torch's fire. a new one when it swaps what it's holding
+  // the right) and how fast that's changing, how far it's tucked in (0 to 1), and its torch's fire. a new one when it swaps what it's holding
   state(c, type) {
-    if (c.lightOut?.type !== type) c.lightOut = { type, since: millis() / 1000, angle: 0, spin: 0, was: c.velocity.x, field: null, drift: 0 };
+    if (c.lightOut?.type !== type) c.lightOut = { type, since: millis() / 1000, angle: 0, spin: 0, tucked: 0, was: c.velocity.x, field: null, drift: 0 };
     return c.lightOut;
   },
 
-  // every frame the game runs (sketch.js): the lanterns swing
+  // every frame the game runs (sketch.js): the lanterns swing, and they're tucked in for a roll and brought back out
   update(dt) {
     for (const c of [player, ...enemies, ...npcs]) {
       const type = c.dead ? null : c.heldItem();
@@ -163,7 +169,9 @@ const HeldLights = {
         c.lightOut = null;
         continue;
       }
-      if (HELD_LIGHTS[type.heldLight].hangs) this.swing(this.state(c, type), c, dt);
+      const s = this.state(c, type);
+      s.tucked = c.rolling() ? Math.min(1, s.tucked + dt / HELD_LIGHT.tuck) : Math.max(0, s.tucked - dt / HELD_LIGHT.raise);
+      if (HELD_LIGHTS[type.heldLight].hangs) this.swing(s, c, dt);
     }
   },
 
@@ -206,6 +214,8 @@ const HeldLights = {
     s.drift -= shift;
     field.shift(shift);
     field.step();
+    // rolling, it's tucked away with the torch, and it flares up again after
+    if (c.rolling()) return field.clear();
     // its torch is in pieces, so what's left burns out
     if (Teleport.left(c) < 0.9) return; // teleport.js
     const { look, angle } = at;

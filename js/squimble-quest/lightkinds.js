@@ -484,17 +484,17 @@ const LIGHT_SOURCES = {
       const feet = c.y + c.h / 2 - LIGHTING.thickness / 2;
       const at = item === held ? up : null;
       const ahead = light.cone < 360 ? 10 : 0;
-      const lens = at?.look.aims ? HeldLights.beamStart(c, at.lamp, feet, map) : null;
-      const dx = lens ? lens.x : at ? at.lamp.x : Math.cos(c.aimAngle) * ahead;
+      const lens = at?.look.aims ? HeldLights.beamStart(c, at.shine, feet, map) : null;
+      const dx = lens ? lens.x : at ? at.shine.x : Math.cos(c.aimAngle) * ahead;
       const dy = lens ? lens.y : at ? at.down : Math.sin(c.aimAngle) * ahead;
       let k = 5;
       while (k > 0 && map.isSolid(map.colAt(c.x + (dx * k) / 5), map.rowAt(feet + (dy * k) / 5))) k--;
       const l = lightFrom(light, c.x + (dx * k) / 5, feet + (dy * k) / 5, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });
-      // its halo's on the lamp, and it's only as bright as it's been brought up
+      // its halo's on the lamp (hidden with it in a roll), and it's only as bright as it's been brought up
       if (at) {
-        l.up = l.y - c.y - at.lamp.y - c.sunkBy(c.h);
+        l.up = l.y - c.y - at.shine.y - c.sunkBy(c.h);
         l.rgb = l.rgb.map((v) => v * at.out);
-        l.glow *= at.out;
+        l.glow *= at.out * (1 - at.tucked);
       }
       // it's taken apart along with them (teleport.js)
       const left = Teleport.left(c);
