@@ -55,21 +55,24 @@ const GroundShade = {
       return obj.col - 1 < area.right && obj.col + type.width + 1 > area.col && obj.row - 1 < area.bottom && obj.row + type.height + 1 > area.row && this.onFloor(obj, map);
     });
     // the whole map's as you get to it, so walking on doesn't stop to measure any
-    this.measure(map === this.map ? near : map.standingObjects().filter((obj) => this.onFloor(obj, map)));
+    const measured = map === this.map ? near : map.standingObjects().filter((obj) => this.onFloor(obj, map));
+    this.measure(measured.map((obj) => [this.artOf(obj), OBJECT_TYPES[obj.type].shadowDepth]));
     this.map = map;
     for (const obj of near) {
       const shade = this.shades.get(this.artOf(obj));
       if (!shade?.w) continue;
       const at = this.placeOf(obj, shade);
       if (moving.has(obj)) {
-        this.stamp(shade.canvas ??= this.picture([{ shade, x: 0, y: 0 }], shade.w, shade.h), at.x, at.y);
+        this.stampOne(shade, at.x, at.y, this.wallsOver(shade, at, map));
         continue;
       }
       const x = at.x - area.col * n;
       const y = at.y - area.row * n;
       if (x >= w || y >= h || x + shade.w <= 0 || y + shade.h <= 0) continue;
-      still.push({ shade, x, y });
+      const walls = this.wallsOver(shade, at, map).map((b) => ({ x0: b.x0 - area.col * n, y0: b.y0 - area.row * n, x1: b.x1 - area.col * n, y1: b.y1 - area.row * n }));
+      still.push({ shade, x, y, walls });
       key += `;${shade.id},${x},${y}`;
+      for (const b of walls) key += `,${b.x0},${b.y0},${b.x1},${b.y1}`;
     }
     if (key !== this.key) {
       this.key = key;
@@ -78,7 +81,14 @@ const GroundShade = {
     if (this.canvas) this.stamp(this.canvas, area.col * n, area.row * n);
   },
 
-  // the shades in still ({ shade, x, y }) in one w x h picture, on canvas if it's given one. the darkest wins where
+  // the walls standing in front of a thing whose shade's top left is at at (tilemap.js), as boxes in art px. it stays
+  // off them, as their tops are drawn up over the floor it's on
+  wallsOver(shade, at, map) {
+    const box = { x0: at.x * ART_SCALE, y0: at.y * ART_SCALE, x1: (at.x + shade.w) * ART_SCALE, y1: (at.y + shade.h) * ART_SCALE };
+    return map.wallsInFront(box, (at.y - shade.y) * ART_SCALE).map((w) => ({ x0: w.x0 / ART_SCALE, y0: w.y0 / ART_SCALE, x1: w.x1 / ART_SCALE, y1: w.y1 / ART_SCALE }));
+  },
+
+  // the shades in still ({ shade, x, y, walls (wallsOver()) }) in one w x h picture, on canvas if it's given one. the darkest wins where
   // they meet, so a row of fence has no dark joins
   picture(still, w, h, canvas = document.createElement('canvas')) {
     if (canvas.width !== w) canvas.width = w;
@@ -88,11 +98,11 @@ const GroundShade = {
     const px = new Uint32Array(image.data.buffer);
     const [r, g, b] = GROUND_SHADE.colour;
     const colour = (b << 16) | (g << 8) | r;
-    for (const { shade, x, y } of still) {
+    for (const { shade, x, y, walls = [] } of still) {
       for (let j = Math.max(0, -y); j < shade.h && y + j < h; j++) {
         for (let i = Math.max(0, -x); i < shade.w && x + i < w; i++) {
           const a = shade.alpha[j * shade.w + i];
-          if (!a) continue;
+          if (!a || walls.some((b) => x + i >= b.x0 && x + i < b.x1 && y + j >= b.y0 && y + j < b.y1)) continue;
           const at = (y + j) * w + x + i;
           const v = ((a << 24) | colour) >>> 0;
           if (v > px[at]) px[at] = v;
@@ -114,15 +124,13 @@ const GroundShade = {
     return Boolean(type.image) && !type.floats && !type.lightMarker && type.shadow !== 'none' && (type.solid || type.shadowDepth > 0) && !map.standsOnWall(obj);
   },
 
-  // works out the shade of every picture in objects that has none yet. they're read all at once, only the
+  // works out the shade of every picture in list ([art, how deep its base is]) that has none yet. they're read all at once, only the
   // bottom of each, as every read waits for the graphics card (one at a time froze the market for half a second)
-  measure(objects) {
+  measure(list) {
     const news = new Map();
     let w = 0;
     let h = 0;
-    for (const obj of objects) {
-      const art = this.artOf(obj);
-      const depth = OBJECT_TYPES[obj.type].shadowDepth;
+    for (const [art, depth] of list) {
       if (!artLoaded(art) || news.has(art) || this.shades.get(art)?.depth === depth) continue;
       const size = frameSize(art);
       const rows = Math.min(size.h, GROUND_SHADE.blank + Math.max(2, Math.round(depth / ART_SCALE)) + 1);
@@ -148,6 +156,23 @@ const GroundShade = {
       x: Math.round(((obj.col + type.width / 2) * TILE) / ART_SCALE - shade.artW / 2) + shade.x,
       y: Math.round(((obj.row + type.height) * TILE) / ART_SCALE) + shade.y,
     };
+  },
+
+  // one thing's shade by itself, its top left at x, y in the world, art px, but not on walls (wallsOver())
+  stampOne(shade, x, y, walls) {
+    shade.canvas ??= this.picture([{ shade, x: 0, y: 0 }], shade.w, shade.h);
+    if (walls.length) {
+      const shown = new Path2D();
+      shown.rect((x - 1) * ART_SCALE, (y - 1) * ART_SCALE, (shade.w + 2) * ART_SCALE, (shade.h + 2) * ART_SCALE);
+      for (const w of walls) {
+        const box = snapBox(w.x0 * ART_SCALE, w.y0 * ART_SCALE, (w.x1 - w.x0) * ART_SCALE, (w.y1 - w.y0) * ART_SCALE);
+        shown.rect(box.x, box.y, box.w, box.h);
+      }
+      drawingContext.save();
+      drawingContext.clip(shown, 'evenodd');
+    }
+    this.stamp(shade.canvas, x, y);
+    if (walls.length) drawingContext.restore();
   },
 
   // a picture on the screen with its top left at x, y in the world, art px
