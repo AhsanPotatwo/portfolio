@@ -7,9 +7,10 @@
 // in lighting.js), so either of them shining on it fills it in and it's deepest where a shadow lies. things take
 // their own light before that and are drawn after the ground, so it never darkens them
 //
-// where a thing touches the ground comes from its picture. the lowest px of each column is the front of its base, and
-// the back of its base is that the other way up, its base's depth away (shadowDepth in objects.js, or a building's
-// tiles). so a round fountain's is round, a table's is round its legs and a tree's round its trunk
+// where a thing touches the ground comes from its picture (touching()). the lowest px of each column is the front of
+// its base, and the back of its base is that the other way up, its base's depth away (shadowDepth in objects.js, or a
+// building's tiles). so a round fountain's is round, a table's is round its legs and a tree's round its trunk. what's
+// held up over the ground between them (a cart, a table top) keeps some of the sky off what's under it
 
 const GROUND_SHADE = {
   // how much of all the light is lost right up against a thing, and how much more of the sky's (0 to 1)
@@ -19,6 +20,12 @@ const GROUND_SHADE = {
   spread: 0.16,
   least: 3,
   most: 7,
+  // a leg keeps off less than a barrel: what's narrower than this (art px) has less, down to this much of it
+  narrow: 14,
+  thin: 0.5,
+  // how dark it is under what's held up right over the ground, to none at all this many of its depths up
+  under: 0.6,
+  high: 1.5,
   // the ground's seen at a slant, so it goes less far up and down the screen than across
   slant: 1.5,
   // a picture with more empty rows than this under it isn't on the ground
@@ -100,7 +107,7 @@ const GroundShade = {
       return obj.col - 1 < area.right && obj.col + type.width + 1 > area.col && obj.row - 1 < area.bottom && obj.row + type.height + 1 > area.row;
     });
     // the whole map's as you get to it, so walking on doesn't stop to measure any
-    this.measure((map === this.map ? near : all).map((obj) => [this.artOf(obj), baseDepth(OBJECT_TYPES[obj.type])]));
+    this.measure((map === this.map ? near : all).map((obj) => [this.artOf(obj), baseDepth(OBJECT_TYPES[obj.type]), OBJECT_TYPES[obj.type].feet]));
     this.map = map;
     const stages = objects.filter((obj) => isStage(OBJECT_TYPES[obj.type])).map((obj) => ({ obj, ...toArtPx(map.objectBox(obj)) }));
 
@@ -176,18 +183,19 @@ const GroundShade = {
     return (isStage(type) || (type.standing && (type.solid || type.shadowDepth > 0))) && !map.standsOnWall(obj);
   },
 
-  // works out the shade of every picture in list ([art, how deep its base is]) that has none yet. they're
+  // works out the shade of every picture in list ([art, how deep its base is, its feet]) that has none yet. they're
   // read all at once, only the bottom of each, as every read waits for the graphics card (one at a time
   // froze the market for half a second)
   measure(list) {
     const news = new Map();
     let w = 0;
     let h = 0;
-    for (const [art, depth] of list) {
+    for (const [art, depth, feet] of list) {
       if (!artLoaded(art) || news.has(art) || this.shades.get(art)?.depth === depth) continue;
       const size = frameSize(art);
-      const rows = Math.min(size.h, GROUND_SHADE.blank + Math.max(2, Math.round(depth / ART_SCALE)) + 1);
-      news.set(art, { depth, size, rows, y: h });
+      // enough to see what's held up over it as well
+      const rows = Math.min(size.h, GROUND_SHADE.blank + Math.ceil(Math.max(2, depth / ART_SCALE) * GROUND_SHADE.high) + 1);
+      news.set(art, { depth, feet, size, rows, y: h });
       w = Math.max(w, size.w);
       h += rows;
     }
@@ -195,10 +203,10 @@ const GroundShade = {
     const ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
     for (const [art, { size, rows, y }] of news) ctx.drawImage(art.img.canvas, 0, size.h - rows, size.w, rows, 0, y, size.w, rows);
     const all = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
-    for (const [art, { depth, size, rows, y }] of news) {
+    for (const [art, { depth, feet, size, rows, y }] of news) {
       const solid = (i, j) => all[(y + j) * w + i] >>> 24 > 127;
       this.made++;
-      this.shades.set(art, { ...shadeOf(solid, size.w, rows, depth / ART_SCALE, size.h), depth, id: this.made });
+      this.shades.set(art, { ...shadeOf(solid, size.w, rows, depth / ART_SCALE, size.h, feet), depth, id: this.made });
     }
   },
 
@@ -226,10 +234,26 @@ function toArtPx(b) {
   return { x0: b.x0 / ART_SCALE, y0: b.y0 / ART_SCALE, x1: b.x1 / ART_SCALE, y1: b.y1 / ART_SCALE };
 }
 
+// which columns of a picture stand on the ground, from the lowest px of each (lowest, -1 for none) and how many rows
+// deep its base is: the ones at the very front of it, and those next to them curving up and back a little at a time. a
+// sudden step up is something held up off the ground, unless feet says it stands there ({ feet } in objects.js)
+function touching(lowest, deep, feet = null) {
+  const front = Math.max(...lowest);
+  const near = (x) => lowest[x] >= 0 && front - lowest[x] <= deep;
+  if (feet) return lowest.map((_, x) => near(x) && feet.some(([from, to]) => x >= from && x <= to));
+  const on = lowest.map((y) => y >= 0 && y === front);
+  const spread = (x, by) => {
+    if (!on[x] && near(x) && on[x - by] && Math.abs(lowest[x] - lowest[x - by]) <= 2) on[x] = true;
+  };
+  for (let x = 1; x < on.length; x++) spread(x, 1);
+  for (let x = on.length - 2; x >= 0; x--) spread(x, -1);
+  return on;
+}
+
 // the shade round the foot of a picture whose base is depth px deep and that's tall px high, from its bottom h
-// rows, w across (solid(x, y) says which px it covers): { alpha (0 to 255 a px), w, h, x, y (its top left from the
+// rows, w across (solid(x, y) says which px it covers), standing on feet (touching()): { alpha (0 to 255 a px), w, h, x, y (its top left from the
 // picture's bottom left), artW }, with w 0 if it never touches the ground
-function shadeOf(solid, w, h, depth, tall) {
+function shadeOf(solid, w, h, depth, tall, feet = null) {
   // the lowest px of each column, or -1
   const lowest = Array.from({ length: w }, (_, x) => {
     let y = h - 1;
@@ -240,36 +264,62 @@ function shadeOf(solid, w, h, depth, tall) {
   // the empty rows under it. more than a few and it's hung there, off the ground
   if (h - 1 - front > GROUND_SHADE.blank) return { w: 0 };
   const deep = Math.max(2, Math.round(depth));
-  // what it covers of the ground, a column at a time: [x, its front row, its back row]
+  const on = touching(lowest, deep, feet);
+  const { spread, least, most, slant, narrow, thin, under: dark, high } = GROUND_SHADE;
+  const tallest = Math.max(least, Math.min(most, tall * spread));
+  const pad = Math.ceil(tallest);
+  // what it covers of the ground, a column at a time: { x, y0 (its back row), y1 (its front row), much, reach }
   const base = [];
-  lowest.forEach((y, x) => {
-    const up = front - y;
-    // the back's the front the other way up. a column lower than halfway back is something else on the same
-    // base stood further back (one of two churns), just where it touches
-    if (y < 0 || up > deep) return;
-    base.push([x, y, up <= deep / 2 ? front - (deep - up) : y - 1]);
-  });
-  const { spread, least, most, slant } = GROUND_SHADE;
-  const reach = Math.max(least, Math.min(most, tall * spread));
-  const pad = Math.ceil(reach);
-  const back = Math.min(...base.map(([, , y]) => y));
-  const out = { artW: w, w: w + pad * 2, h: front - back + 1 + pad * 2, x: -pad, y: back - pad - h };
-  out.alpha = new Uint8ClampedArray(out.w * out.h);
-  // how dark each px round one it covers is, from all the way against it to 0 at its reach
-  const round = [];
-  for (let dy = -pad; dy <= pad; dy++) {
-    for (let dx = -pad; dx <= pad; dx++) {
-      const near = 1 - Math.max(0, Math.hypot(dx, dy * slant) - 0.5) / reach;
-      if (near > 0) round.push([dy * out.w + dx, near ** 1.5 * 255]);
+  for (let x = 0; x < w; x++) {
+    if (!on[x]) continue;
+    // as wide as what it's a column of
+    let from = x;
+    while (on[x + 1] && Math.abs(lowest[x + 1] - lowest[x]) <= 2) x++;
+    const size = Math.min(1, thin + ((1 - thin) * (x - from + 1)) / narrow);
+    for (; from <= x; from++) {
+      const y1 = lowest[from];
+      const up = front - y1;
+      // the back's the front the other way up. a column lower than halfway back is something else on the same
+      // base stood further back (one of two churns), just where it touches
+      let y0 = up <= deep / 2 ? front - (deep - up) : y1 - 1;
+      // the ground it stands on is always behind it, so it can't go back further than its picture goes up
+      let top = y1;
+      while (top > 0 && solid(from, top - 1)) top--;
+      y0 = Math.max(y0, top);
+      base.push({ x: from, y0, y1, much: size, reach: Math.max(least, tallest * size) });
     }
   }
-  const under = new Uint8Array(out.alpha.length);
-  for (const [x, y0, y1] of base) for (let y = y1; y <= y0; y++) under[(y - back + pad) * out.w + x + pad] = 1;
-  for (let at = 0; at < under.length; at++) {
-    if (!under[at]) continue;
-    // the middle's only its own px, all its neighbours being as dark already
-    if (under[at - 1] && under[at + 1] && under[at - out.w] && under[at + out.w]) out.alpha[at] = 255;
-    else for (const [by, a] of round) if (a > out.alpha[at + by]) out.alpha[at + by] = a;
+  const back = Math.min(front - deep, ...base.map(({ y0 }) => y0));
+  const out = { artW: w, w: w + pad * 2, h: front - back + 1 + pad * 2, x: -pad, y: back - pad - h };
+  out.alpha = new Uint8ClampedArray(out.w * out.h);
+  const put = (x, y, a) => {
+    const at = (y - back + pad) * out.w + x + pad;
+    if (a > out.alpha[at]) out.alpha[at] = a;
+  };
+  // under what's held up between its feet: darkest halfway back, and less the higher it's held
+  const first = on.indexOf(true);
+  const last = on.lastIndexOf(true);
+  for (let x = first; x <= last; x++) {
+    if (on[x] || lowest[x] < 0) continue;
+    const much = dark * (1 - (front - lowest[x]) / (deep * high));
+    if (much > 0) for (let y = front - deep; y <= front; y++) put(x, y, 255 * much * Math.min(1, (2 * (front + 1 - y)) / (deep + 1)));
+  }
+  // round what it stands on, from all the way against it to 0 at its reach
+  const covered = new Uint8Array(out.alpha.length);
+  for (const { x, y0, y1 } of base) for (let y = y0; y <= y1; y++) covered[(y - back + pad) * out.w + x + pad] = 1;
+  for (const { x, y0, y1, much, reach } of base) {
+    for (let y = y0; y <= y1; y++) {
+      const at = (y - back + pad) * out.w + x + pad;
+      out.alpha[at] = 255;
+      // the middle's only its own px, all its neighbours being as dark already
+      if (covered[at - 1] && covered[at + 1] && covered[at - out.w] && covered[at + out.w]) continue;
+      for (let dy = -pad; dy <= pad; dy++) {
+        for (let dx = -pad; dx <= pad; dx++) {
+          const near = 1 - Math.max(0, Math.hypot(dx, dy * slant) - 0.5) / reach;
+          if (near > 0) put(x + dx, y + dy, near ** 1.5 * 255 * much);
+        }
+      }
+    }
   }
   return out;
 }

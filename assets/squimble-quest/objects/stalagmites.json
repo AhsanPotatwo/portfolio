@@ -5,6 +5,7 @@
   "standing": true,
   "solid": true,
   "shadowDepth": 26,
+  "feet": [[0, 31]],
   "peak": true,
   "image": {
     "image": "assets/squimble-quest/objects/cave/stalagmites.png"

@@ -116,6 +116,25 @@ assert.strictEqual(mirrored('c', 0), 0, 'nor does dry paving');
 kinds.s = { name: 'sidewalk', puddles: 1 };
 Rain.forget();
 const street = mapOf((c, r) => (r < 10 ? 's' : 'r'));
+// the first drops land anywhere: some boxes of ground get several and plenty get none, not one each like a grid
+{
+  const first = new Map();
+  let wet = 0;
+  for (let r = 0; r < 12; r++) {
+    for (let c = 0; c < 12; c++) {
+      Rain.dropsOn(c, r, new Float64Array(S * S).fill(0.5)).forEach((v, i) => {
+        if (v >= 60) return;
+        const key = `${Math.floor((c * S + (i % S)) / 6)},${Math.floor((r * S + Math.floor(i / S)) / 4)}`;
+        first.set(key, (first.get(key) ?? 0) + 1);
+        wet++;
+      });
+    }
+  }
+  const boxes = ((12 * S) / 6) * ((12 * S) / 4);
+  assert(wet > 0 && first.size < boxes * 0.6, 'bare ground between the first drops');
+  assert(Math.max(...first.values()) > 15, 'and some land together');
+}
+
 const [pavement, road] = [9, 10].map((r) => Rain.field(street, 9, r));
 const { kerb } = game.RAIN.road;
 assert(pavement.part.every((p) => p !== 2) && road.part.every((p) => p === 2), 'only the road is low');

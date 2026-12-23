@@ -1337,9 +1337,9 @@ const SURFACE_WAYS = [
 // each column from the lowest px it has, so it follows a boat's side round instead of starting in a straight line
 // below it. { canvas, early (rows it starts above the picture's lowest px), blank (empty rows under that) }. it reads
 // the picture back, which is slow, so each one's only done once, and from its file if there's one (from,
-// MapColours.painted())
+// MapColours.painted()). feet is the row each column turns over at, for what doesn't all touch the water
 let flippedPictures = new WeakMap();
-function upsideDown(canvas, sx, sy, w, h, from = canvas) {
+function upsideDown(canvas, sx, sy, w, h, from = canvas, feet = null) {
   if (!flippedPictures.has(canvas)) flippedPictures.set(canvas, new Map());
   const kept = flippedPictures.get(canvas);
   const key = `${sx} ${sy}`;
@@ -1356,11 +1356,12 @@ function upsideDown(canvas, sx, sy, w, h, from = canvas) {
     return -1;
   });
   const bottom = Math.max(0, ...lowest);
-  const early = bottom - Math.min(bottom, ...lowest.filter((y) => y >= 0));
+  const turn = feet ?? lowest;
+  const early = bottom - Math.min(bottom, ...turn.filter((y) => y >= 0));
   const image = new ImageData(w, early + bottom + 1);
   const out = new Uint32Array(image.data.buffer);
   lowest.forEach((low, x) => {
-    for (let y = low; y >= 0; y--) out[(low - y + low - bottom + early) * w + x] = px[y * w + x];
+    for (let y = low; y >= 0; y--) out[(turn[x] - y + turn[x] - bottom + early) * w + x] = px[y * w + x];
   });
   const flip = { canvas: document.createElement('canvas'), early, blank: h - 1 - bottom };
   // it never changes, so it's only sent to the graphics card once (glcanvas.js)

@@ -5,6 +5,7 @@
   "damagePerStep": 15,
   "variants": true,
   "shadowDepth": 8,
+  "feet": [[0, 19]],
   "image": {
     "image": "assets/squimble-quest/objects/spikes.png",
     "frames": 4,

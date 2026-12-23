@@ -5,7 +5,7 @@
 const assert = require('assert');
 const { loadFighting } = require('./load');
 
-const { shadeOf, baseDepth, GroundShade, GROUND_SHADE } = loadFighting({
+const { shadeOf, touching, baseDepth, GroundShade, GROUND_SHADE } = loadFighting({
   OBJECT_TYPES: {
     pot: { image: 'pot', standing: true, solid: true, shadowDepth: 8 },
     boat: { image: 'boat', standing: true, solid: true, floats: true },
@@ -18,8 +18,8 @@ const { shadeOf, baseDepth, GroundShade, GROUND_SHADE } = loadFighting({
 }, ['groundshade.js']);
 
 // how dark it is at x, y of the picture (rows letters, # is solid), whose base is depth deep
-const shade = (rows, depth) => {
-  const s = shadeOf((x, y) => rows[y][x] === '#', rows[0].length, rows.length, depth, rows.length);
+const shade = (rows, depth, feet) => {
+  const s = shadeOf((x, y) => rows[y][x] === '#', rows[0].length, rows.length, depth, rows.length, feet);
   return (x, y) => {
     const i = x - s.x;
     const j = y - rows.length - s.y;
@@ -43,8 +43,24 @@ assert.strictEqual(table(15, 9), 0, 'but not between them');
 
 // two pots in a picture, one further back but still on its base
 const back = ['##........', '##........', '##........', '##.....##.', '.......##.', '.......##.', '.......##.'];
-assert(shade(back, 3)(0, 4) > 0, 'the back one is on the floor too');
-assert.strictEqual(shade(back, 0)(0, 4), 0, 'unless the base is not that deep');
+assert(shade(back, 3, [[0, 9]])(0, 4) > 0, 'the back one is on the floor too');
+assert.strictEqual(shade(back, 0, [[0, 9]])(0, 4), 0, 'unless the base is not that deep');
+
+// a barrow: its handle sticks out over the floor, and its tray's held up between its feet
+const barrow = ['################', '##.#######......', '##.......#......', '##.......#......', '##.......#......'];
+assert.strictEqual(shade(barrow, 4)(15, 1), 0, 'none on a handle in the air');
+assert(shade(barrow, 4)(5, 3) > 0, 'some under the tray');
+assert(shade(barrow, 4)(5, 3) < shade(barrow, 4)(0, 4), 'less than against its feet');
+
+// roots or a flat stone, wider than what stands up behind them: the ground behind them is bare
+const roots = ['....####....', '....####....', '....####....', '....####....', '############'];
+assert(shade(roots, 4)(0, 1) < 40 && shade(roots, 4)(5, 1) > 200, 'not under the ground seen behind a low foot');
+
+// thin legs keep off less than something wide
+const wide = shade(Array(12).fill('################'), 2);
+const leg = shade(Array(12).fill('##'), 2);
+assert(leg(2, 11) < wide(16, 11), 'less round a leg');
+assert.deepStrictEqual(touching([4, 4, 3, 2, 0, -1], 4), [true, true, true, true, true, false], 'a curve up is all one foot');
 
 // a round basin: the back of its base is the front the other way up, so its sides stop halfway back
 const basin = shade(['############', '############', '############', '############', '############', '.##########.', '..########..', '....####....'], 6);

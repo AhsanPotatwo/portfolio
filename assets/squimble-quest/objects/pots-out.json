@@ -8,6 +8,7 @@
   },
   "solid": true,
   "shadowDepth": 14,
+  "feet": [[0, 37]],
   "hitbox": [
     68,
     26

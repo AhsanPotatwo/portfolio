@@ -7,6 +7,6 @@
     "image": "assets/squimble-quest/objects/market/hand-cart.png"
   },
   "solid": true,
-  "shadowDepth": 12,
+  "shadowDepth": 24,
   "hitbox": [66, 20]
 }

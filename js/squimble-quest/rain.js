@@ -22,6 +22,9 @@ const RAIN = {
   soaked: [164, 167, 184],
   wet: [184, 186, 199],
   drying: [218, 220, 228],
+  // the drops that turn dry ground wet: how many land in each box of cell art px till it's all wet, from small to big
+  // art px out from their middle, and how much later each px further out goes (1 is the whole time it takes)
+  drops: { cell: 8, count: 13, small: 0.7, big: 3.6, soaks: 0.025 },
   // there's room for one puddle in each box of this many tiles, and one in `some` of them. art px across from
   // its middle, at least and at most (few are big), how flat it lies, and how far it keeps off everything else
   pools: { cols: 5, rows: 3, some: 0.8, size: [7, 38], flat: [0.36, 0.5], clear: 8 },
@@ -477,6 +480,39 @@ const Rain = {
     return away / edge;
   },
 
+  // when the ground at each px of the tile at col, row gets wet, 0 (the first drop) to 254. drops of all sizes land
+  // anywhere and over each other, a few at first, and each soaks outwards. lows is lows()'s
+  dropsOn(col, row, lows) {
+    const S = SURFACE_ART;
+    const { cell, count, small, big, soaks } = RAIN.drops;
+    const at = new Float32Array(S * S).fill(1);
+    const [left, top] = [col * S, row * S];
+    const ragged = Float32Array.from(at, (_, i) => (surfaceHash(left + (i % S), top + Math.floor(i / S), 24) - 0.5) * 0.7);
+    const reach = big + 1;
+    for (let r = Math.floor((top - reach) / cell); r <= Math.floor((top + S + reach) / cell); r++) {
+      for (let c = Math.floor((left - reach) / cell); c <= Math.floor((left + S + reach) / cell); c++) {
+        for (let n = 0; n < count; n++) {
+          const dice = (k) => surfaceHash(c, r, 100 + n * 4 + k);
+          const x = (c + dice(0)) * cell - left;
+          const y = (r + dice(1)) * cell - top;
+          // mostly small
+          const size = small + (big - small) * dice(2) ** 3;
+          const lands = 0.92 * dice(3) ** 0.6;
+          for (let j = Math.max(0, Math.ceil(y - size)); j <= Math.min(S - 1, y + size); j++) {
+            for (let i = Math.max(0, Math.ceil(x - size)); i <= Math.min(S - 1, x + size); i++) {
+              // flatter than it's wide, with a ragged edge
+              const out = Math.sqrt((i - x) ** 2 + ((j - y) * 1.35) ** 2);
+              const wet = lands + out * soaks;
+              if (wet < at[j * S + i] && out + ragged[j * S + i] < size) at[j * S + i] = wet;
+            }
+          }
+        }
+      }
+    }
+    // low ground goes a bit sooner
+    return Uint8Array.from(at, (t, i) => 254 * Math.max(0, Math.min(1, t + (lows[i] - 0.5) * 0.12)));
+  },
+
   // the tile at col, row a px at a time, each 0 to 255: how late it dries (low), how far out of a puddle it is
   // (150 is its edge) and when a drop gets to it. sheen is how much its stone shines, less towards ground that
   // doesn't, so nothing stops at a tile's edge, and smooth how smooth the water on it lies. shore is whether there's
@@ -502,9 +538,9 @@ const Rain = {
     const dull = [];
     const open = paved(col, row);
     if (open) for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (!paved(col + c, row + r)) dull.push([c, r]);
-    f = { low: new Uint8Array(S * S), puddle: new Uint8Array(S * S), drop: new Uint8Array(S * S), sheen: new Uint8Array(S * S), smooth: new Uint8Array(S * S), part: new Uint8Array(S * S), shore: false };
-    for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (map.get(col + c, row + r)?.liquid) f.shore = true;
     const lows = this.lows(col, row);
+    f = { low: new Uint8Array(S * S), puddle: new Uint8Array(S * S), drop: this.dropsOn(col, row, lows), sheen: new Uint8Array(S * S), smooth: new Uint8Array(S * S), part: new Uint8Array(S * S), shore: false };
+    for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (map.get(col + c, row + r)?.liquid) f.shore = true;
     const slab = RAIN.slabs[map.get(col, row)?.name];
     const road = this.isRoad(map, col, row);
     const kerb = !road && this.isRoad(map, col, row + 1) ? S - RAIN.road.kerb : S;
@@ -518,12 +554,6 @@ const Rain = {
         f.puddle[i] = out * 150;
         // the last of the wet is round the puddles
         f.low[i] = 254 * Math.min(0.3 + 0.7 * lows[i], out * 0.45);
-        // drops land one to a 6 x 4 px patch, and what's between them goes last
-        const px = Math.floor(ax / 6);
-        const py = Math.floor(ay / 4);
-        const dx = ax - px * 6 - 1.5 - surfaceHash(px, py, 21) * 2;
-        const dy = ay - py * 4 - 1 - surfaceHash(px, py, 22);
-        f.drop[i] = 254 * (dx * dx + dy * dy * 2 < 3.5 ? surfaceHash(px, py, 23) * 0.8 : 0.6 + 0.4 * surfaceHash(ax >> 1, ay >> 1, 24));
         if (!open) continue;
         let sheen = 1;
         for (const [c, r] of dull) sheen = Math.min(sheen, Math.hypot(c && (c < 0 ? x : S - 1 - x), r && (r < 0 ? y : S - 1 - y)) / 10);
@@ -576,8 +606,9 @@ const Rain = {
       if (art && !artLoaded(art)) missing = true;
       else if (art && !this.ends.has(art)) {
         if (late()) return false;
-        this.endsOf(art);
+        const { feet } = this.endsOf(art, type);
         const { w, h } = frameSize(art);
+        if (feet) for (let frame = 0; frame < art.frames; frame++) this.footed(art, frame);
         if (type.floats) for (let frame = 0; frame < art.frames; frame++) upsideDown(art.img.canvas, frame * w, 0, w, h, MapColours.painted(art.img)); // surface.js, mapcolours.js
       }
     }
@@ -691,14 +722,16 @@ const Rain = {
             if (liquid && f.shore && Surface.under(col * S + (j % S), row * S + y)) continue;
             const isWet = f.low[j] < wetTo || (spots > 0 && f.drop[j] < spotted);
             if (isWet) ground[i] = filled && f.puddle[j] < filled + 14 + f.low[j] / 12 ? soaked : wet;
-            else if (damp > 0 && f.low[j] < wetTo + 14) ground[i] = drying;
+            // drying out, or a drop just starting to soak in
+            else if ((damp > 0 && f.low[j] < wetTo + 14) || (spots > 0 && f.drop[j] < spotted + 22)) ground[i] = drying;
             if (f.puddle[j] < filled) {
               water[i] = 1;
               mirrors[i] = 255;
               shine[i] = G.puddle * 255;
               continue;
             }
-            const sheen = f.sheen[j];
+            // a few spots don't shine, it takes water lying all over it
+            const sheen = f.low[j] < wetTo ? f.sheen[j] : f.sheen[j] * spots;
             if (!isWet || !sheen) continue;
             const smooth = Math.max(1, f.smooth[j]);
             mirrors[i] = smooth;
@@ -788,13 +821,20 @@ const Rain = {
   // from the lowest px of its picture
   standing(map) {
     return Surface.standing.call(this, map).map((t) => {
-      const ends = t.art && !t.flip && this.endsOf(t.art);
+      const ends = t.art && !t.flip && this.endsOf(t.art, t.type);
+      if (ends?.feet) t = { ...t, flip: this.footed(t.art, artFrame(t.art, millis() / 1000)), left: t.x - (frameSize(t.art).w * ART_SCALE) / 2 }; // art.js
       return ends ? { ...t, y: t.y - ends.blank * ART_SCALE, h: Math.max(8, t.h - 4 - (ends.top + ends.blank) * ART_SCALE - (t.type.shadowDepth ?? 0)) } : t;
     });
   },
 
-  // how many empty rows there are over and under an object's picture, or null till it's loaded
-  endsOf(art) {
+  // a frame of a picture that stands on the ground at different heights, upside down under each of its feet
+  footed(art, frame) {
+    const { w, h } = frameSize(art);
+    return upsideDown(art.img.canvas, frame * w, 0, w, h, MapColours.painted(art.img), this.ends.get(art).feet); // surface.js, mapcolours.js
+  },
+
+  // how many empty rows there are over and under an object's picture, and its feet (feetOf()), or null till it's loaded
+  endsOf(art, type) {
     if (!artLoaded(art)) return null;
     let ends = this.ends.get(art);
     if (!ends) {
@@ -804,9 +844,28 @@ const Rain = {
       const solid = (v) => v >>> 24 > 127;
       const first = px.findIndex(solid);
       ends = first < 0 ? { top: 0, blank: 0 } : { top: Math.floor(first / w), blank: h - 1 - Math.floor(px.findLastIndex(solid) / w) };
+      if (first >= 0) ends.feet = this.feetOf((x, y) => solid(px[y * w + x]), w, h, type);
       this.ends.set(art, ends);
     }
     return ends;
+  },
+
+  // the row each column of an object's picture is mirrored at: where it stands (touching() in groundshade.js), and
+  // where what's next to it does if it's held up. null if that's all much the same row
+  feetOf(solid, w, h, type) {
+    const lowest = Array.from({ length: w }, (_, x) => {
+      let y = h - 1;
+      while (y >= 0 && !solid(x, y)) y--;
+      return y;
+    });
+    const deep = Math.max(2, Math.round(baseDepth(type) / ART_SCALE));
+    const on = touching(lowest, deep, type.feet);
+    if (type.shadow === 'box' || Math.max(...lowest) - Math.min(...lowest.filter((_, x) => on[x])) < 3) return null;
+    const beside = (x, by) => {
+      while (x >= 0 && x < w && !on[x]) x += by;
+      return lowest[x] ?? -1;
+    };
+    return lowest.map((_, x) => Math.max(beside(x, -1), beside(x, 1)));
   },
 
   // Surface's, in ground that's at two heights, onto c
@@ -1056,7 +1115,7 @@ const Rain = {
       const { w } = frameSize(art);
       if (x + w / 2 < 0 || x - w / 2 > this.w || foot > this.h || foot + RAIN.neon.soft.reach < 0) continue;
       const frame = objectTurn(obj)?.frame ?? artFrame(art, time); // lightkinds.js
-      const { blank } = this.endsOf(getArt(type.image, 'object', type.name)) ?? { blank: 0 };
+      const { blank } = this.endsOf(getArt(type.image, 'object', type.name), type) ?? { blank: 0 };
       const onRoad = this.isRoad(map, Math.floor(obj.col + type.width / 2), obj.row + type.height - 1);
       const { lower } = RAIN.road;
       for (const [c, kind, drop] of [[soft, 'soft', 0], [high, 'sharp', onRoad ? -lower : 0], [low, 'sharp', onRoad ? 0 : lower]]) {
@@ -1073,7 +1132,7 @@ const Rain = {
 
   // how many of an object's top rows are its top, not its front, or empty
   hiddenOf(type) {
-    return (this.endsOf(getArt(type.image, 'object', type.name))?.top ?? 0) + Math.round((type.shadowDepth ?? 0) / ART_SCALE);
+    return (this.endsOf(getArt(type.image, 'object', type.name), type)?.top ?? 0) + Math.round((type.shadowDepth ?? 0) / ART_SCALE);
   },
 
   // a frame of a glowing picture upside down, smeared, wavering more and fading as it gets further from its foot

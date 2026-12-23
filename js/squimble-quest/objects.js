@@ -141,6 +141,9 @@ const OBJECT_DEFAULTS = {
   // a tall thing with lamps low down on it (a windmill): [from, to], how far up it, px, the light at its
   // foot starts fading and is all gone, leaving the sky's. null is lit the same all the way up
   lightFade: null,
+  // which columns of its picture stand on the ground, art px: [[from, to], ...]. null works it out (touching() in
+  // groundshade.js), which is only wrong for a few things standing apart in one picture (a pair of churns)
+  feet: null,
   // paving let into the ground, that rain lies on like the tiles under it (rain.js)
   puddles: false,
   glowImage: null,
