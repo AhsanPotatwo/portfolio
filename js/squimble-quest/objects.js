@@ -128,6 +128,8 @@ const OBJECT_DEFAULTS = {
   // how deep its base is, px: the bottom px of its picture that are its base seen from above (a
   // boulder's top), for its shadow (shadowDepth in lightshadows.js). 0 for flat upright things
   shadowDepth: 0,
+  // is that base round, not a box (a rock, a barrel)? only for things about as wide all the way up
+  round: false,
   // how far a box's front rises to a point in its middle above shadowHeight, px: a gable end facing
   // us, so the roof either side of it is lit as roof (gable in lightshadows.js). 0 for a flat top
   gable: 0,

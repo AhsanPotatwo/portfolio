@@ -4,6 +4,7 @@
   "standing": true,
   "solid": true,
   "shadowDepth": 14,
+  "round": true,
   "image": {
     "image": "assets/squimble-quest/objects/cave/stalagmite-small.png"
   }

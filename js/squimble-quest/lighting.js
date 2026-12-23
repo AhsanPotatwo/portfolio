@@ -59,6 +59,7 @@
 //      silhouettes (the atlas), by its own drawing code, so its shadow and light follow its real shape
 //      whatever it looks like now. one off the light map only if its shadow could reach it
 //      (markBodies())
+//      then some of the sky's light is taken off the ground round their feet (groundshade.js)
 //   3. the sun or moon: sunlight everywhere, minus the shadows of walls and buildings (their footprint
 //      pushed away from the sun by their height, blocking all of it) and of everything standing (its
 //      silhouette slanted along the ground, blocking Shadows % of it)
@@ -887,7 +888,7 @@ const Lighting = {
     const gpu = LIGHTING.gpu && GLCanvas.on();
     if (!this.canvases || gpu !== this.onGpu) {
       this.onGpu = gpu;
-      this.canvases = Object.fromEntries(['light', 'sharp', 'sharpGlow', 'sharpEmit', 'halos', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'bounce', 'spread', 'corners', 'solids', 'unlit', 'body', 'paint'].map((name) => [name, this.sheet()]));
+      this.canvases = Object.fromEntries(['light', 'sharp', 'sharpGlow', 'sharpEmit', 'halos', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'bounce', 'spread', 'corners', 'ground', 'groundLost', 'solids', 'unlit', 'body', 'paint'].map((name) => [name, this.sheet()]));
       // the world shrunk, for its bounce (drawBounce())
       this.canvases.world = lightCanvas();
       // the beams, when they're worked out here (shaftsInJs())
@@ -1056,6 +1057,8 @@ const Lighting = {
     this.stripsSize = { w: stripsW, h: stripsH };
     things.forEach((t, i) => this.sample(this.stripsCtx, light.canvas, ox, oy, cell, t, i, 0, 0, 1));
     this.flushSamples();
+    // less of the sky gets in round their feet. after they've taken their light, so it never darkens them
+    if (!scene && map === worldMap) this.shadeGround(f, ambient, sky.sun, corners, world);
 
     // 3. the sun or moon (with lightning added to it)
     const shade = a.lightShadows / 100;
@@ -1202,6 +1205,43 @@ const Lighting = {
     }
     for (const l of f.lights) if (l.window) paint(l.y, { x: l.x - l.length / 2, y: l.y - l.z, w: l.length, h: l.z }, () => this.drawWindowView(ctx, l, f, 0));
     for (const l of Fires.loose(f.view)) paint(l.y, l.box, () => l.draw(ctx));
+  },
+
+  // takes the sky's light lost round the foot of what's standing on the ground (GroundShade in groundshade.js) off
+  // the light map, leaving what's come from anything else
+  shadeGround(f, ambient, sun, corners, world) {
+    if (!GroundShade.canvas && !GroundShade.loose.length) return;
+    const { ground, groundLost } = this.canvases;
+    for (const sheet of [ground, groundLost]) {
+      fitCanvas(sheet, f.cols, f.rows);
+      const { ctx } = sheet;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, f.cols, f.rows);
+    }
+    world(ground.ctx);
+    GroundShade.put(ground.ctx, GROUND_SHADE.sky);
+    // as much of the sky's light as is lost, out of what the corners left. it's the colour of the sky and sun
+    // together, as taking the blue sky's off a low sun's would leave a yellow glow
+    const all = ambient.map((v, i) => v + (sun?.[i] ?? 0));
+    const share = Math.min(...ambient.map((v, i) => v / Math.max(all[i], 0.001)));
+    const c = groundLost.ctx;
+    const lost = all.map((v) => v * share);
+    // nor more blue than the rest, for a night sky's round a lamp
+    lost[2] = Math.min(lost[2], Math.max(lost[0], lost[1]));
+    c.fillStyle = this.stored(lost);
+    c.fillRect(0, 0, f.cols, f.rows);
+    c.globalCompositeOperation = 'destination-in';
+    c.drawImage(ground.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols, f.rows);
+    c.globalCompositeOperation = 'destination-out';
+    if (corners) c.drawImage(corners, 0, 0, f.cols, f.rows, 0, 0, f.cols, f.rows);
+    const lc = this.canvases.light.ctx;
+    lc.setTransform(1, 0, 0, 1, 0, 0);
+    lc.globalAlpha = 1;
+    lc.globalCompositeOperation = 'difference';
+    lc.drawImage(groundLost.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols, f.rows);
+    lc.globalCompositeOperation = 'source-over';
   },
 
   // a round shadow at the feet of everything standing, on levels where only buildings cast one (graphics.js)

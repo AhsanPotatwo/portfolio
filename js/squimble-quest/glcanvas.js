@@ -477,6 +477,12 @@ vec2 within(vec2 r, float a, float b, float lo, float hi) {
   float v1 = (hi - a) / b;
   return vec2(max(r.x, min(v0, v1)), min(r.y, max(v0, v1)));
 }
+// where the picture (its middle mid across, half wide) shows how a round thing's shape goes at x, s of the way
+// back through its base: as if it was turned on a lathe, so it's as far from the middle all the way round
+float lathe(float x, float s, float mid, float half_) {
+  float back = (2.0 * s - 1.0) * half_;
+  return mid + (x < mid ? -1.0 : 1.0) * length(vec2(x - mid, back));
+}
 vec4 picture(vec2 at) {
   return textureLod(PIC, clamp(v_rect.xy + at, v_rect.xy + 0.5, v_rect.xy + max(vec2(0.5), v_rect.zw - 0.5)) / vec2(textureSize(PIC, 0)), 0.0);
 }
@@ -511,12 +517,17 @@ vec4 swept(vec2 p) {
   r = within(r, S.x, S.y, 0.0, 1.0);
   r = within(r, W.x, W.y, 1e-6, 1e9);
   if (r.x > r.y) return vec4(0.0);
-  float steps = min(256.0, ceil(2.0 * (r.y - r.x) * max(1.0, abs(X.y))));
+  float steps = min(256.0, ceil(2.0 * (r.y - r.x) * max(1.0, max(abs(X.y), 2.0 * v_extra.w * abs(S.y)))));
   vec4 c = vec4(0.0);
   for (int i = 0; i <= 256; i++) {
     if (float(i) > steps) break;
     float y = mix(r.x, r.y, steps > 0.0 ? float(i) / steps : 0.0);
-    c = max(c, picture(vec2(X.x + X.y * y, y)));
+    float x = X.x + X.y * y;
+    if (v_extra.w > 0.0) {
+      x = lathe(x, S.x + S.y * y, v_extra.z, v_extra.w);
+      if (x < 0.0 || x > v_rect.z) continue;
+    }
+    c = max(c, picture(vec2(x, y)));
   }
   return c;
 }
@@ -524,7 +535,8 @@ void main() {
   vec3 p = vec3(gl_FragCoord.xy, 1.0);
   vec4 c = vec4(0.0);
   float q = dot(v_paint.xyz, p);
-  if (q > 0.0) {
+  // a round one's front is only a point, which swept() has
+  if (q > 0.0 && v_extra.w <= 0.0) {
     float x = dot(v_x.xyz, p) / q;
     float y = dot(v_y.xyz, p) / q;
     float lx = length((v_x.xy - x * v_paint.xy) / q);
@@ -583,6 +595,8 @@ const GL_BLENDS = {
   'destination-out': ['FUNC_ADD', 'ZERO', 'ONE_MINUS_SRC_ALPHA', 'ZERO', 'ONE_MINUS_SRC_ALPHA'],
   'destination-in': ['FUNC_ADD', 'ZERO', 'SRC_ALPHA', 'ZERO', 'SRC_ALPHA'],
   copy: ['FUNC_ADD', 'ONE', 'ZERO', 'ONE', 'ZERO'],
+  // right where what's under is at least as bright, as it takes the one from the other
+  difference: ['FUNC_REVERSE_SUBTRACT', 'ONE', 'ONE', 'ZERO', 'ONE'],
   lighten: ['MAX', 'ONE', 'ONE', 'ONE', 'ONE'],
   under: ['FUNC_ADD', 'ONE_MINUS_DST_ALPHA', 'ONE', 'ZERO', 'ONE'],
   multiply: ['FUNC_ADD', 'DST_COLOR', 'ONE_MINUS_SRC_ALPHA', 'ONE', 'ONE_MINUS_SRC_ALPHA'],
@@ -1304,8 +1318,9 @@ class GLContext {
 
   // drawImage() with the picture in perspective: px (u, v) of where it'd go (dx, dy and on, w by h as it
   // is) goes to (x, y) / w for [x, y, w] = m (9, by rows) times [u, v, 1], through the transform. a 2D
-  // context can't, so only these have it. sweep ({ x, y }, optional) draws it as every copy with m's
-  // [x, y] moved up to that far (a solid's depth, Lighting.layShadow()) in one go
+  // context can't, so only these have it. sweep ({ x, y, mid, half }, optional) draws it as every copy with m's
+  // [x, y] moved up to that far (a solid's depth, Lighting.layShadow()) in one go. with half, a round
+  // one: turned about its middle (mid), half wide, px of the picture
   drawProjected(img, sx, sy, sw, sh, dx, dy, m, sweep) {
     const { a, b, c, d, e, f } = this;
     const m0 = a * m[0] + c * m[3] + e * m[6];
@@ -1350,7 +1365,7 @@ class GLContext {
     const i8 = (m0 * m4 - m1 * m3) / det;
     // (x, y) of the source rect is a row over the last, less dx, dy (times the last, the same)
     for (const box of boxes) {
-      this.quad('projected', this.globalCompositeOperation, node, mask, box, c0 / det - dx * i6, (m2 * m7 - m1 * m8) / det - dx * i7, (m1 * m5 - m2 * m4) / det - dx * i8, c1 / det - dy * i6, (m0 * m8 - m2 * m6) / det - dy * i7, (m2 * m3 - m0 * m5) / det - dy * i8, 0, this.globalAlpha, sx, sy, sw, sh, i6, i7, i8, 0, wx, wy, 0, 0);
+      this.quad('projected', this.globalCompositeOperation, node, mask, box, c0 / det - dx * i6, (m2 * m7 - m1 * m8) / det - dx * i7, (m1 * m5 - m2 * m4) / det - dx * i8, c1 / det - dy * i6, (m0 * m8 - m2 * m6) / det - dy * i7, (m2 * m3 - m0 * m5) / det - dy * i8, 0, this.globalAlpha, sx, sy, sw, sh, i6, i7, i8, 0, wx, wy, sweep?.mid ?? 0, sweep?.half ?? 0);
     }
   }
 }

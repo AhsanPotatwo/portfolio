@@ -7,6 +7,7 @@
     "image": "assets/squimble-quest/objects/nature/stump.png"
   },
   "shadowDepth": 14,
+  "round": true,
   "hitbox": [
     36,
     18

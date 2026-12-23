@@ -237,6 +237,21 @@ Lighting.layShadow({
 }, { ...lit, depth: 20, thick: 20 }, Lighting.awayFrom(bulb, lit), 2);
 assert.strictEqual(JSON.stringify(sweeps), '[{"x":0,"y":-20}]', "a lamp's shadow of a thing with a base is one copy swept through its depth");
 
+// a round one is swept too, turned about its middle, from a lamp or the sun. without the graphics card its slices are
+// as wide as it is that far back: narrow at the front and back, full in the middle, so its shadow has no corners
+sweeps.length = 0;
+const round = { ...lit, depth: 20, thick: 20, round: true };
+const plain = { getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }), setTransform: () => {}, drawImage: () => {} };
+const swept = { ...plain, drawProjected: (img, sx, sy, sw, sh, dx, dy, m, sweep) => sweeps.push(sweep) };
+Lighting.layShadow(swept, round, Lighting.awayFrom(bulb, round), 2);
+Lighting.layShadow(swept, round, { x: 0.5, y: -0.5 }, 2);
+assert(sweeps.length >= 2 && sweeps.every(Boolean), 'swept from both');
+for (const s of sweeps) assert(s.half === round.width / 4 && s.mid === (round.foot.x - round.box.x - round.shift.x) / 2, 'turned about its middle');
+const across = [];
+Lighting.layShadow({ ...plain, setTransform: (...m) => m.length > 1 && across.push(m[0]) }, round, { x: 0.5, y: -0.5 }, 2);
+const most = Math.max(...across);
+assert(Math.abs(most - 2) < 0.05 && across[0] < most * 0.8 && across.at(-1) < most * 0.8, 'narrower at its front and back');
+
 // a raised wall (64 px, short of the ceiling, TileMap.raisedWall()) stands on its foot: a front wall
 // (row 2 its top, rows 3 and 4 its faces) and a divider up the screen (col 1) meeting a back wall's face
 // (col 1, row 0 under a 96 px top off the map). its top and upper face are drawn over open floor

@@ -11,6 +11,7 @@
   },
   "solid": true,
   "shadowDepth": 84,
+  "round": true,
   "light": [
     {
       "light": "stall-bulb",

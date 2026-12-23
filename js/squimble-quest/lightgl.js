@@ -279,9 +279,9 @@ function quadGL() {
     stamp: 0,
     // floats a quad (one instance of the 6 corners in corners): its box (4, canvas px), the inverse
     // transform (9: a picture in perspective, a shadow from a lamp, has a third row, 0 0 1 otherwise),
-    // the source rect (4), alpha (negative for a straight one), clip (4), sweep (2, drawProjected()).
+    // the source rect (4), alpha (negative for a straight one), clip (4), sweep (4, drawProjected()).
     // written once a quad rather than once a corner, which was most of what a frame's thousands cost
-    floatsEach: 24,
+    floatsEach: 26,
     quads: [],
     size: { w: 0, h: 0 },
 
@@ -305,9 +305,9 @@ function quadGL() {
       const program = gl.createProgram();
       // a corner picks its box's edges (not mixed between them, which could land a hair off)
       gl.attachShader(program, shader(gl.VERTEX_SHADER, `
-        attribute vec2 a_corner; attribute vec4 a_box; attribute vec3 a_inv0; attribute vec3 a_inv1; attribute vec3 a_inv2; attribute vec4 a_src; attribute float a_alpha; attribute vec4 a_clip; attribute vec2 a_sweep;
+        attribute vec2 a_corner; attribute vec4 a_box; attribute vec3 a_inv0; attribute vec3 a_inv1; attribute vec3 a_inv2; attribute vec4 a_src; attribute float a_alpha; attribute vec4 a_clip; attribute vec4 a_sweep;
         uniform vec2 u_size;
-        varying vec3 v_inv0; varying vec3 v_inv1; varying vec3 v_inv2; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip; varying vec2 v_sweep;
+        varying vec3 v_inv0; varying vec3 v_inv1; varying vec3 v_inv2; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip; varying vec4 v_sweep;
         void main() {
           v_inv0 = a_inv0; v_inv1 = a_inv1; v_inv2 = a_inv2; v_src = a_src; v_alpha = a_alpha; v_clip = a_clip; v_sweep = a_sweep;
           vec2 pos = vec2(a_corner.x > 0.5 ? a_box.z : a_box.x, a_corner.y > 0.5 ? a_box.w : a_box.y);
@@ -321,7 +321,7 @@ function quadGL() {
       gl.attachShader(program, shader(gl.FRAGMENT_SHADER, `
         precision highp float;
         uniform sampler2D u_src; uniform vec2 u_tex; uniform float u_height;
-        varying vec3 v_inv0; varying vec3 v_inv1; varying vec3 v_inv2; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip; varying vec2 v_sweep;
+        varying vec3 v_inv0; varying vec3 v_inv1; varying vec3 v_inv2; varying vec4 v_src; varying float v_alpha; varying vec4 v_clip; varying vec4 v_sweep;
         // (lo, hi) kept to where a + b v is within min to max
         vec2 within(vec2 r, float a, float b, float lo, float hi) {
           if (abs(b) < 1e-9) return a >= lo && a <= hi ? r : vec2(1.0, 0.0);
@@ -335,6 +335,11 @@ function quadGL() {
         // land on p lie on a line through it: kept to the picture and 0 <= s <= 1, it's stepped along
         // half a px of the picture at a time. stepping along the canvas instead, lit side on (the
         // picture squashed flat) a step crossed several of its px, and stepped over they left stripes
+        // a round one's as if it was turned on a lathe about its middle (lathe() in glcanvas.js)
+        float lathe(float x, float s, float mid, float half_) {
+          float back = (2.0 * s - 1.0) * half_;
+          return mid + (x < mid ? -1.0 : 1.0) * length(vec2(x - mid, back));
+        }
         vec4 swept(vec2 p) {
           vec3 c0 = cross(v_inv1, v_inv2);
           vec3 c1 = cross(v_inv2, v_inv0);
@@ -359,12 +364,17 @@ function quadGL() {
           r = within(r, S.x, S.y, 0.0, 1.0);
           r = within(r, W.x, W.y, 1e-6, 1e9);
           if (r.x > r.y) return vec4(0.0);
-          float steps = min(256.0, ceil(2.0 * (r.y - r.x) * max(1.0, abs(X.y))));
+          float steps = min(256.0, ceil(2.0 * (r.y - r.x) * max(1.0, max(abs(X.y), 2.0 * v_sweep.w * abs(S.y)))));
           vec4 c = vec4(0.0);
           for (int i = 0; i <= 256; i++) {
             if (float(i) > steps) break;
             float y = mix(r.x, r.y, steps > 0.0 ? float(i) / steps : 0.0);
-            vec2 uv = clamp(v_src.xy + vec2(X.x + X.y * y, y), v_src.xy + 0.5, v_src.xy + max(vec2(0.5), v_src.zw - 0.5));
+            float x = X.x + X.y * y;
+            if (v_sweep.w > 0.0) {
+              x = lathe(x, S.x + S.y * y, v_sweep.z, v_sweep.w);
+              if (x < 0.0 || x > v_src.z) continue;
+            }
+            vec2 uv = clamp(v_src.xy + vec2(x, y), v_src.xy + 0.5, v_src.xy + max(vec2(0.5), v_src.zw - 0.5));
             c = max(c, texture2D(u_src, uv / u_tex));
           }
           return c;
@@ -374,7 +384,7 @@ function quadGL() {
           if (p.x < v_clip.x || p.y < v_clip.y || p.x >= v_clip.z || p.y >= v_clip.w) discard;
           vec4 c = vec4(0.0);
           float q = dot(v_inv2, vec3(p, 1.0));
-          if (q > 0.0) {
+          if (q > 0.0 && v_sweep.w <= 0.0) {
             float x = dot(v_inv0, vec3(p, 1.0)) / q;
             float y = dot(v_inv1, vec3(p, 1.0)) / q;
             vec2 uv = vec2(v_src.x + x, v_src.y + y);
@@ -389,7 +399,7 @@ function quadGL() {
             }
             if (cover > 0.0) c = texture2D(u_src, uv / u_tex) * cover;
           }
-          if (v_sweep != vec2(0.0)) c = max(c, swept(p));
+          if (v_sweep.xy != vec2(0.0)) c = max(c, swept(p));
           if (c.a <= 0.0) discard;
           gl_FragColor = c * abs(v_alpha);
         }`));
@@ -416,7 +426,7 @@ function quadGL() {
       const buffer = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
       // the rest a quad each, pointed at each run's first in render()
-      this.fields = [['box', 4], ['inv0', 3], ['inv1', 3], ['inv2', 3], ['src', 4], ['alpha', 1], ['clip', 4], ['sweep', 2]];
+      this.fields = [['box', 4], ['inv0', 3], ['inv1', 3], ['inv2', 3], ['src', 4], ['alpha', 1], ['clip', 4], ['sweep', 4]];
       for (const [n] of this.fields) {
         gl.enableVertexAttribArray(at[n]);
         divisor(at[n], 1);
@@ -499,7 +509,7 @@ function quadGL() {
         // copy with m's [x, y] moved up to that far (a solid's depth, layShadow()) in one go
         drawProjected: (img, sx, sy, sw, sh, dx, dy, m, sweep) => {
           const p = [a * m[0] + c * m[3] + e * m[6], a * m[1] + c * m[4] + e * m[7], a * m[2] + c * m[5] + e * m[8], b * m[0] + d * m[3] + f * m[6], b * m[1] + d * m[4] + f * m[7], b * m[2] + d * m[5] + f * m[8], m[6], m[7], m[8]];
-          const way = sweep && { x: a * sweep.x + c * sweep.y, y: b * sweep.x + d * sweep.y };
+          const way = sweep && { x: a * sweep.x + c * sweep.y, y: b * sweep.x + d * sweep.y, mid: sweep.mid ?? 0, half: sweep.half ?? 0 };
           self.quads.push({ img, p, sx, sy, sw, sh, dx, dy, alpha: ctx.globalAlpha, clip, sweep: way });
         },
       };
@@ -639,6 +649,8 @@ function quadGL() {
         v[n++] = cy1;
         v[n++] = way ? way.x : 0;
         v[n++] = way ? way.y : 0;
+        v[n++] = way ? way.mid : 0;
+        v[n++] = way ? way.half : 0;
         runs[runs.length - 1].to = n / each;
       }
       if (n === 0) return canvas;

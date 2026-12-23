@@ -8,5 +8,6 @@
   },
   "solid": true,
   "shadowDepth": 24,
+  "round": true,
   "hitbox": [52, 24]
 }

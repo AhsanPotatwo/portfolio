@@ -167,6 +167,7 @@ Object.assign(Lighting, {
         height: (size?.h ?? type.height * TILE) - roof,
         width: size?.w ?? type.width * TILE,
         depth,
+        round: type.round && depth > 0,
         top: depth,
         squash: roof ? (size.h - roof) / size.h : 1,
         blocks: shadow === 'box' && Boolean(size),

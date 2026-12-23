@@ -6,5 +6,6 @@
   "image": {
     "image": "assets/squimble-quest/objects/nature/stones.png"
   },
-  "shadowDepth": 8
+  "shadowDepth": 8,
+  "round": true
 }

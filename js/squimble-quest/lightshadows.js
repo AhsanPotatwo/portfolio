@@ -34,7 +34,8 @@
 //             all of that base, front to back, each slice its picture less those px (layShadow()), as
 //             a building's blocks are, so it's as thick lit
 //             from the side as from the front, only what's above the base counts as height, and its
-//             top stays lit with the light behind it (facing()). 0 (normal) for flat upright things
+//             top stays lit with the light behind it (facing()). 0 (normal) for flat upright things.
+//             round: that base is round (a rock, a barrel), not a box
 //   characters  always "sprite", from their silhouette
 // a building's picture is front wall at the bottom (shadowHeight px of it) and roof above, which is how
 // it knows to light the front by what reaches its base and the roof by the sky.
@@ -625,7 +626,7 @@ Object.assign(Lighting, {
     // stalagmites) in them are lines that far apart: further than a light px they showed as a comb.
     // lit from the front or back they lie along it, overlapping, so fewer do
     const across = Math.abs(a0.x) / Math.hypot(a0.x, a0.y);
-    const slices = t.depth > 0 ? Math.max(2, Math.round(t.depth / (3 * cell)), Math.round((t.depth * across) / cell)) : 0;
+    const slices = t.depth > 0 ? Math.max(t.round ? 8 : 2, Math.round(t.depth / (3 * cell)), Math.round((t.depth * across) / cell)) : 0;
     const tilts = shadowTilts(a0, slices ? (2 * t.depth) / ((slices + 1) * t.width) : t.thick / t.width);
     const inset = (Math.abs(tilts[0].tilt) * t.width) / 2;
     let any = false;
@@ -649,7 +650,10 @@ Object.assign(Lighting, {
     // a lamp slices a px apart at the base were further apart out along the shadow, with light
     // between (a fan of strips). there the front slice is swept to the back one on the GPU instead
     // (drawProjected()), every slice between, so its depth is solid however near the lamp
-    const sweep = from && slices ? { x: 0, y: -(t.depth - 2 * inset) } : null;
+    // a round thing (round in objects.js) is swept from the sun too, as each slice of it's as wide as it
+    // is there. every slice as wide as its picture was a box, and a boulder's shadow had a box's corners
+    const sweep = slices && (from || (t.round && typeof ctx.drawProjected === 'function')) ? { x: 0, y: -(t.depth - 2 * inset) } : null;
+    if (sweep && t.round) Object.assign(sweep, { mid: -s0 / cell, half: t.width / 2 / cell });
     for (let n = 0; a && n <= (sweep ? 0 : slices); n++) {
       const fy = t.foot.y - inset - (slices ? ((t.depth - 2 * inset) * n) / slices : 0);
       // what stands above its base's top (drawn that far up its picture, so not height), the same for
@@ -659,6 +663,9 @@ Object.assign(Lighting, {
       const up = t.foot.y - t.top - by;
       const above = Math.min(t.rows, up / cell);
       if (above <= 0) continue;
+      // how much of its width a round one has this far back
+      const wide = t.round && !sweep ? Math.sqrt(1 - ((2 * n) / slices - 1) ** 2) : 1;
+      if (wide < 0.1) continue;
       const len = Math.hypot(a.x, a.y);
       for (const { tilt, alpha } of tilts) {
         // a px across lies down this thick (light px) across the shadow. thinner than LIGHTING.thinnest
@@ -668,18 +675,21 @@ Object.assign(Lighting, {
         const copies = spread > 0 ? Math.min(8, Math.ceil(spread / thick)) : 0;
         for (let c = 0; c <= copies; c++) {
           const o = copies ? (c / copies - 0.5) * spread * cell : 0;
-          if (from) {
+          if (from || sweep) {
             // a px of it (i, j), h px up, lands at from + (its spot on the ground - from) / (1 - h /
             // from.z), slid by move. rows near the light's height would land past everything (none of
             // its picture's that high, only the room round it in the atlas), so it's drawn from where
             // it's halfway from its top to the light
             const move = { x: lift.x - (a.y / len) * o, y: lift.y + (a.x / len) * o };
-            const k = squash / from.z;
-            const top = Math.max(0, Math.ceil((up - (t.height - (t.top || 0) + from.z) / 2 / squash) / cell));
+            // the sun's as far off as it gets: nothing's any bigger, and h up goes h along
+            const k = from ? squash / from.z : 0;
+            const px = from ? (from.x + move.x) * k : -a.x;
+            const py = from ? (from.y + move.y) * k : -a.y;
+            const top = from ? Math.max(0, Math.ceil((up - (t.height - (t.top || 0) + from.z) / 2 / squash) / cell)) : 0;
             if (top >= above) continue;
             const m = [
-              cell, (from.x + move.x) * k * cell, bx - (from.x + move.x) * k * up + move.x,
-              tilt * cell, (from.y + move.y) * k * cell, fy + s0 * tilt - (from.y + move.y) * k * up + move.y,
+              cell, px * cell, bx - px * up + move.x,
+              tilt * cell, py * cell, fy + s0 * tilt - py * up + move.y,
               0, k * cell, 1 - k * up,
             ];
             const back = sweep && m.map((v, i) => (i === 5 ? v + sweep.y : v));
@@ -690,7 +700,7 @@ Object.assign(Lighting, {
             any = true;
             continue;
           }
-          const m = [cell, tilt * cell, -a.x * cell, -a.y * cell, t.foot.x + lift.x + s0 + up * a.x - (a.y / len) * o, fy + lift.y + s0 * tilt + up * a.y + (a.x / len) * o];
+          const m = [cell * wide, tilt * cell * wide, -a.x * cell, -a.y * cell, t.foot.x + lift.x + s0 * wide + up * a.x - (a.y / len) * o, fy + lift.y + s0 * wide * tilt + up * a.y + (a.x / len) * o];
           if (!lands(m, t.cols, above)) continue;
           put(m, alpha, t.slot.x, t.slot.y, t.cols, above, 0);
           any = true;

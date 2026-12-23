@@ -5,12 +5,15 @@
 const assert = require('assert');
 const { loadFighting } = require('./load');
 
-const { shadeOf, GroundShade, GROUND_SHADE } = loadFighting({
+const { shadeOf, baseDepth, GroundShade, GROUND_SHADE } = loadFighting({
   OBJECT_TYPES: {
-    pot: { image: 'pot', solid: true, shadowDepth: 8 },
-    boat: { image: 'boat', solid: true, floats: true },
+    pot: { image: 'pot', standing: true, solid: true, shadowDepth: 8 },
+    boat: { image: 'boat', standing: true, solid: true, floats: true },
     bunting: { image: 'bunting', solid: false, shadowDepth: 0 },
-    fire: { image: 'fire', solid: true, shadow: 'none' },
+    stage: { image: 'stage', solid: true, width: 4, height: 2 },
+    organ: { image: 'organ', standing: true, solid: true, width: 1, height: 1, shadowDepth: 8 },
+    house: { image: 'house', standing: true, solid: true, height: 3, shadow: 'box' },
+    fire: { image: 'fire', standing: true, solid: true, shadow: 'none' },
   },
 }, ['groundshade.js']);
 
@@ -24,9 +27,8 @@ const shade = (rows, depth) => {
   };
 };
 
-const most = Math.round(GROUND_SHADE.strength * 255);
 const box = shade(['......', '.####.', '.####.', '.####.', '.####.'], 2);
-assert(Math.abs(box(2, 4) - most) <= 1, 'darkest under it');
+assert(box(2, 4) === 255, 'darkest under it');
 assert(box(2, 5) > 0 && box(0, 4) > 0 && box(5, 4) > 0, 'and it shows in front and either side');
 assert(box(0, 4) >= box(-1, 4) && box(-1, 4) > box(-2, 4), 'fading as it goes');
 assert.strictEqual(box(0, 4), box(5, 4), 'the same both sides');
@@ -44,10 +46,27 @@ const back = ['##........', '##........', '##........', '##.....##.', '.......##
 assert(shade(back, 3)(0, 4) > 0, 'the back one is on the floor too');
 assert.strictEqual(shade(back, 0)(0, 4), 0, 'unless the base is not that deep');
 
+// a round basin: the back of its base is the front the other way up, so its sides stop halfway back
+const basin = shade(['############', '############', '############', '############', '############', '.##########.', '..########..', '....####....'], 6);
+assert(basin(0, 4) === 255 && basin(5, 7) === 255 && basin(5, 2) === 255, 'under all of it');
+assert(basin(0, 2) < 255 && basin(11, 2) < 255 && basin(0, 6) < 255, 'but not out to its corners');
+for (let y = -3; y < 12; y++) assert.strictEqual(basin(-1, y), basin(12, y), 'the same both sides');
+
 const hung = ['###', ...Array(GROUND_SHADE.blank + 1).fill('...')];
 assert.strictEqual(shade(hung, 4)(1, hung.length - 1), 0, 'nothing under what hangs off the floor');
 
 const floor = { standsOnWall: () => false };
-assert(GroundShade.onFloor({ type: 'pot' }, floor), 'a pot is on the floor');
-assert(!GroundShade.onFloor({ type: 'pot' }, { standsOnWall: () => true }), 'not one on a wall');
-for (const type of ['boat', 'bunting', 'fire']) assert(!GroundShade.onFloor({ type }, floor), `no shade under a ${type}`);
+assert(GroundShade.onGround({ type: 'pot' }, floor), 'a pot is on the floor');
+assert(!GroundShade.onGround({ type: 'pot' }, { standsOnWall: () => true }), 'not one on a wall');
+for (const type of ['boat', 'bunting', 'fire']) assert(!GroundShade.onGround({ type }, floor), `no shade under a ${type}`);
+
+assert.strictEqual(baseDepth({ standing: true, shadow: 'box', height: 3, shadowDepth: 0 }), 96, 'a building stands on all its tiles');
+
+// on a stage it stays on the stage, and off it, off the stage
+const stage = { obj: {}, x0: 0, y0: 0, x1: 64, y1: 32 };
+const open = { wallsInFront: () => [] };
+const small = { w: 10, h: 10, x: -2, y: -8, artW: 6 };
+assert.strictEqual(GroundShade.keptTo({}, small, { x: 0, y: 10 }, open, [stage]).only, stage, 'kept on the stage it is on');
+const beside = GroundShade.keptTo({}, small, { x: 60, y: 28 }, open, [stage]);
+assert(beside.only === null && beside.off.includes(stage), 'and off one it is next to');
+assert(GroundShade.keptTo(stage.obj, small, { x: 0, y: 10 }, open, [stage]).off.includes(stage), 'a stage has its own round it, not on it');
