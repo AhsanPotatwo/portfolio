@@ -8,6 +8,7 @@
   "chats": [
     {
       "with": "picnic-right",
+      "when": "eat",
       "lines": [
         "There's a wasp on your sandwich.",
         "Is it a nice wasp?",
@@ -17,6 +18,7 @@
     },
     {
       "with": "oak-dozer",
+      "when": "eat",
       "lines": [
         "Are you asleep over there?",
         "Yes.",

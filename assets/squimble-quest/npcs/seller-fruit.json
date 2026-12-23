@@ -18,6 +18,7 @@
   "chats": [
     {
       "with": "seller-veg",
+      "when": "vend",
       "lines": [
         "Is a pumpkin a fruit or a vegetable?",
         "It's a pumpkin.",

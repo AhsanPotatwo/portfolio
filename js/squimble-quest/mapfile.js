@@ -53,6 +53,9 @@
 //       { "type": "villager", "col": 2, "row": -3, "voice": "old-man" },
 //       { "type": "squimble", "col": 4, "row": -3, "look": { "parts": { "body": "squimble-body" } } }
 //                                           its own look (looks.js) instead of its kind's, only if picked
+//       { "type": "squimble", "col": 6, "row": -3, "name": "Dusty", "dialogue": [...], "mutters": [...], "chats": [...],
+//         "lantern": true, "pace": 0.8, "day": [{ "at": 7, "does": "sweep", "x": 210, "y": -80, "faces": "left" }, ...] }
+//                                           its own name, lines, day (routines.js)... only if picked (NPC_OWN, npcs.js)
 //     ],
 //     "warps": [                            (warps.js)
 //       { "name": "hut", "col": -11, "row": -5, "to": "hut", "toWarp": "exit", "activate": "interact", "enemies": true },
@@ -131,7 +134,7 @@ function mapToData(map) {
   // "enemies" and "npcs" (SPAWN_KINDS in tilemap.js)
   for (const info of Object.values(SPAWN_KINDS)) {
     // ai, voice, sound, follows, particles, wears, holds, stats and look only go in if one was picked (JSON leaves out undefined)
-    data[info.fileKey] = map[info.list].map(({ type, col, row, ai, voice, sound, follows, hitParticles, deathParticles, wears, holds, stats, look, id }) => ({ type, col, row, ai, voice, sound, follows, hitParticles, deathParticles, wears, holds, stats, look, id }));
+    data[info.fileKey] = map[info.list].map(({ type, col, row, ai, voice, sound, follows, hitParticles, deathParticles, wears, holds, stats, look, id, ...own }) => ({ type, col, row, ai, voice, sound, follows, hitParticles, deathParticles, wears, holds, stats, look, id, ...npcOwn(own) }));
   }
   // cols and rows only go in if they aren't 1
   data.warps = map.warps.map(({ name, col, row, cols, rows, to, toWarp, activate, enemies }) => ({ name, col, row, cols: cols > 1 ? cols : undefined, rows: rows > 1 ? rows : undefined, to, toWarp, activate, enemies }));
@@ -240,7 +243,7 @@ function mapFromData(data) {
         unknown.add(`${kind} "${spawn.type}"`);
         continue;
       }
-      madeId(map.addSpawn(kind, spawn.type, spawn.col, spawn.row, { ai: spawn.ai, voice: spawn.voice, sound: spawn.sound, follows: spawn.follows, hitParticles: spawn.hitParticles, deathParticles: spawn.deathParticles, wears: spawn.wears, holds: spawn.holds, stats: spawn.stats, look: spawn.look, id: spawn.id }), spawn);
+      madeId(map.addSpawn(kind, spawn.type, spawn.col, spawn.row, { ai: spawn.ai, voice: spawn.voice, sound: spawn.sound, follows: spawn.follows, hitParticles: spawn.hitParticles, deathParticles: spawn.deathParticles, wears: spawn.wears, holds: spawn.holds, stats: spawn.stats, look: spawn.look, id: spawn.id, ...npcOwn(spawn) }), spawn);
     }
   }
 

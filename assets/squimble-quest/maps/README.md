@@ -6,7 +6,7 @@ One `.json` file per map, listed in `index.json`. The file name is the map's nam
 |---|---|
 | `default.json` | Blank 80 x 50 map |
 | `example.json` | The hub to test things in. The game starts here (`START_MAP` in `maps.js`). Doors to `light-lodge`, `light-castle` and `light-playhouse` (E), the road west to `light-village` and east to `marketplace`, the neon door to `light-city`, the hut, a chest by the spawn with one of every item, training dummies, a pond, lava, spikes and a foggy graveyard |
-| `marketplace.json` | The market town, along the hub's east road: twelve stalls round a fountain, shops, a tea terrace, a band on a stage playing the map's own song, a fishing pond with ducks, an old oak, and a garden and windmill up the north path. About 70 squimbles live in it, each an NPC file (`seller-*`, `band-*`, `folk-*`, `chat-*`, `cafe-*`, `fan-*`, `kid-*`) |
+| `marketplace.json` | The market town, along the hub's east road: twelve stalls round a fountain, shops, a tea terrace, a band on a stage playing the map's own song, a fishing pond with ducks, an old oak, and a garden and windmill up the north path. South of the square are the lanes where everyone lives, a school, an allotment and a green with a bonfire. 75 squimbles live in it, each with a home, a job and a day of their own (see People below). Their kinds are NPC files (`seller-*`, `band-*`, `folk-*`, `chat-*`, `cafe-*`, `fan-*`, `kid-*`) |
 | `hut.json` | Inside the hut on `example` |
 | `light-city.json` | A neon city at night in the rain, made only from things in the editor: avenues with crossings, traffic lights and cars driving by (sound blocks that carry them), a tower over a plaza with turning searchlights, shops, a market, a back alley, moving walkways along a canal that mirrors the signs, vending machines (E), and a metro down to `light-village`. The road west goes back to its door on `example` |
 | `light-*.json` | Lighting tests: `light-village` (day and night, roads to `light-city` and `light-cave`), `light-cave` (the cave showcase: a mine, a crystal pool and a lava chasm, also through the cave mouth on `example`), and the lodge, castle and playhouse rooms, whose doors lead back to `example` |
@@ -48,11 +48,28 @@ Warps link by **name**, so moving one is fine but renaming breaks links to it (t
 - **Sound blocks** (Sounds tab): a tile that plays a sound on step, on E, or looping while you're near. The Moving tab makes the sound travel (side to side, past either way, in a circle) for doppler, and Carries takes an object along with it, like a car driving by with its headlights on.
 - **Plants** (Objects tab: `tall-grass`, `short-grass`, `daisies`, `fern`, `shrub`...): they go on top of the ground and paint like tiles, with the brush, Rectangle and Fill. Different kinds can share a tile, so flowers can go in grass. They sway, part as you walk through, get cut, and grow back. Dry ones (`wild-wheat`) catch fire and spread it, green ones don't: that's **Fuel** on the Blocking tab, which works on flat things like rugs too. Right click one for its **Plant** tab: height, how thick, stiffness, how long it takes to grow back and its colours.
 - **Ducks**: put a `duck-house` by some water and three ducks and their ducklings live on it.
-- **Townsfolk**: strollers (an NPC whose file has `"does": "stroll"`, like `folk-maple`) find their own way between things with somewhere to stop, like a stall, bench, fountain or stage, so put some of those and a few strollers on any map and it comes to life. Nobody bumps into them.
 - **Trees** (`tree`, `apple-tree`, `blossom-tree`, `birch`, `fir`) sway in the same gusts as the grass and go see-through while you're behind one. Outside maps with flowers get butterflies, and any plants at all bring birds by day and crickets at night.
 - **Areas** (Triggers tab, **area**, drag): a box or oval with its own atmosphere on top of the map's, e.g. fog over the graveyard.
 - **Worlds**: every map is in a world and is **outside**, **inside** or **underground** (New map asks). The world has the time of day, the sky, the weather, and a look for each of those places, so a new house in a world is just an inside map and looks right straight away. **Map > New world** asks what kind of world, its days, what it has and its weather, and makes it.
 - **Map > Atmosphere** is the one box for all of it: the map's world and place, the world's **Time** and **Weather** (every map in it), and its look's **Light**, **Air**, **Fog**, **Overlay** and **Colour**. The top of each tab says what it changes. Untick "every inside map" on the Map tab for a look just this map has, like a sewer under a city. The preview is a little scene with all of it on: click to walk about, drag the day bar to see another hour, and Lightning strikes. The looks in `atmospheres/` cover every kind of place.
+
+## People and their days
+
+Any NPC can have a day: where they go, when, what they do there and what they say. It goes by the clock of the map's world, and everyone on `marketplace` was made this way. **Help > People and their days** in the editor has this too.
+
+1. Put an NPC down (NPCs tab) and right click them. **NPC** has their name, pace, voice and whether they carry a lantern after dark, **Talk** what they say, mutter and chat about, and **Day > Plan their day** opens the planner.
+2. **Click the map** to add a stop at the time the yellow line's at. It lands on whatever's there: a door, a bench, behind a stall, in front of one. Hold Shift to put it exactly where you click.
+3. In its box pick when they set off, what they do, what they carry on the way, and what they say while they're there (or if you stop them on the way).
+4. **Drag a pin** to move it, or **drag the line to it** to make them go round that way (right click a bend to take it out). **Right click a pin** to change it. A red pin says what's wrong, like no way there.
+5. Along the bottom is the whole day. Drag a stop to change when it starts, or drag along the hours to see where everyone is by then, in that light. **Space** plays it, and the **x** button is how fast.
+6. **Copy day** and **Paste day** give someone else the same one. Ctrl + Z works on all of it. **Done**, then **Ctrl + S** to save the map.
+
+- **Homes**: send someone to a building's door and pick Indoors or In bed. It opens for them, and its windows are only lit while somebody's in and up. For your own building, tick **Door** on the People tab of its object box.
+- **Stalls**: one's only open while somebody keeps it, and shows its **Shut** picture otherwise. The **Places** on its People tab are where people stand, and `vend` is behind it.
+- **Wander**, **Tag along** (a child behind a parent, indoors and all), **Play tag** and **Do the rounds** move about by themselves once they're there. Wanderers stop at anything with Places on it.
+- **Walk on** lets people up on part of something solid, like a stage and its steps.
+- An NPC with no day does what its file's `does` says all day, or just stands there.
+- **Map > Check for problems** lists stops nobody can get to, ones that aren't at a door or a stall, and two people stood on the same spot.
 
 ## Lights
 
@@ -79,7 +96,7 @@ Every map is lit, by its look and its world's time of day. **Help > Lights and b
   "objects": [{ "type": "chest", "col": 3, "row": -1, "items": ["potion", null], "id": "h5w1zp" }],
   "items": [{ "type": "sword", "col": 0, "row": 1, "id": "m29xbe" }],
   "enemies": [{ "type": "grunt", "col": 4, "row": 0, "ai": "careful", "id": "a3pv7k" }],
-  "npcs": [{ "type": "villager", "col": -3, "row": 0, "voice": "old-man", "id": "r1y8sj" }],
+  "npcs": [{ "type": "villager", "col": -3, "row": 0, "voice": "old-man", "id": "r1y8sj", "name": "Bert", "day": [{ "at": 7.5, "does": "sweep", "x": 210, "y": -80 }, { "at": 21, "does": "sleep", "x": 48, "y": 74 }] }],
   "warps": [{ "name": "front", "col": 0, "row": 2, "to": "house", "toWarp": "exit", "activate": "interact" }, { "name": "path", "col": 9, "row": -1, "rows": 3, "to": "town", "toWarp": "gate" }],
   "areas": [{ "atmosphere": "graveyard", "col": 1, "row": -1, "cols": 4, "rows": 3, "shape": "box", "fade": 1, "strength": 100 }],
   "sounds": [{ "sound": "coin", "col": 3, "row": 0, "activate": "step" }]
@@ -90,6 +107,7 @@ Every map is lit, by its look and its world's time of day. **Help > Lights and b
 - `rows` are tile codes separated by spaces, mapped to tile names by `legend` (`..` is empty).
 - `left`/`top` is the top-left tile; tile (0, 0) is the middle of the world. `spawn` is in pixels.
 - Lists that are missing are just empty. Spawn settings like `ai`, `voice`, `holds`, `wears` and `stats` are only there when they differ from the kind's.
+- An NPC's `day` is its stops in order: `at` is the hour they set off (7.5 is half past seven), and `x` and `y` where their feet go, px. The rest is at the top of `routines.js`.
 - `id`s are made by the editor so a save game can name things. Leave them out when adding by hand and the game makes them.
 - The full format is at the top of `js/squimble-quest/mapfile.js`.
 

@@ -5,5 +5,8 @@
   "image": {
     "image": "assets/squimble-quest/objects/market/stool.png"
   },
-  "shadowDepth": 8
+  "shadowDepth": 8,
+  "visit": [
+    [0, 11, "down", "sit", 4]
+  ]
 }

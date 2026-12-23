@@ -290,7 +290,8 @@ const EditTools = {
       objects: map.objects.filter(overlaps).map(({ type, col, row, items, light, id }) => moved({ type, col, row, items, light, id })),
       items: map.items.filter(inBox).map(moved),
       enemySpawns: map.enemySpawns.filter(inBox).map(moved),
-      npcSpawns: map.npcSpawns.filter(inBox).map(moved),
+      // where they go in their day comes with them
+      npcSpawns: map.npcSpawns.filter(inBox).map(moved).map((spawn) => shiftDay(spawn, -box.left * TILE, -box.top * TILE)), // routines.js
       warps: map.warps.filter((warp) => tilesOverlap(warp, { col: box.left, row: box.top, cols: box.right - box.left + 1, rows: box.bottom - box.top + 1 })).map(moved), // warps.js
       sounds: map.sounds.filter(inBox).map(moved),
       areas: map.areas.filter((area) => inBox(area) && area.col + area.cols - 1 <= box.right && area.row + area.rows - 1 <= box.bottom).map(moved),
@@ -338,7 +339,7 @@ const EditTools = {
       for (const spawn of copy[info.list]) {
         const at = { col: col + spawn.col, row: row + spawn.row };
         if (!info.types[spawn.type] || map.isSolid(at.col, at.row) || map.spawnsAt(kind, at.col, at.row).some((other) => other.type === spawn.type)) continue;
-        map.addSpawn(kind, spawn.type, at.col, at.row, JSON.parse(JSON.stringify(spawn)));
+        map.addSpawn(kind, spawn.type, at.col, at.row, shiftDay(JSON.parse(JSON.stringify(spawn)), col * TILE, row * TILE));
       }
     }
     for (const warp of copy.warps) {

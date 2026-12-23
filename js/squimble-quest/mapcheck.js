@@ -1,7 +1,7 @@
 // lists in the map editor's Map menu, each a window you can drag around (ListWindow in ui.js):
 //   Check for problems  things on the map that would go wrong in the game (mapProblems()): a spawn or
 //                       arrival warp the player would be stuck in, warps that go nowhere real,
-//                       characters standing in walls, walls light gets through (mapLightLeaks() in
+//                       characters standing in walls, stops in npcs' days they can't get to, walls light gets through (mapLightLeaks() in
 //                       lightshadows.js), sounds, voices, items and atmospheres that don't
 //                       exist. it checks again while it's open, so fixing one takes it off. clicking
 //                       one goes there and flashes the tile
@@ -184,7 +184,7 @@ function mapProblems(map) {
       const { col, row, type } = spawn;
       const who = `${kind === 'enemy' ? 'An enemy' : 'An npc'} (${type})`;
       // one with a job stays where it's put, like a band on a stage (townsfolk.js)
-      if (map.isSolid(col, row) && !FOLK_DOINGS[NPC_TYPES[type]?.does]) add(`${who} stands on ${stuck(col, row)}, so it can't move`, col, row);
+      if (map.isSolid(col, row) && !spawn.day && !FOLK_DOINGS[NPC_TYPES[type]?.does]) add(`${who} stands on ${stuck(col, row)}, so it can't move`, col, row);
       if (spawn.sound && !SOUNDS[spawn.sound]) add(`${who} carries the sound "${spawn.sound}", which doesn't exist`, col, row);
       if (spawn.voice && !VOICES[spawn.voice]) add(`${who} talks with the voice "${spawn.voice}", which doesn't exist`, col, row);
       if (typeof spawn.holds === 'string' && !ITEM_TYPES[spawn.holds]?.weapon) add(`${who} holds "${spawn.holds}", which isn't a weapon`, col, row);
@@ -206,6 +206,7 @@ function mapProblems(map) {
     if (!map.inside(obj.col + type.width - 1, obj.row + type.height - 1)) add(`A ${obj.type} hangs off the edge of the map`, obj.col, obj.row);
     for (const name of obj.items ?? []) if (name !== null && !ITEM_TYPES[name]) add(`A ${obj.type} starts with "${name}", which doesn't exist`, obj.col, obj.row);
   }
+  for (const { text, x, y } of dayProblems(map)) add(text, map.colAt(x), map.rowAt(y));
   for (const leak of mapLightLeaks(map)) add(leak.text, leak.col, leak.row); // lightshadows.js
   for (const { type, col, row } of map.items) {
     if (!ITEM_TYPES[type]) add(`An item on the ground is "${type}", which doesn't exist`, col, row);
@@ -282,4 +283,54 @@ function artSizeProblems() {
 // the wrong sizes, in the console, once the pictures are in (loadGame() in sketch.js)
 function checkArtSizes() {
   for (const { kind, name, file, problem } of artSizeProblems()) console.warn(`The ${kind} "${name}": ${file} ${problem}`);
+}
+
+// what's wrong with the npcs' days (routines.js), as [{ text, x, y }]: stops that aren't where they need to be, that
+// can't be walked to from the one before, or where somebody else already is
+function dayProblems(map) {
+  const planned = map.npcSpawns.filter((spawn) => spawn.day);
+  if (!planned.length) return [];
+  const [doors, spots, costs] = [Routines.doorsOf(map), Townsfolk.spotsOf(map), Townsfolk.costOf(map)];
+  // every tile that can be walked on, by which patch of ground it's part of, so two in different patches have no way between
+  const patch = new Int32Array(costs.length);
+  let patches = 0;
+  const around = (i) => [[-1, 0], [1, 0], [0, -1], [0, 1]].map(([dx, dy]) => ({ c: (i % map.cols) + dx, r: Math.floor(i / map.cols) + dy }))
+    .filter(({ c, r }) => c >= 0 && r >= 0 && c < map.cols && r < map.rows).map(({ c, r }) => r * map.cols + c);
+  for (let i = 0; i < costs.length; i++) {
+    if (!costs[i] || patch[i]) continue;
+    const next = [i];
+    patch[i] = ++patches;
+    while (next.length) for (const n of around(next.pop())) if (costs[n] && !patch[n]) {
+      patch[n] = patches;
+      next.push(n);
+    }
+  }
+  // a stall or a door can be on a solid tile, and is stepped onto from beside it
+  const patchesAt = ({ x, y }) => {
+    const i = (map.rowAt(y) - map.top) * map.cols + map.colAt(x) - map.left;
+    return patch[i] ? [patch[i]] : around(i).map((n) => patch[n]).filter(Boolean);
+  };
+  const found = [];
+  const taken = new Map();
+  for (const spawn of planned) {
+    const name = spawn.name ?? NPC_TYPES[spawn.type]?.label ?? spawn.type;
+    const home = { x: (spawn.col + 0.5) * TILE, y: (spawn.row + 1) * TILE - 2 };
+    const at = (stop) => ({ x: stop.x ?? home.x, y: stop.y ?? home.y });
+    spawn.day.forEach((stop, i) => {
+      const place = at(stop);
+      const when = `${name}'s stop at ${formatHour(stop.at + 0.001)}`;
+      const before = spawn.day.at(i - 1);
+      const wrong = Routines.problem(stop, place, doors, spots);
+      if (wrong) found.push({ text: `${when}: ${wrong.toLowerCase()}`, ...place });
+      // someone wandering isn't stood on their pin, so it can be in the middle of a fountain
+      if (!ROAMING.has(before.does) && !ROAMING.has(stop.does) && !patchesAt(place).some((p) => patchesAt(at(before)).includes(p))) found.push({ text: `${when}: there's no way there from the one before`, ...place });
+      if (INDOORS.has(stop.does) || ROAMING.has(stop.does)) return;
+      const key = `${Math.round(place.x / 8)},${Math.round(place.y / 8)}`;
+      const until = spawn.day[i + 1]?.at ?? 24;
+      const other = (taken.get(key) ?? []).find((o) => o.name !== name && o.from < until && stop.at < o.until);
+      if (other) found.push({ text: `${when}: ${other.name} is already there`, ...place });
+      taken.set(key, [...(taken.get(key) ?? []), { name, from: stop.at, until }]);
+    });
+  }
+  return found;
 }

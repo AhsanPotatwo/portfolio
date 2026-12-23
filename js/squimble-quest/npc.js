@@ -5,8 +5,9 @@
 class Npc extends Character {
   // type: an NPC_TYPES name. col, row: its tile. voice: a voice's name (VOICES in sound.js) to talk
   // with instead of its kind's own (picked by right clicking it in the editor). look: what it looks
-  // like instead of its kind's (looks.js, also picked in the editor), or undefined for its kind's
-  constructor(type, col, row, voice, look) {
+  // like instead of its kind's (looks.js, also picked in the editor), or undefined for its kind's. own: the rest
+  // of what this one has of its own on the map (NPC_OWN in npcs.js)
+  constructor(type, col, row, voice, look, own = {}) {
     super(0, 0, withLook(NPC_TYPES[type], look));
     this.type = NPC_TYPES[type];
     // what it talks with in dialogue.js, or null for silent
@@ -16,8 +17,18 @@ class Npc extends Character {
     this.placeFeetOnTile(col, row);
     this.x += this.type.stands?.[0] ?? 0;
     this.y += this.type.stands?.[1] ?? 0;
-    // what it's up to, if it's one of the townsfolk (townsfolk.js)
+    // what it's called and says, its own or its kind's (lines()), its day (routines.js), and how fast it gets about
+    this.label = own.name ?? this.type.label;
+    this.dialogue = own.dialogue ?? this.type.dialogue;
+    this.mutters = own.mutters ?? this.type.mutters;
+    this.chats = own.chats ?? this.type.chats;
+    this.lantern = own.lantern ?? this.type.lantern;
+    this.pace = own.pace ?? 1;
+    this.day = own.day ?? null;
+    // where it was put (its feet), what it's up to if it's one of the townsfolk (townsfolk.js), and whether it's gone indoors
+    this.home = { x: this.x, y: this.y + this.h / 2 };
     this.folk = null;
+    this.indoors = false;
     // the id of the spawn it was made from (spawnCharacters() in sketch.js sets it, takeId() in
     // tilemap.js), for a save game
     this.spawnId = null;
@@ -28,7 +39,31 @@ class Npc extends Character {
   }
 
   think(world, dt) {
-    return this.type.does ? Townsfolk.think(this, world, dt) : super.think(world, dt);
+    return Townsfolk.busy(this) ? Townsfolk.think(this, world, dt) : super.think(world, dt);
+  }
+
+  // what it says if you talk to it now: for where it is in its day, or its usual
+  lines() {
+    const { stop, heading } = this.folk ?? {};
+    return (heading ? stop.going : stop?.says) ?? this.dialogue;
+  }
+
+  // and what it says to itself (chatter.js)
+  murmurs() {
+    const { stop, heading } = this.folk ?? {};
+    // on their way, just what's short enough to float over them
+    if (heading && stop.going) return stop.going.filter((line) => line.length <= CHATTER.long);
+    return (heading ? null : stop?.mutters) ?? this.mutters;
+  }
+
+  // nor into anyone with a day to be getting on with
+  passes() {
+    return Boolean(this.day) || super.passes();
+  }
+
+  // a lantern, out after dark (Townsfolk.think())
+  heldItem() {
+    return this.folk?.lantern ? ITEM_TYPES.lantern ?? null : null;
   }
 
   // with what it's holding for what it's doing (townsfolk.js), so that's lit and casts a shadow with it
@@ -48,12 +83,12 @@ class Npc extends Character {
 
   // without asking its picture, so a whole market's clothes aren't made the moment you arrive
   drawnReach() {
-    return this.type.does ? TILE * 4 : super.drawnReach();
+    return Townsfolk.busy(this) ? TILE * 4 : super.drawnReach();
   }
 
-  // townsfolk's paws are already drawn over what's in them
+  // townsfolk's paws are already drawn over what's in them, except a lantern
   drawPawsOver() {
-    if (!this.folk) super.drawPawsOver();
+    if (!this.folk?.pose) super.drawPawsOver();
   }
 
   // just the body: no health bar or swing. the E over it when you can talk is drawn with the other

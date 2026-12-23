@@ -8,6 +8,7 @@
   "chats": [
     {
       "with": "chat-gossip-right",
+      "when": "chat",
       "lines": [
         "Guess who I saw buying a ladder.",
         "Who?",
@@ -18,6 +19,7 @@
     },
     {
       "with": "chat-gossip-right",
+      "when": "chat",
       "lines": [
         "I heard the baker sleeps standing up.",
         "What, like a horse?",

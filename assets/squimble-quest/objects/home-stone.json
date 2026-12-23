@@ -1,0 +1,41 @@
+{
+  "folder": "Market/Homes",
+  "width": 5,
+  "height": 3,
+  "colour": "#648c4d",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/home-stone.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/home-stone-glow.png"
+  },
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 96,
+  "particles": ["campfire-smoke"],
+  "particleRate": 0.35,
+  "particleX": 44,
+  "particleY": -202,
+  "light": [
+    {
+      "light": "window",
+      "x": 3,
+      "height": 40,
+      "length": 18
+    },
+    {
+      "light": "window",
+      "x": 47,
+      "height": 40,
+      "length": 18
+    }
+  ],
+  "door": {
+    "x": -40,
+    "w": 16,
+    "h": 32,
+    "up": 2,
+    "round": true
+  }
+}

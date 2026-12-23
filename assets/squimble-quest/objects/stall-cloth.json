@@ -24,7 +24,11 @@
   "visit": [
     [-32, 26, "up", "browse"],
     [0, 30, "up", "browse"],
-    [32, 26, "up", "browse"]
+    [32, 26, "up", "browse"],
+    [0, -22, "down", "vend"]
   ],
-  "sells": "parcel"
+  "sells": "parcel",
+  "closedImage": {
+    "image": "assets/squimble-quest/objects/market/stall-cloth-shut.png"
+  }
 }

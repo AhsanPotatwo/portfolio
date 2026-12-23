@@ -111,6 +111,32 @@ const ObjectEditor = {
     const shadowDepthField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 128, step: 2, unit: 'px', value: draft.shadowDepth ?? 0, normal: 0 });
     const bases = { box: 'box', round: 'round, flat top', peak: 'round, with a peak' };
     const baseField = new Picker({ w: 180, choices: Object.keys(bases), value: draft.peak ? 'peak' : draft.round ? 'round' : 'box', label: (k) => bases[k] });
+    // what townsfolk do with it (townsfolk.js, routines.js). lists are typed as rows of numbers and words
+    const numbers = (row) => row.split(/[\s,]+/).filter(Boolean).map((bit) => (Number.isFinite(Number(bit)) ? Number(bit) : bit));
+    const visitField = new TextArea({ w: 180, value: (draft.visit ?? []).map((spot) => spot.join(', ')), empty: '0, 20, up, browse' });
+    const climbField = new TextArea({ w: 180, value: (draft.climb ?? []).map((area) => area.join(', ')), empty: '0, 1, 4, 2' });
+    const visits = () => visitField.value.map(numbers);
+    const climbs = () => climbField.value.map(numbers);
+    const visitOk = ([x, y, faces = 'up', does = 'browse', seat = 0]) => [x, y, seat].every(Number.isFinite) && ['up', 'down', 'left', 'right'].includes(faces) && isDoing(does);
+    const folkOk = () => visits().every(visitOk) && climbs().every((area) => area.length === 4 && area.every(Number.isFinite));
+    const sellsField = new Picker({ w: 180, choices: ['', ...Object.keys(FOLK_TOOLS).sort()], value: draft.sells ?? '', label: (tool) => tool || 'nothing' });
+    const doorField = new Checkbox({ w: 180, value: Boolean(draft.door), label: 'people can go in' });
+    const roundField = new Checkbox({ w: 180, value: Boolean(draft.door?.round), label: 'round at the top' });
+    const doorSlider = (key, min, max, normal) => new Slider({ w: 180, labelWidth: 0, label: '', min, max, unit: 'px', value: draft.door?.[key] ?? normal, normal });
+    const doorFields = { x: doorSlider('x', -256, 256, 0), w: doorSlider('w', 4, 64, 16), h: doorSlider('h', 8, 96, 32), up: doorSlider('up', 0, 64, 0) };
+    const hasDoor = () => doorField.value;
+    const folkRows = [
+      { label: 'Door', field: doorField, tip: 'Somewhere to live. Its lights are only on while somebody is in and up. Send them to it in their day (right click an npc)' },
+      { label: 'Across', field: doorFields.x, shown: hasDoor, tip: "The door's middle, from the middle of its base. Below 0 is left" },
+      { label: 'Door width', field: doorFields.w, shown: hasDoor, tip: 'Of the hole it opens, in the px of its picture' },
+      { label: 'Door height', field: doorFields.h, shown: hasDoor, tip: 'In the px of its picture' },
+      { label: 'Step up', field: doorFields.up, shown: hasDoor, tip: 'How far up off the ground it is, in the px of its picture' },
+      { label: '', field: roundField, shown: hasDoor },
+      { label: 'Shut', field: pictureButton('closedImage', 'shut'), tip: "A stall's picture while nobody keeps it, the same size as its picture" },
+      { label: 'Sells', field: sellsField, tip: 'What people carry off from it' },
+      { label: 'Places', field: visitField, tall: 3, tip: 'Where people use it, a row each: px across and down from the middle of its front edge, which way they face, and what they do. "vend" is behind a stall' },
+      { label: 'Walk on', field: climbField, tall: 2, tip: "Parts of a solid thing people can get up on, like a stage. A row each: tiles from its left, from its top, then how many across and down" },
+    ];
     const shadowRows = [
       { label: 'Shadow', field: shadowField, tip: 'Its picture slanted along the ground for trees, posts and signs. A block for buildings, so light can\'t get through it and its front and roof are lit right' },
       { label: 'Block height', field: shadowHeightField, tip: 'How tall its front wall is, px, with roof above, lit by the sky. Its shadow is its picture\'s shape. 0 works it out from its picture' },
@@ -203,9 +229,15 @@ const ObjectEditor = {
       draft.damagePerStep = damageField.value;
       draft.fuel = fuelField.value;
       draft.hitbox = hitWidthField.value > 0 && hitDepthField.value > 0 ? [hitWidthField.value, hitDepthField.value] : null;
+      if (folkOk()) {
+        draft.visit = visitField.value.length ? visits() : null;
+        draft.climb = climbField.value.length ? climbs() : null;
+      }
+      draft.sells = sellsField.value || null;
+      draft.door = doorField.value ? { ...Object.fromEntries(Object.entries(doorFields).map(([key, field]) => [key, field.value])), ...(roundField.value ? { round: true } : {}) } : null;
       draft.stopsCars = stopsFromField.value > 0 ? [stopsFromField.value, Math.max(stopsFromField.value, stopsToField.value)] : null;
       const scale = scaleField.value;
-      for (const setting of ['image', 'glowImage']) {
+      for (const setting of OBJECT_PICTURES) {
         if (draft[setting] && (pictureObject(draft[setting]).scale ?? ART_SCALE) !== scale) draft[setting] = { ...pictureObject(draft[setting]), scale };
       }
       if (shadowField.value !== 'boxes') draft.shadow = shadowField.value === 'normal' ? null : shadowField.value;
@@ -254,6 +286,7 @@ const ObjectEditor = {
         { label: 'Object', rows: objectRows },
         { label: 'Blocking', rows: blockingRows },
         { label: 'Shadow', rows: shadowRows },
+        { label: 'People', rows: folkRows },
         { label: 'Particles', rows: particleRows },
         { label: 'Lights', rows: lightRows },
         ...spotTabs,
@@ -274,7 +307,7 @@ const ObjectEditor = {
         if (kindChanged()) return;
         read();
       },
-      canConfirm: () => savedName() !== '' && coloursOk() && (savedName() === key || !OBJECT_TYPES[savedName()] || savedName() === name),
+      canConfirm: () => savedName() !== '' && coloursOk() && folkOk() && (savedName() === key || !OBJECT_TYPES[savedName()] || savedName() === name),
       onCancel: () => this.putBack(state),
       onConfirm: () => {
         read();
@@ -294,13 +327,14 @@ const ObjectEditor = {
   apply(key, draft) {
     // chosen pictures aren't files yet, so the game is handed them first (art.js), or it'd look for
     // them in the game's folders
-    for (const setting of ['image', 'glowImage']) {
+    for (const setting of OBJECT_PICTURES) {
       const path = draft[setting] && pictureObject(draft[setting]).image;
       if (this.pictures[path]) useChosenPicture(draft[setting], this.pictures[path].img, key);
     }
     defineObject(key, JSON.parse(JSON.stringify(objectToData({ ...OBJECT_DEFAULTS, ...draft }))));
     prepareArt({ [key]: OBJECT_TYPES[key] }, 'object'); // utils.js
     worldMap.updateSolidCells(); // sketch.js, tilemap.js
+    Townsfolk.forget(); // its door and places might have moved
   },
 
   // puts the object back how it was when the box opened (a new one goes again)
@@ -319,7 +353,7 @@ const ObjectEditor = {
 
   // downloads the files of new or changed objects and the pictures chosen for them (datafiles.js)
   export() {
-    const used = new Set(Object.values(OBJECT_TYPES).flatMap((type) => ['image', 'glowImage', 'openImage'].map((setting) => type[setting] && pictureObject(type[setting]).image)));
+    const used = new Set(Object.values(OBJECT_TYPES).flatMap((type) => [...OBJECT_PICTURES, 'openImage'].map((setting) => type[setting] && pictureObject(type[setting]).image)));
     const pictures = [];
     for (const [path, { file }] of Object.entries(this.pictures)) {
       if (!used.has(path)) continue;
@@ -329,6 +363,9 @@ const ObjectEditor = {
     DataFiles.export(['object'], [...pictures, ...glassToExport()]);
   },
 };
+
+// the picture settings its box can change
+const OBJECT_PICTURES = ['image', 'glowImage', 'closedImage'];
 
 // a picture setting (art.js) as { image, ... }, its scale, and its file's name
 function pictureObject(setting) {

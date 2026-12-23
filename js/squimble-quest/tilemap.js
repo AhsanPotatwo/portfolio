@@ -332,9 +332,9 @@ class TileMap {
   // effect names (particles.js) or null for none, wears, item names by EQUIPMENT_SLOTS key
   // (inventory.js) like { head: 'iron-helmet' }, holds, the item it holds instead of its kind's
   // weapon (null for empty hands), and stats, its own ENEMY_SPAWN_STATS numbers like { speed: 80 }. npcs
-  // can have a look, what they look like instead of their kind's (looks.js). either can have an id,
+  // can have a look, what they look like instead of their kind's (looks.js), and the rest of NPC_OWN (npcs.js). either can have an id,
   // for takeId(). gives back the spawn, or undefined if there's no such kind
-  addSpawn(kind, type, col, row, { ai, voice, sound, follows, hitParticles, deathParticles, wears, holds, stats, look, id } = {}) {
+  addSpawn(kind, type, col, row, { ai, voice, sound, follows, hitParticles, deathParticles, wears, holds, stats, look, id, ...own } = {}) {
     const info = SPAWN_KINDS[kind];
     if (!info.types[type]) {
       console.warn(`There's no ${kind} called "${type}", add its file to ${DATA_FOLDER}${DATA_KINDS[kind]}`);
@@ -386,6 +386,13 @@ class TileMap {
     }
     // shortcut: only checks it's an object. a missing part is just left out when it's drawn (lookSheet())
     if (kind === 'npc' && look && typeof look === 'object') spawn.look = look;
+    // its name, lines, day... (npcs.js)
+    if (kind === 'npc') {
+      for (const [key, tidy] of Object.entries(NPC_OWN)) {
+        const value = tidy(own[key], `An npc (${type})`);
+        if (value !== undefined) spawn[key] = value;
+      }
+    }
     spawn.id = this.takeId(id);
     this[info.list].push(spawn);
     return spawn;
@@ -788,7 +795,7 @@ class TileMap {
     const w = type.width * TILE;
     const h = type.height * TILE;
     const open = InventoryScreen.storage === obj && type.openImage; // inventory.js
-    const art = getArt(open ? type.openImage : type.image, 'object', type.name);
+    const art = getArt(open ? type.openImage : this.pictureOf(obj), 'object', type.name);
     // a light on its own (drawLightMark(), lighteditor.js) is only seen in the editor, as a mark where it shines from
     if (type.lightMarker) {
       if (Editor.active) drawLightMark(obj, x, y, w, h);
@@ -810,7 +817,14 @@ class TileMap {
       rect(x + 3, y + 3, w - 6, h - 6, 5);
       noStroke();
     }
+    if (type.door) Routines.drawDoor(obj, x + w / 2, y + h); // routines.js
     if (marks && obj.marks) drawObjectMarks(obj);
+  }
+
+  // the picture setting object obj shows (while it isn't an open chest): a stall's shut one while nobody's keeping it
+  pictureOf(obj) {
+    const type = OBJECT_TYPES[obj.type];
+    return type.closedImage && Routines.shut(obj) ? type.closedImage : type.image; // routines.js
   }
 
   // does object obj's picture (art, its type's by default) show in view? a picture can reach up past

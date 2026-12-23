@@ -400,7 +400,7 @@ class Character {
     const name = choices[Math.floor(Math.random() * choices.length)];
     this.lastStep = name;
     const sound = SOUNDS[name]; // sound.js
-    const volume = tile.stepVolume * (this.camera ? 1 : this.settings.passes ? FOOTSTEPS.crowdVolume : FOOTSTEPS.othersVolume);
+    const volume = tile.stepVolume * (this.camera ? 1 : this.passes() ? FOOTSTEPS.crowdVolume : FOOTSTEPS.othersVolume);
     const feet = this.feetBox();
     const at = { x: feet.x + feet.w / 2, y: feet.y + feet.h / 2, map };
     const range = tile.stepRange || sound?.range;
@@ -605,8 +605,8 @@ class Character {
     };
     // nobody bumps into townsfolk (passes, npcs.js), and a roll goes through whoever it's fighting
     const through = this.roll ? this.targets(world) : [];
-    for (const other of this.settings.passes ? [] : world.characters) {
-      if (other !== this && !other.dead && !other.settings.passes && !through.includes(other)) stopAt(other.feetBox());
+    for (const other of this.passes() ? [] : world.characters) {
+      if (other !== this && !other.dead && !other.passes() && !through.includes(other)) stopAt(other.feetBox());
     }
     // and solid things moving round the map, like cars (TileMap.movingSolids())
     for (const box of world.map.movingSolids?.() ?? []) stopAt(box);
@@ -851,6 +851,11 @@ class Character {
   // a kind's own weapon (like the grunt's claws) isn't an item
   heldItem() {
     return null;
+  }
+
+  // does nobody bump into it? (npcs.js)
+  passes() {
+    return Boolean(this.settings.passes);
   }
 
   // ---------- health ----------

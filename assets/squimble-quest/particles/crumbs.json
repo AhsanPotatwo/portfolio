@@ -1,0 +1,18 @@
+{
+  "count": 5,
+  "countRandom": 2,
+  "area": 8,
+  "speed": 34,
+  "jumpHeight": 12,
+  "gravity": 260,
+  "hitsWalls": false,
+  "shape": "square",
+  "size": 2,
+  "endSize": 100,
+  "colour": "#e0b27a",
+  "colour2": "#c8965f",
+  "lifetime": 1.4,
+  "fadeTime": 0.4,
+  "opacity": 100,
+  "shadow": false
+}

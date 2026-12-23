@@ -8,6 +8,7 @@
   "chats": [
     {
       "with": "chat-inn-right",
+      "when": "chat",
       "lines": [
         "This inn's haunted, you know.",
         "What does the ghost do?",
@@ -18,6 +19,7 @@
     },
     {
       "with": "chat-inn-right",
+      "when": "chat",
       "lines": [
         "What would you do with a hundred coins?",
         "Buy everybody in town a pie.",

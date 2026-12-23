@@ -4,7 +4,7 @@
 
 // longer key names that count as typing while Input.typing is on (single characters always do). the
 // arrows nudge number boxes (NumberField in textfield.js)
-const TYPING_KEYS = ['Backspace', 'Delete', 'Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown'];
+const TYPING_KEYS = ['Backspace', 'Delete', 'Enter', 'Escape', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'];
 // typing keys that come in as 'Shift+Tab' and so on while Shift is held (going back a field, nudging
 // by 10)
 const SHIFTED_TYPING_KEYS = ['Tab', 'ArrowUp', 'ArrowDown'];

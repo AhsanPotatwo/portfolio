@@ -19,6 +19,7 @@
   "chats": [
     {
       "with": "seller-cloth",
+      "when": "vend",
       "lines": [
         "Does this look a bit droopy to you?",
         "The flower, or you?",

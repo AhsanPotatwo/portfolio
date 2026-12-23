@@ -8,6 +8,7 @@
   "chats": [
     {
       "with": "chat-green-left",
+      "when": "chat",
       "lines": [
         "I've started doing exercise.",
         "What sort?",

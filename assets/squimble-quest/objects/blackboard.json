@@ -1,0 +1,11 @@
+{
+  "folder": "Market/Town square",
+  "width": 2,
+  "colour": "#2f4a40",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/blackboard.png"
+  },
+  "solid": true,
+  "hitbox": [74, 10]
+}

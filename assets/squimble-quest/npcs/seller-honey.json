@@ -15,6 +15,7 @@
   "chats": [
     {
       "with": "seller-pots",
+      "when": "vend",
       "lines": [
         "How much for the big pot?",
         "What's it for?",

@@ -52,6 +52,8 @@ const PICTURE_SETTINGS = [
   'portrait',
   // an object with storage while it's open (objects.js), an item worn on a character (items.js)
   'openImage', 'wornImage',
+  // a stall that's shut (routines.js)
+  'closedImage',
   // an item in the hands of whoever's swinging it (swings.js), and money on the ground (inventory.js)
   'heldImage', 'groundImage',
   // a weapon's sweep or thrust, and its arrows (weapons.js)

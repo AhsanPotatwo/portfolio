@@ -8,8 +8,9 @@
     "image": "assets/squimble-quest/objects/nature/log.png"
   },
   "shadowDepth": 14,
-  "hitbox": [
-    80,
-    22
+  "hitbox": [80, 22],
+  "visit": [
+    [-18, 8, "down", "sit", 5],
+    [18, 8, "down", "sit", 5]
   ]
 }

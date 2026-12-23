@@ -8,6 +8,7 @@
   "chats": [
     {
       "with": "chat-inn-left",
+      "when": "chat",
       "lines": [
         "If I had a boat, I'd call it Geoff.",
         "You're scared of water.",
@@ -16,6 +17,7 @@
     },
     {
       "with": "chat-inn-left",
+      "when": "chat",
       "lines": [
         "Whose turn is it to get the drinks?",
         "Yours.",

@@ -78,6 +78,8 @@ const Dialogue = {
   open(npc, player, camera) {
     this.active = true;
     this.npc = npc;
+    // kept, in case it's time for them to be somewhere else half way through
+    this.lines = npc.lines();
     this.line = 0;
     // for their portrait's animation (DialogueBox)
     this.openedAt = millis();
@@ -112,7 +114,7 @@ const Dialogue = {
   },
 
   currentLine() {
-    return this.npc.type.dialogue[this.line] ?? '';
+    return this.lines[this.line] ?? '';
   },
 
   // starts typing out the current line, and the npc's voice saying it (a voice that isn't in VOICES
@@ -138,7 +140,7 @@ const Dialogue = {
       return;
     }
     this.line++;
-    if (this.line >= this.npc.type.dialogue.length) this.close();
+    if (this.line >= this.lines.length) this.close();
     else this.startLine();
   },
 
@@ -186,11 +188,11 @@ class DialogueBox extends UIElement {
     noStroke();
     if (onTab) {
       setText(15);
-      drawFolderTab(textX - 12, this.y, Math.round(textWidth(npc.type.label) / UI_PX) * UI_PX + 28, npc.type.label, true);
+      drawFolderTab(textX - 12, this.y, Math.round(textWidth(npc.label) / UI_PX) * UI_PX + 28, npc.label, true);
     } else {
       fill(c.accent);
       setText(17, BOLD, LEFT, TOP);
-      text(npc.type.label, textX, this.y + pad);
+      text(npc.label, textX, this.y + pad);
     }
     const lineTop = this.y + pad + (onTab ? 4 : 30);
     fill(c.text);
@@ -199,7 +201,7 @@ class DialogueBox extends UIElement {
 
     // a hint about which key to press once the line's finished: the key, then next or close
     if (Dialogue.shown >= line.length) {
-      const last = Dialogue.line >= npc.type.dialogue.length - 1;
+      const last = Dialogue.line >= Dialogue.lines.length - 1;
       const words = last ? 'close' : 'next';
       setText(13, BOLD, LEFT, CENTER);
       const wordsX = this.x + this.w - pad - 4 - textWidth(words);

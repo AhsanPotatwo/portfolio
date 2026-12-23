@@ -8,6 +8,7 @@
   "chats": [
     {
       "with": "catch-left",
+      "when": "catch",
       "lines": [
         "I wasn't looking!",
         "You looked straight at it!",

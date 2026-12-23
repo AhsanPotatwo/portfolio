@@ -1,0 +1,47 @@
+{
+  "folder": "Market/Homes",
+  "width": 6,
+  "height": 3,
+  "colour": "#d09c49",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/home-long.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/home-long-glow.png"
+  },
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 96,
+  "particles": ["campfire-smoke"],
+  "particleRate": 0.35,
+  "particleX": 64,
+  "particleY": -202,
+  "light": [
+    {
+      "light": "window",
+      "x": -62,
+      "height": 40,
+      "length": 16
+    },
+    {
+      "light": "window",
+      "x": 38,
+      "height": 40,
+      "length": 16
+    },
+    {
+      "light": "window",
+      "x": 70,
+      "height": 40,
+      "length": 16
+    }
+  ],
+  "door": {
+    "x": -12,
+    "w": 16,
+    "h": 32,
+    "up": 2,
+    "round": true
+  }
+}

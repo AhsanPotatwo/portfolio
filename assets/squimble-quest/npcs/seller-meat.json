@@ -16,6 +16,7 @@
   "chats": [
     {
       "with": "folk-biscuit",
+      "when": "vend",
       "lines": [
         "That's the fourth time you've walked past.",
         "I'm just out for a stroll.",

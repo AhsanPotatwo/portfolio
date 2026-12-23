@@ -16,6 +16,7 @@
   "chats": [
     {
       "with": "seller-cheese",
+      "when": "vend",
       "lines": [
         "Cheese on bread. We'd be rich.",
         "You mean bread under cheese.",
@@ -25,6 +26,7 @@
     },
     {
       "with": "folk-maple",
+      "when": "vend",
       "lines": [
         "What can I get you?",
         "Surprise me!",

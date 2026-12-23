@@ -13,9 +13,10 @@
   },
   "fire": "campfire-fire",
   "fireY": -14,
-  "particles": [
-    "campfire-smoke",
-    "campfire-embers"
-  ],
-  "light": "campfire"
+  "particles": ["campfire-smoke", "campfire-embers"],
+  "light": "campfire",
+  "visit": [
+    [-46, 2, "right", "warm"],
+    [46, 2, "left", "warm"]
+  ]
 }

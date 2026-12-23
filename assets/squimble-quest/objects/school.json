@@ -1,0 +1,49 @@
+{
+  "folder": "Market/Homes",
+  "width": 7,
+  "height": 3,
+  "colour": "#c4573d",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/school.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/school-glow.png"
+  },
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 100,
+  "light": [
+    {
+      "light": "window",
+      "x": -81,
+      "height": 40,
+      "length": 14
+    },
+    {
+      "light": "window",
+      "x": -55,
+      "height": 40,
+      "length": 14
+    },
+    {
+      "light": "window",
+      "x": 53,
+      "height": 40,
+      "length": 14
+    },
+    {
+      "light": "window",
+      "x": 79,
+      "height": 40,
+      "length": 14
+    }
+  ],
+  "door": {
+    "x": 0,
+    "w": 20,
+    "h": 32,
+    "up": 2,
+    "round": true
+  }
+}

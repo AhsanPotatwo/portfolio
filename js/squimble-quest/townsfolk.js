@@ -6,6 +6,8 @@
 //                                   stage. buying something ("sells") they carry it off, and eat it if it's food
 //   "tag"                           little ones chasing each other round where they were put
 //   "trail"                         tagging along behind the npc its "trails" names
+// one on a map can have a whole day of its own instead, off to each at its time (routines.js), and what it's doing now
+// is always c.folk.stop
 //
 // they're there for the feel of the place and never in the way: nobody bumps into them ("passes", npcs.js), strollers
 // keep to the right and lean round you, and you can talk to any of them. a band plays along with the map's song, each
@@ -72,6 +74,18 @@ const FOLK_TOOLS = {
   parcel: { rows: ['.ppsppp.', 'ppPsPPpp', 'ssssssss', 'pPPsPPpd', 'pppspppd', '.dddddd.'], colours: { p: '#d8bd8c', P: '#ead3a6', s: '#c23b34', d: '#b99b6b' }, grip: [4, 3] },
   bouquet: { rows: ['..r.y...', '.rRrYyp.', 'yYrgypPp', '.yggggp.', '..gggg..', '..wwww..', '...ww...'], colours: { r: '#e05050', R: '#f7b0a0', y: '#f3c53c', Y: '#fff0b8', p: '#a06c94', P: '#d6b0cc', g: '#3d8f45', w: '#fff4e4' }, grip: [4, 5] },
   pot: { rows: ['..dddd..', '...cc...', '.lccccd.', 'lccccccd', 'lccccccd', '.cccccd.', '..dddd..'], colours: { c: '#4677a8', l: '#7fb0d8', d: '#345a84' }, grip: [4, 4] },
+  // carried to work and home
+  crate: { rows: ['bBBBBBBBBb', 'BrRrRrRrRB', 'bbbbbbbbbb', 'BkBBBBBBkB', 'bbbbbbbbbb', 'BkBBBBBBkB', 'dddddddddd'], colours: { b: '#b98a52', B: '#a8744a', r: '#c23b34', R: '#f08a6a', k: '#5a3d1f', d: '#6f452c' }, grip: [5, 4] },
+  sack: { rows: ['...ss...', '..sSss..', '...dd...', '..sSss..', '.sSssss.', 'sSsssssd', 'ssssssdd', '.sssddd.'], colours: { s: '#e0cba0', S: '#f4e6c6', d: '#b99b6b' }, grip: [4, 5] },
+  logs: { rows: ['..bbbbbb..', '.lLbbbbbB.', '.LlbbbbBB.', 'lLlLbbbbbB', 'LlLlBBBBBB'], colours: { b: '#8a5a3a', B: '#5a3d1f', l: '#d9ad74', L: '#c8965f' }, grip: [5, 3] },
+  letter: { rows: ['wwwwwwwd', 'wdwwwdwd', 'wwdrdwwd', 'wwwwwwwd', 'dddddddd'], colours: { w: '#fffaf0', d: '#c4ac98', r: '#c23b34' }, grip: [4, 3] },
+  hammer: { shaft: true, rows: ['.........gGG', 'bBbBbBbBbgGG', 'BbBbBbBbBgGG', '.........gG.'], colours: { b: '#a8744a', B: '#8a5a3a', g: '#8b98a8', G: '#5e6a78' }, grip: [2, 1] },
+  pointer: { shaft: true, rows: ['bbbbbbbbbbbbbbbw'], colours: { b: '#8a5a3a', w: '#fff4e4' }, grip: [2, 0] },
+  pole: { shaft: true, rows: ['.........................kk', 'bBbBbBbBbBbBbBbBbBbBbBbBkyw', '.........................kk'], colours: { b: '#a8744a', B: '#8a5a3a', k: '#343a46', y: '#ffb84a', w: '#fff0b8' }, grip: [4, 1] },
+  brush: { shaft: true, rows: ['bbbbbbggrr'], colours: { b: '#b98a52', g: '#8b98a8', r: '#4677a8' }, grip: [2, 0] },
+  knitting: { rows: ['g......g.', '.g....g..', '..grrg...', '.rRrRrr..', '.RrRrRr..', '.rRrRrr..', '.RrRrRr..', '..rRrR...'], colours: { g: '#c9d1da', r: '#c23b34', R: '#f08a6a' }, grip: [4, 3] },
+  posy: { rows: ['.r.y.', 'rrgyy', '.ggg.', '..g..', '..g..'], colours: { r: '#e88ba2', y: '#f3c53c', g: '#3d8f45' }, grip: [2, 3] },
+  cake: { rows: ['...rr...', '..wwwww.', 'wwwwwwww', 'yYyyyYyy', 'wwwwwwww', 'yyYyyyyY'], colours: { r: '#c23b34', w: '#fff4e4', y: '#e8b86a', Y: '#d09a4c' }, grip: [3, 4] },
   lolly: { rows: ['.clc.', 'clclc', 'lclcl', 'clclc', '.clc.', '..w..', '..w..', '..w..'], colours: { c: '#e05050', l: '#fff4e4', w: '#fffaf0' }, grip: [2, 6] },
   pinwheel: { rows: ['cc.d...', '.ccdd..', '..cdd..', '.ddwcc.', '.dd.ccc', '.d.b.c.', '...b...', '...b...', '...b...'], colours: { c: '#e05050', d: '#f3c53c', w: '#fffaf0', b: '#b98a52' }, grip: [3, 8] },
   honey: { rows: ['.sss.', 'wcccw', 'wlccw', 'wcccw', '.ccc.'], colours: { s: '#e05050', w: '#eef7fa', c: '#ea9a2e', l: '#ffd070' }, grip: [2, 3] },
@@ -79,7 +93,10 @@ const FOLK_TOOLS = {
 };
 
 // what someone can eat as they sit
-const FOLK_FOOD = new Set(['bread', 'lolly', 'cheese', 'apples']);
+const FOLK_FOOD = new Set(['bread', 'cake', 'lolly', 'cheese', 'apples']);
+// where only whoever it's for goes, not strollers (objects' visit), and what's done with a lantern in the other paw
+const KEPT = new Set(['vend']);
+const LANTERN_DOINGS = new Set(['idle', 'watch', 'stroll', 'patrol']);
 
 // seconds on everyone's clock, for things done together
 const folkClock = () => millis() / 1000;
@@ -260,7 +277,7 @@ const FOLK_DOINGS = {
     }
     if (name === 'show') {
       const up = folkHold(u, 5);
-      return { paws: [{ x: -7 - up * 4, y: 3 - up * 8 }, { x: 7, y: 3 }], raised: up > 0.5, tools: up > 0.15 ? [{ look: c.type.sells ?? 'apples', x: -7 - up * 4, y: 1 - up * 9 }] : [], face: up > 0.9 && folkTurn(t, 0.36) < 0.5 ? 'talk' : null };
+      return { paws: [{ x: -7 - up * 4, y: 3 - up * 8 }, { x: 7, y: 3 }], raised: up > 0.5, tools: up > 0.15 ? [{ look: f.sells ?? c.type.sells ?? 'apples', x: -7 - up * 4, y: 1 - up * 9 }] : [], face: up > 0.9 && folkTurn(t, 0.36) < 0.5 ? 'talk' : null };
     }
     if (name === 'call') {
       const out = folkHold(u, 6);
@@ -347,6 +364,105 @@ const FOLK_DOINGS = {
     return { paws: [{ x, y: 2 + Math.sin(a) }, { x: 7, y: 4 }], tools: [{ look: 'ladle', x, y: 2 + Math.sin(a), angle: Math.PI / 2 - Math.cos(a) * 0.25 }], lean: { x: Math.cos(a) * 0.8, y: 0.6 } };
   },
 
+  // knocking a nail in, and stood back for a look at it
+  mend: (c, t, f) => {
+    const way = c.facing.x || 1;
+    const { name, u } = folkAct(f, { knock: 4, look: 1.8 });
+    if (name === 'look') return { paws: [{ x: 5 * way, y: 3 }, { x: -3 * way, y: 0 }], tools: [{ look: 'hammer', x: 5 * way, y: 3, angle: way > 0 ? 0.9 : Math.PI - 0.9, flip: way < 0 }], lean: { x: -way * folkBump(u, 0, 1) * 1.5, y: 0 } };
+    const k = folkTurn(t, 0.62);
+    const up = k < 0.6 ? easeInOut(k / 0.6) : 1 - ((k - 0.6) / 0.4) ** 2;
+    const angle = 0.35 - up * 1.5;
+    return { paws: [{ x: 7 * way, y: 1 - up * 4 }, { x: 9 * way, y: 3 }], tools: [{ look: 'hammer', x: 7 * way, y: 1 - up * 4, angle: way > 0 ? angle : Math.PI - angle, flip: way < 0 }], lean: { x: way * (1.4 - up), y: 0 }, wide: true };
+  },
+
+  // down to the ground for one, and up again with it
+  pick: (c, t) => {
+    const u = folkTurn(t, 5);
+    const down = folkHold(Math.min(1, u / 0.6), 3);
+    const got = u > 0.3;
+    const paw = { x: folkPaw(c, 6), y: 3 + down * 5 };
+    return { paws: [paw, { x: folkPaw(c, -4), y: 3 }], tools: got ? [{ look: 'posy', x: paw.x, y: paw.y - 1 }] : [], lean: { x: folkPaw(c, down), y: down * 3 } };
+  },
+
+  // hand over hand on the rope, and a breather
+  haul: (c, t) => {
+    const u = folkTurn(t, 7);
+    if (u > 0.75) return { paws: [{ x: -4, y: 4 }, { x: 4, y: 4 }], lean: { x: 0, y: folkBump(u, 0.75, 1) } };
+    const k = folkSwing(t, 1.1);
+    return { paws: [{ x: -3, y: 1 + k * 4 }, { x: 3, y: 1 - k * 4 }], lean: { x: 0, y: k > 0 ? k : -k } };
+  },
+
+  // up to a lamp with a light on the end of a pole
+  lamps: (c, t) => {
+    const way = c.facing.x || 1;
+    const up = folkHold(folkTurn(t, 6), 4);
+    const angle = -0.5 - up * 0.75;
+    return { paws: [{ x: 7 * way, y: 2 - up * 3 }, { x: 4 * way, y: 5 - up * 2 }], tools: [{ look: 'pole', x: 7 * way, y: 2 - up * 3, angle: way > 0 ? angle : Math.PI - angle, flip: way < 0 }], lean: { x: 0, y: -up }, wide: true };
+  },
+
+  // a letter out of the bag and through the door
+  post: (c, t) => {
+    const u = folkTurn(t, 4);
+    const out = folkHold(Math.min(1, u / 0.7), 4);
+    return { paws: [{ x: folkPaw(c, 5), y: 4 - out * 4 }, { x: folkPaw(c, -5), y: 4 }], tools: u < 0.45 ? [{ look: 'letter', x: folkPaw(c, 5), y: 3 - out * 4, behind: c.facing.y < 0 }] : [], lean: { x: 0, y: -out } };
+  },
+
+  // ---------- lessons and hobbies ----------
+
+  // telling them all about it, pointing at the board now and then
+  teach: (c, t, f) => {
+    const { name, u } = folkAct(f, { tell: 4, point: 3 });
+    const talk = folkTurn(t, 0.34) < 0.55 && folkTurn(t, 3.2) < 0.75 ? 'talk' : null;
+    if (name === 'point') {
+      const up = folkHold(u, 5);
+      return { paws: [{ x: -8 - up * 2, y: 2 - up * 5 }, { x: 6, y: 3 }], raised: up > 0.5, tools: [{ look: 'pointer', x: -8 - up * 2, y: 2 - up * 5, angle: Math.PI + 0.9 - up * 0.5, flip: true }], face: talk };
+    }
+    return { paws: [{ x: -6, y: 3 }, { x: 7, y: 2 - folkBump(folkTurn(t, 1.7), 0.1, 0.6) * 3 }], tools: [{ look: 'pointer', x: -6, y: 3, angle: Math.PI * 0.6, flip: true }], lean: { x: folkSwing(t, 6), y: 0 }, face: talk };
+  },
+
+  // sat listening, a paw up to ask something, or a look out of the corner of its eye at who's next to it
+  listen: (c, t, f) => {
+    const { name, u } = folkAct(f, { rest: 7, ask: 2.6, look: 2 });
+    if (name === 'ask') {
+      const up = folkHold(u, 6);
+      return { sits: true, up: up * 1.4, raised: up > 0.5 && !c.facing.x, paws: [{ x: folkPaw(c, 7 + up * 3), y: 2 - up * 11 }, { x: folkPaw(c, -6), y: 2 }], lean: { x: 0, y: -up } };
+    }
+    return { sits: true, paws: [{ x: -6, y: 2 }, { x: 6, y: 2 }], lean: { x: name === 'look' ? folkSwing(u, 1) * 1.5 : 0, y: 0 } };
+  },
+
+  // dabbing at a canvas, and leaning back from it
+  paint: (c, t, f) => {
+    const { name, u } = folkAct(f, { dab: 4, look: 2.4 });
+    const back = name === 'look' ? folkHold(u, 3) : 0;
+    const x = folkPaw(c, 7 - back * 3);
+    const y = -1 + folkSwing(t, 0.9) * 2 * (1 - back) + folkSwing(t, 3.7) * 2 + back * 4;
+    const way = Math.sign(x) || 1;
+    return { paws: [{ x, y }, { x: folkPaw(c, -5), y: 3 }], tools: [{ look: 'brush', x, y, angle: way > 0 ? -0.5 : Math.PI + 0.5, flip: way < 0, behind: c.facing.y < 0 }], lean: { x: 0, y: back } };
+  },
+
+  // needles going, a few rows at a time
+  knit: (c, t) => {
+    const go = folkTurn(t, 9) < 0.8;
+    const k = go ? folkSwing(t, 0.55) : 0;
+    return { sits: true, paws: [{ x: -4 + k, y: 1 }, { x: 4 + k * 0.6, y: 1 - k * 0.7 }], tools: [{ look: 'knitting', x: 0, y: 1 }], lean: { x: 0, y: go ? 1 : 0 } };
+  },
+
+  // a song of their own: big breaths, and a paw out for the long notes
+  sing: (c, t) => {
+    const u = folkTurn(t, 4.2);
+    const out = folkHold(Math.min(1, u / 0.85), 3);
+    if (out > 0.95 && folkTurn(t, 2.1) < 0.02) folkPuff(c, 'music-notes', 0, 30);
+    return { paws: [{ x: -6 - out * 5, y: 2 - out * 5 }, { x: 6 + out * 5, y: 2 - out * 4 }], lean: { x: folkSwing(t, 4.2) * 1.4, y: -out }, face: u > 0.08 && u < 0.85 && folkTurn(t, 0.7) < 0.7 ? 'talk' : 'shut' };
+  },
+
+  // crumbs for the ducks
+  feed: (c, t) => {
+    const u = folkTurn(t, 3.4);
+    const throwing = folkBump(u, 0.35, 0.75);
+    if (u > 0.5 && u < 0.53) folkPuff(c, 'crumbs', folkPaw(c, 34), 16);
+    return { paws: [{ x: folkPaw(c, 3 + throwing * 8), y: 3 - throwing * 4 }, { x: folkPaw(c, -4), y: 3 }], tools: [{ look: 'bread', x: folkPaw(c, -3), y: 2 }], lean: { x: folkPaw(c, throwing), y: 0 } };
+  },
+
   // tipping it over the flowers and along
   water: (c, t, f) => {
     const way = c.facing.x || 1;
@@ -430,7 +546,7 @@ const FOLK_DOINGS = {
     return { sits: true, paws: [{ x: -7, y: 2 }, { x: 7, y: 2 }], lean: { x: name === 'look' ? folkSwing(u, 1) : 0, y: 0 } };
   },
   bench: (c, t, f) => FOLK_DOINGS.sit(c, t, f),
-  eat: (c, t, f) => ({ sits: true, ...folkEat(c.type.sells ?? 'bread', t + f.seed) }),
+  eat: (c, t, f) => ({ sits: true, ...folkEat(f.holding?.look ?? c.type.sells ?? 'bread', t + f.seed) }),
   drink: (c, t, f) => ({ sits: true, ...folkEat('mug', (t + f.seed) * 0.8) }),
   // a page over now and then
   read: (c, t) => {
@@ -439,6 +555,24 @@ const FOLK_DOINGS = {
   },
   // breathing slow and deep
   doze: (c, t) => ({ sits: true, paws: [{ x: -4, y: 2 }, { x: 4, y: 2 }], lean: { x: 0, y: folkTurn(t, 4.4) < 0.45 ? 0 : 1 }, face: 'shut' }),
+
+  // paws out to a fire, and a rub of them
+  warm: (c, t, f) => {
+    const { name } = folkAct(f, { out: 5, rub: 2 });
+    const x = name === 'rub' ? 1.5 : 4;
+    const k = name === 'rub' ? folkSwing(t, 0.35) : folkSwing(t, 2.6) * 0.5;
+    if (c.facing.x) return { paws: [{ x: 8 * c.facing.x, y: 1 + k }, { x: (8 - x / 2) * c.facing.x, y: 2 - k }], lean: { x: c.facing.x, y: 0 } };
+    return { paws: [{ x: -x, y: 1 + k }, { x, y: 1 - k }], lean: { x: 0, y: 0 } };
+  },
+
+  // up with both arms, a big yawn, and shaking it off
+  stretch: (c, t, f) => {
+    const { name, u } = folkAct(f, { rest: 3, up: 3.2, side: 2.4 });
+    const k = folkHold(u, 3);
+    if (name === 'up') return { raised: k > 0.5, paws: [{ x: -8 - k * 3, y: 3 - k * 11 }, { x: 8 + k * 3, y: 3 - k * 11 }], lean: { x: 0, y: -k * 2 }, face: k > 0.6 ? 'talk' : 'shut' };
+    if (name === 'side') return { paws: [{ x: -7, y: 3 }, { x: 7, y: 3 }], lean: { x: folkSwing(u, 0.5) * 2, y: 0 }, wide: true };
+    return { paws: [null, null], face: f.mood > 0.5 ? 'shut' : null };
+  },
 
   // stood about, looking round
   idle: (c, t, f) => {
@@ -466,68 +600,119 @@ const Townsfolk = {
 
   // every frame the game runs (sketch.js), before the npcs
   update(dt, map) {
-    if (this.map !== map || this.objects !== map.objects || this.count !== map.objects.length) this.learn(map);
     this.song = lookOf(map).music; // atmosphere.js
     this.view = gameCamera.view();
+    if (this.map !== map || this.objects !== map.objects || this.count !== map.objects.length) {
+      this.learn(map);
+      Routines.map = null;
+    }
+    Routines.update(dt, map); // routines.js
   },
 
   learn(map) {
     // how hard it is to walk on is worked out now if anyone will, as it takes a few ms
-    const strolls = map.npcSpawns.some((spawn) => NPC_TYPES[spawn.type]?.does === 'stroll');
+    const strolls = map.npcSpawns.some((spawn) => spawn.day || NPC_TYPES[spawn.type]?.does === 'stroll');
     Object.assign(this, { map, objects: map.objects, count: map.objects.length, costs: strolls ? this.costOf(map) : null });
-    this.spots = map.builtObjects().flatMap((obj) => {
-      const type = OBJECT_TYPES[obj.type];
-      const x = (obj.col + type.width / 2) * TILE;
-      const y = (obj.row + type.height) * TILE;
-      return (type.visit ?? []).map(([dx, dy, faces = 'up', does = 'browse']) => ({ x: x + dx, y: y + dy, faces, does, sells: type.sells, by: null }));
-    });
+    this.spots = this.spotsOf(map);
+  },
+
+  // the map's been changed, so it's looked over again (the editor)
+  forget() {
+    this.map = null;
+  },
+
+  // every place by an object on map where something's done (visit, objects.js)
+  spotsOf: (map) => map.builtObjects().flatMap((obj) => {
+    const type = OBJECT_TYPES[obj.type];
+    const x = (obj.col + type.width / 2) * TILE;
+    const y = (obj.row + type.height) * TILE;
+    return (type.visit ?? []).map(([dx, dy, faces = 'up', does = 'browse', seat = does === 'bench' ? FOLK_SIT.bench : 0]) => ({ obj, x: x + dx, y: y + dy, faces, does, seat, sells: type.sells, by: null }));
+  }),
+
+  // has c got something to do?
+  busy: (c) => Boolean(c.day || c.type.does),
+
+  // the place by an object (a bench, behind a stall) that's at x, y, or undefined
+  spotAt(x, y) {
+    return this.spots.find((s) => Math.hypot(s.x - x, s.y - y) < ROUTINE.near);
+  },
+
+  // c's done with the place it was at, so it's free, unless somebody's taken over there already
+  leave(c, f) {
+    if (f.spot?.by === c) f.spot.by = null;
+    f.spot = null;
   },
 
   // an npc's controls this frame (Npc.think())
   think(c, world, dt) {
-    const f = (c.folk ??= this.meet(c, world));
+    const f = c.folk;
+    if (!f) return STAND_STILL;
     f.dt = dt;
     f.t += dt;
     f.song = this.song;
+    f.lantern = false;
     // how they're feeling, now and then
     if (f.t > f.moodAt) Object.assign(f, { moodAt: f.t + randomBetween(3, 9), mood: Math.random() });
     // talked to, they stop and turn, though whoever's sat or behind something stays as they are
-    if (Dialogue.active && Dialogue.npc === c) {
+    if (Dialogue.active && Dialogue.npc === c && !f.door) {
       const face = Dialogue.shown < Dialogue.currentLine().length ? this.mouth(f) : null;
-      const still = f.placed && (f.sat || c.type.does === 'vend' || f.pose?.sits);
+      const still = f.placed && (f.sat || f.stop.does === 'vend' || f.pose?.sits);
       f.pose = { paws: still && !f.pose?.sits ? [{ x: -7, y: 3 }, { x: 7, y: 3 }] : [null, null], sits: f.pose?.sits, face };
       f.hop = 0;
       return { ...STAND_STILL, aim: still ? this.ahead(c, f.faces) : world.players[0] ?? null };
     }
-    const { does } = c.type;
     // stopped on their way for a chat (chatter.js), though not with a little one tagging along, who can keep up
-    const other = does === 'stroll' && !f.placed ? Chatter.talkOf(c)?.who.find((o) => o !== c && o.type.trails !== c.type.name) : null;
+    const other = this.wandering(c) && !f.door ? Chatter.talkOf(c)?.who.find((o) => o !== c && !this.isAfter(o, c)) : null;
     if (other) {
       f.pose = { ...(f.holding ? folkCarry(c, f.holding.look) : { paws: [null, null] }), face: Chatter.mouthing(c) ? this.mouth(f) : null };
       return { ...STAND_STILL, aim: { x: other.x, y: other.y } };
     }
+    const going = Routines.go(c, f, world);
+    const controls = going ?? this.act(c, f, world);
+    // a lantern after dark, with nothing else in their paws
+    if (c.lantern && Lighting.darkness > 0.45 && !f.door && !f.holding && (!f.placed || LANTERN_DOINGS.has(f.stop.does))) Object.assign(f, { lantern: true, pose: null });
+    return controls;
+  },
+
+  // on with whatever it's got to
+  act(c, f, world) {
+    const { does } = f.stop;
     if (does === 'stroll') return this.stroll(c, f, world);
     if (does === 'tag') return this.tag(c, f, world);
     if (does === 'trail') return this.trail(c, f, world);
+    if (does === 'patrol') return this.patrol(c, f, world);
     f.placed = true;
+    f.sat = false;
     this.work(c, f, does, world);
     return { ...STAND_STILL, aim: this.ahead(c, f.faces) };
   },
 
+  // out and about rather than stood at something
+  wandering: (c) => Boolean(c.folk && (!c.folk.placed && c.folk.stop?.does !== 'tag')),
+
+  // is c a little one following o?
+  isAfter: (c, o) => c.folk?.stop?.does === 'trail' && [o.type.name, o.label].includes(c.folk.stop.who ?? c.type.trails),
+
+  followed(c, f, among) {
+    return among.find((o) => o !== c && this.isAfter(c, o));
+  },
+
   // a newcomer's state. seed keeps each out of step with the rest
-  meet(c, world) {
+  meet(c) {
     const seed = Math.random() * 10;
-    const { does, faces } = c.type;
-    const f = { t: seed * 3, seed, dt: 0, faces, home: { x: c.x, y: c.y }, pose: null, mood: 0, moodAt: 0, place: 0, next: seed * 3 + randomBetween(10, 24), waved: -Infinity };
-    // who it's chatting or playing catch with: the others nearby doing it too, in order from the left
-    if (does === 'chat' || does === 'catch') {
-      const group = world.npcs.filter((o) => o.type.does === does && Math.hypot(o.x - c.x, o.y - c.y) < (does === 'catch' ? 260 : 70)).sort((a, b) => a.x - b.x || a.y - b.y);
-      f.group = Math.max(2, group.length);
-      f.place = group.indexOf(c);
-      const other = group.find((o) => o !== c);
-      if (other) f.gap = (other.x - c.x) / ART_SCALE;
-    }
-    return f;
+    const { does, faces, seat } = c.type;
+    const stops = c.day ?? [{ at: 0, does, faces, seat, fixed: true }];
+    return { t: seed * 3, seed, dt: 0, stops, at: 0, stop: stops[0], faces: faces ?? 'down', home: { x: c.x, y: c.y }, pose: null, mood: 0, moodAt: 0, place: 0, next: seed * 3 + randomBetween(10, 24), waved: -Infinity };
+  },
+
+  // who it's chatting or playing catch with: the others nearby doing it too, in order from the left. again every second or
+  // so, as they come and go
+  gather(c, f, does, world) {
+    if (f.t < f.groupAt) return;
+    f.groupAt = f.t + 1;
+    const group = world.npcs.filter((o) => o.folk?.placed && o.folk.stop.does === does && Math.hypot(o.x - c.x, o.y - c.y) < (does === 'catch' ? 260 : 70)).sort((a, b) => a.x - b.x || a.y - b.y);
+    const other = group.find((o) => o !== c);
+    Object.assign(f, { group: Math.max(2, group.length), place: Math.max(0, group.indexOf(c)), gap: other ? (other.x - c.x) / ART_SCALE : null });
   },
 
   // a point straight ahead, for facing that way
@@ -538,6 +723,7 @@ const Townsfolk = {
     const you = world.players[0];
     const now = folkClock();
     if (you && now - f.waved > FOLK.waves && f.faces === 'down' && ['vend', 'idle', 'sit', 'bench'].includes(does) && Math.hypot(you.x - c.x, you.y - c.y) < 110) f.waved = now;
+    if (does === 'chat' || does === 'catch') this.gather(c, f, does, world);
     if (!this.seen(c)) return;
     f.pose = now - f.waved < 1.5 ? { ...FOLK_DOINGS.wave(c, now - f.waved), sits: does === 'sit' || does === 'bench' } : FOLK_DOINGS[does]?.(c, f.t, f) ?? null;
     // saying something of their own (chatter.js)
@@ -558,18 +744,19 @@ const Townsfolk = {
   stroll(c, f, world) {
     // put away in the end
     if (f.holding && f.t - f.holding.since > FOLK.carries) f.holding = null;
+    // somebody whose place it is got there first, so somewhere else
+    if (f.route && f.spot && f.spot.by !== c) Object.assign(f, { spot: null, route: null });
     if (f.spot && !f.route) {
       // there: whatever there is to do
       f.faces = f.spot.faces;
       f.sat = f.spot.does === 'sit' || f.spot.does === 'bench';
-      f.seat = f.spot.does === 'bench' ? FOLK_SIT.bench : 0;
+      f.seat = f.spot.seat;
       f.placed = true;
       this.work(c, f, f.spot.does, world);
       if (f.t < f.leaves) return { ...STAND_STILL, aim: this.ahead(c, f.faces) };
       if (f.spot.sells && !f.holding && Math.random() < 0.75) f.holding = { look: f.spot.sells, since: f.t };
       else if (f.sat && f.holding && FOLK_FOOD.has(f.holding.look)) f.holding = null;
-      f.spot.by = null;
-      f.spot = null;
+      this.leave(c, f);
       f.sat = false;
     }
     f.placed = false;
@@ -593,22 +780,28 @@ const Townsfolk = {
     if (this.routed === frameCount || f.t < (f.tryAt ?? 0)) return;
     f.tryAt = f.t + 0.5;
     const feet = c.y + c.h / 2;
-    // sitting down's mostly for eating what they've bought
-    const wants = (s) => (s.does !== 'sit' && s.does !== 'bench') || (f.holding && FOLK_FOOD.has(f.holding.look)) || Math.random() < 0.3;
-    const free = this.spots.filter((s) => !s.by && s !== f.last && Math.hypot(s.x - c.x, s.y - feet) < FOLK.roams * TILE && wants(s));
-    if (!free.length) return;
+    const spot = this.somewhere(c, f, { x: f.stop.x ?? c.x, y: f.stop.y ?? feet });
+    if (!spot) return;
     this.routed = frameCount;
-    const spot = free[Math.floor(Math.random() * free.length)];
     const route = this.route(world.map, c.x, feet, spot.x, spot.y);
     if (!route) return;
     spot.by = c;
     Object.assign(f, { spot, last: spot, route });
   },
 
+  // somewhere free for a stroller to go next, near at (their stop, or where they are), or null
+  somewhere(c, f, at) {
+    // sitting down's mostly for eating what they've bought
+    const wants = (s) => (s.does !== 'sit' && s.does !== 'bench') || (f.holding && FOLK_FOOD.has(f.holding.look)) || Math.random() < 0.3;
+    // behind a stall is only for whoever keeps it, and there's nothing to see at one that's shut
+    const free = this.spots.filter((s) => !s.by && s !== f.last && !KEPT.has(s.does) && !Routines.shut(s.obj) && Math.hypot(s.x - at.x, s.y - at.y) < (f.stop.roams ?? FOLK.roams) * TILE && wants(s));
+    return free[Math.floor(Math.random() * free.length)] ?? null;
+  },
+
   // along its route a step: the controls to walk it, or null once it's there. they keep to the right of the way, and
   // lean round you
   follow(c, f, world) {
-    c.speed = FOLK.speed;
+    c.speed = FOLK.speed * (c.pace ?? 1);
     const feet = c.y + c.h / 2;
     const { route } = f;
     while (route.length) {
@@ -651,7 +844,7 @@ const Townsfolk = {
   // one's "it" and goes after the nearest, who runs for it. caught, they swap over and have a giggle
   tag(c, f, world) {
     f.pose = null;
-    const friends = world.npcs.filter((o) => o.type.does === 'tag' && o.folk && Math.hypot(o.folk.home.x - f.home.x, o.folk.home.y - f.home.y) < 200);
+    const friends = world.npcs.filter((o) => o.folk?.stop.does === 'tag' && o.folk.placed && Math.hypot(o.folk.home.x - f.home.x, o.folk.home.y - f.home.y) < 200);
     if (!friends.some((o) => o.folk.it)) f.it = true;
     const giggling = f.giggles > f.t;
     f.hop = giggling ? Math.abs(Math.sin(f.t * 11 + f.seed)) * 3 : 0;
@@ -681,24 +874,66 @@ const Townsfolk = {
     return { move: folkWay(-dx - dy * turn + (hx / away) * back, -dy + dx * turn + (hy / away) * back), aim: null, attack: false };
   },
 
-  // behind whoever it's with, in their footsteps, and stood by them when they stop
+  // behind whoever it's with, in their footsteps, and stood by them when they stop. indoors after them too
   trail(c, f, world) {
     f.pose = null;
+    f.placed = false;
     f.free = true;
-    const who = world.npcs.find((o) => o.type.name === c.type.trails);
+    const who = this.followed(c, f, world.map.npcs ?? world.npcs);
     if (!who) return STAND_STILL;
     const path = (f.path ??= []);
     const there = { x: who.x, y: who.y + who.h / 2 };
     const feet = c.y + c.h / 2;
-    if (!path.length || Math.hypot(there.x - path.at(-1).x, there.y - path.at(-1).y) > 8) path.push(there);
+    const off = Math.hypot(there.x - c.x, there.y - feet);
+    // a long way behind (just out of school), it finds its own way to them
+    if (off > TILE * 7 && !path.length) {
+      if (!f.route && this.routed !== frameCount) {
+        this.routed = frameCount;
+        f.route = this.route(world.map, c.x, feet, there.x, there.y);
+      }
+      const move = f.route && this.follow(c, f, world);
+      if (move) return move;
+      f.route = null;
+      return STAND_STILL;
+    }
+    f.route = null;
+    if (who.indoors) {
+      // close enough to have gone in with them
+      if (off < 20 || !path.length) {
+        Object.assign(c, { x: there.x, y: there.y - c.h / 2 });
+        f.door = { obj: Routines.doorAt(there.x, there.y)?.obj ?? null, out: false, t: 0 };
+        f.path = null;
+        return STAND_STILL;
+      }
+    } else if (!path.length || Math.hypot(there.x - path.at(-1).x, there.y - path.at(-1).y) > 8) path.push(there);
     while (path.length > 1 && Math.hypot(path[0].x - c.x, path[0].y - feet) < 9) path.shift();
     if (path.length > 80) path.shift();
-    const off = Math.hypot(there.x - c.x, there.y - feet);
     // sets off a moment after them, not the instant they do
-    f.going = off > 44 || (f.going && off > 28);
+    f.going = who.indoors || off > 44 || (f.going && off > 28);
     if (!f.going) return { ...STAND_STILL, aim: this.ahead(c, 'down') };
     c.speed = off > 80 ? FOLK.chasing : FOLK.trotting;
     return { move: folkWay(path[0].x - c.x, path[0].y - feet), aim: null, attack: false };
+  },
+
+  // ---------- on their rounds ----------
+
+  // from one of its points to the next and back to where it started, round and round
+  patrol(c, f, world) {
+    f.placed = false;
+    f.free = true;
+    f.pose = null;
+    const points = [...(f.stop.via ?? []), [f.stop.x ?? c.home.x, f.stop.y ?? c.home.y]];
+    if (!f.route) {
+      if (this.routed === frameCount || points.length < 2) return STAND_STILL;
+      this.routed = frameCount;
+      f.leg = ((f.leg ?? -1) + 1) % points.length;
+      const [x, y] = points[f.leg];
+      f.route = this.route(world.map, c.x, c.y + c.h / 2, x, y) ?? [{ x, y }];
+    }
+    const move = this.follow(c, f, world);
+    if (move) return move;
+    f.route = null;
+    return STAND_STILL;
   },
 
   // ---------- finding the way ----------
@@ -709,9 +944,19 @@ const Townsfolk = {
     const { cols, rows } = map;
     const costs = new Float32Array(cols * rows);
     const planted = new Set(map.objects.filter((obj) => OBJECT_TYPES[obj.type].plant).map((obj) => (obj.row - map.top) * cols + obj.col - map.left));
+    // solid things they can get up on (objects' climb), where nothing else is stood on top
+    const up = new Set();
+    const within = (obj, areas, each) => {
+      for (const [c, r, wide, high] of areas) for (let y = 0; y < high; y++) for (let x = 0; x < wide; x++) each(`${obj.col + c + x},${obj.row + r + y}`);
+    };
+    for (const obj of map.objects) within(obj, OBJECT_TYPES[obj.type].climb ?? [], (at) => up.add(at));
+    if (up.size) for (const obj of map.objects) {
+      const type = OBJECT_TYPES[obj.type];
+      if (type.solid && !type.climb) within(obj, [[0, 0, type.width, type.height]], (at) => up.delete(at));
+    }
     const open = (col, row) => {
       const tile = map.footing(col, row);
-      return tile && !tile.liquid && !tile.damagePerSecond && !tile.damagePerStep && !map.isSolid(col, row);
+      return tile && !tile.liquid && !tile.damagePerSecond && !tile.damagePerStep && (!map.isSolid(col, row) || up.has(`${col},${row}`));
     };
     for (let i = 0; i < costs.length; i++) {
       const col = (i % cols) + map.left;
@@ -726,7 +971,7 @@ const Townsfolk = {
   },
 
   // the way from x, y to tx, ty (feet, world px) as points to walk to, or null if there isn't one. dijkstra's with a heap
-  // over the tiles, then only the ones where it turns. worked out from the far end, so it comes out in order
+  // over the tiles, towards the end first (a*), then only the ones where it turns. worked out from the far end, so it comes out in order
   route(map, x, y, tx, ty) {
     const costs = (this.costs ??= this.costOf(map));
     const { cols, rows, left, top } = map;
@@ -735,12 +980,21 @@ const Townsfolk = {
     const best = new Float64Array(costs.length).fill(Infinity);
     const from = new Int32Array(costs.length).fill(-1);
     if (best[start] === undefined || best[end] === undefined) return null;
+    // the least it could still be, all on paving
+    const [endC, endR] = [end % cols, Math.floor(end / cols)];
+    const least = (c, r) => {
+      const [dc, dr] = [Math.abs(c - endC), Math.abs(r - endR)];
+      return Math.max(dc, dr) + (Math.SQRT2 - 1) * Math.min(dc, dr);
+    };
     const heap = [[0, start]];
+    const done = new Uint8Array(costs.length);
     best[start] = 0;
     while (heap.length) {
-      const [far, at] = folkHeapPop(heap);
+      const [, at] = folkHeapPop(heap);
       if (at === end) break;
-      if (far > best[at]) continue;
+      if (done[at]) continue;
+      done[at] = 1;
+      const far = best[at];
       const c = at % cols;
       const r = (at - c) / cols;
       for (let dr = -1; dr <= 1; dr++) {
@@ -755,7 +1009,7 @@ const Townsfolk = {
           if (next >= best[to]) continue;
           best[to] = next;
           from[to] = at;
-          folkHeapPush(heap, [next, to]);
+          folkHeapPush(heap, [next + least(c + dc, r + dr), to]);
         }
       }
     }
@@ -776,7 +1030,8 @@ const Townsfolk = {
   // c's body with what it's holding, in world positions (Npc.drawBody()). plain draws it the way everyone is
   draw(c, plain) {
     const f = c.folk;
-    const up = (f.hop ?? 0) + (f.pose?.up ?? 0) + (f.pose?.sits ? f.seat ?? c.type.seat : 0);
+    const up = (f.hop ?? 0) + (f.pose?.up ?? 0) + (f.pose?.sits ? f.seat ?? 0 : 0);
+    if (f.door) return this.drawInDoor(c, f.door, plain);
     // drawn a few times a frame, for its light and shadow too. not worked out every frame on a slow computer
     // (graphics.js), unless it's turned round
     const row = artRow({ directions: 4 }, c.facing);
@@ -789,8 +1044,34 @@ const Townsfolk = {
       translate(0, -Math.round(up) * ART_SCALE);
     }
     if (posed) this.drawPosed(c, f, posed);
+    else if (f.pose?.sits) this.drawLow(c, plain);
     else plain();
     if (up) pop();
+  },
+
+  // sat down in a body that hasn't got poses, like the little ones': lower, with its feet out of sight
+  // shortcut: right from behind and the sides. facing you it has no soles till its body gets poses (poses.js)
+  drawLow(c, plain) {
+    const bottom = c.y + c.h / 2;
+    push();
+    drawingContext.beginPath();
+    drawingContext.rect(c.x - TILE * 2, bottom - TILE * 4, TILE * 4, TILE * 4);
+    drawingContext.clip();
+    translate(0, FOLK_SIT.low * ART_SCALE);
+    plain();
+    pop();
+  },
+
+  // going up into a doorway or coming down out of it, less and less of them in the dark of it
+  drawInDoor(c, door, plain) {
+    const u = constrain(door.t / ROUTINE.door, 0, 1);
+    const inside = easeInOut(door.out ? 1 - u : u);
+    const ctx = drawingContext;
+    push();
+    ctx.globalAlpha *= constrain((1 - inside) * 2.5, 0, 1);
+    translate(0, -Math.round((inside * ROUTINE.step) / ART_SCALE) * ART_SCALE);
+    plain();
+    pop();
   },
 
   drawPosed(c, f, { body, over }) {
@@ -953,8 +1234,9 @@ function folkFace(kind, row, { skin, outline }) {
 // ---------- sitting down ----------
 
 // how far down its top half goes, art px, facing you and facing away, and where in the walk's second frame the sole of its
-// foot is, which is how you see them with their legs out in front. bench is how high a bench's seat is
-const FOLK_SIT = { down: [5, 7], bench: 5, sole: { x: 11, y: 24, w: 10, h: 8 } };
+// foot is, which is how you see them with their legs out in front. bench is how high a bench's seat is, and low
+// is for a body without poses
+const FOLK_SIT = { down: [5, 7], low: 5, bench: 5, sole: { x: 11, y: 24, w: 10, h: 8 } };
 
 const folkSeats = new WeakMap();
 const folkFeet = new WeakMap();

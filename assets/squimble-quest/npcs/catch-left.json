@@ -8,6 +8,7 @@
   "chats": [
     {
       "with": "catch-right",
+      "when": "catch",
       "lines": [
         "Shall we try it with our eyes shut?",
         "Is that safe?",

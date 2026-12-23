@@ -452,7 +452,7 @@ Object.assign(Lighting, {
     const obj = t.owner;
     const type = OBJECT_TYPES[obj.type];
     if (obj instanceof Character || !type || InventoryScreen.storage === obj || type.lightMarker || obj.marks) return null;
-    const art = getArt(type.image, 'object', type.name);
+    const art = getArt(t.map.pictureOf(obj), 'object', type.name);
     return this.stamps(art) ? art : null;
   },
 

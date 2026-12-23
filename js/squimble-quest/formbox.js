@@ -53,7 +53,8 @@ const FormBox = {
   lastTabs: {},
 
   // options: { title, hint, confirmLabel, rows, tabs, canConfirm(values), onConfirm(values) }
-  //   rows        each one is { label, field, after, tip, shown, wide }. field is a TextField,
+  //   rows        each one is { label, field, after, tip, shown, wide, tall }. tall is how many rows high its field
+  //               is, for a TextArea. field is a TextField,
   //               NumberField, Picker, MultiPicker, Checkbox or Slider with its width set. after is an
   //               optional word that goes after it, like 'tiles'. tip is optional words saying what it
   //               does, shown in a little box under the row while the mouse rests on it (FormBoxTip).
@@ -100,7 +101,7 @@ const FormBox = {
     this.titleTop = this.tabStrip + (this.look && !folderTabs ? 6 : 0);
     this.rowsWidth = options.width ?? FORM_BOX.width;
     this.rowsTop = this.titleTop + FORM_BOX.titleHeight + 12 + (tabbed && !folderTabs ? FORM_BOX.tabHeight + 8 : 0);
-    this.mostRows = Math.max(options.minRows ?? 0, ...(options.mostRows ? [options.mostRows] : this.tabs.map(({ rows }) => rows.length)));
+    this.mostRows = Math.max(options.minRows ?? 0, ...(options.mostRows ? [options.mostRows] : this.tabs.map(({ rows }) => rows.reduce((n, row) => n + (row.tall ?? 1), 0))));
     // a body gets the same gap under it as the last row's field has, so the hint isn't on it
     this.rowsHeight = options.body ? options.bodyHeight + FORM_BOX.rowHeight - FORM_BOX.fieldHeight : this.mostRows * FORM_BOX.rowHeight;
     const w = options.body ? options.bodyWidth + 32 : this.rowsWidth + (options.side ? options.sideWidth ?? FORM_BOX.sideWidth : 0);
@@ -187,8 +188,8 @@ const FormBox = {
       for (const row of rows) {
         row.field.visible = t === this.tab && (!row.shown || row.shown());
         if (!row.field.visible) continue;
-        Object.assign(row.field, { x: x + (row.wide ? 16 : 100), y: y + this.rowsTop + i * FORM_BOX.rowHeight, h: FORM_BOX.fieldHeight });
-        i++;
+        Object.assign(row.field, { x: x + (row.wide ? 16 : 100), y: y + this.rowsTop + i * FORM_BOX.rowHeight, h: ((row.tall ?? 1) - 1) * FORM_BOX.rowHeight + FORM_BOX.fieldHeight });
+        i += row.tall ?? 1;
       }
     });
     this.fields = this.rows().map(({ field }) => field).filter((field) => field instanceof TextField);
@@ -200,7 +201,8 @@ const FormBox = {
     if (x < this.box.x || x >= this.box.x + this.rowsWidth) return null;
     const gap = (FORM_BOX.rowHeight - FORM_BOX.fieldHeight) / 2;
     const index = Math.floor((y - this.box.y - this.rowsTop + gap) / FORM_BOX.rowHeight);
-    const row = this.rows()[index];
+    let top = 0;
+    const row = this.rows().find((r) => index >= top && index < (top += r.tall ?? 1));
     return row ? { row, index } : null;
   },
 
@@ -260,6 +262,11 @@ const FormBox = {
       if (clicked) this.focus(clicked);
     }
     for (const key of Input.typed) {
+      // a new line in a box of them (TextArea)
+      if (key === 'Enter' && this.fields.find((field) => field.focused)?.lines) {
+        this.fields.find((field) => field.focused).type('Enter');
+        continue;
+      }
       if (key === 'Enter') return this.confirm();
       // Escape closes a drop down list or the colour picker (textfield.js) first, then the box
       if (key === 'Escape' && (ChoiceList.current || ColourPicker.current)) {
@@ -355,8 +362,8 @@ class FormBoxBackdrop extends UIElement {
     text(title, x + 12, y + titleHeight / 2);
 
     // the open tab's row labels, lined up with the middle of their fields, and any after words
-    FormBox.rows().forEach(({ label, field, after }, i) => {
-      const middleY = y + rowsTop + FORM_BOX.fieldHeight / 2 + i * FORM_BOX.rowHeight;
+    FormBox.rows().forEach(({ label, field, after }) => {
+      const middleY = field.y + FORM_BOX.fieldHeight / 2;
       fill(C.text);
       setText(12, BOLD, LEFT, CENTER);
       text(label, x + 16, middleY);
@@ -390,8 +397,8 @@ class FormBoxBackdrop extends UIElement {
     fill(c.text);
     setText(16, BOLD, LEFT, CENTER);
     text(title, x + 16 + (titleTop - tabStrip), titleMiddle);
-    FormBox.rows().forEach(({ label, field, after }, i) => {
-      const middleY = y + rowsTop + FORM_BOX.fieldHeight / 2 + i * FORM_BOX.rowHeight;
+    FormBox.rows().forEach(({ label, field, after }) => {
+      const middleY = field.y + FORM_BOX.fieldHeight / 2;
       fill(c.text);
       setText(13, BOLD, LEFT, CENTER);
       text(label, x + 16, middleY);

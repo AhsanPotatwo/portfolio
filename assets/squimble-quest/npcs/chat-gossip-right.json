@@ -9,6 +9,7 @@
   "chats": [
     {
       "with": "chat-gossip-left",
+      "when": "chat",
       "lines": [
         "Can you keep a secret?",
         "No.",
@@ -17,6 +18,7 @@
     },
     {
       "with": "chat-gossip-left",
+      "when": "chat",
       "lines": [
         "Don't look now, but behind you...",
         "What? What is it?",

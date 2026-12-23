@@ -20,6 +20,12 @@
 //                   tiles (TileMap.drawObject() in tilemap.js)
 //   openImage       a storage object's picture while it's open, like a chest with its lid up. a sheet
 //                   that doesn't loop plays once from when it opened
+//   closedImage     a stall's picture while whoever keeps it is away (routines.js), the same size as its image.
+//                   its lights are off then too
+//   door            for a building townsfolk can go into: { "x": 0, "w": 16, "h": 32, "up": 0 }, how far its door's
+//                   middle is from the middle of its base (world px), and its size and how far up off the ground it
+//                   is (art px). it opens as they go in and out, and the building's windows are only lit while
+//                   somebody's in and up (routines.js). null has no way in
 //   standing        true for things that stand up off the floor (trees, wardrobes, lamp posts), so
 //                   characters behind them are hidden by them and ones in front aren't, sorted by its
 //                   bottom edge. false lies on the floor under everyone (rugs, puddles, the
@@ -75,7 +81,10 @@
 //                   editor paints them with the brush like tiles
 //   visit           places by it where townsfolk stop and do something (townsfolk.js), or null. each is [x, y, faces, does]:
 //                   px from the middle of its bottom edge to their feet, the way they face there ("up", "down", "left",
-//                   "right") and a FOLK_DOINGS name, like [0, 20, "up", "browse"] in front of a stall
+//                   "right") and a FOLK_DOINGS name, like [0, 20, "up", "browse"] in front of a stall. "vend" is where
+//                   whoever keeps it stands and nobody else goes. a fifth is how high what they sit on is, art px
+//   climb           bits of a solid one the townsfolk can walk about on, like a stage and its steps, or null. each is
+//                   [col, row, cols, rows] in tiles from its top left
 //   sells           what they might carry off from it (a FOLK_TOOLS name), or null
 //   pads            lily pads that float and get pushed about (lilypads.js), a list like
 //                   [{ "x": 0, "y": -8, "r": 7, "turn": 90, "flower": true }], or null. its image is only for the
@@ -97,6 +106,8 @@ const OBJECT_DEFAULTS = {
   colour: '#ff00ff',
   image: null,
   openImage: null,
+  closedImage: null,
+  door: null,
   standing: false,
   floats: false,
   turns: false,
@@ -121,6 +132,7 @@ const OBJECT_DEFAULTS = {
   pads: null,
   outlook: false,
   visit: null,
+  climb: null,
   sells: null,
   // light and shadow (lightshadows.js explains them): the light it gives off, its shadow ("sprite",
   // "box", a list of boxes or "none"; null is sprite for standing ones), how tall it is for a box

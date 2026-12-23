@@ -222,6 +222,7 @@
   "fountain",
   "stage-cloth",
   "stage",
+  "stage-steps",
   "drum-kit",
   "xylophone",
   "vibraphone",
@@ -273,5 +274,17 @@
   "rose-arch",
   "chalkboard",
   "draughts-table",
-  "spikes"
+  "spikes",
+  "home-clay",
+  "home-plum",
+  "home-long",
+  "home-stone",
+  "home-butter",
+  "home-timber",
+  "home-rose",
+  "home-teal",
+  "fisher-hut",
+  "school",
+  "blackboard",
+  "easel"
 ]

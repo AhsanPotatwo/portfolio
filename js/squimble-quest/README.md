@@ -48,6 +48,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Dubloons, the money | `DUBLOONS` and `Drops` in `inventory.js`, an item's `money`, an enemy's `dubloons`, `Player.takeDubloons()` |
 | Torches, lanterns and flashlights in the hand | `heldlights.js`, an item's `heldLight` |
 | Townsfolk: jobs, hobbies, strolling about, kids playing tag | `townsfolk.js`, an NPC's `does`, and objects' `visit` and `sells` for where strollers go |
+| An NPC's day: where they go, when, doors, stalls opening and shutting, lit windows | `routines.js`, a `day` on the NPC in the map file. `dayplanner.js` is the editor's planner for it |
 | NPCs talking: the text box, and words floating over them | `dialogue.js`, `chatter.js`, an NPC's `dialogue`, `mutters` and `chats` |
 | Characters, AI | `character.js`, `behind.js` (the outline behind things), `player.js`, `enemies.js`, `npc.js`, `pathfinding.js`, `tactics.js` (fighting styles) |
 | Combat | `weapons.js`, `swings.js`, `poses.js`, `guns.js`, `weaponeditor.js`, `items.js`, `itemglow.js` |
@@ -66,7 +67,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 
 - Change maps only with `loadMap(name, warpName)`.
 - Anything that moves the player without walking calls `Warps.arrived(player, worldMap)` after, or a step warp under them fires.
-- The live characters are the globals `enemies` and `npcs`. `map.characters` is only current for maps the player isn't on.
+- The live characters are the globals `enemies` and `npcs`. `npcs` is only who's out and about; `map.npcs` is everyone, indoors too. `map.characters` is only current for maps the player isn't on.
 - Design (tiles, objects, spawns, placed items, chest contents, warps) is what Export saves. Progress (characters, drops, chest inventories, player) is memory only.
 - The editor always shows the design: opening it respawns characters and restocks items.
 - Make placed things only with `addObject()`, `addItem()`, `addSpawn()`, and change them in place, so they keep their `id`.
@@ -82,7 +83,8 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 - **Plants:** copy `objects/tall-grass.json` (settings in `PLANT_DEFAULTS`, plants.js), or change one's Plant tab in the object box. A new head is a text grid in `PLANT_HEADS`.
 - **A setting:** a line in that kind's settings list (`PLANT_SETTINGS`, `TILE_BEHAVIOURS`, `HIT_SETTINGS`, `SOUND_SETTINGS`, `PARTICLE_SETTINGS`, `ATMOSPHERE_SETTINGS`, `ENEMY_SPAWN_STATS`, `GAME_SETTINGS`), which also makes its editor row.
 - **An attack type:** a class beside `MeleeSwing`/`Jab`/`Arrow` and a `WEAPON_ATTACKS` line. Hits go through `hitWith()`.
-- **Something for townsfolk to do:** a line in `FOLK_DOINGS` (townsfolk.js), then `"does"` in an NPC's file or `"visit"` in an object's.
+- **Something for townsfolk to do:** a line in `FOLK_DOINGS` (townsfolk.js), then pick it in the day planner, or put it in `"does"` in an NPC's file or `"visit"` in an object's. What it's called and its colour are in `DAY_NAMES` and `DAY_KINDS` (dayplanner.js).
+- **A home:** `"door"` in a building's file (top of `objects.js`), or the People tab of its box.
 - **Something for NPCs to say in passing:** `mutters` (to themselves) or `chats` (with another NPC close by) in an NPC's file (top of `npcs.js`).
 - **An area's own colours:** a set in `MAP_COLOURS` (`mapcolours.js`) and a sky in `LIGHT_SKIES` (`lightkinds.js`), then pick them in Map > Atmosphere (Colour and Light tabs). The pngs stay as they are.
 - **A song:** an mp3 and a json in `music/` (top of `music.js`), its name in `index.json`, then pick it on the Air tab of Map > Atmosphere.

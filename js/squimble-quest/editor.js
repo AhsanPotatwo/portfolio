@@ -523,6 +523,8 @@ const Editor = {
 
   close(player, camera) {
     this.active = false;
+    // where townsfolk can walk might have changed (townsfolk.js)
+    Townsfolk.forget();
     // nothing half done carries over to next time
     this.choosingStart = false;
     EditTools.drag = null;
@@ -670,6 +672,9 @@ const Editor = {
       else FormBox.update();
       return;
     }
+
+    // somebody's day has the map to itself (dayplanner.js)
+    if (DayPlanner.active) return DayPlanner.update(map, camera, aim, dt);
 
     // the search box has the typing while it's clicked on, otherwise the editor's keys work
     // (editormenu.js)
@@ -1174,7 +1179,8 @@ const Editor = {
   // picks an npc spawn's voice (VOICES in sound.js, '' means its kind's own from npcs.js), and the
   // sound it carries around (like an enemy's), and on its other tabs its look (looks.js). Say plays
   // its first line with the voice picked, Edit voice opens that voice in the sound editor, and New
-  // voice makes one and gives it to this npc when it's saved. Export saves it in the map
+  // voice makes one and gives it to this npc when it's saved. what they say is on Talk, and Day is where they go
+  // (dayplanner.js). anything the same as its kind's stays its kind's. Export saves it in the map
   editNpc(spawn) {
     const type = NPC_TYPES[spawn.type];
     const own = type.voice ? `its own (${type.voice})` : 'its own (silent)';
@@ -1192,8 +1198,35 @@ const Editor = {
     // own look if something's changed, so its kind's stays in charge otherwise
     const look = lookFields(spawn.look ?? type.look ?? {});
     const before = JSON.stringify(look.read());
+    const sound = this.characterSoundPicker(spawn, type);
+    const name = new TextField({ w: 180, value: spawn.name ?? '', maxLength: 24 });
+    const lantern = new Checkbox({ w: 180, value: spawn.lantern ?? type.lantern, label: 'Carries one after dark' });
+    const pace = new Slider({ w: 230, labelWidth: 0, min: 0.3, max: 2, step: 0.05, value: spawn.pace ?? 1, normal: 1, unit: 'x' });
+    const area = (value, empty) => new TextArea({ w: 260, value, empty });
+    const says = area(spawn.dialogue ?? type.dialogue);
+    const mutters = area(linesToRows(spawn.mutters ?? type.mutters), 'Nothing'); // dayplanner.js
+    const chats = area(chatsToRows(spawn.chats ?? type.chats), 'Clover: Lovely day. / Is it?');
+    // keeps what's in the box only where it isn't what its kind has
+    const keep = (key, value, kinds) => setOrDelete(spawn, key, JSON.stringify(value) === JSON.stringify(kinds) ? undefined : value);
+    const keepAll = () => {
+      setOrDelete(spawn, 'name', name.value.trim());
+      setOrDelete(spawn, 'pace', pace.value === 1 ? undefined : pace.value);
+      keep('lantern', lantern.value, type.lantern);
+      keep('dialogue', says.value.length ? says.value : type.dialogue, type.dialogue);
+      keep('mutters', rowsToLines(mutters.value), type.mutters ?? []);
+      keep('chats', rowsToChats(chats.value), rowsToChats(chatsToRows(type.chats)));
+      const after = look.read();
+      if (JSON.stringify(after) !== before) spawn.look = after;
+    };
+    const dayWords = () => {
+      const { day } = spawn;
+      if (!day) return `No day of their own. They ${type.does ? `${doingName(type.does).toLowerCase()} all day` : 'stay where they are'}`;
+      return `${day.length} ${day.length === 1 ? 'stop' : 'stops'}, up from ${formatHour(day[0].at + 0.001)}: ${day.map((stop) => doingName(stop.does).toLowerCase()).join(', ')}`;
+    };
     FormBox.open({
-      title: `NPC: ${type.label}`,
+      title: `NPC: ${spawn.name ?? type.label}`,
+      memory: 'npc',
+      width: 380,
       hint: 'Voices are made in the Voices tab',
       confirmLabel: 'Save',
       // a picture of them, like the enemy box's (CharacterPreview in inventory.js), with the look as
@@ -1201,15 +1234,18 @@ const Editor = {
       side: (x, y, w, h) => [new CharacterPreview({ x, y, w, h, look: () => ({ settings: withLook(type, look.read()), caption: [`"${type.dialogue[0]}"`] }) })],
       minRows: 6,
       tabs: [{ label: 'NPC', rows: [
+        { label: 'Name', field: name, tip: `What they're called when you talk to them. Empty is ${type.label}` },
+        { label: 'Pace', field: pace, tip: 'How fast they walk' },
+        { label: 'Lantern', field: lantern },
         { label: 'Voice', field: picker, tip: 'What they talk with. Say plays their first line with it' },
-        { label: 'Sound', field: this.characterSoundPicker(spawn, type), tip: 'A sound they loop wherever they go, like a jingling cart' },
+        { label: 'Sound', field: sound, tip: 'A sound they loop wherever they go, like a jingling cart' },
         // buttons last, so their (undefined) values don't shift the ones onConfirm gets
         button('▶  Say', () => Sound.preview(VOICES[voiceOf(picker.value)], { say: type.dialogue[0] })),
         button('Edit voice', () => {
-          const name = voiceOf(picker.value);
+          const voice = voiceOf(picker.value);
           // confirm first, so the npc keeps the voice picked here, then open that voice
           FormBox.confirm();
-          if (VOICES[name]) SoundEditor.open(name); // soundeditor.js
+          if (VOICES[voice]) SoundEditor.open(voice); // soundeditor.js
         }),
         button('New voice', () => {
           FormBox.close();
@@ -1218,12 +1254,30 @@ const Editor = {
             spawnCharacters();
           });
         }),
+      ] }, { label: 'Talk', rows: [
+        { label: 'Talked to', field: says, tall: 3, tip: 'A row for each line, unless the stop they are at has its own (Day)' },
+        { label: 'Mutters', field: mutters, tall: 3, tip: 'What floats over them now and then, a row each. " / " goes straight on to the next' },
+        { label: 'Chats', field: chats, tall: 3, tip: 'With whoever is near: their name, then lines by turns. "Clover (sit): ..." is only while sat' },
+      ] }, { label: 'Day', rows: [
+        { label: '', field: new FormNote({ w: 350, words: dayWords }), wide: true },
+        button('Plan their day', () => {
+          FormBox.confirm();
+          DayPlanner.open(spawn);
+        }),
+        button('Copy it', () => {
+          if (spawn.day) DayPlanner.copied = JSON.stringify(spawn.day);
+          showMessage(spawn.day ? 'Copied their day' : 'They have no day to copy');
+        }),
+        button('Paste one', () => {
+          if (DayPlanner.copied) spawn.day = JSON.parse(DayPlanner.copied);
+          else showMessage('Copy a day first');
+        }),
+        button('Clear it', () => delete spawn.day),
       ] }, ...look.tabs],
-      onConfirm: ([voice, sound]) => {
-        setOrDelete(spawn, 'voice', voice);
-        const after = look.read();
-        if (JSON.stringify(after) !== before) spawn.look = after;
-        this.setCharacterSound(spawn, sound);
+      onConfirm: () => {
+        setOrDelete(spawn, 'voice', picker.value);
+        keepAll();
+        this.setCharacterSound(spawn, sound.value);
       },
     });
   },
@@ -1266,6 +1320,7 @@ const Editor = {
   drawCursor(map, camera, aim) {
     // one screen pixel, so lines stay the same thickness at any zoom
     const px = 1 / camera.zoom;
+    if (DayPlanner.active) return DayPlanner.drawOnMap(px);
 
     // atmosphere areas under everything (atmosphere.js), sound blocks (soundblocks.js), warps on top of
     // them (warps.js), and the spawn ring where the player's feet go

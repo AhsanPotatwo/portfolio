@@ -11,6 +11,7 @@
   "chats": [
     {
       "with": "kid-midge",
+      "when": "tag",
       "lines": [
         "I'm invisible!",
         "I can see you!",

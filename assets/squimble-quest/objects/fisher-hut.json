@@ -1,0 +1,31 @@
+{
+  "folder": "Market/Homes",
+  "width": 4,
+  "height": 3,
+  "colour": "#4d6f90",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/fisher-hut.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/fisher-hut-glow.png"
+  },
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 88,
+  "gable": 36,
+  "light": [
+    {
+      "light": "window",
+      "x": 36,
+      "height": 40,
+      "length": 16
+    }
+  ],
+  "door": {
+    "x": 0,
+    "w": 16,
+    "h": 32,
+    "up": 2
+  }
+}

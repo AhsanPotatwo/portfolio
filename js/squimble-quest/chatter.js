@@ -4,7 +4,8 @@
 //   "chats"    talks with somebody else, who has to be close by. { "with": an npc's file name, "lines": [...] } takes
 //              turns, a line each, and whoever's file it's in goes first
 //
-// every few seconds somebody on screen with something to say says it, not on top of anyone else talking, and not the
+// chats can have a "when", what the first one has to be doing (npcs.js), and a stop in somebody's day its own mutters
+// (routines.js). every few seconds somebody on screen with something to say says it, not on top of anyone else talking, and not the
 // same thing again for a while. strollers stop and turn to each other for a chat (Townsfolk.think()), and near enough
 // you hear their voice too. it all waits while you're in a conversation of your own
 
@@ -32,6 +33,8 @@ const CHATTER = {
   heard: 230,
   volume: 0.3,
   murmur: 16,
+  // the most letters in something said on the way somewhere (Npc.murmurs()) that's floated too
+  long: 64,
   // the words: text size, px between rows, the widest a row gets, and the first and second one's colours
   size: 14,
   row: 16,
@@ -71,6 +74,7 @@ const Chatter = {
 
   // on screen with room over their head, and nobody talking near them
   ready(c, view) {
+    if (c.folk?.door) return false;
     if (c.x < view.left + 20 || c.x > view.right - 20 || c.y < view.top + 80 || c.y > view.bottom) return false;
     if ((this.rested.get(c) ?? 0) > this.now) return false;
     return !this.talks.some((talk) => talk.who.some((o) => o === c || Math.hypot(o.x - c.x, o.y - c.y) < CHATTER.apart));
@@ -78,20 +82,21 @@ const Chatter = {
 
   // what c says next: a chat if who it's with is about, or else a mutter, whichever was longest ago. null for nothing new
   pick(c, npcs, view) {
-    const { name, chats, mutters } = c.type;
+    const { name } = c.type;
     const fresh = (list) => list
       .filter(({ key }) => this.now - (this.said.get(key) ?? -Infinity) > CHATTER.again)
       .sort((a, b) => (this.said.get(a.key) ?? 0) - (this.said.get(b.key) ?? 0))[0];
-    const talk = fresh(chats.flatMap((chat) => {
-      const other = npcs.find((o) => o !== c && o.type.name === chat.with && this.inReach(c, o) && this.ready(o, view));
+    const talk = fresh(c.chats.flatMap((chat) => {
+      if (chat.when && (chat.when !== c.folk?.stop?.does || !c.folk.placed)) return [];
+      const other = npcs.find((o) => o !== c && [o.type.name, o.label].includes(chat.with) && this.inReach(c, o) && this.ready(o, view));
       return other ? [{ key: chat, who: [c, other], lines: chat.lines }] : [];
-    })) ?? fresh(mutters.map((line) => ({ key: `${name}/${line}`, who: [c], lines: [line].flat() })));
+    })) ?? fresh(c.murmurs().map((line) => ({ key: `${name}/${line}`, who: [c], lines: [line].flat() })));
     return talk && { ...talk, at: 0, t: 0, rows: null, voice: null };
   },
 
   // give is how much further than usual still counts
   inReach(a, b, give = 1) {
-    const strolling = a.type.does === 'stroll' || b.type.does === 'stroll';
+    const strolling = [a, b].some((c) => Townsfolk.wandering(c));
     return Math.hypot(a.x - b.x, a.y - b.y) < (strolling ? CHATTER.near : CHATTER.far) * give;
   },
 

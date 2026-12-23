@@ -13,9 +13,7 @@
   "solid": true,
   "shadow": "box",
   "shadowHeight": 96,
-  "particles": [
-    "campfire-smoke"
-  ],
+  "particles": ["campfire-smoke"],
   "particleRate": 0.35,
   "particleX": -51,
   "particleY": -202,
@@ -32,5 +30,12 @@
       "height": 40,
       "length": 16
     }
-  ]
+  ],
+  "door": {
+    "x": 0,
+    "w": 16,
+    "h": 32,
+    "up": 2,
+    "round": true
+  }
 }

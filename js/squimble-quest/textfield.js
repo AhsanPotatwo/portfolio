@@ -1,5 +1,6 @@
 // boxes you can type in, built on UIElement (ui.js). the editor's form box (formbox.js) uses them:
 //   TextField    words, like a map name
+//   TextArea     lots of words, a line each, with a cursor you can move about
 //   NumberField  a whole number, like a map width (a TextField that only takes digits). the up and
 //                down arrows nudge it, by 10 with Shift
 //   ColourField  a colour like #6fae4f, with a little square that opens the ColourPicker
@@ -93,6 +94,173 @@ class TextField extends UIElement {
     }
   }
 }
+
+// a few rows of words that wrap, a line for each thing (an npc's lines, npcs.js). Enter starts a new one, and clicking or
+// the arrow keys move the cursor. value is the list of lines, without any empty ones
+class TextArea extends TextField {
+  constructor(options = {}) {
+    super({ maxLength: 4000, allowed: /^[ -~]$/, ...options, value: (options.value ?? []).join('\n') });
+    this.caret = this.text.length;
+    // the row at the top, once there are more than fit
+    this.scroll = 0;
+    // it takes Enter (FormBox.update())
+    this.lines = true;
+    // dim words while it's empty
+    this.empty = options.empty ?? '';
+  }
+
+  get value() {
+    return this.text.split('\n').map((line) => line.trim()).filter(Boolean);
+  }
+
+  set value(lines) {
+    this.text = lines.join('\n');
+    this.caret = this.text.length;
+  }
+
+  // the cursor goes in instead of everything being picked, so typing doesn't wipe it all
+  focus() {
+    this.focused = true;
+  }
+
+  setFont() {
+    setText(12, NORMAL, LEFT, TOP, BUTTON_STYLES.default.font);
+  }
+
+  // what's on each row, as [from, to] in the text, wrapped between words
+  rows() {
+    if (this.laid?.text === this.text && this.laid.w === this.w) return this.laid.rows;
+    this.setFont();
+    const wide = this.w - 14;
+    const rows = [];
+    let from = 0;
+    for (const line of this.text.split('\n')) {
+      let start = from;
+      const end = from + line.length;
+      while (textWidth(this.text.slice(start, end)) > wide) {
+        let to = start + 1;
+        let space = 0;
+        while (to < end && textWidth(this.text.slice(start, to + 1)) <= wide) {
+          if (this.text[to] === ' ') space = to + 1;
+          to++;
+        }
+        rows.push([start, space || to]);
+        start = space || to;
+      }
+      rows.push([start, end]);
+      from = end + 1;
+    }
+    this.laid = { text: this.text, w: this.w, rows };
+    return rows;
+  }
+
+  // the row the cursor's on
+  caretRow() {
+    return Math.max(0, this.rows().findLastIndex(([from]) => from <= this.caret));
+  }
+
+  fits() {
+    return Math.floor((this.h - 6) / TextArea.row);
+  }
+
+  // the cursor to the letter nearest px across row i
+  putCaret(i, x) {
+    const rows = this.rows();
+    const [from, to] = rows[constrain(i, 0, rows.length - 1)];
+    this.setFont();
+    let at = from;
+    while (at < to && textWidth(this.text.slice(from, at + 1)) - textWidth(this.text[at]) / 2 < x) at++;
+    // the end of a wrapped row is the start of the next one
+    this.caret = at === to && at > from && this.text[at - 1] === ' ' && rows[i + 1]?.[0] === to ? at - 1 : at;
+  }
+
+  type(key) {
+    const rows = this.rows();
+    const row = this.caretRow();
+    const put = (words) => {
+      if (this.text.length + words.length > this.maxLength) return;
+      this.text = this.text.slice(0, this.caret) + words + this.text.slice(this.caret);
+      this.caret += words.length;
+    };
+    const across = () => {
+      this.setFont();
+      return textWidth(this.text.slice(rows[row][0], this.caret));
+    };
+    if (key === 'Enter') put('\n');
+    else if (key.length === 1 && this.allowed.test(key)) put(key);
+    else if (key === 'Backspace' && this.caret > 0) {
+      this.text = this.text.slice(0, this.caret - 1) + this.text.slice(this.caret);
+      this.caret--;
+    } else if (key === 'Delete') this.text = this.text.slice(0, this.caret) + this.text.slice(this.caret + 1);
+    else if (key === 'ArrowLeft') this.caret = Math.max(0, this.caret - 1);
+    else if (key === 'ArrowRight') this.caret = Math.min(this.text.length, this.caret + 1);
+    else if (key === 'ArrowUp') row > 0 ? this.putCaret(row - 1, across()) : (this.caret = 0);
+    else if (key === 'ArrowDown') row < rows.length - 1 ? this.putCaret(row + 1, across()) : (this.caret = this.text.length);
+    else if (key === 'Home') this.caret = rows[row][0];
+    else if (key === 'End') this.caret = rows[row][1];
+    this.show();
+  }
+
+  // pasted lines stay lines, and curly quotes and the like come in as ones the game's font has
+  paste(text) {
+    const plain = text.replace(/\r/g, '').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u2026/g, '...');
+    for (const character of plain) this.type(character === '\n' ? 'Enter' : character);
+  }
+
+  // scrolls so the cursor's in sight
+  show() {
+    const row = this.caretRow();
+    this.scroll = constrain(this.scroll, Math.max(0, row - this.fits() + 1), row);
+  }
+
+  update(hovered) {
+    this.hovered = hovered;
+    if (!hovered) return;
+    if (Input.wheel !== 0) {
+      this.scroll = constrain(this.scroll + Math.sign(Input.wheel), 0, Math.max(0, this.rows().length - this.fits()));
+      Input.wheel = 0;
+    }
+    if (!Input.buttonsPressed.has('left')) return;
+    this.putCaret(this.scroll + Math.floor((Input.mouse.y - this.y - 4) / TextArea.row), Input.mouse.x - this.x - 6);
+  }
+
+  draw() {
+    const { x, y, w, h } = this;
+    fill(EDITOR_COLOURS.well);
+    stroke(this.focused ? BUTTON_STYLES.primary.fill : this.hovered ? 140 : EDITOR_COLOURS.edge);
+    strokeWeight(this.focused ? 1.5 : 1);
+    rect(x, y, w, h, 3);
+    noStroke();
+    const rows = this.rows();
+    this.setFont();
+    if (!this.text && !this.focused) {
+      fill(EDITOR_COLOURS.dimText);
+      text(this.empty, x + 6, y + 5);
+    }
+    fill(BUTTON_STYLES.default.textColour);
+    const last = Math.min(rows.length, this.scroll + this.fits());
+    for (let i = this.scroll; i < last; i++) {
+      const [from, to] = rows[i];
+      const top = y + 5 + (i - this.scroll) * TextArea.row;
+      // a mark by each new line, so it's plain where one ends and the next starts
+      if (rows.length > 1 && (from === 0 || this.text[from - 1] === '\n') && to > from) {
+        fill(EDITOR_COLOURS.accent);
+        rect(x + 2, top + 3, 2, 7);
+        fill(BUTTON_STYLES.default.textColour);
+      }
+      text(this.text.slice(from, to), x + 7, top);
+    }
+    const row = this.caretRow();
+    if (this.focused && millis() % 1000 < 500 && row >= this.scroll && row < last) {
+      rect(x + 7 + textWidth(this.text.slice(rows[row][0], this.caret)), y + 4 + (row - this.scroll) * TextArea.row, 1.5, 14);
+    }
+    // more above or below
+    fill(EDITOR_COLOURS.dimText);
+    if (this.scroll > 0) triangle(x + w - 10, y + 8, x + w - 4, y + 8, x + w - 7, y + 4);
+    if (last < rows.length) triangle(x + w - 10, y + h - 8, x + w - 4, y + h - 8, x + w - 7, y + h - 4);
+  }
+}
+TextArea.row = 16;
 
 class NumberField extends TextField {
   constructor(options = {}) {

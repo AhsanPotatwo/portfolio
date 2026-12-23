@@ -8,6 +8,7 @@
   "chats": [
     {
       "with": "picnic-left",
+      "when": "eat",
       "lines": [
         "What's in this one?",
         "Have a guess.",

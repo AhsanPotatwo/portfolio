@@ -46,6 +46,7 @@
 //   enemy.js      an enemy (after character.js)
 //   npc.js        an npc (after character.js)
 //   townsfolk.js  npcs with something to do: keeping stalls, strolling, playing in a band (after npc.js)
+//   routines.js   a townsfolk's day: where they go, when, and what they do there (after townsfolk.js)
 //   looks.js      what characters look like: parts (body, eyes, shirt...) from parts/, stacked and recoloured
 //   ui.js         UIElement and the UI manager, and windows you can drag around
 //   button.js     buttons (after ui.js)
@@ -67,6 +68,7 @@
 //   interact.js   everything you press E on (npcs, warps, chests, sound blocks) and which wins
 //   editor.js     the map editor, from dev mode (after button.js, textfield.js)
 //   palette.js    the editor's palette: its folders, squares and the big picture of what the mouse is on (after editor.js)
+//   dayplanner.js an npc's day made on the map: where they go, when, and what they do and say there (after editor.js)
 //   edittools.js  the editor's tools (fill, rectangle, select...) and copy and paste (after editor.js)
 //   edithistory.js the editor's undo and redo, and keeping unsaved maps in the browser
 //   editormenu.js the editor's menu bar, tool strip and keys (after edittools.js)
@@ -464,7 +466,9 @@ function spawnCharacters() {
     if (spawn.holds !== undefined) enemy.holds = spawn.holds;
     return fromSpawn(enemy, spawn);
   });
-  npcs = worldMap.npcSpawns.map((spawn) => fromSpawn(new Npc(spawn.type, spawn.col, spawn.row, spawn.voice, spawn.look), spawn));
+  npcs = worldMap.npcSpawns.map((spawn) => fromSpawn(new Npc(spawn.type, spawn.col, spawn.row, spawn.voice, spawn.look, spawn), spawn));
+  // everyone, even while they're indoors and not on the list above (routines.js)
+  worldMap.npcs = npcs;
 }
 
 // E at a console (resets, objects.js): the map's fights from the top. everyone's back at their spawns,
@@ -553,7 +557,8 @@ function updatePlaying(dt, aim) {
   for (const enemy of enemies) enemy.update(dt, world);
   // the map keeps this list when you leave, so defeated ones stay gone (loadMap())
   enemies = enemies.filter((enemy) => !enemy.dead);
-  Townsfolk.update(dt, worldMap); // townsfolk.js
+  Townsfolk.update(dt, worldMap); // townsfolk.js, who's about now
+  world.npcs = npcs;
   Chatter.update(dt, worldMap, npcs, world.players[0]); // chatter.js
   for (const npc of npcs) npc.update(dt, world);
   // cars hit the player and enemies in their way (soundblocks.js)
@@ -804,8 +809,9 @@ function draw() {
   // the player move (the doppler effect, sound.js). this runs in the editor too, so finished sounds
   // (like the sound editor's previews) still get tidied up
   Sound.update({ x: player.x, y: player.y + feetBelowCentre(PLAYER), map: worldMap }, dt);
-  // the map's song, quieter under someone talking or the pause menu (music.js)
-  if (!warmingUp) Music.update(Editor.active ? '' : lookOf(worldMap).music, PauseMenu.active ? MUSIC.paused : Dialogue.active ? MUSIC.talking : 1);
+  // the map's song, quieter under someone talking or the pause menu (music.js), and stopped once the band playing it has
+  // packed up for the night (routines.js)
+  if (!warmingUp) Music.update(Editor.active ? '' : lookOf(worldMap).music, PauseMenu.active ? MUSIC.paused : Dialogue.active ? MUSIC.talking : Routines.quiet(worldMap) ? 0 : 1);
 
   // 3. draw, from back to front. the warp graph and the sound editor cover the whole screen
   // (warpgraph.js, soundeditor.js), so skip drawing the world under them. a big map with lots of warps

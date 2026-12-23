@@ -10,8 +10,12 @@ const game = load(['config.js', 'utils.js', 'chatter.js'], {
   gameCamera: { view: () => ({ left: -500, right: 500, top: -500, bottom: 500 }) },
 });
 const { Chatter, CHATTER } = game;
+game.Townsfolk = { wandering: (c) => !c.folk.placed };
 
-const who = (name, x, type = {}) => ({ x, y: 0, h: 56, type: { name, mutters: [], chats: [], does: 'vend', ...type } });
+const who = (name, x, type = {}) => {
+  const c = { x, y: 0, h: 56, mutters: [], chats: [], does: 'vend', ...type, type: { name } };
+  return Object.assign(c, { murmurs: () => c.mutters, folk: { placed: c.does !== 'stroll', stop: { does: c.does } } });
+};
 const chat = { with: 'b', lines: ['one', 'two', 'three'] };
 // runs it, and gives back every line in the order they came up, as [who, line]
 const listen = (npcs, seconds, each = () => {}) => {
@@ -40,6 +44,10 @@ again();
 assert.deepStrictEqual(listen([a, who('b', CHATTER.far + 10)], 60), [], 'not with somebody too far off');
 assert.deepStrictEqual(listen([a, who('b', CHATTER.near + 10, { does: 'stroll' })], 60), [], 'and nearer still if one is out strolling');
 assert.deepStrictEqual(listen([a, who('c', 50)], 60), [], 'or with somebody else');
+again();
+const busy = (does) => who('a', 0, { does, chats: [{ ...chat, when: 'vend' }] });
+assert.strictEqual(listen([busy('sweep'), who('b', 100)], 60).length, 0, 'or while it should be doing something else for it');
+assert.strictEqual(listen([busy('vend'), who('b', 100)], 60).length, 3);
 
 // talking to one yourself, or leaving the map, ends it
 again();

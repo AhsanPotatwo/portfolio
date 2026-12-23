@@ -8,6 +8,7 @@
   "chats": [
     {
       "with": "chat-green-right",
+      "when": "chat",
       "lines": [
         "Would you rather be a bird or a bigger bird?",
         "What does the bigger bird eat?",
@@ -17,6 +18,7 @@
     },
     {
       "with": "chat-green-right",
+      "when": "chat",
       "lines": [
         "I learned a new word today.",
         "Go on.",

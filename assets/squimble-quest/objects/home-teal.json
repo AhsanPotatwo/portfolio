@@ -1,0 +1,31 @@
+{
+  "folder": "Market/Homes",
+  "width": 5,
+  "height": 3,
+  "colour": "#3c8d87",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/market/home-teal.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/market/home-teal-glow.png"
+  },
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 96,
+  "gable": 44,
+  "light": [
+    {
+      "light": "window",
+      "x": -26,
+      "height": 40,
+      "length": 42
+    }
+  ],
+  "door": {
+    "x": 44,
+    "w": 16,
+    "h": 32,
+    "up": 2
+  }
+}

@@ -16,6 +16,7 @@
   "chats": [
     {
       "with": "seller-sweets",
+      "when": "vend",
       "lines": [
         "I'll swap you a kite for a lolly.",
         "A kite's worth fifty lollies!",

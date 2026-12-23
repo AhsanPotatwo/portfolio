@@ -459,11 +459,18 @@ const LIGHT_SOURCES = {
     // each spot's own settings over its kind's, then the placed one's over those
     // its fire's lights flare and lean with the flames (fire.js)
     const fire = type.fire ? Fires.lightOf(obj) : null;
+    // out while nobody's in, or at it (routines.js)
+    const lit = Routines.lit(obj);
     return spots.map((spot, i) => {
       const light = placedLight(placedLight(LIGHT_TYPES[spot.light], spot), own);
       const at = spotAt(obj, spot);
       const l = lightFrom(light, x + at.x, y + at.y, { owner: obj, seed: lightHash(obj.col * 7 + obj.row * 13 + i * 5 + (spot.x ?? 0), 4) });
       // a turning one turns to where its first light points now, swinging after you or spinning
+      if (lit < 1) {
+        l.rgb = l.rgb.map((c) => c * lit);
+        l.glow *= lit;
+        l.flicker *= lit;
+      }
       if (type.turns && i === 0) Lighting.turned.set(obj, l.aim);
       if (fire && light.flicker === 'fire') {
         l.rgb = l.rgb.map((c) => c * fire.glow);

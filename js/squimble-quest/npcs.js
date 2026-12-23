@@ -15,7 +15,8 @@
 //   mutters                lines they say to themselves now and then, floating over their head (chatter.js).
 //                          ["Too hot.", "Too cold."] in the list is one after the other
 //   chats                  talks they have with somebody else when they're close by, floating too, each
-//                          { "with": "chat-inn-right", "lines": [...] }, taking turns with them, this one first
+//                          { "with": "chat-inn-right", "lines": [...] }, taking turns with them, this one first. with
+//                          a "when", like "vend", only while this one's doing that
 //   voice                  the voice (VOICES in sound.js, from voices/) they say their lines
 //                          with, babbling a syllable at a time as the words type out. make one in
 //                          the editor's Voices tab. each one on a map can have its own instead: right
@@ -41,10 +42,14 @@
 //                          "left" or "right"), stands how far off the middle of its tile it is, [x, y] px, sells
 //                          what it holds up to show (a FOLK_TOOLS name), trails the npc it tags along behind, and seat how
 //                          high what it's sat on is, art px
+//   lantern                true to carry a lantern about after dark
 //   passes                 true if nobody bumps into it, so it's never in the way
 //   talkRange              how close you have to be to talk to it, px, or null for the usual (TALK_RANGE)
 //   ai                     an ENEMY_AIS name, same as an enemy's (enemies.js). null just stands
 //                          still. something like wandering around would be a new one there
+//
+// each one on a map can have its own of most of that, picked in the editor (NPC_OWN), and a whole day of where it goes
+// and what it does there (routines.js, planned with dayplanner.js), so one kind can be as many people as you like.
 //
 // npcs are Characters (character.js), so walking, walls and facing already work. the player's attacks
 // only hit enemies. later on: choices, quests or shops, which would be new settings here that
@@ -86,6 +91,7 @@ const NPC_DEFAULTS = {
   sells: null,
   trails: null,
   seat: 0,
+  lantern: false,
   passes: false,
   talkRange: null,
   ai: null,
@@ -95,6 +101,21 @@ const NPC_DEFAULTS = {
 
 // filled in from the npc files (bottom of this file)
 const NPC_TYPES = {};
+
+// what one on a map can have instead of its kind's, kept with it in the map file (its voice, sound and look too). each
+// says whether a value's any good, and gives it back tidied or undefined
+const NPC_OWN = {
+  name: (v) => (typeof v === 'string' && v.trim() ? v : undefined),
+  dialogue: (v) => (Array.isArray(v) && v.length ? v.map(String) : undefined),
+  mutters: (v) => (Array.isArray(v) ? v : undefined),
+  chats: (v) => (Array.isArray(v) ? v.filter((chat) => typeof chat?.with === 'string' && Array.isArray(chat.lines) && chat.lines.length) : undefined),
+  lantern: (v) => (typeof v === 'boolean' ? v : undefined),
+  pace: (v) => (Number.isFinite(v) ? Math.min(2, Math.max(0.3, v)) : undefined),
+  day: (v, who) => (v === undefined ? undefined : tidyDay(v, who)), // routines.js
+};
+
+// just those settings out of a spawn, for the map file (mapfile.js)
+const npcOwn = (spawn) => Object.fromEntries(Object.keys(NPC_OWN).filter((key) => spawn[key] !== undefined).map((key) => [key, spawn[key]]));
 
 // defineType() and checkAi() are in utils.js and enemies.js
 function defineNpc(name, settings) {

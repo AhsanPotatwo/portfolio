@@ -158,10 +158,10 @@ function lookFields(look) {
       label: (name) => (name === null ? 'none' : PART_TYPES[name] ? name : `${name} (missing)`),
     });
   });
-  // the colour groups its parts use (all of them for a look with none). picking other parts on the
+  // the colour groups its parts use. picking other parts on the
   // Look tab shows their colours next time the box opens
   const used = Object.values(look.parts ?? {}).map((name) => PART_TYPES[name]).filter((part) => part?.recolour).map(partColours);
-  const groups = Object.entries(lookColourGroups()).filter(([group]) => used.length === 0 || used.includes(group));
+  const groups = Object.entries(lookColourGroups()).filter(([group]) => used.includes(group));
   const colours = groups.flatMap(([group, recolour]) => Object.keys(recolour).map((name, i) => ({
     group,
     name,
@@ -191,7 +191,7 @@ function lookFields(look) {
   return {
     tabs: [
       { label: 'Look', rows: slots.map((slot, i) => ({ label: capital(slot), field: pickers[i] })) },
-      { label: 'Colours', rows: colours.map(({ label, tip, field }) => ({ label, field, tip })) },
+      ...(colours.length ? [{ label: 'Colours', rows: colours.map(({ label, tip, field }) => ({ label, field, tip })) }] : []),
     ],
     read,
   };
