@@ -1,0 +1,39 @@
+{
+  "title": "Freaky Four Fingers",
+  "width": 62,
+  "height": 88,
+  "feetWidth": 50,
+  "feetHeight": 20,
+  "speed": 85,
+  "maxHealth": 1000,
+  "weapon": {
+    "damage": 28,
+    "reach": 96,
+    "arc": 150,
+    "swingTime": 0.26,
+    "cooldown": 1.3,
+    "colour": "#f1e6d5",
+    "windup": 0.5,
+    "poise": 0.45,
+    "knockback": 620,
+    "stagger": 0.4,
+    "lunge": 180,
+    "shake": 9,
+    "shakeTime": 0.45,
+    "hitStop": 0.09,
+    "combo": [
+      {},
+      { "damage": 34, "reach": 112, "arc": 360, "cooldown": 1.9, "knockback": 760, "lunge": 0, "shake": 13 }
+    ],
+    "soundPitch": 0.65
+  },
+  "colour": "#f8ecd2",
+  "outline": "#4f1e03",
+  "image": { "image": "assets/squimble-quest/enemies/freaky-four-fingers.png", "directions": 4 },
+  "walkImage": { "image": "assets/squimble-quest/enemies/freaky-four-fingers-walk.png", "frames": 4, "fps": 6, "directions": 4 },
+  "attackImage": { "image": "assets/squimble-quest/enemies/freaky-four-fingers-attack.png", "frames": 6, "fps": 8, "loop": false, "directions": 4 },
+  "knockbackTaken": 0.1,
+  "staggerTaken": 0.15,
+  "ai": "smart",
+  "dubloons": 40
+}

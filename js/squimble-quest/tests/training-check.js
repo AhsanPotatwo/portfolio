@@ -47,7 +47,7 @@ near(Math.min(...reached), 100 - 3 * TILE, 2, 'highest');
 // whoever you fight here has its kind's own senses. they were cut short once, to keep rooms from hearing the hall, and
 // then nobody noticed you stood in their doorway
 for (const { type, stats, id } of asset('maps/combat-test.json').enemies) {
-  if (['grunt', 'sqwomp', 'brute'].includes(type)) assert(stats?.sightRange === undefined && stats?.hearing === undefined, `${id} has its own senses`);
+  if (['grunt', 'sqwomp', 'brute', 'freaky-four-fingers'].includes(type)) assert(stats?.sightRange === undefined && stats?.hearing === undefined, `${id} has its own senses`);
 }
 
 // the map: walk it from the spawn, tile by tile

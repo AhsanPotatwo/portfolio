@@ -18,7 +18,7 @@ const game = loadFighting({
 const { Character, Enemy, PLAYER, TILE, SENSES, STAND_STILL } = game;
 game.Remains.add = nothing;
 game.DamageNumbers.say = (who, words) => said.push(words);
-for (const name of ['grunt', 'brute', 'sqwomp']) game.defineEnemy(name, asset(`enemies/${name}.json`));
+for (const name of ['grunt', 'brute', 'sqwomp', 'freaky-four-fingers']) game.defineEnemy(name, asset(`enemies/${name}.json`));
 for (const name of ['sword', 'axe', 'spear', 'bow']) game.ITEM_TYPES[name] = { weapon: game.makeWeapon(asset(`items/${name}.json`).weapon, name) };
 
 const FLOOR = { solid: false, speed: 1, damagePerStep: 0, damagePerSecond: 0 };
@@ -215,6 +215,9 @@ for (const [holds, style] of Object.entries(styles)) {
 assert(bouts.bow.apart > 150, `an archer keeps away (${bouts.bow.apart})`);
 assert(bouts.spear.apart > bouts.claws.apart, `a spear fights from further off (${bouts.spear.apart}, ${bouts.claws.apart})`);
 assert(bout('brute', {}).style === 'crusher' && bout('sqwomp', {}).style === 'swarmer');
+// the boss walks you down and lands its slams
+const boss = bout('freaky-four-fingers', {});
+assert(boss.style === 'crusher' && boss.hits >= 3, `the boss fights (${boss.style}, ${boss.hits} hits)`);
 // someone walking away from an archer still gets hit, so it leads its shots
 const strafing = (player, enemy, t) => ({ ...STAND_STILL, move: { x: 0, y: Math.floor(t / 1.4) % 2 ? 1 : -1 } });
 assert(bout('grunt', { holds: 'bow' }, strafing).hits >= 3, 'leads its shots');

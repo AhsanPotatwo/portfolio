@@ -132,6 +132,18 @@ class Enemy extends Character {
     super.hurt(amount);
   }
 
+  // a boss's has its name over it
+  drawHealthBar() {
+    super.drawHealthBar();
+    if (!this.type.title) return;
+    stroke(DAMAGE_NUMBER.outline);
+    strokeWeight(3);
+    fill(255);
+    setText(METER.size); // utils.js
+    text(this.type.title, this.x, this.y - this.h / 2 + this.sink * this.h - 20);
+    noStroke();
+  }
+
   // damage a second this go, or null before there's enough to tell. the first hit starts the clock, so
   // it isn't counted: hits land at the ends of the gaps being timed
   damageRate() {

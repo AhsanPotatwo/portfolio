@@ -391,7 +391,7 @@
     { "type": "grunt", "col": -25, "row": 41, "ai": "smart", "stats": {"alertRange":128,"knockbackTaken":1.5}, "id": "tr0161" },
     { "type": "grunt", "col": -25, "row": 46, "ai": "careful", "stats": {"alertRange":128,"knockbackTaken":1.5}, "id": "tr0162" },
     { "type": "grunt", "col": -13, "row": 43, "ai": "reckless", "stats": {"alertRange":128,"knockbackTaken":1.5}, "id": "tr0163" },
-    { "type": "brute", "col": 19, "row": 44, "stats": {"alertRange":128,"maxHealth":1000,"damageScale":1.3,"staggerTaken":0.15,"knockbackTaken":0.1}, "id": "tr0167" },
+    { "type": "freaky-four-fingers", "col": 19, "row": 44, "stats": {"alertRange":128}, "id": "tr0167" },
     { "type": "sqwomp", "col": -12, "row": 61, "id": "tr0172" },
     { "type": "sqwomp", "col": -8, "row": 61, "id": "tr0173" },
     { "type": "sqwomp", "col": -4, "row": 61, "id": "tr0174" },

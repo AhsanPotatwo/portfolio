@@ -22,6 +22,7 @@
 //   colour, outline        placeholder colours
 //   hurtColour             the flash when it gets hit
 //   healthBarColour        the bar over its head, shown once it's hurt
+//   title                  its name, shown over that bar, for a boss. null is none
 //   image                  its picture standing still (art.js: a file, or a sheet of frames and
 //                          directions), instead of the placeholder. drawn at its own size on its feet
 //   walkImage, attackImage, hurtImage, rollImage  what it shows while doing that, each falling back
@@ -101,6 +102,7 @@ const ENEMY_DEFAULTS = {
   hurtColour: '#ffffff',
   hurtFlashTime: 0.15,
   healthBarColour: '#e05050',
+  title: null,
   image: null,
   walkImage: null,
   attackImage: null,
