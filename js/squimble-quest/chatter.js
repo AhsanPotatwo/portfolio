@@ -62,7 +62,8 @@ const Chatter = {
     if (this.now < this.next || this.talks.length >= CHATTER.most || Dialogue.active) return;
     this.next = this.now + randomBetween(...CHATTER.every);
     const view = gameCamera.view();
-    // in any order
+    // in any order, but nobody up on a stage (townsfolk.js)
+    npcs = npcs.filter((c) => !Townsfolk.onStage(c, map));
     const ready = npcs.filter((c) => this.ready(c, view)).map((c) => [Math.random(), c]).sort((a, b) => a[0] - b[0]);
     const talks = ready.map(([, c]) => this.pick(c, npcs, view)).filter(Boolean);
     const talk = (Math.random() < CHATTER.chatty && talks.find((t) => t.who[1])) || talks[0];
@@ -100,11 +101,11 @@ const Chatter = {
     return Math.hypot(a.x - b.x, a.y - b.y) < (strolling ? CHATTER.near : CHATTER.far) * give;
   },
 
-  // on to the next line when it's time. false once it's over: said, or one's gone (another map), wandered off or
+  // on to the next line when it's time. false once it's over: said, or one's gone (another map), up on a stage, wandered off or
   // you're talking to them
   carryOn(talk, dt, map, npcs, you) {
     const { who, lines } = talk;
-    const over = who.some((c) => !npcs.includes(c) || (Dialogue.active && Dialogue.npc === c)) || (who[1] && !this.inReach(...who, 1.5));
+    const over = who.some((c) => !npcs.includes(c) || Townsfolk.onStage(c, map) || (Dialogue.active && Dialogue.npc === c)) || (who[1] && !this.inReach(...who, 1.5));
     if (over) Sound.stop(talk.voice);
     talk.t += dt;
     if (!over && talk.t < this.lasts(talk) + CHATTER.gap) return true;

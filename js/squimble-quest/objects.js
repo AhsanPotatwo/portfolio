@@ -55,7 +55,8 @@
 //   solid           blocks the player
 //   hitbox          for a solid post (lamp posts, traffic lights): [width, depth] px of the box feet
 //                   stop at, across the middle of its base at the front, so you brush past instead of
-//                   bumping its whole tile. null blocks all its tiles. paths still go round it
+//                   bumping its whole tile. null blocks all its tiles. paths still go round it. wider than its
+//                   tiles for something big and round (a fountain), so nobody beside it overlaps its rim
 //   shootOver       for a low solid thing (a campfire): arrows and shots fly over it (and through its fire)
 //                   rather than stopping at it
 //   damagePerStep   hurts whoever steps onto a tile it's on, whatever the tile is (spikes), added to the tile's own.

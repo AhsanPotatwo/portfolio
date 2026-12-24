@@ -1,7 +1,7 @@
 {
   "folder": "Market/Town square",
   "width": 2,
-  "colour": "#2f4a40",
+  "colour": "#2f6b48",
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/blackboard.png"

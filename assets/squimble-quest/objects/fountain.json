@@ -15,6 +15,7 @@
     "fps": 9
   },
   "solid": true,
+  "hitbox": [176, 96],
   "shadowDepth": 84,
   "round": true,
   "light": [
@@ -29,8 +30,8 @@
     }
   ],
   "visit": [
-    [-96, -30, "right", "idle"],
-    [96, -30, "left", "idle"],
+    [-104, -30, "right", "idle"],
+    [104, -30, "left", "idle"],
     [0, 24, "up", "idle"],
     [-62, 6, "down", "bench"],
     [62, 6, "down", "bench"]

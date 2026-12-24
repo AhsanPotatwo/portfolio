@@ -195,11 +195,11 @@ function clearFloor(owner, reach, flat, angles) {
 }
 
 // the tiles of the solid objects within reach px of world x, y that stand taller than the hands
-// (buildings, crates, not a table), as boxes. not posts (a hitbox, objects.js), thinner than their tile
+// (buildings, crates, not a table), as boxes. not posts (a hitbox smaller than their tiles, objects.js)
 function tallThings(map, x, y, reach) {
   return (map.objects ?? []).filter((obj) => {
     const type = OBJECT_TYPES[obj.type];
-    if (!type?.solid || type.hitbox) return false;
+    if (!type?.solid || type.hitbox?.[0] < type.width * TILE || type.hitbox?.[1] < type.height * TILE) return false;
     if (obj.col * TILE > x + reach || (obj.col + type.width) * TILE < x - reach || obj.row * TILE > y + reach || (obj.row + type.height) * TILE < y - reach) return false;
     const tall = artDrawnSize(getArt(type.image, 'object', type.name))?.h ?? 0;
     return tall - (type.shadowDepth || type.height * TILE) > feetBelowCentre(PLAYER);

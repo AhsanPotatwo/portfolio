@@ -59,7 +59,7 @@ const Dialogue = {
   },
 
   // the closest npc within TALK_RANGE (or its own talkRange), or null. one you can talk to from further off wins over one
-  // you can't, so it's whoever keeps a stall and not the customer stood next to you. not through a wall on map (clearLine() in tilemap.js)
+  // you can't, so it's whoever keeps a stall and not the customer stood next to you. not up on a stage, or through a wall on map (clearLine() in tilemap.js)
   npcInRange(player, npcs, map) {
     let closest = null;
     let best = Infinity;
@@ -67,7 +67,7 @@ const Dialogue = {
     for (const npc of npcs) {
       const distance = Math.hypot(npc.x - player.x, (npc.y + npc.h / 2) - (player.y + player.h / 2));
       const range = npc.type?.talkRange ?? TALK_RANGE;
-      if (distance <= range && distance - range < best && map.clearLine(player.x, feet(player), npc.x, feet(npc))) {
+      if (distance <= range && distance - range < best && !Townsfolk.onStage(npc, map) && map.clearLine(player.x, feet(player), npc.x, feet(npc))) {
         closest = npc;
         best = distance - range;
       }

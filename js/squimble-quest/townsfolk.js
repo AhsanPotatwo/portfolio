@@ -106,6 +106,8 @@ const FOLK_TOOLS = {
 const FOLK_FOOD = new Set(['bread', 'cake', 'lolly', 'cheese', 'apples']);
 // where only whoever it's for goes, not strollers (objects' visit), and what's done with a lantern in the other paw
 const KEPT = new Set(['vend']);
+// not to the night's music, which is too calm for it
+const LIVELY = new Set(['dance', 'clap']);
 const LANTERN_DOINGS = new Set(['idle', 'watch', 'look', 'tell', 'wait', 'stroll', 'patrol']);
 // what they take to work with them and home again, unless their stop says what they carry
 const WORK_TOOLS = { sweep: 'broom', hoe: 'hoe', fish: 'rod', water: 'can', paint: 'brush', knit: 'knitting', read: 'book', mend: 'hammer', patch: 'kite', sax: 'sax', cello: 'cello', drums: 'drumstick', xylophone: 'mallet', vibraphone: 'mallet', lamps: 'pole', post: 'letter' };
@@ -577,7 +579,7 @@ const FOLK_DOINGS = {
 
   // swaying along to the song
   watch: (c, t, f) => {
-    const beat = Music.beats(f.song);
+    const beat = Music.beats(Townsfolk.hears);
     return { paws: [null, null], lean: { x: folkSwing(beat, 4) * 1.4, y: 0 }, up: f.mood > 0.7 ? folkBump(folkTurn(beat, 1), 0, 0.5) * 1.5 : 0 };
   },
 
@@ -703,13 +705,15 @@ const Townsfolk = {
   costs: null,
   // the frame the last route was worked out on, since each takes a moment
   routed: -1,
-  // the map's song, and what's on screen (camera.view())
+  // the map's song, the one that's playing now (its night one after dark), and what's on screen (camera.view())
   song: '',
+  hears: '',
   view: null,
 
   // every frame the game runs (sketch.js), before the npcs
   update(dt, map) {
     this.song = lookOf(map).music; // atmosphere.js
+    this.hears = Music.wanted(lookOf(map), Lighting.hourOn(map)); // music.js
     this.view = gameCamera.view();
     if (this.map !== map || this.objects !== map.objects || this.count !== map.objects.length) {
       this.learn(map);
@@ -795,6 +799,12 @@ const Townsfolk = {
     f.sat = false;
     this.work(c, f, does, world);
     return { ...STAND_STILL, aim: this.ahead(c, f.faces) };
+  },
+
+  // is it up on a stage (objects' climb)? the band don't talk up there, to you or each other (dialogue.js, chatter.js)
+  onStage(c, map) {
+    const [col, row] = [map.colAt(c.x), map.rowAt(c.y + c.h / 2 - 0.01)];
+    return map.objects.some((obj) => OBJECT_TYPES[obj.type].climb?.some(([x, y, w, h]) => col >= obj.col + x && col < obj.col + x + w && row >= obj.row + y && row < obj.row + y + h));
   },
 
   // out and about rather than stood at something
@@ -905,7 +915,8 @@ const Townsfolk = {
     // sitting down's mostly for eating what they've bought
     const wants = (s) => (s.does !== 'sit' && s.does !== 'bench') || (f.holding && FOLK_FOOD.has(f.holding.look)) || Math.random() < 0.3;
     // behind a stall is only for whoever keeps it, and there's nothing to see at one that's shut
-    const free = this.spots.filter((s) => !s.by && s !== f.last && !KEPT.has(s.does) && !Routines.shut(s.obj) && Math.hypot(s.x - at.x, s.y - at.y) < (f.stop.roams ?? FOLK.roams) * TILE && wants(s));
+    const calm = this.hears !== this.song;
+    const free = this.spots.filter((s) => !s.by && s !== f.last && !KEPT.has(s.does) && !(calm && LIVELY.has(s.does)) && !Routines.shut(s.obj) && Math.hypot(s.x - at.x, s.y - at.y) < (f.stop.roams ?? FOLK.roams) * TILE && wants(s));
     return free[Math.floor(Math.random() * free.length)] ?? null;
   },
 
@@ -1151,6 +1162,8 @@ const Townsfolk = {
     // never walked through if it's got a base (a stool, stones)
     const planted = new Set();
     const based = new Set();
+    // and where a hitbox sticks out past its own tiles (a fountain's rim)
+    for (const i of costs.posts.keys()) if (!map.postCells.has(i)) planted.add(i);
     for (const obj of map.objects) {
       const type = OBJECT_TYPES[obj.type];
       if (!type.plant && (type.solid || !type.standing || type.shadow === 'none')) continue;

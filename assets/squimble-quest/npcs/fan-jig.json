@@ -11,6 +11,7 @@
   "chats": [
     {
       "with": "fan-reel",
+      "when": "dance",
       "lines": [
         "Follow me! Left, right, left!",
         "Which left?",
