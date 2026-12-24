@@ -1,0 +1,14 @@
+{
+  "wave": "triangle",
+  "pitch": 98,
+  "attack": 0,
+  "sustain": 6000,
+  "decay": 0,
+  "tremolo": 20,
+  "tremoloSpeed": 0.5,
+  "voices": 3,
+  "detune": 9,
+  "lowPass": 26,
+  "volume": 45,
+  "doppler": 0
+}

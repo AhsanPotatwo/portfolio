@@ -327,7 +327,7 @@
       "name": "door",
       "col": 0,
       "row": 13,
-      "to": "example",
+      "to": "magic-room",
       "toWarp": "playhouse",
       "activate": "step"
     }

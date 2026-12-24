@@ -241,7 +241,7 @@ const HeldLights = {
     // rolling, it's tucked away with the torch, and it flares up again after
     if (c.rolling()) return field.clear();
     // its torch is in pieces, so what's left burns out
-    if (Teleport.left(c) < 0.9) return; // teleport.js
+    if (Teleport.left(c) < 0.9 || MagicDoor.left(c) < 0.9) return; // teleport.js, magicdoor.js
     const { look, angle } = at;
     const x = at.lamp.x - (at.x + Math.cos(angle) * look.deep) * ART_SCALE;
     const y = at.lamp.y - (at.y + Math.sin(angle) * look.deep) * ART_SCALE;

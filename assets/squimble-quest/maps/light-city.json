@@ -219,7 +219,7 @@
     { "type": "night-owl", "col": -1, "row": 15, "id": "nc0029" }
   ],
   "warps": [
-    { "name": "to-hub", "col": -30, "row": -2, "rows": 4, "to": "example", "toWarp": "city-door", "activate": "step", "enemies": true },
+    { "name": "to-hub", "col": -30, "row": -2, "rows": 4, "to": "magic-room", "toWarp": "city", "activate": "step", "enemies": true },
     { "name": "to-village", "col": 18, "row": -4, "cols": 2, "to": "light-village", "toWarp": "from-city", "activate": "interact", "enemies": false }
   ],
   "sounds": [

@@ -1,0 +1,9 @@
+{
+  "folder": "Magic",
+  "colour": "#3a2a6b",
+  "texture": "magic-sky.png",
+  "solid": true,
+  "seeThrough": true,
+  "magic": "sky",
+  "shadowHeight": 0
+}

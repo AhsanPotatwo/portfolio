@@ -1,0 +1,26 @@
+{
+  "folder": "Magic",
+  "width": 2,
+  "colour": "#5240a4",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/magic/magic-door.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/magic/magic-door-glow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "light": [
+    {
+      "light": "candle",
+      "colour": "#ffd890",
+      "height": 120,
+      "radius": 80,
+      "strength": 0.7
+    }
+  ]
+}

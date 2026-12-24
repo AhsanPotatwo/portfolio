@@ -1,0 +1,9 @@
+{
+  "folder": "Magic",
+  "colour": "#9d8fc8",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/magic/door-frame.png"
+  }
+}

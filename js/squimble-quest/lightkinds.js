@@ -532,8 +532,8 @@ const LIGHT_SOURCES = {
         l.rgb = l.rgb.map((v) => v * at.out);
         l.glow *= at.out * (1 - at.tucked);
       }
-      // it's taken apart along with them (teleport.js)
-      const left = Teleport.left(c);
+      // it's taken apart along with them (teleport.js, magicdoor.js)
+      const left = Teleport.left(c) * MagicDoor.left(c);
       l.rgb = l.rgb.map((v) => v * left);
       l.glow *= left;
       if (at) c.lightOut.shone = { l, x: l.x - c.x, y: l.y - c.y };
@@ -572,6 +572,7 @@ const LIGHT_SOURCES = {
     return [...people, ...shots, ...bolts, ...flashes];
   },
   teleport: () => Teleport.lights(), // teleport.js
+  magicDoor: () => MagicDoor.lights(), // magicdoor.js
   // in the dark only, like night lights
   drops: (map) => map.drops.map((drop) => {
     const spot = Drops.where(drop); // inventory.js

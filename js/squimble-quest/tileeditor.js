@@ -47,6 +47,7 @@ const TILE_BEHAVIOURS = [
     field: (value) => new Picker({ w: 180, choices: [null, ...Object.keys(PUSH_DIRECTIONS)], value, label: (way) => way ?? 'nowhere' }),
   },
   { tab: 'Effects', key: 'pushSpeed', label: 'Push by', after: 'tiles a second', field: (value) => new NumberField({ w: 90, value, max: 20 }) },
+  { tab: 'Effects', key: 'magic', label: 'Magic', field: (value) => new Picker({ w: 180, choices: [null, 'sky', 'stone'], value, label: (kind) => ({ sky: 'a hole with sky in it', stone: 'stepping stone' })[kind] ?? 'none' }), tip: 'For the magic room: ground beside sky floats, and stones come up as you get near' },
   // the particle effects it keeps making, ticked in a list that drops down (particleeditor.js)
   { tab: 'Effects', key: 'particles', label: 'Particles', field: (value) => particleMultiPicker(value), tip: 'Particle effects every tile of this kind keeps making (on screen)' },
   { tab: 'Effects', key: 'particleRate', label: 'How often', after: '% of normal', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 1000 }), tip: "Faster or slower than each effect's own Keep going rate. 0 stops them" },

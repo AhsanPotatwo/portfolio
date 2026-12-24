@@ -1,0 +1,17 @@
+{
+  "wave": "sawtooth",
+  "pitch": 70,
+  "slide": 14,
+  "wander": 3,
+  "wanderSpeed": 22,
+  "attack": 20,
+  "sustain": 200,
+  "decay": 90,
+  "crackle": 65,
+  "crackleLength": 9,
+  "crackleDepth": 70,
+  "lowPass": 28,
+  "resonance": 45,
+  "volume": 55,
+  "doppler": 0
+}

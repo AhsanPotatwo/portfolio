@@ -250,7 +250,7 @@ function mapFromData(data) {
   // "warps", which older maps don't have either. only the name and tile are needed. with no
   // "cols" or "rows" it's one tile, with no "to" it
   // goes nowhere (you can only arrive there), with no "toWarp" you arrive at the spawn, anything that
-  // isn't "interact" or "teleport" counts as step, and enemies only follow with "enemies": true (warps.js)
+  // isn't "interact", "teleport" or "magic" counts as step, and enemies only follow with "enemies": true (warps.js)
   const warpSize = (size) => (Number.isInteger(size) && size > 1 ? size : 1);
   for (const warp of data.warps ?? []) {
     if (typeof warp.name !== 'string' || !Number.isInteger(warp.col) || !Number.isInteger(warp.row)) {
@@ -265,7 +265,7 @@ function mapFromData(data) {
       rows: warpSize(warp.rows),
       to: warp.to ?? '',
       toWarp: warp.toWarp ?? '',
-      activate: ['interact', 'teleport'].includes(warp.activate) ? warp.activate : 'step',
+      activate: ['interact', 'teleport', 'magic'].includes(warp.activate) ? warp.activate : 'step',
       enemies: warp.enemies === true,
     });
   }

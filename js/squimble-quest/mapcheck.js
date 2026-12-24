@@ -175,7 +175,7 @@ function mapProblems(map) {
     const tiles = warpTiles(warp);
     if (tiles.some((tile) => walkable(tile.col, tile.row))) continue;
     if (arrivals.has(name)) add(`Warp ${name} is on ${stuck(col, row)}, so players arriving there get stuck`, col, row);
-    if (warp.activate !== 'interact') add(`Warp ${name} opens by ${warp.activate === 'step' ? 'stepping' : 'standing on it'}, but it's on ${stuck(col, row)} nobody can step on`, col, row);
+    if (!usesDoor(warp)) add(`Warp ${name} opens by ${warp.activate === 'step' ? 'stepping' : 'standing on it'}, but it's on ${stuck(col, row)} nobody can step on`, col, row);
     else if (!tiles.some((tile) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => walkable(tile.col + dc, tile.row + dr)))) add(`Warp ${name} opens with E, but there's nowhere next to it to stand`, col, row);
   }
 

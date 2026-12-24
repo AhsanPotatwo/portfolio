@@ -1,0 +1,14 @@
+{
+  "wave": "sine",
+  "pitch": 330,
+  "drop": 24,
+  "dropTime": 45,
+  "attack": 1,
+  "sustain": 30,
+  "punch": 60,
+  "decay": 120,
+  "hiss": 12,
+  "lowPass": 65,
+  "volume": 75,
+  "doppler": 0
+}

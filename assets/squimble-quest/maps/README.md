@@ -37,7 +37,7 @@ A warp is a tile, or a box of them, that takes the player somewhere: a door, pat
 
 - **Name**: what other warps use to point here. Unique per map.
 - **Goes to** / **Arrive at**: the map, and the warp (or spawn point) there.
-- **Opens by**: stepping on it, or pressing E nearby (works from the next tile, so it can sit on a wall).
+- **Opens by**: stepping on it, pressing E nearby (works from the next tile, so it can sit on a wall), or one of the two with a show: `teleport`, for a `lift-pad`, and `magic`, for the tiles in front of a `magic-door`.
 - **Enemies**: let chasing enemies follow you through.
 - **Width** / **Height**: its size in tiles, from its top left. You come out as far along the other end as you went in, so the two ends can be different sizes.
 

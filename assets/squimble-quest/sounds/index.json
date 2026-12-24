@@ -85,5 +85,10 @@
   "teleport-clamp",
   "teleport-launch",
   "teleport-thud",
-  "drink"
+  "drink",
+  "magic-creak",
+  "magic-slurp",
+  "magic-pop",
+  "magic-step",
+  "magic-air"
 ]

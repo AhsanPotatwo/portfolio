@@ -37,7 +37,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 
 | System | Files |
 |---|---|
-| Maps, warps, ids | `maps.js`, `mapfile.js` (format), `tilemap.js`, `warps.js`, `teleport.js` (what a teleporter does to you), `warpgraph.js` |
+| Maps, warps, ids | `maps.js`, `mapfile.js` (format), `tilemap.js`, `warps.js`, `teleport.js` (what a teleporter does to you), `magicdoor.js` (what the magic door does), `warpgraph.js` |
 | Tiles, dual grid, liquids | `tiles.js`, `tileeditor.js`, `dualgrid.js`, `cliffs.js` (hills and how high the ground is), `wakes.js`, `surface.js`, `footprints.js`, `rain.js` (wet ground, puddles), `mist.js` (low mist, set in a look) |
 | Plants (grass, flowers, shrubs) | `plants.js`, kinds are objects with a `plant` setting |
 | Trees | objects with `tree` on (objects.js): a few different trees on a sheet, blown about px by px in the grass's wind, `Plants.swayed()`. `shadowImage` is them cut across every so far up, which their shadows are laid from (`laySlices()`; carts, tables and stalls have one too, for their legs, wheels and awnings), `crown` shades the ground, `groundImage` is what's fallen under them, `Plants.shake()` when they're hit, `Plants.treeOpening()` while you're behind one |
@@ -45,6 +45,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Butterflies, birds, birdsong, crickets | `critters.js`, on any outside map with plants |
 | Ducks | `ducks.js`, on the water by any `duck-house` |
 | The view of a planet out of the training deck's window | `spacewindow.js`, for any object with `outlook` |
+| The magic room: its sky, floating islands and stepping stones | `magicroom.js`, for any map with `magic-sky` tiles |
 | Dubloons, the money | `DUBLOONS` and `Drops` in `inventory.js`, an item's `money`, an enemy's `dubloons`, `Player.takeDubloons()` |
 | Torches, lanterns and flashlights in the hand | `heldlights.js`, an item's `heldLight` |
 | Townsfolk: jobs, hobbies, strolling about, kids playing tag | `townsfolk.js`, an NPC's `does`, and objects' `visit` and `sells` for where strollers go |

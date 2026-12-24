@@ -172,35 +172,14 @@ const Teleport = {
     gameCamera.snap();
   },
 
-  // reads the player's pixels off their own drawing, with what's in their hands
+  // reads the player's pixels and cuts them up
   takeApart(n) {
-    const c = n.player;
-    const corner = c.pictureCorner() ?? { x: Math.round(c.x), y: Math.round(c.y) };
-    // art px each way of its corner, enough for whatever they're holding
-    const reach = Math.ceil(c.drawnReach() / ART_SCALE);
-    const size = reach * 2;
-    const x0 = corner.x + Math.floor((c.x - corner.x) / ART_SCALE - reach) * ART_SCALE;
-    const y0 = corner.y + Math.floor((c.y - corner.y) / ART_SCALE - reach) * ART_SCALE;
-    const g = lightGraphics(size, size); // lighting.js
-    g.drawingContext.imageSmoothingEnabled = false;
     // whole, and not lifted
     this.now = null;
-    drawingInto(g, () => {
-      drawingContext.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -x0 / ART_SCALE, -y0 / ART_SCALE);
-      c.drawBehind();
-      c.drawBody();
-      c.drawHeld();
-    });
+    const pixels = playersPixels(n.player);
     this.now = n;
-    const { data } = g.drawingContext.getImageData(0, 0, size, size);
-    g.remove();
-    const atoms = [];
-    for (let i = 0; i < size * size; i++) {
-      if (data[i * 4 + 3] < 40) continue;
-      atoms.push({ x: x0 + (i % size + 0.5) * ART_SCALE - n.pad.x, y: y0 + (Math.floor(i / size) + 0.5) * ART_SCALE - n.pad.y, rgb: [...data.subarray(i * 4, i * 4 + 3)] });
-    }
-    n.readAt = { x: c.x, y: c.y };
-    cutUp(n, atoms);
+    n.readAt = { x: n.player.x, y: n.player.y };
+    cutUp(n, pixels.map(({ x, y, rgb }) => ({ x: pixels.corner.x + x - n.pad.x, y: pixels.corner.y + y - n.pad.y, rgb })));
   },
 
   // how much of c is still in one piece, 0 to 1, for the light it's holding (LIGHT_SOURCES.held)
@@ -686,6 +665,34 @@ function paintFloor(n) {
     circle(r, colours[u < 0.25 ? 4 : u < 0.55 ? 3 : 1], u * 0.9);
     if (u < 0.6) circle(r - 1.5, colours[2], 0.2 + u);
   }
+}
+
+// a character's pixels read off its own drawing, with what's in its hands: a list of { x, y (their middles, from
+// `corner`), rgb }, world px, with `corner` (the picture's top left, world px) on it. magicdoor.js uses it too
+function playersPixels(c) {
+  const corner = c.pictureCorner() ?? { x: Math.round(c.x), y: Math.round(c.y) };
+  // art px each way of its corner, enough for whatever they're holding
+  const reach = Math.ceil(c.drawnReach() / ART_SCALE);
+  const size = reach * 2;
+  const x0 = corner.x + Math.floor((c.x - corner.x) / ART_SCALE - reach) * ART_SCALE;
+  const y0 = corner.y + Math.floor((c.y - corner.y) / ART_SCALE - reach) * ART_SCALE;
+  const g = lightGraphics(size, size); // lighting.js
+  g.drawingContext.imageSmoothingEnabled = false;
+  drawingInto(g, () => {
+    drawingContext.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -x0 / ART_SCALE, -y0 / ART_SCALE);
+    c.drawBehind();
+    c.drawBody();
+    c.drawHeld();
+  });
+  const { data } = g.drawingContext.getImageData(0, 0, size, size);
+  g.remove();
+  const pixels = [];
+  for (let i = 0; i < size * size; i++) {
+    if (data[i * 4 + 3] < 40) continue;
+    pixels.push({ x: (i % size + 0.5) * ART_SCALE, y: (Math.floor(i / size) + 0.5) * ART_SCALE, rgb: [...data.subarray(i * 4, i * 4 + 3)] });
+  }
+  pixels.corner = { x: x0, y: y0 };
+  return pixels;
 }
 
 // the middle of the ring a teleport warp's on, world px: the object over its top left tile, or just its tiles

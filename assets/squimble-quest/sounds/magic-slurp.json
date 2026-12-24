@@ -1,0 +1,15 @@
+{
+  "wave": "sine",
+  "pitch": 210,
+  "slide": 26,
+  "slideAccel": 30,
+  "vibrato": 2,
+  "vibratoSpeed": 17,
+  "attack": 40,
+  "sustain": 470,
+  "decay": 60,
+  "hiss": 14,
+  "lowPass": 60,
+  "volume": 55,
+  "doppler": 0
+}

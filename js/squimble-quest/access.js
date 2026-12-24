@@ -38,6 +38,11 @@ const SOUND_CAPTIONS = {
   'teleport-clamp': '',
   'teleport-launch': '',
   'teleport-thud': 'Thud',
+  // magicdoor.js, magicroom.js
+  'magic-creak': 'Door creaks',
+  'magic-slurp': 'Slurp',
+  'magic-pop': 'Pop',
+  'magic-step': '',
 };
 
 const CAPTIONS = {

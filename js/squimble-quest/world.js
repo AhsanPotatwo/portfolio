@@ -11,6 +11,7 @@ function drawWorld(camera, map, devLines) {
   // this ignores the camera and fills the whole canvas
   background(WORLD_COLOURS.outside);
 
+  MagicRoom.draw(map, camera.view()); // magicroom.js
   map.draw(camera);
 
   if (devLines) {

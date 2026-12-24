@@ -32,6 +32,17 @@ const MAP_COLOURS = {
     light: ['#ffeccb', 0.5],
     greys: ['#b08c70', 0.36],
   },
+  // the magic room's: grass and leaves go to dusky teal and everything else is as it was, so each door keeps the
+  // colours of where it goes
+  'moonlit-grass': {
+    say: 'moonlit grass',
+    hues: [[25, 25, 1], [60, 60, 1], [92, 92, 1], [112, 175, 0.6], [130, 208, 0.58], [150, 222, 0.58], [190, 225, 0.8], [230, 235, 1], [300, 300, 1], [350, 350, 1]],
+    most: 2,
+    leaves: 0,
+    shade: ['#2a2050', 0.15],
+    light: ['#ffffff', 0],
+    greys: ['#8a80a8', 0],
+  },
 };
 
 function linearChannel(c) {

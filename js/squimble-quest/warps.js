@@ -12,7 +12,8 @@
 //   toWarp    the warp you arrive at on that map. '' means its spawn
 //   activate  'step' goes off when you step onto it. 'interact' needs E within WARP_REACH (KEYS
 //             in config.js). 'teleport' needs it too, but only standing on the object on its tile (a
-//             pad), and you arrive in the middle of the other end's
+//             pad), and you arrive in the middle of the other end's. 'magic' is 'interact' at a
+//             magic-door, which swallows you and spits you out (magicdoor.js)
 //   enemies   true lets enemies that are chasing you follow you through (sendFollowers()), if they
 //             can (canFollow())
 //
@@ -79,7 +80,7 @@ const Warps = {
   inReach(player, map) {
     const out = map.warps.filter((warp) => warp.to);
     return out.find((warp) => warp.activate === 'teleport' && !Teleport.now && onPad(player, warp, map)) // teleport.js
-      ?? closestInReach(player, out.filter((warp) => warp.activate === 'interact').flatMap(warpTiles))?.warp ?? null;
+      ?? closestInReach(player, out.filter((warp) => usesDoor(warp)).flatMap(warpTiles))?.warp ?? null;
   },
 
   // `player` uses it. if where it goes is broken they stay put and a message says why
@@ -92,6 +93,7 @@ const Warps = {
       return;
     }
     if (warp.activate === 'teleport') Teleport.start(warp, player); // it calls go() when they've gone
+    else if (warp.activate === 'magic') MagicDoor.start(warp, player); // so does it, magicdoor.js
     else this.go(warp, player);
   },
 
@@ -118,7 +120,7 @@ const Warps = {
       const feetY = enemy.y + feetBelowCentre(enemy.settings);
       const { x, y } = nearestOnWarp(warp, enemy.x, feetY);
       const walk = Math.hypot(x - enemy.x, y - feetY) / enemy.speed;
-      const open = warp.activate === 'interact' ? enemy.type.doorOpenTime : 0;
+      const open = usesDoor(warp) ? enemy.type.doorOpenTime : 0;
       enemy.following = { warp, time: walk + open, along: alongWarp(warp, x, y) };
     }
     if (getMap(warp.to) === worldMap) return;
@@ -166,6 +168,11 @@ const Warps = {
     drawKeyPrompt((warp.col + warp.cols / 2) * TILE, warp.row * TILE - 4); // npc.js
   },
 };
+
+// is it a door you press E at?
+function usesDoor(warp) {
+  return warp.activate === 'interact' || warp.activate === 'magic';
+}
 
 // every tile a warp covers, as { col, row, warp }
 function warpTiles(warp) {
@@ -218,7 +225,7 @@ function arriveOn(warp, map, along = { x: 0.5, y: 0.5 }) {
 // doors (doorOpenTime isn't null, enemies.js)
 function canFollow(enemy, warp) {
   if (!warp.enemies || !enemy.followsThroughWarps) return false;
-  return warp.activate !== 'interact' || enemy.type.doorOpenTime !== null;
+  return !usesDoor(warp) || enemy.type.doorOpenTime !== null;
 }
 
 // [col, row] of the tile under the player's feet right now. like player.tileCol/tileRow

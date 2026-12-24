@@ -62,6 +62,8 @@
 //   chatter.js    words floating over npcs as they talk to themselves and each other
 //   warps.js      warps (doors, caves, teleporters...): using them, checking targets
 //   teleport.js   what a teleporter does to you: taken apart, beamed over, put back together
+//   magicdoor.js  what the magic door does to you: slurped in, spat out (after teleport.js)
+//   magicroom.js  the sky, floating islands and stepping stones the magic door goes to
 //   warpgraph.js  editor's diagram of linked warps (after button.js)
 //   sound.js      the sound library and synthesiser: working sounds out, playing them, drawing them
 //   music.js      songs playing over a whole map (after sound.js)
@@ -284,10 +286,10 @@ async function loadGame() {
   checkAllWarps();
 
   // long sounds take a moment to work out (sound.js), which would be a stutter once it's going, so the map's
-  // loops, birdsong (critters.js), quacks (ducks.js) and teleporters are done now, while the pictures come in, and kept
+  // loops, birdsong (critters.js), quacks (ducks.js) teleporters and the magic door are done now, while the pictures come in, and kept
   const look = lookOf(worldMap); // worlds.js
   const loops = [look.sound, look.sound2, look.sound3, ...worldMap.sounds.filter((block) => block.activate === 'loop').map((block) => block.sound)];
-  for (const [names, loop] of [[loops, true], [[...CRITTERS.songs, 'quack', 'cheep', ...Object.keys(SOUNDS).filter((name) => name.startsWith('teleport-'))], false]]) {
+  for (const [names, loop] of [[loops, true], [[...CRITTERS.songs, 'quack', 'cheep', ...Object.keys(SOUNDS).filter((name) => /^(teleport|magic)-/.test(name))], false]]) {
     for (const name of names) {
       if (!SOUNDS[name]) continue;
       Sound.render(SOUNDS[name], loop);
@@ -509,7 +511,8 @@ function updatePlaying(dt, aim) {
   }
   // before anything's worked out, since it can change the map. they can't do anything while it's got them
   Teleport.update(dt); // teleport.js
-  const stuck = Teleport.busy();
+  MagicDoor.update(dt); // magicdoor.js
+  const stuck = Teleport.busy() || MagicDoor.busy();
   // what characters know about the world (top of character.js). characters is made once here
   // instead of once per character. a dead player isn't one of the players, so enemies lose interest
   // (sensePlayer() in enemies.js) and nothing attacks them until they respawn (deathscreen.js)
@@ -790,6 +793,7 @@ function draw() {
   if (!paused) LilyPads.update(dt, worldMap, gameCamera.view()); // lilypads.js
   if (!paused) Critters.update(dt, worldMap, gameCamera.view()); // critters.js
   if (!paused) Ducks.update(dt, worldMap); // ducks.js
+  if (!paused) MagicRoom.update(dt, worldMap, player); // magicroom.js
   if (!paused) SpaceWindow.update(dt, worldMap, gameCamera.view(), gameCamera); // spacewindow.js
   // the map's and its areas' flashes of lightning and background sounds (atmosphere.js), going by
   // where the player's feet are, or the middle of the screen in the editor. their weather is
@@ -827,14 +831,15 @@ function draw() {
     gameCamera.begin();
     // health bars over the light, fog and glowing paint, so they stay readable in the dark and in
     // front of a lit door without lighting the ground round them (npcs and the dead have none)
-    const stuckInTeleport = Teleport.busy();
-    for (const c of [player, ...enemies]) if (!c.dead && !(c === player && stuckInTeleport) && c.trailHealth < c.maxHealth) c.drawHealthBar();
-    if (!player.dead && !stuckInTeleport) player.drawBreath();
+    const onTheWay = Teleport.busy() || MagicDoor.busy();
+    for (const c of [player, ...enemies]) if (!c.dead && !(c === player && onTheWay) && c.trailHealth < c.maxHealth) c.drawHealthBar();
+    if (!player.dead && !onTheWay) player.drawBreath();
     for (const enemy of enemies) enemy.drawMeter(); // enemy.js
     // over everything, so they're never hidden behind someone (weapons.js)
     DamageNumbers.draw();
     // your pixels in a teleporter, and the dark closing in
     if (!Editor.active) Teleport.draw(view);
+    if (!Editor.active) MagicDoor.draw(view);
     // what each tile is to the light: floor, a wall's face or top and how tall (lighting.js)
     if (Debug.shows('heights')) drawTileHeights(worldMap, gameCamera);
     // dev mode: each enemy's ai and its route (pathfinding.js)

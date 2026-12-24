@@ -1,0 +1,10 @@
+{
+  "sound": "magic-air",
+  "soundVolume": 30,
+  "particles": [
+    "motes"
+  ],
+  "particleAmount": 45,
+  "colours": "moonlit-grass",
+  "lightAmbient": "#b8b0e0"
+}

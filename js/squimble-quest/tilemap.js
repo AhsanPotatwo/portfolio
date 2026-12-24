@@ -1119,7 +1119,7 @@ function objectFrame(obj, art, map) {
   const type = OBJECT_TYPES[obj.type];
   if (type.tree && art?.frames === PLANTS.leans) return Plants.swayFrame((obj.col + type.width / 2) * TILE, (obj.row + type.height) * TILE, art, map);
   if ((type.variants || type.tree) && artLoaded(art)) return tileHash(obj.col, obj.row) % art.frames; // art.js, tiles.js
-  return objectTurn(obj)?.frame;
+  return MagicDoor.frame(obj) ?? objectTurn(obj)?.frame; // magicdoor.js
 }
 
 // ---------- the tile layer, painted once ----------
