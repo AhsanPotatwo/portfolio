@@ -331,3 +331,21 @@ assert(raisedBoxes.some((b) => b.x0 === 32 && b.y0 === 0 && b.raised && b.back =
 const fronts = [];
 raised.frontsIn(0, 60, 20, 110, fronts);
 assert.deepStrictEqual(fronts, [0, 64, 20, 96, 160, 0, 96, 20, 110, 160], "a particle's box over a raised wall's top and face");
+
+// a tree's shadow is laid from cuts across it (laySlices()): from under its trunk, 16 px behind its front line, along the
+// way the sun's going, with no gaps. a lamp's gets bigger further off, and a low one's keeps off its side of the trunk
+Object.assign(game, { ART_SCALE: 2, artLoaded: Boolean, frameSize: (art) => ({ w: art.img.width / art.frames, h: art.img.height }), objectFrame: () => 0, getArt: () => ({ frames: 1 }) });
+OBJECT_TYPES.oak = { image: 'oak', crown: [40, 24] };
+const oak = { owner: { type: 'oak' }, shadow: 'sprite', foot: { x: 0, y: 0 }, height: 120, slices: { frames: 10, img: { width: 500, height: 30, canvas: { width: 500 } } } };
+const lay = (along) => {
+  const cuts = [];
+  assert(Lighting.layShadow({ drawImage: (img, sx, sy, sw, sh, x, y, w, h) => cuts.push({ from: sx / 50, x: x + w / 2, y: y + h / 2, w }) }, oak, along, 2));
+  return cuts;
+};
+const sunny = lay({ x: 1.5, y: 1 });
+assert(Math.hypot(sunny[0].x, sunny[0].y + 16) < 8 && Math.hypot(sunny.at(-1).x - 180, sunny.at(-1).y - 104) < 8, 'from the trunk to as far as its top');
+assert(sunny.every((s, i) => !i || (Math.hypot(s.x - sunny[i - 1].x, s.y - sunny[i - 1].y) < 10 && s.from >= sunny[i - 1].from)), 'with no gaps, from the ground up');
+assert(new Set(sunny.map((s) => s.from)).size === 10 && sunny.every((s) => s.w === 100), 'all of the cuts, their own size');
+const fire = { x: -100, y: -16, z: 20 };
+const lamplit = lay(Lighting.awayFrom(fire, oak));
+assert(lamplit.at(-1).w > lamplit[0].w && lamplit.filter((s) => s.from >= 4).every((s) => s.x > 25), "a fire's spreads out, and starts behind the trunk");

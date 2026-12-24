@@ -48,10 +48,20 @@
 //                   after you if it follows, or round if it spins. its light spots' x and y are where
 //                   they are when it points right, and turn with it, so the light stays on its lens.
 //                   follow-spot-stand is one, and right clicking one on the map sets which way it rests
-//   tree            its picture is a sheet of it leaning further and further over, with "fps": 0 so it doesn't
-//                   play: the second frame is still air, the first swinging back. it shows how far the same
-//                   gusts that cross the grass have got it (Plants.swayFrame() in plants.js), and goes
-//                   see-through while you're behind it
+//   tree            its picture is blown about by the same gusts that cross the grass (Plants.swayed() in plants.js),
+//                   opens up round you while you're behind it, and shakes when it's hit or bumped into
+//                   (Plants.shake()). leave about 9 px to spare at its sides to lean into, and "fps": 0. a sheet
+//                   can have a few different trees in it, and each on the map is one of them, picked by where it
+//                   is. one of exactly 7 is a sheet of leans instead (bunting): the second frame is still
+//                   air, the first swinging back and the rest further and further over
+//   crown           how wide and how deep front to back a tree's leaves are, art px [width, depth], or null.
+//                   it's shady under it (groundshade.js)
+//   shadowImage     what a standing thing's shadow is made from if its picture won't do (a tree), or null: a sheet of
+//                   it cut across every 6 art px up, from the ground, each seen from straight above, any colour where it's
+//                   solid. the middle of a frame is the middle of its trunk, 8 px behind its front line. if its
+//                   image is a few different ones, a row for each
+//   groundImage     a picture flat on the ground round its foot, under everything (what's fallen off a tree), or
+//                   null. it can be a sheet of different ones, like a tree's
 //   solid           blocks the player
 //   hitbox          for a solid post (lamp posts, traffic lights): [width, depth] px of the box feet
 //                   stop at, across the middle of its base at the front, so you brush past instead of
@@ -126,6 +136,9 @@ const OBJECT_DEFAULTS = {
   floats: false,
   turns: false,
   tree: false,
+  crown: null,
+  groundImage: null,
+  shadowImage: null,
   solid: false,
   hitbox: null,
   damagePerStep: 0,

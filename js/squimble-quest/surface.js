@@ -450,7 +450,7 @@ const Surface = {
         list.push({ x, y: foot - flip.blank * ART_SCALE, w: size.w, h: size.h * 0.55, flip, left: x - size.w / 2 });
         continue;
       }
-      list.push({ x: (obj.col + type.width / 2) * TILE, y: (obj.row + type.height) * TILE, w: Math.max(type.width * TILE, size?.w ?? 0) + 4, h: Math.max(type.height * TILE, size?.h ?? 0) + 4, draw: () => map.drawObject(obj, everywhere), art, type });
+      list.push({ x: (obj.col + type.width / 2) * TILE, y: (obj.row + type.height) * TILE, w: Math.max(type.width * TILE, size?.w ?? 0) + 4, h: Math.max(type.height * TILE, size?.h ?? 0) + 4, draw: () => map.drawObject(obj, everywhere), art, type, obj });
     }
     if (typeof Ducks !== 'undefined' && map === worldMap) list.push(...Ducks.mirrored()); // ducks.js
     return list;

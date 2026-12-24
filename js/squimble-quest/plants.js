@@ -127,8 +127,27 @@ const PLANTS = {
   // trees: how fast they rock (radians a second), how solid one you're behind is, and px in from its edge
   // it takes to get there
   rock: 1.9,
+  // how many leans a sheet of them has (bunting). trees: times a second each is blown about (as often
+  // as the screen while it's shaking), how far a gust leans one's top and how far leaves are blown about on it (art
+  // px), and how much of the way up it they start
+  leans: 7,
+  blows: 20,
+  lean: 3.4,
+  leaves: 1.3,
+  leavesFrom: 0.28,
+  // how far one hit or bumped into shakes (art px), how fast (radians a second), how quickly it settles, how many
+  // leaves come off, and seconds before a bump shakes it again
+  shake: 3,
+  shakes: 17,
+  settle: 3.2,
+  shakenOff: 5,
+  bumpEvery: 0.9,
   seeThrough: 0.3,
   seeThroughOver: 40,
+  // the leaves only open up round you: px from your middle to where they're whole again, and how much of that is
+  // all as open as it gets
+  opening: 92,
+  open: 0.45,
   // people: how far past their feet (art px) they part it, how much of their speed (px/s) drags it along
   // with them, how quickly stems are trodden down, how far over that is, and seconds they take to get back up
   part: 10,
@@ -250,6 +269,67 @@ for (const [i, name] of STEM_NUMBERS.entries()) {
 const NOBODY = [];
 const PLANT_SLACK = 0.004;
 
+// the w x h px at x0 along a sheet of px (from, wide px across) into to, blown about by sway (Plants.swayOf()): each
+// px is the one that far over, whole px only. it's every px of every tree on screen many times a second, so it's kept plain
+let BLOWN = [];
+function blowPx(from, wide, x0, w, h, sway, to) {
+  const { time: t, phase, much } = sway;
+  const size = PLANTS.leaves * much;
+  // two waves across the leaves and one up and down them. sin(a + b) from tables by column
+  if (!(BLOWN[0]?.length >= w)) BLOWN = Array.from({ length: 6 }, () => new Float32Array(w));
+  const [as, ac, bs, bc, cs, cc] = BLOWN;
+  for (let x = 0; x < w; x++) {
+    const across = x - w / 2;
+    const a = across * 0.17 - t * 2.9 + phase;
+    const b = across * 0.39 + t * 4.1 + phase;
+    const c = across * 0.14 + t * 2.3 + phase;
+    as[x] = Math.sin(a) * size;
+    ac[x] = Math.cos(a) * size;
+    bs[x] = Math.sin(b) * size * 0.45;
+    bc[x] = Math.cos(b) * size * 0.45;
+    cs[x] = Math.sin(c) * size * 0.8;
+    cc[x] = Math.cos(c) * size * 0.8;
+  }
+  to.fill(0);
+  for (let y = 0; y < h; y++) {
+    const z = h - y - 0.5;
+    const over = Plants.leanAt(sway, z / h);
+    const row = y * w;
+    const k = Math.max(0, Math.min(1, (z / h - PLANTS.leavesFrom) / 0.22));
+    if (k === 0) {
+      // the trunk only leans
+      const by = Math.round(over);
+      const start = y * wide + x0;
+      for (let x = Math.max(0, by), end = Math.min(w, w + by); x < end; x++) to[row + x] = from[start + x - by];
+      continue;
+    }
+    const [as1, ac1] = [Math.cos(z * 0.1) * k, Math.sin(z * 0.1) * k];
+    const [bs1, bc1] = [Math.cos(z * 0.31) * k, -Math.sin(z * 0.31) * k];
+    const [cs1, cc1] = [Math.cos(z * 0.19) * k, -Math.sin(z * 0.19) * k];
+    // (| 0 rounds towards 0, so they're kept above it)
+    const left = 64.5 - over;
+    const top = y + 64.5;
+    // two px at a time, and not the empty ones either side
+    let x = 0;
+    let end = w;
+    const from0 = y * wide + x0;
+    const spare = PLANTS.leaves * 3;
+    while (x < w && !from[from0 + x]) x++;
+    while (end > x && !from[from0 + end - 1]) end--;
+    x = Math.max(0, Math.floor(x + over - spare));
+    end = Math.min(w - 1, Math.ceil(end + over + spare));
+    for (; x < end; x += 2) {
+      const sx = ((x + left - as[x] * as1 - ac[x] * ac1 - bs[x] * bs1 - bc[x] * bc1) | 0) - 64;
+      if (sx < 0 || sx > w - 2) continue;
+      const sy = ((top - cs[x] * cs1 - cc[x] * cc1) | 0) - 64;
+      if (sy < 0 || sy >= h) continue;
+      const at = sy * wide + x0 + sx;
+      to[row + x] = from[at];
+      to[row + x + 1] = from[at + 1];
+    }
+  }
+}
+
 const Plants = {
   // seconds they've been going, while the game does
   clock: 0,
@@ -304,6 +384,7 @@ const Plants = {
       if (p.c.swing) this.swung(p.c, map);
     }
     for (const a of arrows) this.shot(a); // sketch.js
+    this.hitTrees(people, map);
     this.burn(dt, map);
   },
 
@@ -451,13 +532,143 @@ const Plants = {
 
   // ---------- trees ----------
 
-  // which frame of a tree's sheet (tree in objects.js) shows for one standing at world px x, y on map: over
-  // with the gust that's on it, and rocking about that on its trunk, more the harder it blows
+  // trees that have been shaken lately: { at (the clock then), power (0 to 1) } by object
+  shaken: new WeakMap(),
+
+  // which frame of a sheet of leans (tree in objects.js) shows for one standing at world px x, y on map: over
+  // with the gust that's on it, and rocking about that, more the harder it blows
   swayFrame(x, y, art, map) {
     const wind = this.windOn(map);
     const g = this.windAt(x / ART_SCALE, y / ART_SCALE);
     const rock = Math.sin(this.clock * PLANTS.rock + x * 0.013 + y * 0.007) * (0.35 + g);
     return Math.max(0, Math.min(art.frames - 1, Math.round(1 + (g * (art.frames - 3) + rock) * wind)));
+  },
+
+  // how tree obj on map is blown now: { tick (changes when it does), lean (art px its top's over by), whip (how far
+  // its top trails behind that), phase, much (how hard its leaves are blown about, 0 to about 1) }. in the same gusts
+  // as the grass. never all of them on the same frame
+  sways: new WeakMap(),
+  swayOf(obj, map) {
+    const turn = (tileHash(obj.col, obj.row) % 97) / 97; // tiles.js
+    const hit = this.shaken.get(obj);
+    const since = hit ? this.clock - hit.at : 0;
+    const often = hit && since < 1.5 ? PLANTS.draws : PLANTS.blows;
+    const tick = Math.floor(this.clock * often * Graphics.now.plants + turn); // graphics.js
+    const kept = this.sways.get(obj);
+    if (kept?.tick === tick) return kept;
+    const type = OBJECT_TYPES[obj.type];
+    const x = ((obj.col + type.width / 2) * TILE) / ART_SCALE;
+    const y = ((obj.row + type.height) * TILE) / ART_SCALE;
+    const wind = this.windOn(map);
+    const g = this.windAt(x, y);
+    const phase = x * 0.026 + y * 0.014;
+    const shake = hit ? Math.sin(since * PLANTS.shakes) * Math.exp(-since * PLANTS.settle) * hit.power * PLANTS.shake : 0;
+    const sway = {
+      tick,
+      lean: (g * PLANTS.lean + Math.sin(this.clock * PLANTS.rock + phase) * (0.35 + g) * 0.8) * wind + shake,
+      whip: 0.7 * (0.3 + g) * wind,
+      phase,
+      much: Math.min(1.4, (0.35 + 0.65 * g) * wind + (hit ? Math.exp(-since * PLANTS.settle) * hit.power : 0)),
+      time: this.clock,
+    };
+    this.sways.set(obj, sway);
+    return sway;
+  },
+
+  // art px a tree blown like that (swayOf()) is over by, this much of its height up (0 to 1): the trunk bends more
+  // the further up, and the top comes along after it
+  leanAt(sway, up) {
+    return sway.lean * up * Math.sqrt(up) + Math.sin(sway.time * 2.7 + sway.phase - up * 2.2) * sway.whip * up;
+  },
+
+  // tree obj's picture (art) as it's blown now: art again, with only the one frame, its own px moved over by whole px.
+  // the trunk leans (leanAt()) and its leaves ripple with waves going across them, like the
+  // grass it's stood in. a sheet of leans (swayFrame()) stays as it is
+  swayed(obj, art, map) {
+    if (!artLoaded(art) || art.frames === PLANTS.leans) return art;
+    const sway = this.swayOf(obj, map);
+    let mine = this.blown.get(art);
+    if (!mine) this.blown.set(art, (mine = new WeakMap()));
+    let kept = mine.get(obj);
+    const { w, h } = frameSize(art);
+    if (!kept) {
+      const canvas = document.createElement('canvas');
+      Object.assign(canvas, { width: w, height: h, stamp: 0 });
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      const data = ctx.createImageData(w, h);
+      kept = { ctx, data, to: new Uint32Array(data.data.buffer), art: { ...art, frames: 1, img: { canvas, width: w, height: h } } };
+      mine.set(obj, kept);
+    }
+    const from = this.pxOf(art);
+    if (kept.tick !== sway.tick || kept.from !== from) {
+      blowPx(from, art.img.width, (tileHash(obj.col, obj.row) % art.frames) * w, w, h, sway, kept.to);
+      kept.ctx.putImageData(kept.data, 0, 0);
+      kept.art.img.canvas.stamp++; // (glcanvas.js)
+      kept.tick = sway.tick;
+      kept.from = from;
+    }
+    return kept.art;
+  },
+  blown: new WeakMap(),
+
+  // all of a sheet's px, one number each, in the colours it's in (mapcolours.js)
+  pxOf(art) {
+    const stamp = art.img.canvas.stamp ?? 0;
+    let kept = this.sheets.get(art);
+    if (kept?.stamp !== stamp) {
+      const { width, height } = art.img;
+      const data = copyCanvas(MapColours.painted(art.img)).getContext('2d').getImageData(0, 0, width, height).data;
+      this.sheets.set(art, (kept = { stamp, px: new Uint32Array(data.buffer) }));
+    }
+    return kept.px;
+  },
+  sheets: new WeakMap(),
+
+  // something hit tree obj on map this hard (0 to 1): it rocks and settles, and drops some leaves. what hangs in
+  // it (tree-lanterns, on the same tile) goes with it
+  shake(obj, power, map) {
+    for (const o of map.builtObjects()) if (o.col === obj.col && o.row === obj.row && OBJECT_TYPES[o.type].tree) this.shaken.set(o, { at: this.clock, power });
+    const type = OBJECT_TYPES[obj.type];
+    const x = (obj.col + type.width / 2) * TILE;
+    const y = (obj.row + type.height) * TILE;
+    playSound('grass-rustle', { x, y, map }, null, { volume: 0.35 + power * 0.5, rate: randomBetween(0.6, 0.75), doppler: 0 });
+    if (type.particles) for (let i = Math.round(PLANTS.shakenOff * power); i > 0; i--) for (const effect of type.particles) Particles.burst(effect, x, y + type.particleY);
+  },
+
+  // character c walked or rolled into tree obj's trunk. only a run or a roll shakes it, and not again and again
+  // while they push on it
+  bump(obj, c, map) {
+    const hit = this.shaken.get(obj);
+    const last = hit?.pushed ?? -Infinity;
+    if (hit) hit.pushed = this.clock;
+    if (this.clock - last < PLANTS.bumpEvery || (hit && this.clock - hit.at < PLANTS.bumpEvery)) return;
+    this.shake(obj, c.roll ? 1 : 0.4, map);
+    this.shaken.get(obj).pushed = this.clock;
+  },
+
+  // weapons on trunks: a swing or jab that reaches one, once each, and an arrow or shot stuck in one
+  hitTrees(people, map) {
+    for (const post of map.posts ?? []) {
+      if (!post.tree) continue;
+      const x = post.x + post.w / 2;
+      const y = post.y + post.h / 2;
+      for (const { c } of people) {
+        const s = c.swing;
+        if (!s || s.windingUp || !(s.weapon.reach > 0) || this.shaken.get(post.tree)?.swing === s) continue;
+        const dx = x - c.x;
+        const dy = y - (c.y + feetBelowCentre(c.settings)); // character.js
+        if (Math.hypot(dx, dy / SWING.flat) > s.weapon.reach + post.w / 2) continue;
+        if (Math.abs(angleDifference(Math.atan2(dy, dx), s.angle)) > Math.max(radians(s.weapon.arc ?? 0) / 2, 0.35)) continue;
+        this.shake(post.tree, 0.8, map);
+        this.shaken.get(post.tree).swing = s;
+      }
+      for (const a of arrows) {
+        if (a.stuck === null || a.stuck === undefined || a.shook) continue;
+        if (Math.abs(a.x - x) > post.w / 2 + TILE || Math.abs(a.y - y) > TILE) continue;
+        a.shook = true;
+        this.shake(post.tree, 0.5, map);
+      }
+    }
   },
 
   // how solid to draw object obj: 1, but less for a tree the further in behind it you (the player) are
@@ -469,6 +680,51 @@ const Plants = {
     const box = map.objectBox(obj); // tilemap.js
     const inside = Math.min(you.x - box.x0, box.x1 - you.x, feet - box.y0) / PLANTS.seeThroughOver;
     return 1 - Math.max(0, Math.min(1, inside)) * (1 - PLANTS.seeThrough);
+  },
+
+  // the opening in tree obj's leaves while you (the player) are behind it: { x, y (world px), r, much (0 to 1, how
+  // see-through its middle is) }, or null
+  treeOpening(obj, map, you) {
+    const much = 1 - this.treeAlpha(obj, map, you);
+    return much > 0.01 ? { x: you.x, y: you.y, r: PLANTS.opening, much } : null;
+  },
+
+  // rubs an opening (treeOpening()) out of ctx, where its middle is at x, y and a world px is this many px
+  rubOut(ctx, opening, x, y, scale) {
+    const r = opening.r * scale;
+    const fade = ctx.createRadialGradient(x, y, 0, x, y, r);
+    fade.addColorStop(0, `rgba(0, 0, 0, ${opening.much})`);
+    fade.addColorStop(PLANTS.open, `rgba(0, 0, 0, ${opening.much})`);
+    fade.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = fade;
+  },
+
+  // draws tree obj on map with an opening in it, by way of a canvas its picture's size, so each art px is as
+  // see-through all over
+  scratch: null,
+  drawOpened(obj, map, opening) {
+    const type = OBJECT_TYPES[obj.type];
+    const art = this.swayed(obj, getArt(type.image, 'object', type.name), map);
+    if (!artLoaded(art)) return map.drawObject(obj, gameCamera.view());
+    const { w, h } = frameSize(art);
+    const canvas = (this.scratch ??= document.createElement('canvas'));
+    if (canvas.width < w) canvas.width = w;
+    if (canvas.height < h) canvas.height = h;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    const from = art.img.canvas;
+    const s = from.width / art.img.width;
+    ctx.drawImage(from, s * objectFrame(obj, art, map) * w, 0, s * w, s * h, 0, 0, w, h); // tilemap.js
+    const left = onArtGrid((obj.col + type.width / 2) * TILE) - Math.round((w * art.scale) / 2);
+    const top = onArtGrid((obj.row + type.height) * TILE) - h * art.scale;
+    this.rubOut(ctx, opening, (opening.x - left) / art.scale, (opening.y - top) / art.scale, 1 / art.scale);
+    ctx.fillRect(0, 0, w, h);
+    const at = snapBox(left, top, w * art.scale, h * art.scale); // art.js
+    drawingContext.drawImage(canvas, 0, 0, w, h, at.x, at.y, at.w, at.h);
+    if (obj.marks) drawObjectMarks(obj); // guns.js
   },
 
   // someone as what pushes stems aside: { c, x, y (feet, art px), r (how far round), vx, vy (px/s),

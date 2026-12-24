@@ -4,14 +4,14 @@
   "colour": "#3f7a3a",
   "standing": true,
   "tree": true,
+  "crown": [84, 54],
+  "groundImage": { "image": "assets/squimble-quest/objects/lighting-test/tree-ground.png", "frames": 3, "fps": 0 },
+  "shadowImage": { "image": "assets/squimble-quest/objects/lighting-test/tree-shadow.png", "frames": 13, "fps": 0 },
   "solid": true,
-  "hitbox": [
-    28,
-    14
-  ],
+  "hitbox": [34, 22],
   "image": {
     "image": "assets/squimble-quest/objects/lighting-test/tree.png",
-    "frames": 7,
+    "frames": 3,
     "fps": 0
   },
   "particles": [

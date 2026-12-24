@@ -4,14 +4,14 @@
   "colour": "#d3789c",
   "standing": true,
   "tree": true,
+  "crown": [96, 60],
+  "groundImage": { "image": "assets/squimble-quest/objects/nature/blossom-tree-ground.png", "frames": 3, "fps": 0 },
+  "shadowImage": { "image": "assets/squimble-quest/objects/nature/blossom-tree-shadow.png", "frames": 12, "fps": 0 },
   "solid": true,
-  "hitbox": [
-    28,
-    14
-  ],
+  "hitbox": [32, 20],
   "image": {
     "image": "assets/squimble-quest/objects/nature/blossom-tree.png",
-    "frames": 7,
+    "frames": 3,
     "fps": 0
   },
   "particles": [

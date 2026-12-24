@@ -4,14 +4,14 @@
   "colour": "#2d7054",
   "standing": true,
   "tree": true,
+  "crown": [66, 42],
+  "groundImage": { "image": "assets/squimble-quest/objects/nature/fir-ground.png", "frames": 3, "fps": 0 },
+  "shadowImage": { "image": "assets/squimble-quest/objects/nature/fir-shadow.png", "frames": 17, "fps": 0 },
   "solid": true,
-  "hitbox": [
-    24,
-    12
-  ],
+  "hitbox": [26, 16],
   "image": {
     "image": "assets/squimble-quest/objects/nature/fir.png",
-    "frames": 7,
+    "frames": 3,
     "fps": 0
   }
 }

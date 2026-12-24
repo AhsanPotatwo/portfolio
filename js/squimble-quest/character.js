@@ -618,7 +618,11 @@ class Character {
     // and solid things moving round the map, like cars (TileMap.movingSolids())
     for (const box of world.map.movingSolids?.() ?? []) stopAt(box);
     // and the feet of posts (TileMap.posts)
-    for (const box of world.map.posts ?? []) stopAt(box);
+    for (const box of world.map.posts ?? []) {
+      const was = amount;
+      stopAt(box);
+      if (box.tree && amount !== was && !this.inPreview) Plants.bump(box.tree, this, world.map); // plants.js
+    }
     return amount;
   }
 

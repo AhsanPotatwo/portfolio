@@ -3,5 +3,6 @@
   "colour": "#4a3b30",
   "standing": true,
   "solid": true,
-  "image": {"image": "assets/squimble-quest/objects/lighting-test/dead-tree.png"}
+  "image": {"image": "assets/squimble-quest/objects/lighting-test/dead-tree.png"},
+  "shadowImage": {"image": "assets/squimble-quest/objects/lighting-test/dead-tree-shadow.png", "frames": 12, "fps": 0}
 }

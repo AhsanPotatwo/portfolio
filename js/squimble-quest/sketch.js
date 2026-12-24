@@ -643,10 +643,10 @@ function drawScene() {
   const object = (o) => {
     const y = worldMap.objectFoot(o);
     return { y, draw: () => {
-      // a tree you're behind goes see-through (plants.js)
-      drawingContext.globalAlpha = Editor.active ? 1 : Plants.treeAlpha(o, worldMap, player);
-      worldMap.drawObject(o, view);
-      drawingContext.globalAlpha = 1;
+      // a tree you're behind opens up round you (plants.js)
+      const opening = Editor.active ? null : Plants.treeOpening(o, worldMap, player);
+      if (opening) Plants.drawOpened(o, worldMap, opening);
+      else worldMap.drawObject(o, view);
       if (!worldMap.standsOnWall(o)) worldMap.drawWallsOver(worldMap.objectBox(o), y);
     } };
   };

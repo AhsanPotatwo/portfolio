@@ -5,15 +5,15 @@
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/honey-tree.png",
-    "frames": 7,
+    "frames": 3,
     "fps": 0
   },
   "tree": true,
+  "crown": [92, 58],
+  "groundImage": { "image": "assets/squimble-quest/objects/market/honey-tree-ground.png", "frames": 3, "fps": 0 },
+  "shadowImage": { "image": "assets/squimble-quest/objects/market/honey-tree-shadow.png", "frames": 14, "fps": 0 },
   "solid": true,
-  "hitbox": [
-    28,
-    14
-  ],
+  "hitbox": [34, 22],
   "particles": [
     "honey-leaves"
   ],

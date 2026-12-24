@@ -173,6 +173,8 @@ Object.assign(Lighting, {
         squash: roof ? (size.h - roof) / size.h : 1,
         blocks: shadow === 'box' && Boolean(size),
         thick: depth || LIGHTING.thickness,
+        // a tree's own shape, cut across every so far up (laySlices())
+        slices: shadow === 'sprite' && type.shadowImage ? getArt(type.shadowImage, 'shadow', type.name) : null,
         shadow: shadow === 'none' ? 'none' : shadow === 'sprite' ? 'sprite' : 'box',
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
         gable: type.gable ?? 0,
@@ -180,11 +182,14 @@ Object.assign(Lighting, {
         drawBody: () => map.drawObject(obj, huge),
         // its fire is the map's (Fires.loose() in drawThings())
         glowArt,
-        drawGlow: glowArt ? () => drawArt(glowArt, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectFrame(obj, glowArt, map) }) : null,
+        drawGlow: glowArt ? () => {
+          const art = type.tree ? Plants.swayed(obj, glowArt, map) : glowArt; // plants.js
+          drawArt(art, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectFrame(obj, art, map) });
+        } : null,
         flicker: levels.get(obj) ?? 1,
         rowMiddle: middles.get(obj),
-        // see-through while you're behind it, so what's behind it keeps that much of its own light
-        alpha: type.tree && map === worldMap && !Editor.active ? Plants.treeAlpha(obj, map, player) : 1,
+        // open round you while you're behind it, so what's in there keeps its own light
+        opening: type.tree && map === worldMap && !Editor.active ? Plants.treeOpening(obj, map, player) : null,
       });
     }
     // plants take the light of whatever's behind them, which is the ground, or near enough. against a building
@@ -468,6 +473,7 @@ Object.assign(Lighting, {
   // without all the saving and clipping that takes
   stampBody(ctx, t, art, cell) {
     const obj = t.owner;
+    if (OBJECT_TYPES[obj.type].tree && t.seen) art = Plants.swayed(obj, art, t.map); // plants.js
     const { w, h } = frameSize(art);
     const x = onArtGrid(t.foot.x);
     const y = onArtGrid(t.foot.y);
@@ -742,9 +748,16 @@ Object.assign(Lighting, {
       if (t.seen && t.shadow !== 'none') {
         lc.setTransform(1, 0, 0, 1, 0, 0);
         lc.globalCompositeOperation = 'source-over';
-        lc.globalAlpha = t.alpha ?? 1;
-        lc.drawImage(thing.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
+        if (t.opening) {
+          tc.save();
+          tc.setTransform(1, 0, 0, 1, 0, 0);
+          tc.globalAlpha = 1;
+          Plants.rubOut(tc, t.opening, x + (t.opening.x - t.box.x - t.shift.x) / cell, y + (t.opening.y - t.box.y - t.shift.y) / cell, 1 / cell);
+          tc.fillRect(x, y, t.cols, t.rows);
+          tc.restore();
+        }
         lc.globalAlpha = 1;
+        lc.drawImage(thing.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
         t.rim = null;
         // walls in front of it hide its light too (the light map's opaque, so this replaces it)
         lc.globalCompositeOperation = 'source-over';
@@ -762,7 +775,7 @@ Object.assign(Lighting, {
           if (!GlowMarks.any(which, bx, by, (t.cols + 2) * cell, (t.rows + 2) * cell)) continue;
           c.setTransform(1, 0, 0, 1, 0, 0);
           c.globalCompositeOperation = 'destination-out';
-          c.globalAlpha = t.alpha ?? 1;
+          c.globalAlpha = 1 - (t.opening?.much ?? 0);
           c.drawImage(this.bodies, x, y, t.cols, t.rows, at.x, at.y, w, h);
           c.globalAlpha = 1;
         }

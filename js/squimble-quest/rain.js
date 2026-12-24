@@ -852,7 +852,8 @@ const Rain = {
       const hangs = ends.blank > RAIN.hangs;
       const foot = hangs ? t.y : t.y - ends.blank * ART_SCALE;
       const up = t.type.raised ? { up: 0, deck: null } : this.upAt(map, t.x, foot);
-      const seen = this.seen(t.art, artFrame(t.art, millis() / 1000), t.type); // art.js
+      // (a tree is the one of its sheet's it is, but still)
+      const seen = this.seen(t.art, t.type.tree && t.obj ? tileHash(t.obj.col, t.obj.row) % t.art.frames : artFrame(t.art, millis() / 1000), t.type); // tiles.js, art.js
       if (!seen) return { ...t, ...up, foot, y: foot, h: Math.max(8, t.h - 4 - (ends.top + (hangs ? 0 : ends.blank)) * ART_SCALE - (t.type.shadowDepth ?? 0)) };
       const { canvas, early } = seen;
       const y = foot - early * ART_SCALE;

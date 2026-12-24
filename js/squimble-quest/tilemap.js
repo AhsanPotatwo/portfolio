@@ -503,7 +503,7 @@ class TileMap {
     const [w, h] = type.hitbox;
     const x = (obj.col + type.width / 2) * TILE - w / 2;
     const y = (obj.row + type.height) * TILE - h;
-    return { x, y, w, h };
+    return type.tree ? { x, y, w, h, tree: obj } : { x, y, w, h };
   }
 
   // does this tile stop feet? like isSolid(), but a tile only a post stands on doesn't: its box does
@@ -738,11 +738,36 @@ class TileMap {
   // sketch.js)
   drawObjects(camera) {
     const view = camera.view();
+    for (const obj of this.builtObjects()) this.drawGroundUnder(obj, view);
     for (const obj of this.builtObjects()) {
       const { standing, plant, pads } = OBJECT_TYPES[obj.type];
       // pads are sorted in too (lilypads.js)
       if (!standing && !plant && !pads) this.drawObject(obj, view);
     }
+  }
+
+  // what's lying round obj's foot (groundImage in objects.js), its middle where a trunk is
+  drawGroundUnder(obj, view) {
+    const type = OBJECT_TYPES[obj.type];
+    if (!type.groundImage) return;
+    const art = getArt(type.groundImage, 'object', type.name);
+    if (!artLoaded(art)) return;
+    const x = (obj.col + type.width / 2) * TILE;
+    const y = (obj.row + type.height) * TILE - GROUND_UNDER * ART_SCALE;
+    const size = artDrawnSize(art);
+    if (x + size.w / 2 < view.left || x - size.w / 2 > view.right || y + size.h / 2 < view.top || y - size.h / 2 > view.bottom) return;
+    // not out past the map's edges
+    const [x0, y0] = [this.left * TILE, this.top * TILE];
+    const [w, h] = [this.cols * TILE, this.rows * TILE];
+    const over = x - size.w / 2 < x0 || x + size.w / 2 > x0 + w || y - size.h / 2 < y0 || y + size.h / 2 > y0 + h;
+    if (over) {
+      drawingContext.save();
+      drawingContext.beginPath();
+      drawingContext.rect(x0, y0, w, h);
+      drawingContext.clip();
+    }
+    drawArt(art, onArtGrid(x), onArtGrid(y), { anchor: 'center', frame: tileHash(obj.col, obj.row) % art.frames });
+    if (over) drawingContext.restore();
   }
 
   // the objects that can do more than grow: all but the plants with no light, particles or fire of their own.
@@ -812,7 +837,8 @@ class TileMap {
     const time = (millis() - (open ? StorageObjects.openedAt : 0)) / 1000;
     // a turning one (a follow spot) shows the frame pointing where its light does (objectTurn(), lightkinds.js)
     // on the art grid (onArtGrid() in art.js): one on its tiles already is, a carried one may not be
-    if (!drawArt(art, onArtGrid(x + w / 2), onArtGrid(y + h), { time, frame: objectFrame(obj, art, this) })) {
+    const shown = type.tree ? Plants.swayed(obj, art, this) : art; // plants.js
+    if (!drawArt(shown, onArtGrid(x + w / 2), onArtGrid(y + h), { time, frame: objectFrame(obj, shown, this) })) {
       // placeholder: a rounded box a bit smaller than its tiles, so it looks like it's sitting on the
       // floor instead of being part of it
       fill(type.fill);
@@ -1084,12 +1110,15 @@ class TileMap {
   }
 }
 
-// the frame of its sheet object obj on map shows, or undefined for one that plays by the clock: a tree's
-// is how far it's blown (plants.js), one with variants' is picked by where it is, a turning one's the way its light points (lightkinds.js)
+// how far behind an object's front line the middle of its groundImage is, art px
+const GROUND_UNDER = 8;
+
+// the frame of its sheet object obj on map shows, or undefined for one that plays by the clock: a sheet of leans' is
+// how far it's blown (plants.js), a tree's or one with variants' is picked by where it is, a turning one's the way its light points (lightkinds.js)
 function objectFrame(obj, art, map) {
   const type = OBJECT_TYPES[obj.type];
-  if (type.tree) return Plants.swayFrame((obj.col + type.width / 2) * TILE, (obj.row + type.height) * TILE, art, map);
-  if (type.variants && artLoaded(art)) return tileHash(obj.col, obj.row) % art.frames; // art.js, tiles.js
+  if (type.tree && art?.frames === PLANTS.leans) return Plants.swayFrame((obj.col + type.width / 2) * TILE, (obj.row + type.height) * TILE, art, map);
+  if ((type.variants || type.tree) && artLoaded(art)) return tileHash(obj.col, obj.row) % art.frames; // art.js, tiles.js
   return objectTurn(obj)?.frame;
 }
 

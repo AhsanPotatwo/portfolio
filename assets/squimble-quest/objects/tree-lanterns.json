@@ -5,12 +5,12 @@
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/tree-lanterns.png",
-    "frames": 7,
+    "frames": 1,
     "fps": 0
   },
   "glowImage": {
     "image": "assets/squimble-quest/objects/market/tree-lanterns-glow.png",
-    "frames": 7,
+    "frames": 1,
     "fps": 0
   },
   "tree": true,

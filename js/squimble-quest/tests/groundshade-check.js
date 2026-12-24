@@ -98,3 +98,15 @@ assert.strictEqual(steps.off[0].y1, 18, "steps shade the stage's front, not its 
   GroundShade.picture([{ ...one, cover: true }, one], 0, 0, 2, 1, canvas);
   assert.deepStrictEqual([px[3], px[7]], [0, 200], 'nothing on the ground shades the steps over it');
 }
+
+// a tree's leaves shade the ground all round its trunk, darkest in the middle, and leave the trunk's own shade be
+{
+  const trunk = shadeOf((x, y) => x >= 18 && x < 22, 40, 12, 4, 60);
+  const under = game.underCrown(trunk, [40, 24]);
+  const at = (s, x, y) => (x < s.x || y < s.y || x >= s.x + s.w || y >= s.y + s.h ? 0 : s.alpha[(y - s.y) * s.w + x - s.x]);
+  const mid = -GROUND_SHADE.trunk;
+  assert(at(trunk, 8, mid) === 0 && at(under, 8, mid) > 40, 'it is shady under the leaves');
+  assert(at(under, 8, mid) > at(under, 2, mid) && at(under, 0, mid + 11) === 0, 'and less towards their edge');
+  for (let y = -12; y < 4; y++) for (let x = 0; x < 40; x++) assert(at(under, x, y) >= at(trunk, x, y), 'never lighter than the trunk alone');
+  assert.strictEqual(game.underCrown(trunk, null), trunk, 'nothing without one');
+}

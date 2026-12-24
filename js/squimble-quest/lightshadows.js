@@ -460,6 +460,10 @@ function shadowTilts(along, tilt) {
   ].filter((l) => l.alpha > 0);
 }
 
+// a tree's cross-sections (laySlices()): how many art px up from one to the next, how far apart they're laid
+// along the ground at most (px, half that for bare branches), the most of them, and how much of the way up its leaves start
+const SLICE = { every: 6, apart: 9, most: 48, leaves: 0.35 };
+
 Object.assign(Lighting, {
   // the shadows of boxes from light l (or the sun, `away`) filled on ctx in world positions, giving
   // back whether there were any. boxes the light is inside or on don't count, or it'd be all shadow,
@@ -564,10 +568,11 @@ Object.assign(Lighting, {
   // instead of slices (drawProjected()), and each copy's in perspective from
   // where shadowFrom() says, so it spreads out as it goes, wider the nearer the light, as it does up a
   // wall (layWallShadow()). overlapping copies add up ('lighter'), so fading from one tilt to the
-  // other (flipping) stays solid
+  // other (flipping) stays solid. a thing with its own cross-sections goes by those instead (laySlices())
   // clip ({ x0, y0, x1, y1 } world px) is the only part that's used, if given: anything laid wholly
   // outside it (with room for the softening) isn't drawn
   layShadow(ctx, t, along, cell, clip = null) {
+    if (t.slices && artLoaded(t.slices)) return this.laySlices(ctx, t, along, cell, clip);
     if (!t.slot || (t.shadow !== 'sprite' && !t.blocks)) return false;
     const pad = (LIGHTING.softness * 4 + 6) * cell;
     // does the atlas rect w x h drawn through transform m land in clip?
@@ -716,6 +721,63 @@ Object.assign(Lighting, {
       put([cell, 0, 0, cell, bx, by], Math.min(1, (slide * toLight) / (LIGHTING.contact * cell)), t.slot.x, t.slot.y + feet - rows, t.cols, rows, feet - rows);
     }
     ctx.setTransform(base);
+    ctx.globalCompositeOperation = was.op;
+    ctx.globalAlpha = was.alpha;
+    return any;
+  },
+
+  // layShadow() for a thing with its own cross-sections (shadowImage in objects.js), a tree: each is laid on the
+  // ground as far along as it's high up, close enough together to make the one shape. so it starts right under the
+  // trunk and is as wide as the tree is from wherever it's lit. from the front its picture's shape would do, but
+  // from the side that's a card stood on its edge, and it started at the front of its roots
+  laySlices(ctx, t, along, cell, clip) {
+    if (t.shadow !== 'sprite') return false;
+    const { canvas } = t.slices.img;
+    canvas.stamp ??= 0; // (glcanvas.js)
+    const obj = t.owner;
+    const type = OBJECT_TYPES[obj.type];
+    const sheet = getArt(type.image, 'object', type.name); // art.js
+    const { w } = frameSize(t.slices);
+    // a row for each of the sheet's different trees
+    const h = t.slices.img.height / sheet.frames;
+    const row = objectFrame(obj, sheet, t.map) ?? 0; // tilemap.js
+    const s = canvas.width / t.slices.img.width;
+    const x = t.foot.x;
+    const y = t.foot.y - GROUND_UNDER * ART_SCALE;
+    const a = typeof along === 'function' ? along(x, y) : along;
+    if (!a) return false;
+    // from a lamp each is bigger the higher up it is, as it's nearer the lamp
+    const from = along.light ? this.shadowFrom(along.light, t, a, x, y) : null;
+    const sway = type.tree ? Plants.swayOf(obj, t.map) : null; // plants.js
+    const pad = (LIGHTING.softness * 4 + 6) * cell;
+    const tall = Math.min(t.height, t.slices.frames * SLICE.every * ART_SCALE);
+    // a low light (a campfire) shines in under the leaves, so theirs starts behind the trunk, not all round it: how
+    // far back that is
+    const len = Math.hypot(a.x, a.y) || 1;
+    const under = from && type.crown && !along.light.window ? Math.max(0, 1 - along.light.z / tall) : 0;
+    const back = under * Math.hypot((a.x / len) * (type.crown?.[0] ?? 0), (a.y / len) * (type.crown?.[1] ?? 0)) * (ART_SCALE / 2);
+    // none of it anywhere that's used?
+    const reach = Math.hypot(w, h) * ART_SCALE * (from ? from.z / (from.z - tall) : 1) * 0.5 + pad;
+    const [tx, ty] = [x + a.x * tall + (a.x / len) * back, y + a.y * tall + (a.y / len) * back];
+    if (clip && (Math.min(x, tx) - reach > clip.x1 || Math.max(x, tx) + reach < clip.x0 || Math.min(y, ty) - reach > clip.y1 || Math.max(y, ty) + reach < clip.y0)) return false;
+    const n = Math.min(SLICE.most, Math.max(Math.ceil(t.slices.frames / 2), Math.ceil((len * tall + back) / (type.crown ? SLICE.apart : SLICE.apart / 2))));
+    const was = { op: ctx.globalCompositeOperation, alpha: ctx.globalAlpha };
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 1;
+    let any = false;
+    for (let i = 0; i < n; i++) {
+      const up = ((i + 0.5) / n) * tall;
+      const big = from ? from.z / (from.z - up) : 1;
+      const over = sway ? Plants.leanAt(sway, up / t.height) * ART_SCALE : 0;
+      const past = back * Math.min(1, up / (tall * SLICE.leaves)) ** 2;
+      const sw = w * ART_SCALE * big;
+      const sh = h * ART_SCALE * big;
+      const left = (from ? from.x + (x + over - from.x) * big : x + over + a.x * up) + (a.x / len) * past - sw / 2;
+      const top = (from ? from.y + (y - from.y) * big : y + a.y * up) + (a.y / len) * past - sh / 2;
+      if (clip && (left - pad > clip.x1 || left + sw + pad < clip.x0 || top - pad > clip.y1 || top + sh + pad < clip.y0)) continue;
+      ctx.drawImage(canvas, s * Math.floor(up / (SLICE.every * ART_SCALE)) * w, s * row * h, s * w, s * h, left, top, sw, sh);
+      any = true;
+    }
     ctx.globalCompositeOperation = was.op;
     ctx.globalAlpha = was.alpha;
     return any;
@@ -1269,10 +1331,13 @@ Object.assign(Lighting, {
   // light px from thing t's feet its light's sampled at with the light toward ({ x, y }, along the
   // ground), past its own shadow, since facing() is what darkens a side away from the light. a
   // building's is its base. a thing with a base shadows all of it whichever way the light is, so it's
-  // in front of it, going round behind it as the light does
+  // in front of it, going round behind it as the light does. a tree's leaves shade the ground all round its trunk
+  // from a high sun, so it's out past them
   nudged(t, toward, cell) {
     if (t.shadow === 'box') return { x: 0, y: 0 };
     const n = LIGHTING.nudge;
+    const crown = OBJECT_TYPES[t.owner.type]?.crown; // objects.js
+    if (crown) return { x: Math.round(toward.x * ((crown[0] * ART_SCALE) / 2 / cell + n)), y: Math.round(toward.y * ((crown[1] * ART_SCALE) / 2 / cell + n) - (GROUND_UNDER * ART_SCALE) / cell) };
     const behind = t.depth ? Math.min(1, Math.max(0, -toward.y * 3)) : 0;
     const y = t.depth ? n * (1 - behind) - (t.depth / cell + n) * behind : toward.y * n;
     return { x: Math.round(toward.x * n), y: Math.round(y) };

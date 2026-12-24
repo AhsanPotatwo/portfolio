@@ -4,14 +4,14 @@
   "colour": "#74a748",
   "standing": true,
   "tree": true,
+  "crown": [62, 42],
+  "groundImage": { "image": "assets/squimble-quest/objects/nature/birch-ground.png", "frames": 3, "fps": 0 },
+  "shadowImage": { "image": "assets/squimble-quest/objects/nature/birch-shadow.png", "frames": 16, "fps": 0 },
   "solid": true,
-  "hitbox": [
-    20,
-    12
-  ],
+  "hitbox": [22, 14],
   "image": {
     "image": "assets/squimble-quest/objects/nature/birch.png",
-    "frames": 7,
+    "frames": 3,
     "fps": 0
   },
   "particles": [

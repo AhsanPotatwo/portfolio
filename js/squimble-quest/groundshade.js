@@ -10,7 +10,8 @@
 // where a thing touches the ground comes from its picture (touching()). the lowest px of each column is the front of
 // its base, and the back of its base is that the other way up, its base's depth away (shadowDepth in objects.js, or a
 // building's tiles). so a round fountain's is round, a table's is round its legs and a tree's round its trunk. what's
-// held up over the ground between them (a cart, a table top) keeps some of the sky off what's under it
+// held up over the ground between them (a cart, a table top) keeps some of the sky off what's under it, and so do a
+// tree's leaves, all round its trunk (underCrown())
 
 const GROUND_SHADE = {
   // how much of all the light is lost right up against a thing, and how much more of the sky's (0 to 1)
@@ -26,6 +27,10 @@ const GROUND_SHADE = {
   // how dark it is under what's held up right over the ground, to none at all this many of its depths up
   under: 0.6,
   high: 1.5,
+  // how dark it is right under a tree's leaves (crown in objects.js), and how far behind its front line their
+  // middle is, art px
+  crown: 0.28,
+  trunk: 8,
   // the ground's seen at a slant, so it goes less far up and down the screen than across
   slant: 1.5,
   // a picture with more empty rows than this under it isn't on the ground
@@ -109,7 +114,7 @@ const GroundShade = {
       return obj.col - 1 < area.right && obj.col + type.width + 1 > area.col && obj.row - 1 < area.bottom && obj.row + type.height + 1 > area.row;
     });
     // the whole map's as you get to it, so walking on doesn't stop to measure any
-    this.measure((map === this.map ? near : all).map((obj) => [this.artOf(obj), baseDepth(OBJECT_TYPES[obj.type]), OBJECT_TYPES[obj.type].feet]));
+    this.measure((map === this.map ? near : all).map((obj) => [this.artOf(obj), baseDepth(OBJECT_TYPES[obj.type]), OBJECT_TYPES[obj.type].feet, OBJECT_TYPES[obj.type].crown]));
     this.map = map;
     const stages = objects.filter((obj) => isStage(OBJECT_TYPES[obj.type])).map((obj) => ({ obj, ...toArtPx(map.objectBox(obj)) }));
 
@@ -197,19 +202,19 @@ const GroundShade = {
     return (isStage(type) || type.raised?.steps || (type.standing && (type.solid || type.shadowDepth > 0))) && !map.standsOnWall(obj);
   },
 
-  // works out the shade of every picture in list ([art, how deep its base is, its feet]) that has none yet. they're
+  // works out the shade of every picture in list ([art, how deep its base is, its feet, its crown]) that has none yet. they're
   // read all at once, only the bottom of each, as every read waits for the graphics card (one at a time
   // froze the market for half a second)
   measure(list) {
     const news = new Map();
     let w = 0;
     let h = 0;
-    for (const [art, depth, feet] of list) {
+    for (const [art, depth, feet, crown] of list) {
       if (!artLoaded(art) || news.has(art) || this.shades.get(art)?.depth === depth) continue;
       const size = frameSize(art);
       // enough to see what's held up over it as well
       const rows = Math.min(size.h, GROUND_SHADE.blank + Math.ceil(Math.max(2, depth / ART_SCALE) * GROUND_SHADE.high) + 1);
-      news.set(art, { depth, feet, size, rows, y: h });
+      news.set(art, { depth, feet, crown, size, rows, y: h });
       w = Math.max(w, size.w);
       h += rows;
     }
@@ -217,10 +222,10 @@ const GroundShade = {
     const ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
     for (const [art, { size, rows, y }] of news) ctx.drawImage(art.img.canvas, 0, size.h - rows, size.w, rows, 0, y, size.w, rows);
     const all = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
-    for (const [art, { depth, feet, size, rows, y }] of news) {
+    for (const [art, { depth, feet, crown, size, rows, y }] of news) {
       const solid = (i, j) => all[(y + j) * w + i] >>> 24 > 127;
       this.made++;
-      this.shades.set(art, { ...shadeOf(solid, size.w, rows, depth / ART_SCALE, size.h, feet), depth, id: this.made });
+      this.shades.set(art, { ...underCrown(shadeOf(solid, size.w, rows, depth / ART_SCALE, size.h, feet), crown), depth, id: this.made });
     }
   },
 
@@ -333,6 +338,36 @@ function shadeOf(solid, w, h, depth, tall, feet = null) {
           if (near > 0) put(x + dx, y + dy, near ** 1.5 * 255 * much);
         }
       }
+    }
+  }
+  return out;
+}
+
+// shade (shadeOf()) with the shade under a crown [width, depth] art px added: darkest at the trunk and gone by its
+// edge. the darker of the two wins, so the trunk's own still shows
+function underCrown(shade, crown) {
+  if (!crown || !shade.w) return shade;
+  const rx = Math.round(crown[0] / 2);
+  const ry = Math.round(crown[1] / 2);
+  const mx = Math.floor(shade.artW / 2);
+  const my = -GROUND_SHADE.trunk;
+  const x0 = Math.min(shade.x, mx - rx);
+  const y0 = Math.min(shade.y, my - ry);
+  const x1 = Math.max(shade.x + shade.w, mx + rx);
+  const y1 = Math.max(shade.y + shade.h, my + ry);
+  const out = { ...shade, x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  out.alpha = new Uint8ClampedArray(out.w * out.h);
+  out.covered = new Uint8Array(out.w * out.h);
+  for (let j = 0; j < out.h; j++) {
+    for (let i = 0; i < out.w; i++) {
+      const at = j * out.w + i;
+      const x = x0 + i - shade.x;
+      const y = y0 + j - shade.y;
+      const inside = x >= 0 && y >= 0 && x < shade.w && y < shade.h;
+      const off = Math.hypot((x0 + i + 0.5 - mx) / rx, (y0 + j + 0.5 - my) / ry);
+      const under = 255 * GROUND_SHADE.crown * Math.max(0, 1 - off ** 2.5);
+      out.alpha[at] = Math.max(inside ? shade.alpha[y * shade.w + x] : 0, under);
+      if (inside) out.covered[at] = shade.covered[y * shade.w + x];
     }
   }
   return out;
