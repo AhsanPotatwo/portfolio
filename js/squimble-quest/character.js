@@ -354,6 +354,13 @@ class Character {
       const slip = this.slipRound(world, feet, 'y', dy, y);
       if (slip) slid = this.stopAtOthers(world, feet, 'x', world.map.moveAlongX(feet, slip));
     }
+    // steps between rock faces keep it off them (cliffs.js)
+    if (typeof Cliffs !== 'undefined') {
+      feet.x += slid;
+      feet.y += y;
+      const off = Cliffs.keepOff(world.map, feet, x, y);
+      if (off) slid += this.stopAtOthers(world, feet, 'x', off);
+    }
     this.x += x + slid;
     this.y += y;
     return { x: x + slid, y };

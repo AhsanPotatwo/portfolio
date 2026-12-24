@@ -915,7 +915,7 @@ const Lighting = {
     const gpu = LIGHTING.gpu && GLCanvas.on();
     if (!this.canvases || gpu !== this.onGpu) {
       this.onGpu = gpu;
-      this.canvases = Object.fromEntries(['light', 'sharp', 'sharpGlow', 'sharpEmit', 'halos', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'bounce', 'spread', 'corners', 'ground', 'groundLost', 'solids', 'unlit', 'body', 'paint'].map((name) => [name, this.sheet()]));
+      this.canvases = Object.fromEntries(['light', 'sharp', 'sharpGlow', 'sharpEmit', 'halos', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'bounce', 'spread', 'corners', 'ground', 'groundLost', 'solids', 'unlit', 'body', 'paint', 'drop'].map((name) => [name, this.sheet()]));
       // the world shrunk, for its bounce (drawBounce())
       this.canvases.world = lightCanvas();
       // the beams, when they're worked out here (shaftsInJs())
@@ -1018,6 +1018,8 @@ const Lighting = {
     ];
     const plain = lights.filter((l) => !own.includes(l));
     const boxes = shadowBoxes(map, reach);
+    // the map this light's on, for its cliffs
+    this.on = map;
     f.carried = own.filter((l) => l.shadows && l.owner instanceof Character).map(({ owner }) => ({ owner, x: owner.x, y: owner.y }));
     f.shots = scene ? [] : [...arrows.flatMap((s) => s.shadowLines()), ...Drops.shadowLines(map)]; // weapons.js, inventory.js
     this.stats = { lights: lights.length, shadowed: own.length, things: things.length, ms: this.stats.ms };

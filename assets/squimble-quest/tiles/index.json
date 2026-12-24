@@ -70,5 +70,8 @@
   "hull",
   "barrier",
   "barrier-face",
-  "barrier-face-top"
+  "barrier-face-top",
+  "cliff",
+  "cliff-side",
+  "cliff-steps"
 ]

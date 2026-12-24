@@ -866,6 +866,8 @@ class Arrow {
       return this.stuck < ARROW.stickTime;
     }
     const map = world.map;
+    // how high the ground it was shot from is, px
+    this.from ??= typeof Cliffs === 'undefined' || !map.forFrame ? 0 : Cliffs.level(map, this.x, this.y);
     this.dripping(dt);
     let left = Math.min(this.weapon.arrowSpeed * dt, this.weapon.reach - this.travelled);
     const cos = Math.cos(this.angle);
@@ -954,6 +956,8 @@ class Arrow {
   // is there a wall drawn at world x, y? empty and off-map tiles are, same as clearLine() in tilemap.js
   wall(map, x, y) {
     const tile = map.get(map.colAt(x), map.rowAt(y));
+    // from up on a cliff it flies out over it
+    if (tile?.cliff && this.from >= 0 && Cliffs.passes(map, map.colAt(x), map.rowAt(y), this.from)) return false; // cliffs.js
     return !tile || (tile.solid && !tile.seeThrough);
   }
 

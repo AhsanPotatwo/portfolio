@@ -158,8 +158,9 @@ function fieldSpot(art, col, row) {
 }
 
 // fills the ground of type's piece `bits` at corner col, row from its field, inside its outline, into the
-// box x, y, w, h. quarter is the only one that's drawn (0 to 3), or null for all of it
-function drawField(type, bits, quarter, col, row, x, y, w, h) {
+// box x, y, w, h. quarter is the only one that's drawn (0 to 3), or null for all of it.
+// plain has nothing growing on it
+function drawField(type, bits, quarter, col, row, x, y, w, h, plain = false) {
   const art = type.fieldArt;
   const [c, r] = fieldSpot(art, col, row);
   const whole = bits === 0b1111;
@@ -178,7 +179,7 @@ function drawField(type, bits, quarter, col, row, x, y, w, h) {
     ctx.clip(piece.groundPath ??= groundPath(piece.ground, n));
     ctx.setTransform(matrix);
   }
-  const bare = whole && quarter === null ? 0 : art.cells;
+  const bare = whole && quarter === null && !plain ? 0 : art.cells;
   ctx.drawImage(art.canvas, c * FIELD_PIECE + ox, (r + bare) * FIELD_PIECE + oy, size, size, x, y, w, h);
   ctx.restore();
 }
@@ -257,14 +258,20 @@ function quarterBits(which, cut, i) {
   return bits;
 }
 
+// the tile that counts at col, row: under a cliff it's the ground that runs on under it (cliffs.js)
+function groundAt(map, col, row) {
+  const type = map.get(col, row);
+  return type?.cliffImg && map.forFrame ? Cliffs.groundUnder(map, col, row, type) : type;
+}
+
 // fills dualAround with the four tiles round the top left corner of tile col, row (null for empty and
 // off-map ones) and gives back the dual grid tile with the lowest layer there (layer is in tiles.js),
 // or null if there are none
 function dualLowest(map, col, row) {
-  dualAround[0] = map.get(col - 1, row - 1);
-  dualAround[1] = map.get(col, row - 1);
-  dualAround[2] = map.get(col - 1, row);
-  dualAround[3] = map.get(col, row);
+  dualAround[0] = groundAt(map, col - 1, row - 1);
+  dualAround[1] = groundAt(map, col, row - 1);
+  dualAround[2] = groundAt(map, col - 1, row);
+  dualAround[3] = groundAt(map, col, row);
   let lowest = null;
   for (const type of dualAround) {
     if (type?.dualTiles && (!lowest || type.layer < lowest.layer)) lowest = type;
@@ -344,6 +351,8 @@ function drawWithLip(x, y, w, h, piece, draw) {
 // the edges and 'pieces' only the pieces, so a liquid's surface can go between (drawTiles())
 function drawDualCorner(map, col, row, x, y, found = null, part = 'all') {
   const lowest = dualLowest(map, col, row);
+  // a cliff over it would cut its tufts and flowers in half
+  const byCliff = [[-1, -1], [0, -1], [-1, 0], [0, 0]].some(([c, r]) => map.get(col + c, row + r)?.cliff);
   // no dual grid tiles here, the normal tiles have already drawn everything
   if (!lowest) return;
   const under = dualUnderAround();
@@ -426,7 +435,7 @@ function drawDualCorner(map, col, row, x, y, found = null, part = 'all') {
       else {
         const box = [xs[0], ys[0], xs[2] - xs[0], ys[2] - ys[0]];
         put(...box, pieceFor(which));
-        if (field) drawField(type, which, null, col, row, ...box);
+        if (field) drawField(type, which, null, col, row, ...box, byCliff);
       }
     } else {
       // only the quarters that aren't cut, each from the matching quarter of its own piece

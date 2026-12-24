@@ -148,6 +148,7 @@ function remakePictures() {
   Mist.slots = [];
   GroundShade.shades = new WeakMap();
   GroundShade.key = '';
+  Cliffs.made = null;
   LilyPads.forgetColours();
   Surface.shoreKey = null;
   Surface.mirrorAtlas = null;

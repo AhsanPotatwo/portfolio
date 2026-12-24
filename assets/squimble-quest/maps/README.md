@@ -83,6 +83,16 @@ Every map is lit, by its look and its world's time of day. **Help > Lights and b
 - The boxes have a preview: a little world lit like the map, with night, dusk, day or cave, **just the light**, and someone to drag about to see their shadow.
 - **Indoors**: inside and underground maps get no sky, only their own light. **Light > Bounce and corners** for light bouncing about and darker corners. A light's **Window** tab makes it a window to the sky outside (the sun, moon and lightning come through as a patch shaped like its glass), its **Spot** tab a spotlight throwing a pool or a picture, with its beam showing in the air. `light-lodge`, `light-castle` and `light-playhouse` show each of these.
 
+## Hills
+
+Paint them with the three tiles in the Hills folder. The corners, edges, shadows and heights work themselves out.
+
+- `cliff` is the rock face. Paint it as many rows tall as the hill is high, up to 4. Moving part of it up or down a row makes the hill less straight.
+- `cliff-side` is the left or right edge. Run it up the screen from the end of a face.
+- `cliff-steps` is the way up. Swap it for part of a face, one row longer at the bottom.
+
+A hill has no back, so it has to go on up to the top of the map or to a higher hill. **Map > Check for problems** says if the heights don't add up.
+
 ## File format
 
 ```json

@@ -207,6 +207,9 @@ function mapProblems(map) {
     for (const name of obj.items ?? []) if (name !== null && !ITEM_TYPES[name]) add(`A ${obj.type} starts with "${name}", which doesn't exist`, obj.col, obj.row);
   }
   for (const { text, x, y } of dayProblems(map)) add(text, map.colAt(x), map.rowAt(y));
+  // once is enough, all the ground past it is out too (cliffs.js)
+  const [uneven] = Cliffs.on(map) ? Cliffs.heights(map).wrong : [];
+  if (uneven) add('A hill climbs more one way round to here than another, so its light and shadows are off', uneven.col, uneven.row);
   for (const leak of mapLightLeaks(map)) add(leak.text, leak.col, leak.row); // lightshadows.js
   for (const { type, col, row } of map.items) {
     if (!ITEM_TYPES[type]) add(`An item on the ground is "${type}", which doesn't exist`, col, row);

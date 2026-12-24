@@ -13,6 +13,7 @@
 //   camera.js     what's on screen, and turning world positions into screen ones and back
 //   tiles.js      tile kinds and what they do, from tiles/
 //   dualgrid.js   dual grid tiles: ground that blends into its neighbours
+//   cliffs.js     hills and cliffs: how high the ground is, which rock goes where, their shadows
 //   objects.js    object kinds (furniture, decorations...)
 //   pathfinding.js enemy routes round walls and harm, and dev mode's view of them
 //   tactics.js    how enemies fight, a style for each kind of weapon, and what they do when they aren't

@@ -299,6 +299,7 @@ Object.assign(Lighting, {
       if (!s.l.shadows) continue;
       into(mc, s);
       walls = this.fillBoxShadows(mc, boxes, s.l, null) || walls;
+      walls = Cliffs.lampShade(mc, this.on, s.l) || walls; // cliffs.js
       mc.restore();
     }
     // buildings' silhouettes block all of it too

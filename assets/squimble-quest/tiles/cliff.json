@@ -1,0 +1,8 @@
+{
+  "folder": "Hills",
+  "colour": "#8f7b6a",
+  "texture": "cliff.png",
+  "solid": true,
+  "cliff": "front",
+  "cliffSheet": "cliff_front.png"
+}

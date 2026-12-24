@@ -196,6 +196,14 @@ const TILE_DEFAULTS = {
   // edge), which light goes over, so the problem check (mapLightLeaks()) doesn't count it as a wall
   // light gets through
   ledge: false,
+
+  // part of a hill (cliffs.js): "front", its rock face, as many rows of them as it's high, "side", its left or
+  // right edge, or "steps" up it. it's drawn over ground (cliffGround, a dual grid tile) that runs on under
+  // it, from a sheet of pieces (cliffSheet, in TILE_IMAGE_FOLDER) that it picks by the tiles round it. its
+  // texture's only for the editor
+  cliff: null,
+  cliffGround: 'grass',
+  cliffSheet: null,
 };
 
 // ---------- how tall tiles stand ----------
@@ -218,9 +226,9 @@ const TILE_DEFAULTS = {
 // wall: lamps hang above it and light its top
 const WALL_HEIGHT = 32;
 
-// how tall tile kind `type` stands, px, 0 for floor and walls' faces
+// how tall tile kind `type` stands, px, 0 for floor, walls' faces and cliffs (cliffs.js does their shadows)
 function tileHeight(type) {
-  if (!type) return 0;
+  if (!type || type.cliff) return 0;
   if (type.shadowHeight !== null && type.shadowHeight !== undefined) return type.shadowHeight;
   return type.solid && !type.seeThrough ? WALL_HEIGHT : 0;
 }
@@ -235,9 +243,10 @@ function reachesCeiling(type) {
   return h > 0 && (h >= CEILING_HEIGHT || type.shadowHeight === null || type.shadowHeight === undefined);
 }
 
-// is it a wall's face: solid, upright, with no height of its own (its wall's top above it has that)?
+// is it a wall's face: solid, upright, with no height of its own (its wall's top above it has that)? a
+// cliff isn't: nothing's ever behind it, there's ground on top of it
 function wallFace(type) {
-  return Boolean(type?.solid) && !type.seeThrough && tileHeight(type) === 0;
+  return Boolean(type?.solid) && !type.seeThrough && !type.cliff && tileHeight(type) === 0;
 }
 
 // does the dual grid tile `dual` round off onto `tile`? if not, it stops in a straight line at tile's
@@ -266,6 +275,7 @@ const SLIPPERY_GRIP = 10;
 //   variantImgs the variants' pictures that loaded, maybe none (tileImageAt())
 //   frameImgs   the frames' pictures that loaded, maybe none
 //   dualTiles   a dual grid tileset cut into pieces (dualgrid.js), or null
+//   cliffImg    a cliff's sheet of pieces (cliffs.js), or null
 //   fieldArt    a dual grid tile's field (cutField() in dualgrid.js), or null
 // without an img or dualTiles (no texture, or it hasn't loaded) it's drawn in its colour
 const TILE_TYPES = {};
@@ -315,6 +325,13 @@ function useExtraPictures(type) {
       if (JSON.stringify(type[setting]) === wanted && !type.dualGrid) type[key] = imgs.filter(Boolean);
     });
   });
+  type.cliffImg = null;
+  const sheet = type.cliff && type.cliffSheet;
+  if (sheet) {
+    loads.push(tilePicture(sheet, type.name).then((img) => {
+      if (type.cliff && type.cliffSheet === sheet) type.cliffImg = img;
+    }));
+  }
   return Promise.all(loads);
 }
 

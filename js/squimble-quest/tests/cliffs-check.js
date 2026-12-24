@@ -1,0 +1,100 @@
+// checks hills (cliffs.js): how high the ground is worked out to be from the tiles painted, up fronts and
+// steps, which way sides face, which pieces of the sheets go where, what gets past a cliff from below and
+// from on top, and that the hub's hill adds up and can be climbed. run it with
+// node js/squimble-quest/tests/cliffs-check.js
+// no output means it all passed
+const assert = require('assert');
+const { load, assetFolder, asset, readPng } = require('./load');
+
+const game = load(['utils.js', 'cliffs.js'], { TILE: 32, lerp: (a, b, t) => a + (b - a) * t });
+const { Cliffs, TILE_TYPES } = Object.assign(game, { TILE_TYPES: Object.fromEntries(assetFolder('tiles')) });
+
+// a map of rows of words, top left at left, top
+function mapOf(rows, left = 0, top = 0) {
+  const kept = {};
+  const cols = rows[0].length;
+  const map = {
+    left, top, cols, rows: rows.length, tiles: rows.flat(),
+    inside: (c, r) => c >= left && c < left + cols && r >= top && r < top + rows.length,
+    index: (c, r) => (r - top) * cols + c - left,
+    get: (c, r) => (map.inside(c, r) ? TILE_TYPES[map.tiles[map.index(c, r)]] ?? null : null),
+    colAt: (x) => Math.floor(x / 32), rowAt: (y) => Math.floor(y / 32),
+    forFrame: (name) => (kept[name] ??= new Map()),
+  };
+  return map;
+}
+const LETTERS = { '.': 'grass', F: 'cliff', '|': 'cliff-side', '=': 'cliff-steps' };
+const drawn = (...rows) => mapOf(rows.map((row) => [...row].map((ch) => LETTERS[ch])));
+
+// two up, with a way up, and its front a step further back on the right
+const hill = drawn(
+  '.|......|.',
+  '.|......|.',
+  '.|....FFF.',
+  '.FF==FFFF.',
+  '.FF==F....',
+  '...==.....',
+  '..........',
+);
+const { high, wrong } = Cliffs.heights(hill);
+const h = (c, r) => high[hill.index(c, r)];
+assert.deepStrictEqual([h(0, 0), h(9, 0), h(4, 6), h(8, 4), h(4, 2), h(7, 1), h(5, 2)], [0, 0, 0, 0, 2, 2, 2], 'the top is as high as its front is tall, however you get there');
+assert.strictEqual(wrong.length, 0);
+assert.ok(Number.isNaN(h(1, 0)), "a cliff isn't ground");
+assert.strictEqual(Cliffs.between(hill, 1, 0).way, 'right');
+assert.strictEqual(Cliffs.between(hill, 8, 0).way, 'left');
+
+// steps slope from the bottom to the top
+const levels = [6.5, 5.99, 4.5, 3.01, 2.5].map((r) => Math.round(Cliffs.level(hill, 4 * 32, r * 32)));
+assert.deepStrictEqual(levels, [0, 0, 32, 64, 64]);
+
+// from the top a shot flies out over it, from below it stops. steps never stop one
+assert.ok(Cliffs.passes(hill, 5, 3, 64));
+assert.ok(!Cliffs.passes(hill, 5, 3, 0));
+assert.ok(!Cliffs.passes(hill, 1, 1, 0));
+assert.ok(Cliffs.passes(hill, 3, 4, 0));
+
+// steps keep a body's arms off the rock beside them, but not at the bottom, where there's none
+const off = (x, row, dx, dy) => Cliffs.keepOff(hill, { x, y: row * 32 + 8, w: 24, h: 12 }, dx, dy);
+assert.deepStrictEqual([off(96, 4, 0, -4), off(96, 4, -3, -4), off(136, 4, 0, -4), off(116, 4, 3, -4), off(96, 5, 0, -4)], [2, 5, -2, 0, 0]);
+
+// a front's pieces: the row of one 2 tall, a left end under the side, and at the step back a right end with
+// grass over it, and the brink of the one behind stopping against the ground
+const first = (c, r) => Array.from(Cliffs.pieces(hill, c, r), (p) => [Math.floor(p.x / 8), p.y]);
+assert.deepStrictEqual(first(2, 3), [[0, 1]]);
+assert.deepStrictEqual(first(2, 4), [[0, 2]]);
+assert.deepStrictEqual(first(1, 4), [[1, 2]]);
+assert.deepStrictEqual(first(5, 4), [[4, 2]]);
+assert.deepStrictEqual(first(6, 2), [[0, 1], [9, 0]]);
+
+// a hill with two ways up that don't agree is said to be wrong
+assert.ok(Cliffs.heights(drawn('....', 'F==F', 'F==F', '.==.', '....')).wrong.length === 0);
+assert.ok(Cliffs.heights(drawn('....', 'F==F', 'F==.', '.==.', '....')).wrong.length > 0);
+
+// the sheets have every piece pieces() asks for
+const sheet = (name) => readPng(`${__dirname}/../../../assets/squimble-quest/tiles/normal/${name}`);
+const { CLIFF_PX, CLIFF_ACROSS, CLIFF_TALLEST } = game;
+const size = (name) => [sheet(name).w / CLIFF_PX, sheet(name).h / CLIFF_PX];
+assert.deepStrictEqual(size(TILE_TYPES.cliff.cliffSheet), [9 * CLIFF_ACROSS + 1, (CLIFF_TALLEST * (CLIFF_TALLEST + 1)) / 2]);
+assert.deepStrictEqual(size(TILE_TYPES['cliff-side'].cliffSheet), [4, 5]);
+assert.deepStrictEqual(size(TILE_TYPES['cliff-steps'].cliffSheet), [4, 3]);
+
+// the hub's hill
+const file = asset('maps/example.json');
+const hub = mapOf(file.rows.map((row) => row.split(' ').map((code) => file.legend[code])), file.left, file.top);
+if (Cliffs.on(hub)) {
+  assert.strictEqual(Cliffs.heights(hub).wrong.length, 0, "the hub's hill adds up");
+  const start = [hub.colAt(file.spawn.x), hub.rowAt(file.spawn.y)];
+  const seen = new Set([String(start)]);
+  let top = 0;
+  for (const next = [start]; next.length;) {
+    const [c, r] = next.pop();
+    top = Math.max(top, Cliffs.heights(hub).high[hub.index(c, r)] || 0);
+    for (const to of [[c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]]) {
+      if (seen.has(String(to)) || !hub.get(...to) || hub.get(...to).solid) continue;
+      seen.add(String(to));
+      next.push(to);
+    }
+  }
+  assert.strictEqual(top, Math.max(...Cliffs.heights(hub).high.filter((n) => !Number.isNaN(n))), 'you can walk up to its top');
+}

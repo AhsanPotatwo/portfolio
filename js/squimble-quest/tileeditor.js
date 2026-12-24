@@ -239,6 +239,7 @@ const TileEditor = {
       settings.worn = wornPicker.value;
       // only set by hand in its file
       settings.field = type?.field ?? null;
+      for (const key of ['cliff', 'cliffGround', 'cliffSheet']) settings[key] = type?.[key] ?? TILE_DEFAULTS[key];
       return settings;
     };
     // what the map is showing (the settings as text so changes are easy to spot, and the picture), and

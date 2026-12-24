@@ -44,6 +44,8 @@ const GroundShade = {
   canvas: null,
   // what the canvas shows: its area in tiles, and the things in it
   key: '',
+  // the cliffs it has the shade of (Cliffs.surface())
+  cliffs: null,
   // the map it was last drawn for
   map: null,
 
@@ -127,10 +129,14 @@ const GroundShade = {
       key += `;${shade.id},${at.x},${at.y}`;
       for (const b of only ? [only, ...off] : off) key += `,${b.x0},${b.y0},${b.x1},${b.y1}`;
     }
-    if (key !== this.key) {
+    const hills = Cliffs.on(map);
+    // cliffs.js, whose shade is in here too
+    const cliffs = hills ? Cliffs.surface(map) : null;
+    if (key !== this.key || cliffs !== this.cliffs) {
+      this.cliffs = cliffs;
       this.key = key;
       this.area = area;
-      this.canvas = still.length ? this.picture(still, area.col * n, area.row * n, w, h, this.canvas ?? undefined) : null;
+      this.canvas = still.length || hills ? this.picture(still, area.col * n, area.row * n, w, h, this.canvas ?? undefined, map) : null;
     }
   },
 
@@ -153,8 +159,9 @@ const GroundShade = {
 
   // the shades in list ({ shade, x, y, only, off (keptTo()) }) in one w x h picture whose top left is at left, top in
   // the world, art px, on canvas if it's given one. the darkest wins where they meet, so a row of fence has no dark joins.
-  // steps (cover) are last, as they're flat and over the ground, so nothing on it shades them
-  picture(list, left, top, w, h, canvas = document.createElement('canvas')) {
+  // steps (cover) are last, as they're flat and over the ground, so nothing on it shades them. map: whose cliffs' to
+  // add
+  picture(list, left, top, w, h, canvas = document.createElement('canvas'), map = null) {
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     const image = new ImageData(w, h);
@@ -171,6 +178,7 @@ const GroundShade = {
         }
       }
     }
+    if (map) Cliffs.shadeGround(map, px, left, top, w, h);
     canvas.getContext('2d').putImageData(image, 0, 0);
     // for sending it to the graphics card only when it's changed (glcanvas.js)
     canvas.stamp = (canvas.stamp ?? 0) + 1;

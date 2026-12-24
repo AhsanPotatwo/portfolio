@@ -211,11 +211,14 @@ class TileMap {
   // (Arrow.blocked() in weapons.js), for whether an enemy has a clear shot
   clearLine(x1, y1, x2, y2, objects = false) {
     const steps = Math.ceil(Math.hypot(x2 - x1, y2 - y1) / (TILE / 4));
+    // from up on a cliff you see out over it, and are seen. a shot has to come from up there
+    let from = null;
+    const over = (col, row) => Cliffs.passes(this, col, row, (from ??= Math.max(Cliffs.level(this, x1, y1), objects ? 0 : Cliffs.level(this, x2, y2)))); // cliffs.js
     for (let i = 1; i < steps; i++) {
       const col = this.colAt(x1 + (x2 - x1) * (i / steps));
       const row = this.rowAt(y1 + (y2 - y1) * (i / steps));
       const type = this.get(col, row);
-      if (!type || (type.solid && !type.seeThrough && !this.openGround(col, row))) return false;
+      if (!type || (type.solid && !type.seeThrough && !this.openGround(col, row) && !(type.cliff && over(col, row)))) return false;
       if (objects && this.stopsShots(col, row)) return false;
     }
     return true;
@@ -690,6 +693,7 @@ class TileMap {
     for (let row = firstRow; row <= lastRow + 1; row++) {
       for (let col = firstCol; col <= lastCol + 1; col++) drawDualCorner(this, col, row, x, y, null, 'pieces');
     }
+    Cliffs.draw(this, firstCol, lastCol, firstRow, lastRow, x, y); // cliffs.js
     pop();
   }
 
@@ -708,7 +712,7 @@ class TileMap {
       for (let col = firstCol; col <= lastCol; col++) {
         const type = typeAt(col);
         // empty tiles show the background, and dual grid tiles come later
-        if (!type || type.dualTiles) continue;
+        if (!type || type.dualTiles || type.cliffImg) continue; // cliffs.js
         const left = x(2 * col);
         if (type.img) {
           if (animated && type.frameImgs.length > 0) {
@@ -1131,7 +1135,7 @@ const TileCache = {
   looks() {
     const now = [];
     for (const type of Object.values(TILE_TYPES)) {
-      now.push(type.name, type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.worn, type.fieldArt, type.variantImgs, type.frameImgs);
+      now.push(type.name, type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.worn, type.fieldArt, type.variantImgs, type.frameImgs, type.cliffImg);
     }
     if (now.length !== this.seen.length || now.some((v, i) => v !== this.seen[i])) {
       this.seen = now;
@@ -1140,7 +1144,7 @@ const TileCache = {
     }
   },
 
-  // the tiles chunk c reads, in order, as a list of names (null off the map)
+  // the tiles chunk c reads, in order, as a list of names (null off the map), and how its cliffs look
   readNames(map, c, into) {
     const n = this.size;
     let i = 0;
@@ -1149,6 +1153,7 @@ const TileCache = {
         into[i++] = map.inside(col, row) ? map.tiles[map.index(col, row)] : null;
       }
     }
+    into[i++] = Cliffs.looks(map, c.col, c.col + n - 1, c.row, c.row + n - 1); // cliffs.js
     return into;
   },
 
@@ -1269,6 +1274,7 @@ const TileCache = {
         for (let row = c.row; row <= c.row + n; row++) {
           for (let col = c.col; col <= c.col + n; col++) drawDualCorner(map, col, row, x, y, null, layer === 'base' ? 'under' : 'pieces');
         }
+        if (layer === 'pieces') Cliffs.draw(map, firstCol, lastCol, firstRow, lastRow, x, y); // cliffs.js
         pop();
       }); // lighting.js
       const ctx = c[layer].getContext('2d');

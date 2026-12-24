@@ -228,7 +228,7 @@ const MapColours = {
   dressTile(type) {
     type.fill = color(this.hex(type.colour));
     const pieces = type.dualTiles ?? [];
-    const pictures = [type.img, ...pieces, ...(pieces.whole ?? []), type.fieldArt?.img, ...(type.variantImgs ?? []), ...(type.frameImgs ?? [])];
-    for (const img of pictures) this.dress(img);
+    const pictures = [type.img, ...pieces, ...(pieces.whole ?? []), type.fieldArt?.img, ...(type.variantImgs ?? []), ...(type.frameImgs ?? []), type.cliffImg];
+    for (const img of pictures) if (img) this.dress(img);
   },
 };

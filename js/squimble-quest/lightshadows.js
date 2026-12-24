@@ -1172,13 +1172,19 @@ Object.assign(Lighting, {
     }
     if (shade > 0) {
       let any = false;
-      const into = this.shadowsInto(mask, f.cols, f.rows);
-      world(into.ctx);
-      for (const t of things) {
-        if (t.blocks) continue;
-        any = this.layShadow(into.ctx, t, along(t), f.cell, mapBox) || any;
+      // on hills, each lands on the ground it's over (cliffs.js)
+      const hills = Cliffs.on(this.on);
+      const into = hills ? { done: () => mask } : this.shadowsInto(mask, f.cols, f.rows);
+      const laid = things.filter((t) => !t.blocks);
+      if (hills) {
+        fitCanvas(this.canvases.drop, f.cols, f.rows);
+        const list = laid.map((t) => ({ x: t.foot.x, y: t.foot.y, reach: t.width + Math.hypot(away.x, away.y) * t.height, lay: (ctx, clip) => this.layShadow(ctx, t, along(t), f.cell, clip) }));
+        any = Cliffs.sunShade(m, this.canvases.drop, this.on, size, world, away, mapBox, list, (ctx) => this.layShots(ctx, f.shots, () => away, f.cell, mapBox));
+      } else {
+        world(into.ctx);
+        for (const t of laid) any = this.layShadow(into.ctx, t, along(t), f.cell, mapBox) || any;
+        any = this.layShots(into.ctx, f.shots, () => away, f.cell, mapBox) || any;
       }
-      any = this.layShots(into.ctx, f.shots, () => away, f.cell, mapBox) || any;
       const faces = this.faceRects(boxes, mapBox, f.ox, f.oy, 0, 0, f.cell);
       if (any) this.cutShadows(c, into.done(), size, shade, f.ox, f.oy, f.cell, null, LIGHTING.softness, [...this.wallTops(boxes, mapBox, f.ox, f.oy, 0, 0, f.cell), ...faces]);
       // and up the faces they reach (layWallShadow())
