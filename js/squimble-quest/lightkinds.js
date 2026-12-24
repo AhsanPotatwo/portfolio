@@ -567,7 +567,9 @@ const LIGHT_SOURCES = {
   }),
   particles: (map, view) => {
     const middle = { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
-    const on = (p) => p.effect.glow && p.x > view.left && p.x < view.right && p.y > view.top && p.y < view.bottom;
+    const reach = (p) => Math.max(16, p.size * LIGHTING.particleRadius);
+    // (ones just off screen too, whose light reaches onto it)
+    const on = (p) => p.effect.glow && p.x + reach(p) > view.left && p.x - reach(p) < view.right && p.y + reach(p) > view.top && p.y - reach(p) < view.bottom;
     const glowing = Particles.list.filter((p) => on(p) && p.effect.shape !== 'fire');
     if (glowing.length > LIGHTING.maxParticleLights) {
       glowing.sort((a, b) => Math.hypot(a.x - middle.x, a.y - middle.y) - Math.hypot(b.x - middle.x, b.y - middle.y));
@@ -577,7 +579,7 @@ const LIGHT_SOURCES = {
       // fades as it dies, like the particle does
       const left = 1 - p.age / p.life;
       const rgb = particleRgb(p).map((c) => (c / 255) * left); // particles.js
-      return { x: p.x, y: p.y, z: p.z, rgb, flicker: 1, radius: Math.max(16, p.size * LIGHTING.particleRadius), length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 };
+      return { x: p.x, y: p.y, z: p.z, rgb, flicker: 1, radius: reach(p), length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 };
     });
     // the map's fire (fire.js) lights in its bright band, further, flickering. what burns close
     // together shares one light (LIGHTING.fireGroup px squares), as bright as all of it and reaching

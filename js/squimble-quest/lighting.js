@@ -933,7 +933,10 @@ const Lighting = {
     // the look's light pixel, a number, though the picker gives back its words' key
     const cell = Math.max(level.lightCell, Number(a.lightPixel) || LIGHTING.cell);
     // what's around: the lights that reach the view, shadow boxes, and the things standing up
-    const reach = { left: view.left - 400, right: view.right + 400, top: view.top - 400, bottom: view.bottom + 400 };
+    // up on a hill a shadow's further from what cast it, by as much as it comes down (Cliffs.sunShade())
+    const hill = Cliffs.on(map) ? Math.max(0, ...Cliffs.shapes(map).levels) : 0;
+    const wide = 400 + hill * LIGHTING.sunShadow;
+    const reach = { left: view.left - wide, right: view.right + wide, top: view.top - wide - hill, bottom: view.bottom + 400 };
     // the map's world's clock and sun (worlds.js). a preview's scene keeps its own hour, whatever dev
     // mode's clock says
     const inWorld = worldOf(map);
@@ -977,18 +980,25 @@ const Lighting = {
         t.drawGlow = null;
       }
     }
-    // a thing's light is what's at its feet (sample()), so the light map reaches the feet of everything
-    // on screen. a market stall at the bottom with its feet just off screen read past the light map's
-    // edge and went dark
+    // a thing's light is what's at its feet, or past its own shadow for the sun's (sample(), nudged()), so
+    // the light map reaches wherever everything on screen reads. one whose spot was off its edge read
+    // nothing and went dark: a stall at the bottom with its feet off screen, or a rock or tree at the top
     const span = { ...view };
     for (const t of things) {
       if (t.box.x > view.right || t.box.x + t.box.w < view.left || t.box.y > view.bottom || t.box.y + t.box.h < view.top) continue;
       span.left = Math.min(span.left, t.box.x);
       span.right = Math.max(span.right, t.box.x + t.box.w);
       span.bottom = Math.max(span.bottom, t.box.y + t.box.h);
+      for (const n of [{ x: 0, y: 0 }, this.nudged(t, this.outside.toward, cell)]) {
+        const { sx, sy } = this.sampledAt(t, 0, 0, cell, n.x, n.y);
+        span.left = Math.min(span.left, sx * cell);
+        span.right = Math.max(span.right, (sx + t.cols) * cell);
+        span.top = Math.min(span.top, sy * cell);
+        span.bottom = Math.max(span.bottom, (sy + 1) * cell);
+      }
     }
     const ox = Math.floor(span.left / cell) * cell - cell;
-    const oy = Math.floor(view.top / cell) * cell - cell;
+    const oy = Math.floor(span.top / cell) * cell - cell;
     const cols = Math.ceil((span.right - ox) / cell) + 2;
     const rows = Math.ceil((span.bottom - oy) / cell) + 2;
     const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map, sharp: this.sharpness(cell), age: 0, built: 0 };
@@ -1007,7 +1017,7 @@ const Lighting = {
       // one that's off (a street lamp by day) lights nothing, so its shadows aren't worked out either
       if (!l.window && !(l.glow > 0) && !l.rgb.some((c) => c > 0)) return false;
       const reach = l.radius + l.length / 2;
-      return l.x + reach > span.left && l.x - reach < span.right && l.y + reach > view.top && l.y - reach < span.bottom + l.z;
+      return l.x + reach > span.left && l.x - reach < span.right && l.y + reach > span.top && l.y - reach < span.bottom + l.z;
     });
     // lights with shadows and beams get their own canvas, the closest ones to the middle first
     const middle = { x: camera.x, y: camera.y };
@@ -1345,7 +1355,8 @@ const Lighting = {
   // a pass per radius: one blur for all of them took the biggest in reach, so lava coming near the
   // view's edge blurred every lit panel on screen flat, switching them dim and back as you walked
   drawTileGlow(lc, map, f) {
-    const { view } = f;
+    // all of the light map, which goes past the view to the feet of what's in it (building())
+    const view = { left: f.ox, top: f.oy, right: f.ox + f.cols * f.cell, bottom: f.oy + f.rows * f.cell };
     const margin = 4;
     const firstCol = Math.max(map.left, Math.floor(view.left / TILE) - margin);
     const lastCol = Math.min(map.left + map.cols - 1, Math.floor(view.right / TILE) + margin);

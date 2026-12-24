@@ -216,6 +216,7 @@ Object.assign(Lighting, {
     const per = shadowLength(1 / Math.tan(radians(sky.sun ? sky.elevation : 70)), 0);
     const away = { x: -Math.cos(angle), y: -Math.sin(angle) };
     const windows = shade && lights.some((l) => l.window);
+    const hills = Cliffs.on(f.map);
     const shadowed = shade ? own.filter((l) => l.shadows) : [];
     for (const t of things) {
       t.body = t.seen;
@@ -229,10 +230,14 @@ Object.assign(Lighting, {
       // the screen its sides can have
       const room = 12 * f.cell;
       const tilt = t.box.w / 2 + (t.depth ?? 0) + room;
-      const x0 = t.box.x + Math.min(0, away.x * reach) - room;
-      const x1 = t.box.x + t.box.w + Math.max(0, away.x * reach) + room;
-      const y0 = (t.blocks ? t.box.y : t.foot.y) + Math.min(0, away.y * reach) - tilt;
-      const y1 = t.foot.y + Math.max(0, away.y * reach) + tilt;
+      // off a hill it can come down on the ground below too, further on (Cliffs.sunShade())
+      const high = hills ? Cliffs.level(f.map, t.foot.x, t.foot.y - 1) : 0;
+      const over = away.x * per * high;
+      const down = (away.y * per + 1) * high;
+      const x0 = t.box.x + Math.min(0, away.x * reach) + Math.min(0, over) - room;
+      const x1 = t.box.x + t.box.w + Math.max(0, away.x * reach) + Math.max(0, over) + room;
+      const y0 = (t.blocks ? t.box.y : t.foot.y) + Math.min(0, away.y * reach) + Math.min(0, down) - tilt;
+      const y1 = t.foot.y + Math.max(0, away.y * reach) + Math.max(0, down) + tilt;
       t.body = (sunUp && x1 > map.x0 && x0 < map.x1 && y1 > map.y0 && y0 < map.y1) ||
         shadowed.some((l) => Math.hypot(t.foot.x - l.x, t.foot.y - l.y) < l.radius + l.length / 2 + t.box.w / 2);
     }
