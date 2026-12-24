@@ -153,3 +153,16 @@ game.randomBetween = (a, b) => (a + b) / 2;
 run(map, 3);
 assert(fed > 0 && stems().every((s) => s.burnt && s.len < 0.5 && s.fire === 0), 'they burn down');
 assert(stems().every((s) => s.wait > 20), 'and take a while to come back');
+
+// feet just above the foot of a house don't lose the cut there, which would put the plants in front of it behind it
+const footAt = (row) => ({ x: 0, y: row * ART_SCALE, h: 0 });
+game.enemies.length = 0;
+game.npcs.length = 0;
+game.Remains = { list: [] };
+OBJECT_TYPES.house = { height: (20 * ART_SCALE) / TILE };
+const street = { standingObjects: () => [{ type: 'house', col: 0, row: 0 }], objectOnScreen: () => true, drops: [], hasFronts: () => false };
+const cuts = () => Plants.cutsIn(street, { left: 0, right: 100, top: 0, bottom: 100 }, 0, 60).join();
+game.player = footAt(17);
+assert.strictEqual(cuts(), '0,20', 'the lower of two close cuts is kept');
+game.player = footAt(10);
+assert.strictEqual(cuts(), '0,10,20', 'and both when there is room');

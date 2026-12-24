@@ -1152,9 +1152,11 @@ const Plants = {
         if (foot !== null) at(foot);
       }
     }
-    rows.sort((p, q) => p - q);
-    let last = y0;
-    return [y0, ...rows.filter((row) => row - last >= PLANTS.band && (last = row))];
+    // of any too close together the lowest is kept: losing that one would put a whole band behind what
+    // it's in front of, where losing the others only does it to the few px between them
+    rows.sort((p, q) => q - p);
+    let last = Infinity;
+    return [y0, ...rows.filter((row) => last - row >= PLANTS.band && (last = row)).reverse()];
   },
 
   // draws the ones on screen into the bands' picture and their shade on the floor (sketch.js, before
