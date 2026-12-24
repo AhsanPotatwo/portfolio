@@ -10,7 +10,7 @@ const game = load(['config.js', 'utils.js', 'npcs.js', 'music.js', 'townsfolk.js
   DataFiles: { register: () => {} }, checkAi: (ai) => ai, easeOut: (t) => 1 - (1 - Math.min(1, t)) ** 2, constrain: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => a + (b - a) * t,
   Chatter: { talkOf: () => undefined, mouthing: () => false }, millis: () => now * 1000, artFrame: () => 0, Particles: { burst: () => {} }, STAND_STILL: { move: { x: 0, y: 0 } }, OBJECT_TYPES: {}, frameCount: 0,
 });
-const { Townsfolk, FOLK_DOINGS, FOLK_TOOLS, Music, SONGS, TILE } = game;
+const { Townsfolk, FOLK_DOINGS, FOLK_TOOLS, FOLK_LEG, Music, SONGS, TILE } = game;
 
 // ---------- routes ----------
 
@@ -72,6 +72,8 @@ for (const [name, job] of Object.entries(FOLK_DOINGS)) {
       const pose = job(who, now, who.folk);
       assert.strictEqual(pose.paws.length, 2, `${name} says where both paws are`);
       for (const paw of pose.paws) assert(paw === null || (Number.isFinite(paw.x) && Number.isFinite(paw.y)), `${name}'s paws are somewhere at ${now}`);
+      // sat side on, what it's got is out in front of it, not behind its back
+      if (pose.sits && facing.x) for (const held of [...pose.paws.filter(Boolean), ...(pose.tools ?? [])]) assert(held.x * facing.x > 0, `${name} has everything in front of it at ${now}`);
       for (const tool of pose.tools ?? []) assert(FOLK_TOOLS[tool.look] && Number.isFinite(tool.x) && Number.isFinite(tool.y), `${name} holds a "${tool.look}" somewhere at ${now}`);
     }
   }
@@ -80,6 +82,7 @@ for (const [look, { rows, colours }] of Object.entries(FOLK_TOOLS)) {
   assert(rows.every((row) => row.length === rows[0].length), `${look}'s rows are as long as each other`);
   for (const letter of new Set(rows.join(''))) assert(letter === '.' || colours[letter], `${look} has a "${letter}" with no colour`);
 }
+assert(FOLK_LEG.rows.every((row) => row.length === FOLK_LEG.rows[0].length && /^[.sh#b]+$/.test(row)), "a leg's rows are as long as each other, in its own letters");
 // and the files only ask for ones there are
 for (const [name, npc] of assetFolder('npcs')) {
   if (npc.does) assert(FOLK_DOINGS[npc.does] || ['stroll', 'tag', 'trail'].includes(npc.does), `${name} does "${npc.does}", which isn't in FOLK_DOINGS`);

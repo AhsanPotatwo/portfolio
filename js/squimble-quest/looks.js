@@ -347,7 +347,7 @@ function findLookSheet(look, armless) {
     if (!posed) return sheet;
     const swaps = recolourSwaps(posed.recolour, look.colours?.[partColours(posed)] ?? {});
     const number = (name) => pxNumber(swaps[posed.recolour[name]]);
-    const colours = { skin: number('skin'), shading: number('shading'), outline: number('outline'), belly: posed.recolour.belly ? number('belly') : null };
+    const colours = { skin: number('skin'), shading: number('shading'), outline: number('outline'), belly: posed.recolour.belly ? number('belly') : null, soles: posed.recolour.soles ? number('soles') : null };
     return { ...sheet, part: posed.armless, full: lookSheet(look), fw, fh, colours, poses: new Map() };
   });
 }

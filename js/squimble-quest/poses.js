@@ -386,8 +386,8 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
     return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging, level: row === 0 && !pose.bow && !raised, pawTo: raised ? { x: 0, y: -1 } : facingUp ? null : pose.pawTo, stub: facingUp && behind && !hanging && !pose.bow && !pose.aside, pawOver: pose.bow || raised, under: pose.bow && row === 0 && i === 1 };
   });
   const whole = (v) => Math.round(v * 2) / 2;
-  const key = [row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : []), ...(a.pawTo ? [Math.abs(a.pawTo.x) > Math.abs(a.pawTo.y), a.pawTo.x > 0, a.pawTo.y > 0] : [])])].join();
-  return cached(sheet.poses, key, () => makePose(sheet, row, frame, lean, bob, arms), c.folk ? 80 : 200); // looks.js. fewer for a crowd, as they add up
+  const key = [!!pose.sat, row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : []), ...(a.pawTo ? [Math.abs(a.pawTo.x) > Math.abs(a.pawTo.y), a.pawTo.x > 0, a.pawTo.y > 0] : [])])].join();
+  return cached(sheet.poses, key, () => makePose(sheet, row, frame, lean, bob, arms, pose.sat), c.folk ? 80 : 200); // looks.js. fewer for a crowd, as they add up
 }
 
 // how far a leaning body's moved `up` art px above its feet: nothing up to its hips, all of it by its head
@@ -396,7 +396,7 @@ function leant(lean, up) {
   return { x: Math.round(lean.x * t), y: up > POSE.hips ? lean.y : 0 };
 }
 
-function makePose(sheet, row, frame, lean, bob, arms) {
+function makePose(sheet, row, frame, lean, bob, arms, sat = false) {
   const { w, h, feet } = POSE;
   const { px, fw, fh, colours } = sheet;
   const body = new Uint32Array(w * h);
@@ -419,6 +419,8 @@ function makePose(sheet, row, frame, lean, bob, arms) {
       const at = (fh - 1 - from) * fw + x;
       const colour = (own[0] && own[0][at]) || (own[1] && own[1][at]) || px[across + x];
       if (colour) body[y * w + left + x + dx] = alone[y * w + left + x + dx] = colour;
+      // sat side on, the near arm's in front of its legs (townsfolk.js)
+      if (sat && own[0]?.[at]) over[y * w + left + x + dx] = own[0][at];
     }
   }
   for (const a of arms) {

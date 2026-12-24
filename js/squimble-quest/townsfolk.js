@@ -73,6 +73,8 @@ const FOLK_TOOLS = {
   'ball-red': { rows: ['.cc.', 'cwcc', 'cccd', '.dd.'], colours: { c: '#e05050', w: '#f7b0a0', d: '#9c2c32' }, grip: [2, 2] },
   mug: { rows: ['.wfffw.', '.wwwww.', 'ybBbBbh', 'ybBbBbh', '.bBbBb.', '.ddddd.'], colours: { w: '#fffaf0', f: '#f4e8dc', b: '#b98a52', B: '#a8744a', d: '#6f452c', h: '#8b98a8', y: '#b98a52' }, grip: [5, 3] },
   book: { rows: ['rwwwwrwwwwr', 'rwlwlrlwlwr', 'rwwwwrwwwwr', 'rwllwrwllwr', 'rwwwwrwwwwr', 'rrrrrrrrrrr'], colours: { r: '#8e3526', w: '#fff4e4', l: '#c4ac98' }, grip: [5, 4] },
+  // and from the side, its cover to you
+  'book-side': { rows: ['....rrr', '...wrrr', '..wwrrd', '..wrrrd', '.wwrrd.', '.wrrrd.', 'wwrrd..', '.rrr...'], colours: { r: '#8e3526', d: '#6d2519', w: '#fff4e4' }, grip: [2, 5] },
   fish: { rows: ['.e..f.', '..fFFf', '.fFFxf', '..fFFf', '.e..f.'], colours: { f: '#8fb0c4', F: '#c8dde6', x: '#23242b', e: '#4a6a80' }, grip: [5, 2] },
   // what each kind of stall sells, as it's carried off
   apples: { rows: ['...hhh...', '..h...h..', '.rRrrRr..', 'rrrrrrrr.', 'bBbBbBbBb', 'BbBbBbBbB', '.bBbBbBb.'], colours: { h: '#8a5a3a', r: '#c23b34', R: '#f08a6a', b: '#c8965f', B: '#a8744a' }, grip: [4, 4] },
@@ -127,6 +129,8 @@ const folkSwing = (t, every) => Math.sin(folkTurn(t, every) * Math.PI * 2);
 const folkHold = (u, quick) => easeInOut(constrain(u * quick, 0, 1)) * easeInOut(constrain((1 - u) * quick, 0, 1));
 // a main paw x px out: the left of the screen facing you, out in front side on
 const folkPaw = (c, x) => (c.facing.x ? x * c.facing.x : -x);
+// where something x px across its lap is when it's sat: the same facing you, and out in front side on, the main paw furthest
+const folkLap = (c, x) => (c.facing.x ? c.facing.x * (4.5 - x / 4) : x);
 
 // how far up a stick is that comes down on each of note's (Music.note()): thrown up after one, as high as there's time
 // for, and down fast onto the next
@@ -154,13 +158,13 @@ function folkCarry(c, look) {
 }
 
 // eating what's in its paw: up to its mouth, a bite, and chewing it over. t is seconds
-function folkEat(look, t) {
+function folkEat(c, look, t) {
   const u = folkTurn(t, 5.5);
   const up = u < 0.12 ? easeInOut(u / 0.12) : u < 0.24 ? 1 : u < 0.36 ? 1 - easeInOut((u - 0.24) / 0.12) : 0;
   const chews = u > 0.26 && u < 0.72 && folkTurn(t, 0.42) < 0.5;
   return {
-    paws: [{ x: -6 + 2 * up, y: -3.5 * up }, { x: 7, y: 2 }],
-    tools: [{ look, x: -5 + 3 * up, y: -1 - 4 * up }],
+    paws: [{ x: folkLap(c, -6 + 2 * up), y: -3.5 * up }, { x: folkLap(c, 7), y: 2 }],
+    tools: [{ look, x: folkLap(c, -5 + 3 * up) + 2 * c.facing.x, y: -1 - 4 * up, flip: c.facing.x < 0 }],
     face: (u > 0.1 && u < 0.2) || chews ? 'talk' : null,
   };
 }
@@ -404,11 +408,11 @@ const FOLK_DOINGS = {
     const { name, u } = folkAct(f, { sew: 5, show: 2.4 });
     if (name === 'show') {
       const up = folkHold(u, 4);
-      return { sits: true, paws: [{ x: -5, y: 2 - up * 3 }, { x: 5, y: 2 - up * 3 }], tools: [{ look: 'kite', x: 0, y: 2 - up * 4 }], lean: { x: 0, y: -up } };
+      return { sits: true, paws: [{ x: folkLap(c, -5), y: 2 - up * 3 }, { x: folkLap(c, 5), y: 2 - up * 3 }], tools: [{ look: 'kite', x: folkLap(c, 0), y: 2 - up * 4 }], lean: { x: 0, y: -up } };
     }
     const k = folkTurn(t, 1.6);
     const out = folkBump(k, 0.35, 0.95);
-    return { sits: true, paws: [{ x: -4, y: 3 }, { x: 2 + out * 6, y: 1 - out * 4 }], tools: [{ look: 'kite', x: 0, y: 2 }], lean: { x: 0, y: 1 - out } };
+    return { sits: true, paws: [{ x: folkLap(c, -4), y: 3 }, { x: folkLap(c, 2 + out * 6), y: 1 - out * 4 }], tools: [{ look: 'kite', x: folkLap(c, 0), y: 2 }], lean: { x: 0, y: 1 - out } };
   },
 
   // down to the ground for one, and up again with it
@@ -463,9 +467,9 @@ const FOLK_DOINGS = {
     const { name, u } = folkAct(f, { rest: 7, ask: 2.6, look: 2 });
     if (name === 'ask') {
       const up = folkHold(u, 6);
-      return { sits: true, up: up * 1.4, raised: up > 0.5 && !c.facing.x, paws: [{ x: folkPaw(c, 7 + up * 3), y: 2 - up * 11 }, { x: folkPaw(c, -6), y: 2 }], lean: { x: 0, y: -up } };
+      return { sits: true, up: up * 1.4, raised: up > 0.5 && !c.facing.x, paws: [{ x: folkPaw(c, 7 + up * 3), y: 2 - up * 11 }, { x: folkLap(c, 6), y: 2 }], lean: { x: 0, y: -up } };
     }
-    return { sits: true, paws: [{ x: -6, y: 2 }, { x: 6, y: 2 }], lean: { x: name === 'look' ? folkSwing(u, 1) * 1.5 : 0, y: 0 } };
+    return { sits: true, paws: [{ x: folkLap(c, -6), y: 2 }, { x: folkLap(c, 6), y: 2 }], lean: { x: name === 'look' ? folkSwing(u, 1) * 1.5 : 0, y: 0 } };
   },
 
   // dabbing at a canvas, and leaning back from it
@@ -482,7 +486,7 @@ const FOLK_DOINGS = {
   knit: (c, t) => {
     const go = folkTurn(t, 9) < 0.8;
     const k = go ? folkSwing(t, 0.55) : 0;
-    return { sits: true, paws: [{ x: -4 + k, y: 1 }, { x: 4 + k * 0.6, y: 1 - k * 0.7 }], tools: [{ look: 'knitting', x: 0, y: 1 }], lean: { x: 0, y: go ? 1 : 0 } };
+    return { sits: true, paws: [{ x: folkLap(c, -4 + k), y: 1 }, { x: folkLap(c, 4 + k * 0.6), y: 1 - k * 0.7 }], tools: [{ look: 'knitting', x: folkLap(c, 0), y: 1 }], lean: { x: 0, y: go ? 1 : 0 } };
   },
 
   // a song of their own: big breaths, and a paw out for the long notes
@@ -644,22 +648,22 @@ const FOLK_DOINGS = {
 
   // sat down: eating what it's bought, or looking about
   sit: (c, t, f) => {
-    if (f.holding && FOLK_FOOD.has(f.holding.look)) return { sits: true, ...folkEat(f.holding.look, t) };
+    if (f.holding && FOLK_FOOD.has(f.holding.look)) return { sits: true, ...folkEat(c, f.holding.look, t) };
     const { name, u } = folkAct(f, { rest: 8, look: 4 });
-    return { sits: true, paws: [{ x: -7, y: 2 }, { x: 7, y: 2 }], lean: { x: name === 'look' ? folkSwing(u, 1) : 0, y: 0 } };
+    return { sits: true, paws: [{ x: folkLap(c, -7), y: 2 }, { x: folkLap(c, 7), y: 2 }], lean: { x: name === 'look' ? folkSwing(u, 1) : 0, y: 0 } };
   },
   bench: (c, t, f) => FOLK_DOINGS.sit(c, t, f),
-  eat: (c, t, f) => ({ sits: true, ...folkEat(f.holding?.look ?? c.type.sells ?? 'bread', t + f.seed) }),
+  eat: (c, t, f) => ({ sits: true, ...folkEat(c, f.holding?.look ?? c.type.sells ?? 'bread', t + f.seed) }),
   // stood up with it
-  snack: (c, t, f) => folkEat(f.holding?.look ?? 'bread', t + f.seed),
-  drink: (c, t, f) => ({ sits: true, ...folkEat('mug', (t + f.seed) * 0.8) }),
+  snack: (c, t, f) => folkEat(c, f.holding?.look ?? 'bread', t + f.seed),
+  drink: (c, t, f) => ({ sits: true, ...folkEat(c, 'mug', (t + f.seed) * 0.8) }),
   // a page over now and then
   read: (c, t) => {
     const over = folkBump(folkTurn(t, 8), 0.9, 1);
-    return { sits: true, paws: [{ x: -6, y: 1 }, { x: 6 - over * 7, y: 1 - over * 3 }], tools: [{ look: 'book', x: 0, y: 0 }], lean: { x: 0, y: 1 } };
+    return { sits: true, paws: [{ x: folkLap(c, -6), y: 1 }, { x: folkLap(c, 6 - over * 7), y: 1 - over * 3 }], tools: [{ look: c.facing.x ? 'book-side' : 'book', x: folkLap(c, 0) + 3 * c.facing.x, y: 0, flip: c.facing.x < 0 }], lean: { x: 0, y: 1 } };
   },
   // breathing slow and deep
-  doze: (c, t) => ({ sits: true, paws: [{ x: -4, y: 2 }, { x: 4, y: 2 }], lean: { x: 0, y: folkTurn(t, 4.4) < 0.45 ? 0 : 1 }, face: 'shut' }),
+  doze: (c, t) => ({ sits: true, paws: [{ x: folkLap(c, -4), y: 2 }, { x: folkLap(c, 4), y: 2 }], lean: { x: 0, y: folkTurn(t, 4.4) < 0.45 ? 0 : 1 }, face: 'shut' }),
 
   // paws out to a fire, and a rub of them
   warm: (c, t, f) => {
@@ -1303,6 +1307,8 @@ const Townsfolk = {
     for (const tool of tools) if (tool.behind || row === 3) this.drawTool(c, tool, sunk);
     drawPose(pose.sits ? folkSeated(body, row) : body, c.x, bottom);
     if (row === 3) return;
+    const sideOn = pose.sits && row !== 0;
+    if (sideOn) drawPose(folkLegs(c, row), c.x, bottom);
     const blinks = folkTurn(f.t + f.seed, 3.7 + f.seed * 0.2) < 0.035;
     const face = pose.face ?? (blinks ? 'shut' : null);
     if (face) this.drawFace(c, face, row, f, sunk);
@@ -1311,10 +1317,10 @@ const Townsfolk = {
     const held = tools.filter((tool) => !tool.behind && shaft(tool));
     for (const tool of held) this.drawTool(c, tool, sunk);
     // the arms in front are on the body too, so they're only drawn again over something
-    if (face || f.line || held.length) drawPose(pose.sits ? folkSeated(over, row) : over, c.x, bottom);
+    if (face || f.line || held.length || sideOn) drawPose(pose.sits ? folkSeated(over, row) : over, c.x, bottom);
     for (const tool of tools) if (!tool.behind && !shaft(tool)) this.drawTool(c, tool, sunk);
-    // their feet out in front of all that
-    if (pose.sits) drawPose(folkSoles(c), c.x, bottom);
+    // facing you, their feet are out in front of all that
+    if (pose.sits && !sideOn) drawPose(folkSoles(c), c.x, bottom);
   },
 
   // a tool turned to its angle (gunSprite() in guns.js, in steps), on the same px as their picture
@@ -1408,7 +1414,10 @@ function folkBody(c) {
   f.drawn = { frame: frame ?? walking ?? (wide ? 4 : 0), lean: { x: Math.round(lean.x), y: constrain(Math.round(lean.y), -2, 3) } };
   // whole px, so a job's the same few poses over and over, each only made once
   const whole = (paw) => paw && { ...paw, x: Math.round(paw.x), y: Math.round(paw.y) };
-  return { paws: paws.map(whole), lean, wide, raised: raised && !c.facing.x, ...(frame === undefined ? {} : { frame }) };
+  // sat side on with nothing in them, its arms hang by its sides
+  const sat = !!f.pose.sits && !!c.facing.x;
+  const empty = sat && !raised && !f.pose.tools?.length;
+  return { paws: empty ? [null, null] : paws.map(whole), sat, lean, wide, raised: raised && !c.facing.x, ...(frame === undefined ? {} : { frame }) };
 }
 
 // ---------- their faces ----------
@@ -1428,6 +1437,8 @@ const FOLK_FACES = {
 };
 
 const folkFaces = new Map();
+// colours are kept as a number each, the way they are in px (lookSheet())
+const folkCss = (n) => `rgb(${n & 255}, ${(n >> 8) & 255}, ${(n >> 16) & 255})`;
 function folkFace(kind, row, { skin, outline }) {
   const key = `${kind} ${row} ${skin} ${outline}`;
   let img = folkFaces.get(key);
@@ -1436,9 +1447,7 @@ function folkFace(kind, row, { skin, outline }) {
   img.width = 22;
   img.height = 16;
   const ctx = img.getContext('2d');
-  // colours are kept as a number each, the way they are in px (lookSheet())
-  const css = (n) => `rgb(${n & 255}, ${(n >> 8) & 255}, ${(n >> 16) & 255})`;
-  const tones = { s: css(skin), '#': css(outline), m: '#b5524a' };
+  const tones = { s: folkCss(skin), '#': folkCss(outline), m: '#b5524a' };
   for (const [y, line] of Object.entries(FOLK_FACES[kind][row === 0 ? 0 : 1])) {
     [...line].forEach((letter, x) => {
       if (letter === '.') return;
@@ -1456,6 +1465,25 @@ function folkFace(kind, row, { skin, outline }) {
 // foot is, which is how you see them with their legs out in front. bench is how high a bench's seat is, and low
 // is for a body without poses
 const FOLK_SIT = { down: [5, 7], low: 5, bench: 5, sole: { x: 11, y: 24, w: 10, h: 8 } };
+
+// its hips and a leg out in front of it side on, facing right, up from the ground: as short as they are facing you, with
+// its foot as tall as those are. s is skin, h shading, b its sole and # outline. the far one's the same from column
+// `from` on, in the dark and moved by `far`. left is where the picture starts, art px from its middle
+const FOLK_LEG = {
+  left: -8,
+  from: 10,
+  far: { x: 2, y: -1 },
+  rows: [
+    '............####..',
+    '...........#sssb#.',
+    '#s.........#ss###.',
+    '#s....######sssbb#',
+    '#sss##ssssssssssb#',
+    '#ssssssssssssssbb#',
+    '#hhssssssssssshhb#',
+    '.################.',
+  ],
+};
 
 const folkSeats = new WeakMap();
 const folkFeet = new WeakMap();
@@ -1494,5 +1522,28 @@ function folkSoles(c) {
       ctx.drawImage(full.img.canvas, fw + (fw - 22) / 2 + x, fh - 32 + y, w, h, 0, 0, w, h);
       ctx.restore();
     }
+  });
+}
+
+// and both its legs side on, facing left (row 1) or right
+function folkLegs(c, row) {
+  const sheet = lookSheet(c.settings.look, true);
+  return folkCanvas(sheet.poses, `legs ${row}`, (ctx) => {
+    const { left, from, far, rows } = FOLK_LEG;
+    const { skin, shading, outline, belly, soles } = sheet.colours;
+    if (row === 1) {
+      ctx.translate(POSE.w, 0);
+      ctx.scale(-1, 1);
+    }
+    const leg = (tones, start, dx, dy) =>
+      rows.forEach((line, y) => {
+        for (let x = start; x < line.length; x++) {
+          if (line[x] === '.') continue;
+          ctx.fillStyle = folkCss(tones[line[x]]);
+          ctx.fillRect(POSE.w / 2 + left + x + dx, POSE.feet - rows.length + y + dy, 1, 1);
+        }
+      });
+    leg({ s: shading, h: shading, b: soles ?? shading, '#': outline }, from, far.x, far.y);
+    leg({ s: skin, h: shading, b: belly ?? skin, '#': outline }, 0, 0, 0);
   });
 }
