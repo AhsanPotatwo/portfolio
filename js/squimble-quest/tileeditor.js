@@ -47,7 +47,8 @@ const TILE_BEHAVIOURS = [
     field: (value) => new Picker({ w: 180, choices: [null, ...Object.keys(PUSH_DIRECTIONS)], value, label: (way) => way ?? 'nowhere' }),
   },
   { tab: 'Effects', key: 'pushSpeed', label: 'Push by', after: 'tiles a second', field: (value) => new NumberField({ w: 90, value, max: 20 }) },
-  { tab: 'Effects', key: 'magic', label: 'Magic', field: (value) => new Picker({ w: 180, choices: [null, 'sky', 'stone'], value, label: (kind) => ({ sky: 'a hole with sky in it', stone: 'stepping stone' })[kind] ?? 'none' }), tip: 'For the magic room: ground beside sky floats, and stones come up as you get near' },
+  { tab: 'Effects', key: 'rises', label: 'Rises', field: (value) => new Checkbox({ w: 180, value, label: 'comes up as you get near' }), tip: 'A stepping stone: it waits down in the dark and comes up as you get near. Its picture can be taller than it is wide, to have a side' },
+  { tab: 'Footsteps', key: 'treadSound', label: 'Stone note', field: (value) => new Picker({ w: 180, choices: [...new Set([null, ...Object.keys(SOUNDS), value])], value, label: (name) => name ?? 'none' }), tip: 'For a tile that rises: a sound when you first tread on each one, at a few different notes' },
   // the particle effects it keeps making, ticked in a list that drops down (particleeditor.js)
   { tab: 'Effects', key: 'particles', label: 'Particles', field: (value) => particleMultiPicker(value), tip: 'Particle effects every tile of this kind keeps making (on screen)' },
   { tab: 'Effects', key: 'particleRate', label: 'How often', after: '% of normal', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 1000 }), tip: "Faster or slower than each effect's own Keep going rate. 0 stops them" },
@@ -499,7 +500,9 @@ class TilePreview extends UIElement {
         if (img && !dualGrid) {
           // like tileImageAt() (tiles.js)
           const frame = animated ? Math.floor(millis() / 1000 / Math.max(0.02, frameTime)) : tileHash(i % 2, Math.floor(i / 2));
-          image(pictures[frame % pictures.length] ?? img, x, y, half, half);
+          const shown = pictures[frame % pictures.length] ?? img;
+          // a stepping stone's side hangs below it, and the row under goes over that
+          image(shown, x, y, half, type?.rises ? Math.min((half * shown.height) / shown.width, top + size - y) : half);
         } else {
           noStroke();
           fill(fillColour);

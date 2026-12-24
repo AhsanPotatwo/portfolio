@@ -1,12 +1,12 @@
 {
-  "wave": "triangle",
-  "pitch": 392,
-  "attack": 3,
+  "wave": "sine",
+  "pitch": 196,
+  "attack": 25,
   "sustain": 20,
-  "decay": 900,
-  "lowPass": 55,
-  "reverb": 35,
-  "reverbSize": 60,
-  "volume": 38,
+  "decay": 420,
+  "lowPass": 30,
+  "reverb": 25,
+  "reverbSize": 45,
+  "volume": 24,
   "doppler": 0
 }

@@ -2,7 +2,7 @@
   "folder": "Indoors/Theatre",
   "colour": "#1a1a20",
   "standing": true,
-  "shadowDepth": 12,
+  "shadowDepth": 26,
   "solid": true,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/speaker-stack.png"

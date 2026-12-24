@@ -37,6 +37,8 @@ class TileMap {
     this.world = '';
     // where it is in its world: 'outside', 'inside' or 'underground' (PLACES in worlds.js)
     this.place = 'outside';
+    // the name of what its empty tiles are holes onto in BACKGROUNDS (backgrounds.js). '' for none
+    this.background = '';
     // boxes and ovals of tiles with an atmosphere of their own, each { atmosphere, col, row, cols, rows,
     // shape, fade, strength } (explained under "areas" in atmosphere.js)
     this.areas = [];
@@ -204,6 +206,12 @@ class TileMap {
     return !type || (type.solid && !this.openGround(col, row)) || this.solidCells.has(this.index(col, row));
   }
 
+  // nothing there but the background's sky (backgrounds.js), which is seen and shot across. off the map too, since
+  // nothing shows where it ends
+  openAir(col, row) {
+    return Boolean(this.background) && !this.get(col, row);
+  }
+
   // can you see from one world point to the other? solid tiles block it unless they're seeThrough
   // (deep water), and so do empty and off-map ones. objects don't because furniture is low. it checks every
   // quarter of a tile, so it can sneak between two walls touching at a corner. used for enemies'
@@ -218,6 +226,7 @@ class TileMap {
       const col = this.colAt(x1 + (x2 - x1) * (i / steps));
       const row = this.rowAt(y1 + (y2 - y1) * (i / steps));
       const type = this.get(col, row);
+      if (!type && this.openAir(col, row)) continue;
       if (!type || (type.solid && !type.seeThrough && !this.openGround(col, row) && !(type.cliff && over(col, row)))) return false;
       if (objects && this.stopsShots(col, row)) return false;
     }
@@ -712,7 +721,7 @@ class TileMap {
       for (let col = firstCol; col <= lastCol; col++) {
         const type = typeAt(col);
         // empty tiles show the background, and dual grid tiles come later
-        if (!type || type.dualTiles || type.cliffImg) continue; // cliffs.js
+        if (!type || type.dualTiles || type.cliffImg || type.rises) continue; // cliffs.js, backgrounds.js
         const left = x(2 * col);
         if (type.img) {
           if (animated && type.frameImgs.length > 0) {
@@ -1164,7 +1173,7 @@ const TileCache = {
   looks() {
     const now = [];
     for (const type of Object.values(TILE_TYPES)) {
-      now.push(type.name, type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.worn, type.fieldArt, type.variantImgs, type.frameImgs, type.cliffImg);
+      now.push(type.name, type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.worn, type.fieldArt, type.variantImgs, type.frameImgs, type.cliffImg, type.rises);
     }
     if (now.length !== this.seen.length || now.some((v, i) => v !== this.seen[i])) {
       this.seen = now;

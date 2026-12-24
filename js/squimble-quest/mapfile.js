@@ -11,6 +11,7 @@
 //     "atmosphere": "playhouse",            a look of its own (atmosphere.js), only if it isn't its world's
 //     "world": "meadow",                    its world: clock, sky, weather, looks (worlds.js), only if in one
 //     "place": "inside",                    inside or underground (PLACES in worlds.js), left out outside
+//     "background": "magic-sky",            what its empty tiles are holes onto (backgrounds.js), only if it has one
 //     "legend": {                         code: tile
 //       "..": null,                         always empty
 //       "gr": "grass",
@@ -123,6 +124,7 @@ function mapToData(map) {
     atmosphere: map.atmosphere || undefined,
     world: map.world || undefined,
     place: map.place !== 'outside' ? map.place : undefined,
+    background: map.background || undefined,
     legend,
     rows,
     // a chest's items only go in if anything starts in it (JSON leaves out undefined)
@@ -184,6 +186,7 @@ function mapFromData(data) {
     if (data.atmosphere && !ATMOSPHERES[data.atmosphere]) console.warn(`A map uses the look "${data.atmosphere}", which isn't in atmospheres/index.json, so it's plain`);
   }
   if (typeof data.place === 'string') map.place = data.place;
+  if (typeof data.background === 'string') map.background = data.background;
   if (typeof data.world === 'string') {
     map.world = data.world;
     if (data.world && !WORLDS[data.world]) console.warn(`A map is in the world "${data.world}", which isn't in worlds/index.json, so it's in none`);

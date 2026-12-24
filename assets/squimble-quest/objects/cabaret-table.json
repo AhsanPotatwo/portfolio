@@ -3,7 +3,7 @@
   "colour": "#ece5d6",
   "standing": true,
   "solid": true,
-  "shadowDepth": 8,
+  "shadowDepth": 32,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/cabaret-table.png"
   },
@@ -12,7 +12,14 @@
   },
   "light": [
     {
-      "light": "table-lamp"
+      "light": "table-lamp",
+      "y": -20
     }
+  ],
+  "width": 2,
+  "round": true,
+  "hitbox": [
+    54,
+    30
   ]
 }

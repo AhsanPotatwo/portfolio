@@ -1,9 +1,11 @@
 {
   "colour": "#ffb47a",
-  "radius": 80,
-  "strength": 0.75,
-  "height": 32,
-  "shadows": false,
-  "glow": 0.25,
-  "glowSize": 6
+  "radius": 104,
+  "strength": 1.5,
+  "height": 58,
+  "aim": 0,
+  "pool": 208,
+  "glass": "assets/squimble-quest/lights/glass/table-lamp.png",
+  "glow": 0.3,
+  "glowSize": 9
 }

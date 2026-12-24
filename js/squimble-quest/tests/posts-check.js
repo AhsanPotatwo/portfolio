@@ -68,3 +68,16 @@ assert(map.blocksFeet(10, 5), 'a solid object without a hitbox blocks its tile')
 who = walker(8 * TILE, 6 * TILE - 2);
 walk(who, { x: 1, y: 0 }, 1);
 assert(Math.abs(who.feetBox().x + who.feetBox().w - 10 * TILE) < 0.01, 'stops at the crate\'s tile');
+
+// rounding can leave feet a billionth of a px inside a box they've walked up to: it still stops them, all four
+// ways, and doesn't let them through as if they'd been put on top of it
+for (const [move, x, bottom] of [
+  [{ x: 0, y: 1 }, post.x + post.w / 2, post.y + 1e-9],
+  [{ x: 0, y: -1 }, post.x + post.w / 2, post.y + post.h + PLAYER.feetHeight - 1e-9],
+  [{ x: 1, y: 0 }, post.x - PLAYER.feetWidth / 2 + 1e-9, post.y + post.h],
+  [{ x: -1, y: 0 }, post.x + post.w + PLAYER.feetWidth / 2 - 1e-9, post.y + post.h],
+]) {
+  who = walker(x, bottom);
+  const got = who.stopAtOthers(world, who.feetBox(), move.x ? 'x' : 'y', (move.x || move.y) * 5);
+  assert(Math.abs(got) < 0.01, `still stopped going ${move.x}, ${move.y} from a hair inside (${got})`);
+}

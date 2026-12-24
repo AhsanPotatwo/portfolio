@@ -707,12 +707,11 @@ Object.assign(Lighting, {
   // add up to white, then added to the glow, which things in front hide.
   // a 2D canvas blends 'lighten' on the GPU by copying the whole canvas first, every slice, which cost
   // indoor maps half their frame rate. so the slices go to ShaftGL, whose GPU blend takes the brighter
-  // with no copying, or are worked out in js (shaftSlice()) without WebGL
-  drawShafts(f, lights, world, things) {
+  // with no copying, or are worked out in js (shaftSlice()) without WebGL. gc is the canvas they go on
+  drawShafts(f, lights, world, things, gc) {
     const lit = lights.filter((l) => (l.kind?.shaft > 0 || l.kind?.dust > 0) && (l.pool || windowPatch(l)));
     if (lit.length === 0) return;
     const { cell, cols, rows } = f;
-    const gc = this.canvases.glow.ctx;
     const levels = 16;
     // in js every 3rd slice of a spotlight's is enough, as they're wide, and they're most of what a
     // city's light costs. a window's narrow bars would come out in steps
@@ -760,10 +759,27 @@ Object.assign(Lighting, {
       y1: Math.max(...beams.map((b) => b.box.y1)),
     };
     const canvas = ShaftGL.draw(beams, f) ?? this.shaftsInJs(beams, f, box);
+    // it's drawn on more than once a frame (beamsAway()), so it's sent to the graphics card each time (glcanvas.js)
+    canvas.stamp = (canvas.stamp ?? 0) + 1;
     gc.setTransform(1, 0, 0, 1, 0, 0);
     gc.globalCompositeOperation = 'lighter';
     gc.drawImage(canvas, box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0, box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
     GlowMarks.mark('glow', f.ox + (box.x0 - 1) * cell, f.oy + (box.y0 - 1) * cell, (box.x1 - box.x0 + 2) * cell, (box.y1 - box.y0 + 2) * cell);
+  },
+
+  // spotlights' beams that point away from you, on a canvas for each place their lamps stand, back to front, as
+  // f.beams: [{ y, canvas }]. hidden by everything on the screen like the others, they showed only in the gaps
+  // between rows of seats they pass over the top of, as if they ran along the floor under them
+  beamsAway(f, lights, world, things) {
+    const stands = [...new Set(lights.filter((l) => l.kind?.shaft > 0 || l.kind?.dust > 0).map((l) => l.y))].sort((a, b) => a - b);
+    f.beams = stands.map((y, i) => {
+      const sheet = (this.canvases[`beams${i}`] ??= this.sheet());
+      fitCanvas(sheet, f.cols, f.rows);
+      sheet.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      sheet.ctx.clearRect(0, 0, f.cols, f.rows);
+      this.drawShafts(f, lights.filter((l) => l.y === y), world, things, sheet.ctx);
+      return { y, canvas: sheet.canvas };
+    });
   },
 
   // drawShafts()'s beams worked out in js instead, onto a canvas it gives back (the shaft canvas, over
@@ -792,7 +808,7 @@ Object.assign(Lighting, {
     return shaft.canvas;
   },
 
-  // which light px in box a beam can light: 1 inside its window's room (roomOf(), the clip
+  // which light px in box a beam can light: 1 inside its light's room (roomOf(), the clip
   // clipToRoom() gives the others), or null when it isn't kept to one (room null). s.mask is reused
   shaftMask(s, room, f, box) {
     if (!room) return null;

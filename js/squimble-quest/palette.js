@@ -417,7 +417,7 @@ let tilePatches = new WeakMap();
 // a patch of a tile as a canvas, a picture px a px, drawn by the map's own code, so ground has its edge, its big
 // picture of the ground and where it's trodden. drawn once, and again when the tile's pictures change
 function tilePatch(type) {
-  const made = [type.img, type.dualTiles, type.fieldArt, type.variantImgs, type.colour, type.surfaceColour, type.waves, type.worn, TILE_TYPES[type.worn]?.dualTiles];
+  const made = [type.img, type.dualTiles, type.fieldArt, type.variantImgs, type.colour, type.surfaceColour, type.waves, type.worn, TILE_TYPES[type.worn]?.dualTiles, type.rises];
   const kept = tilePatches.get(type);
   if (kept && made.every((v, i) => v === kept.made[i])) return kept.canvas;
   const px = TILE / ART_SCALE;
@@ -439,7 +439,9 @@ function tilePatch(type) {
     }
     for (let row = 0; row < n; row++) {
       for (let col = 0; col < n; col++) {
-        if (type.img) image(type.variantImgs.length ? [type.img, ...type.variantImgs][tileHash(col, row) % (type.variantImgs.length + 1)] : type.img, col * px, row * px, px, px);
+        const img = type.variantImgs.length ? [type.img, ...type.variantImgs][tileHash(col, row) % (type.variantImgs.length + 1)] : type.img;
+        // a stepping stone's side hangs below its tile
+        if (img) image(img, col * px, row * px, px, type.rises ? (px * img.height) / img.width : px);
         else {
           fill(type.fill);
           rect(col * px, row * px, px, px);
@@ -470,8 +472,18 @@ function tilePatch(type) {
 }
 
 // a tile's square: the corner of a patch for ground that blends, so its edge and what it's made of both show, and
-// some of the surface for a liquid with no picture. middle takes it from the middle of the patch instead. false for a tile that's just its picture or colour
+// some of the surface for a liquid with no picture, or a whole stepping stone. middle takes it from the middle of the patch instead. false for a tile that's just its picture or colour
 function drawTileSquare(type, x, y, size, middle = false) {
+  // one that rises is all of its picture, side and all
+  if (type.rises && type.img) {
+    const w = (size * type.img.width) / Math.max(type.img.width, type.img.height);
+    const h = (size * type.img.height) / Math.max(type.img.width, type.img.height);
+    noStroke();
+    fill(EDITOR_COLOURS.well);
+    rect(x, y, size, size);
+    image(type.img, x + (size - w) / 2, y + (size - h) / 2, w, h);
+    return true;
+  }
   if (!type.dualTiles && !(type.liquid && !type.img)) return false;
   // a little square (in a shut folder) hasn't room for an edge
   const inside = middle || size < TILE / 2 + 4;

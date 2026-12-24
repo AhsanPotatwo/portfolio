@@ -53,6 +53,18 @@ Warps link by **name**, so moving one is fine but renaming breaks links to it (t
 - **Worlds**: every map is in a world and is **outside**, **inside** or **underground** (New map asks). The world has the time of day, the sky, the weather, and a look for each of those places, so a new house in a world is just an inside map and looks right straight away. **Map > New world** asks what kind of world, its days, what it has and its weather, and makes it.
 - **Map > Atmosphere** is the one box for all of it: the map's world and place, the world's **Time** and **Weather** (every map in it), and its look's **Light**, **Air**, **Fog**, **Overlay** and **Colour**. The top of each tab says what it changes. Untick "every inside map" on the Map tab for a look just this map has, like a sewer under a city. The preview is a little scene with all of it on: click to walk about, drag the day bar to see another hour, and Lightning strikes. The looks in `atmospheres/` cover every kind of place.
 
+## Floating maps
+
+A map can have a **background**: a picture that shows wherever it has no tiles, like the sky in `magic-room`. Pick one in **File > New map** (it starts as one little island), or for a map you've got in **Map > Atmosphere**, on the Map tab.
+
+- **Islands**: paint any tile. Ground with nothing below it gets rock hanging under it by itself. Erase to get the sky back.
+- **Paths**: paint `stepping-stone` (Tiles tab, Magic). They wait down in the dark and come up as you get near. Any tile can do it: tick **Rises** on its Effects tab. **Stone note** on its Footsteps tab is the sound, or none.
+- You can't walk on nothing, but you see and shoot across it.
+
+**A new background** is a picture in `backgrounds/pictures/`, a file in `backgrounds/` and its name in `backgrounds/index.json`. The smallest one is `{ "image": "stars.png", "repeat": "both" }`, for a picture that repeats every way. The rest (colours, rock, things floating far off) is at the top of `backgrounds.js`, and `magic-sky.json` uses all of it.
+
+**A new door in `magic-room`**: with Select (**V**) drag round a pair's stones and an island, copy, and paste it 8 rows further down the path. Swap the door, and right click its warp to name it and say where it goes (and point the way back at that name). **Map > Resize** adds room round the edges when it runs out.
+
 ## People and their days
 
 Any NPC can have a day: where they go, when, what they do there and what they say. It goes by the clock of the map's world, and everyone on `marketplace` was made this way. **Help > People and their days** in the editor has this too.
@@ -116,6 +128,7 @@ A hill has no back, so it has to go on up to the top of the map or to a higher h
 ```
 
 - `world` and `place` (`inside` or `underground`, left out outside) pick its look. `"atmosphere": "playhouse"` gives it one of its own instead.
+- `"background": "magic-sky"` is what its empty tiles show, only if it has one.
 - `rows` are tile codes separated by spaces, mapped to tile names by `legend` (`..` is empty).
 - `left`/`top` is the top-left tile; tile (0, 0) is the middle of the world. `spawn` is in pixels.
 - Lists that are missing are just empty. Spawn settings like `ai`, `voice`, `holds`, `wears` and `stats` are only there when they differ from the kind's.

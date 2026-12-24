@@ -1,0 +1,11 @@
+{
+  "folder": "Indoors/Theatre",
+  "width": 8,
+  "colour": "#962032",
+  "standing": true,
+  "shadowDepth": 20,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/seats-long.png"
+  }
+}

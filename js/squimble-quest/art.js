@@ -144,6 +144,7 @@ function remakePictures() {
   outlinedSheets = new WeakMap();
   flippedPictures = new WeakMap();
   tilePatches = new WeakMap();
+  fadedPictures = new WeakMap();
   Plants.stills = new WeakMap();
   Plants.drawnAt = -1;
   Mist.slots = [];

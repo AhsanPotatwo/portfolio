@@ -736,6 +736,18 @@ Object.assign(Lighting, {
         if (walls.length) hidden.set(t, walls);
       }
     }
+    // spotlights' beams pointing away from you, over what's behind their lamps (beamsAway() in lightwindows.js)
+    const beams = f.beams ?? [];
+    let shone = 0;
+    const shine = (until) => {
+      for (; shone < beams.length && beams[shone].y < until; shone++) {
+        gc.setTransform(1, 0, 0, 1, 0, 0);
+        gc.globalCompositeOperation = 'lighter';
+        gc.globalAlpha = 1;
+        gc.imageSmoothingEnabled = false;
+        gc.drawImage(beams[shone].canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols * k, f.rows * k);
+      }
+    };
     const unlit = this.canvases.unlit;
     if (hidden.size) {
       fitCanvas(unlit, f.cols * k, f.rows * k);
@@ -747,6 +759,7 @@ Object.assign(Lighting, {
     for (const t of laid) {
       paintLoose(t.foot.y);
       cutLoose(t.foot.y);
+      shine(t.foot.y);
       if (!t.slot || t.held) continue;
       const at = place(t);
       const w = t.cols * k;
@@ -841,6 +854,7 @@ Object.assign(Lighting, {
     }
     paintLoose(Infinity);
     cutLoose(Infinity);
+    shine(Infinity);
   },
 
   // a low sun on the tops of tall things (LIGHTING.lowSun): theirs is over the shade their feet are in, and it's

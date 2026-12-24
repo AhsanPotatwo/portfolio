@@ -597,13 +597,17 @@ class Character {
     const size = axis === 'x' ? 'w' : 'h';
     const side = axis === 'x' ? 'y' : 'x';
     const across = axis === 'x' ? 'h' : 'w';
+    // a hair smaller all round, since rounding can stop them a billionth of a px inside something, which
+    // counted as already overlapping it and let them walk right through
+    const hair = 0.01;
+    const body = { x: feet.x + hair, y: feet.y + hair, w: feet.w - hair * 2, h: feet.h - hair * 2 };
     const stopAt = (theirs) => {
       // not in its way, wherever it goes. first and quickest, since a map can have hundreds of fences and posts
-      if (theirs[side] >= feet[side] + feet[across] || theirs[side] + theirs[across] <= feet[side]) return;
+      if (theirs[side] >= body[side] + body[across] || theirs[side] + theirs[across] <= body[side]) return;
       // already overlapping (like if one got teleported onto the other, or a car drove into it): let
       // them walk apart instead of both getting stuck
-      if (boxesOverlap(feet, theirs)) return;
-      const moved = { ...feet, [axis]: feet[axis] + amount };
+      if (boxesOverlap(body, theirs)) return;
+      const moved = { ...body, [axis]: body[axis] + amount };
       if (!boxesOverlap(moved, theirs)) return;
       // put our front edge on their near edge
       amount = amount > 0

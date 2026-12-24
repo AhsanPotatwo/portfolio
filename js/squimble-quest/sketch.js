@@ -63,7 +63,7 @@
 //   warps.js      warps (doors, caves, teleporters...): using them, checking targets
 //   teleport.js   what a teleporter does to you: taken apart, beamed over, put back together
 //   magicdoor.js  what the magic door does to you: slurped in, spat out (after teleport.js)
-//   magicroom.js  the sky, floating islands and stepping stones the magic door goes to
+//   backgrounds.js  what empty tiles are holes onto (a sky), the rock floating islands hang on, and stepping stones
 //   warpgraph.js  editor's diagram of linked warps (after button.js)
 //   sound.js      the sound library and synthesiser: working sounds out, playing them, drawing them
 //   music.js      songs playing over a whole map (after sound.js)
@@ -793,7 +793,7 @@ function draw() {
   if (!paused) LilyPads.update(dt, worldMap, gameCamera.view()); // lilypads.js
   if (!paused) Critters.update(dt, worldMap, gameCamera.view()); // critters.js
   if (!paused) Ducks.update(dt, worldMap); // ducks.js
-  if (!paused) MagicRoom.update(dt, worldMap, player); // magicroom.js
+  if (!paused) Backgrounds.update(dt, worldMap, player); // backgrounds.js
   if (!paused) SpaceWindow.update(dt, worldMap, gameCamera.view(), gameCamera); // spacewindow.js
   // the map's and its areas' flashes of lightning and background sounds (atmosphere.js), going by
   // where the player's feet are, or the middle of the screen in the editor. their weather is

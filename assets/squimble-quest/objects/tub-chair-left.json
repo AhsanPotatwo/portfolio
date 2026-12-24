@@ -1,0 +1,14 @@
+{
+  "folder": "Indoors/Theatre",
+  "colour": "#99213a",
+  "standing": true,
+  "solid": true,
+  "shadowDepth": 20,
+  "hitbox": [
+    30,
+    22
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/indoor-test/tub-chair-left.png"
+  }
+}

@@ -64,9 +64,11 @@ const TILE_DEFAULTS = {
   seeThrough: false,
   // walking speed multiplier, 0.5 is half speed
   speed: 1,
-  // "sky" for nothing there, or "stone" for a stepping stone that comes up as you get near, drawn by magicroom.js
-  // through the hole in its texture. null for a normal tile
-  magic: null,
+  // a stepping stone: it waits down in the dark and comes up as you get near (backgrounds.js). its pictures can be
+  // taller than they're wide, to have a side. and the sound it makes when you first tread on it, at a few different
+  // notes, or null
+  rises: false,
+  treadSound: null,
   // hurts whoever's on it every second (lava), and every time they step onto it. spikes are an object, so
   // they go on any ground (damagePerStep in objects.js)
   damagePerSecond: 0,

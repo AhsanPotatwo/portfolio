@@ -3,7 +3,9 @@
   "colour": "#8a5934",
   "texture": "stage-boards.png",
   "variants": [
-    "stage-boards-2.png"
+    "stage-boards-2.png",
+    "stage-boards-3.png",
+    "stage-boards-4.png"
   ],
   "flammable": true,
   "fuel": 6

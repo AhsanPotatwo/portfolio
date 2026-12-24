@@ -1,0 +1,8 @@
+{
+  "folder": "Theatre",
+  "colour": "#33194a",
+  "texture": "theatre-wall.png",
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 44
+}

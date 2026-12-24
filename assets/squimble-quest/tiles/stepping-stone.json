@@ -1,0 +1,15 @@
+{
+  "folder": "Magic",
+  "colour": "#b3a0dc",
+  "texture": "stepping-stone.png",
+  "variants": [
+    "stepping-stone-2.png",
+    "stepping-stone-3.png",
+    "stepping-stone-4.png"
+  ],
+  "oldNames": [
+    "magic-stone"
+  ],
+  "rises": true,
+  "treadSound": "magic-step"
+}

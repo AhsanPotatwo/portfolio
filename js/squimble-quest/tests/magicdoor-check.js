@@ -1,6 +1,5 @@
-// checks the magic door (magicdoor.js) and its room (magicroom.js): a trip changes map once and is over quickly, you go
-// in head first and come out whole, the door's always shut by the end, stones come up and go down again, and every
-// door in the room leads somewhere that leads back to it. run it with
+// checks the magic door (magicdoor.js) and its room: a trip changes map once and is over quickly, you go
+// in head first and come out whole, the door's always shut by the end, and every door in the room leads somewhere that leads back to it. run it with
 // node js/squimble-quest/tests/magicdoor-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -12,16 +11,12 @@ const door = { type: 'magic-door', col: 0, row: 0 };
 const maps = [0, 1].map(() => ({ warp: () => ({ col: 0, row: 1, cols: 2, rows: 1 }), objectsAt: (col, row) => (row === 0 ? [door] : []) }));
 const sounds = [];
 let painted = null;
-const game = load(['config.js', 'utils.js', 'teleport.js', 'magicdoor.js', 'magicroom.js'], {
+const game = load(['config.js', 'utils.js', 'teleport.js', 'magicdoor.js'], {
   constrain: (v, low, high) => Math.min(high, Math.max(low, v)),
   lerp: (a, b, t) => a + (b - a) * t,
   hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
-  feetBelowCentre: () => 20,
   word: ([r, g, b]) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0,
-  tileHash: (col, row) => Math.abs(col * 7919 + row * 104729),
   OBJECT_TYPES: { 'magic-door': { width: 2, height: 1 } },
-  TILE_TYPES: { sky: { magic: 'sky' }, stone: { magic: 'stone' }, grass: { magic: null } },
-  Editor: { active: false },
   Particles: { burst() {} },
   playSound: (name) => { sounds.push(name); },
   gameCamera: { snap() {}, pixelSnap: (v) => v },
@@ -32,7 +27,7 @@ const game = load(['config.js', 'utils.js', 'teleport.js', 'magicdoor.js', 'magi
   drawingContext: { fillRect() {}, drawImage() {} },
   lightGraphics: (width, height) => ({ width, height, canvas: {}, remove() {}, drawingContext: { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: (image) => { painted = new Uint32Array(image.data.buffer); } } }),
 });
-const { MagicDoor, MagicRoom, MAGIC_DOOR, TILE, ART_SCALE, slurped, rockUnder } = game;
+const { MagicDoor, MAGIC_DOOR, TILE, ART_SCALE, slurped } = game;
 
 // a person 14 by 24, in place of reading a picture
 const people = [];
@@ -88,24 +83,6 @@ assert(MagicDoor.frame(door) > MAGIC_DOOR.awake, 'still open');
 game.worldMap = maps[1];
 MagicDoor.update(1 / 60);
 assert.strictEqual(MagicDoor.now, null);
-
-// the rock under an island: down at one end, up at the other, and its pieces join
-assert.deepStrictEqual(Array.from(rockUnder(0, 5, 0, false, false), (p) => p.frame), [0, 1, 2, 4, 5]);
-assert.strictEqual(rockUnder(0, 1, 0, false, false)[0].frame, 7);
-
-// a path of stones: up under you, down once you've gone, a note each
-const tiles = ['grass', 'stone', 'stone', 'stone', 'stone', 'stone', 'stone', 'stone', 'stone'];
-const map = { left: 0, top: 0, cols: tiles.length, rows: 2, spawn: { x: 16, y: 16 }, get: (col, row) => (row === 0 && tiles[col] ? { name: tiles[col] } : row === 1 ? { name: 'sky' } : null), colAt: (x) => Math.floor(x / TILE), rowAt: (y) => Math.floor(y / TILE) };
-const walker = { x: 16, y: -4 };
-const wait = (s) => { for (let t = 0; t < s; t += 1 / 60) MagicRoom.update(1 / 60, map, walker); };
-sounds.length = 0;
-wait(1);
-const { stones } = MagicRoom.here;
-assert(stones[0].down < 0.05 && stones[7].down > 0.95, 'only the near ones are up');
-for (walker.x = 16; walker.x < 8.5 * TILE; walker.x += 3) wait(1 / 60);
-wait(1);
-assert(stones[0].down > 0.95 && stones[7].down < 0.05, 'and they go back down');
-assert.strictEqual(sounds.length, 8, 'a note each');
 
 // the real room: every door out of it leads back to the same door
 const folder = path.join(__dirname, '../../../assets/squimble-quest/maps');

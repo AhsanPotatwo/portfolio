@@ -585,6 +585,7 @@ const Editor = {
   newMap() {
     const world = new Picker({ w: 180, choices: [...new Set(['', ...Object.keys(WORLDS), worldMap.world])], value: worldMap.world, label: (n) => n || 'none' });
     const place = new Picker({ w: 180, choices: Object.keys(PLACES), value: 'outside', label: (p) => PLACES[p].say });
+    const background = backgroundPicker(''); // backgrounds.js
     FormBox.open({
       title: 'New map',
       confirmLabel: 'Make map',
@@ -593,11 +594,18 @@ const Editor = {
         { label: 'Height', field: sizeField(24), after: 'tiles' },
         { label: 'Fill', field: tilePicker('blank') },
         { label: 'World', field: world, tip: 'The world it\'s in: its time of day, weather and looks. Map > New world… makes one' },
+        { label: 'Background', field: background, tip: 'What empty tiles are holes onto, for places that float: ground you paint gets rock hanging under it. The map starts as one little island of the Fill tile' },
         { label: 'Is', field: place, tip: 'Outside, inside (a house, a shop) or underground (a cave, a sewer). It gets its world\'s look for there' },
       ],
       onConfirm: ([cols, rows, fillWith]) => {
         // goes in MAPS so M can come back to it (maps.js)
-        addMap(NEW_MAP_NAME, () => Object.assign(makeBlankMap(cols, rows, fillWith), { world: world.value, place: place.value }));
+        addMap(NEW_MAP_NAME, () => {
+          const map = makeBlankMap(cols, rows, background.value ? null : fillWith);
+          // a little island of it to start on, since filling the map would cover the background up
+          const island = fillWith === 'blank' && TILE_TYPES.grass ? 'grass' : fillWith;
+          if (background.value) for (let row = -2; row < 2; row++) for (let col = -3; col < 3; col++) map.set(col, row, island);
+          return Object.assign(map, { world: world.value, place: place.value, background: background.value });
+        });
         loadMap(NEW_MAP_NAME); // in sketch.js
       },
     });

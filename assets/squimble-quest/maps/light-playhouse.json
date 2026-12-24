@@ -12,7 +12,7 @@
   "place": "inside",
   "legend": {
     "..": null,
-    "wa": "wall",
+    "wa": "theatre-wall",
     "cu": "curtain",
     "sb": "stage-boards",
     "sf": "stage-front",
@@ -59,7 +59,8 @@
       "row": 13,
       "light": {
         "colour": "#e8eef4",
-        "strength": 0.75
+        "strength": 0.75,
+        "length": 30
       },
       "id": "door1"
     },
@@ -69,7 +70,8 @@
       "row": 13,
       "light": {
         "colour": "#e8eef4",
-        "strength": 0.75
+        "strength": 0.75,
+        "length": 30
       },
       "id": "door0"
     },
@@ -104,12 +106,6 @@
       "id": "ph004"
     },
     {
-      "type": "mic-stand",
-      "col": -1,
-      "row": -7,
-      "id": "ph005"
-    },
-    {
       "type": "footlights",
       "col": -9,
       "row": -5,
@@ -132,102 +128,6 @@
       "col": -1,
       "row": 2,
       "id": "ph009"
-    },
-    {
-      "type": "seats",
-      "col": -10,
-      "row": 4,
-      "id": "ph00a"
-    },
-    {
-      "type": "seats",
-      "col": -6,
-      "row": 4,
-      "id": "ph00b"
-    },
-    {
-      "type": "seats",
-      "col": 2,
-      "row": 4,
-      "id": "ph00c"
-    },
-    {
-      "type": "seats",
-      "col": 6,
-      "row": 4,
-      "id": "ph00d"
-    },
-    {
-      "type": "seats",
-      "col": -10,
-      "row": 6,
-      "id": "ph00e"
-    },
-    {
-      "type": "seats",
-      "col": -6,
-      "row": 6,
-      "id": "ph00f"
-    },
-    {
-      "type": "seats",
-      "col": 2,
-      "row": 6,
-      "id": "ph00g"
-    },
-    {
-      "type": "seats",
-      "col": 6,
-      "row": 6,
-      "id": "ph00h"
-    },
-    {
-      "type": "seats",
-      "col": -10,
-      "row": 8,
-      "id": "ph00i"
-    },
-    {
-      "type": "seats",
-      "col": -6,
-      "row": 8,
-      "id": "ph00j"
-    },
-    {
-      "type": "seats",
-      "col": 2,
-      "row": 8,
-      "id": "ph00k"
-    },
-    {
-      "type": "seats",
-      "col": 6,
-      "row": 8,
-      "id": "ph00l"
-    },
-    {
-      "type": "seats",
-      "col": -10,
-      "row": 10,
-      "id": "ph00m"
-    },
-    {
-      "type": "seats",
-      "col": -6,
-      "row": 10,
-      "id": "ph00n"
-    },
-    {
-      "type": "seats",
-      "col": 2,
-      "row": 10,
-      "id": "ph00o"
-    },
-    {
-      "type": "seats",
-      "col": 6,
-      "row": 10,
-      "id": "ph00p"
     },
     {
       "type": "aisle-light",
@@ -281,47 +181,198 @@
       "type": "cabaret-table",
       "col": -10,
       "row": -1,
-      "id": "ph00y"
-    },
-    {
-      "type": "cabaret-table",
-      "col": -9,
-      "row": 2,
-      "id": "ph00z"
-    },
-    {
-      "type": "cabaret-table",
-      "col": 9,
-      "row": -1,
-      "id": "ph010"
+      "id": "pr000"
     },
     {
       "type": "cabaret-table",
       "col": 8,
+      "row": -1,
+      "id": "pr001"
+    },
+    {
+      "type": "tub-chair-left",
+      "col": -11,
+      "row": -1,
+      "id": "pr002"
+    },
+    {
+      "type": "tub-chair-right",
+      "col": 10,
+      "row": -1,
+      "id": "pr003"
+    },
+    {
+      "type": "tub-chair-right",
+      "col": -8,
+      "row": -1,
+      "id": "pr004"
+    },
+    {
+      "type": "tub-chair-left",
+      "col": 7,
+      "row": -1,
+      "id": "pr005"
+    },
+    {
+      "type": "cabaret-table",
+      "col": -11,
       "row": 2,
-      "id": "ph011"
+      "id": "pr006"
+    },
+    {
+      "type": "cabaret-table",
+      "col": 9,
+      "row": 2,
+      "id": "pr007"
+    },
+    {
+      "type": "tub-chair-right",
+      "col": -9,
+      "row": 2,
+      "id": "pr008"
+    },
+    {
+      "type": "tub-chair-left",
+      "col": 8,
+      "row": 2,
+      "id": "pr009"
     },
     {
       "type": "follow-spot-stand",
-      "col": 11,
+      "col": 2,
       "row": 12,
       "light": {
-        "aim": 240
+        "aim": 262
       },
-      "id": "ph012"
+      "id": "pr010"
     },
     {
       "type": "follow-spot-stand",
+      "col": -3,
+      "row": 12,
+      "light": {
+        "aim": 278
+      },
+      "id": "pr011"
+    },
+    {
+      "type": "seats-long",
       "col": -10,
-      "row": 12,
-      "light": {
-        "aim": 300
-      },
-      "id": "ph013"
+      "row": 4,
+      "id": "pr012"
+    },
+    {
+      "type": "seats-long",
+      "col": 2,
+      "row": 4,
+      "id": "pr013"
+    },
+    {
+      "type": "seats-long",
+      "col": -10,
+      "row": 6,
+      "id": "pr014"
+    },
+    {
+      "type": "seats-long",
+      "col": 2,
+      "row": 6,
+      "id": "pr015"
+    },
+    {
+      "type": "seats-long",
+      "col": -10,
+      "row": 8,
+      "id": "pr016"
+    },
+    {
+      "type": "seats-long",
+      "col": 2,
+      "row": 8,
+      "id": "pr017"
+    },
+    {
+      "type": "seats-long",
+      "col": -10,
+      "row": 10,
+      "id": "pr018"
+    },
+    {
+      "type": "seats-long",
+      "col": 2,
+      "row": 10,
+      "id": "pr019"
+    },
+    {
+      "type": "organ",
+      "col": -3,
+      "row": -7,
+      "id": "pr020"
+    },
+    {
+      "type": "drum-kit",
+      "col": 1,
+      "row": -7,
+      "id": "pr021"
+    },
+    {
+      "type": "vibraphone",
+      "col": -10,
+      "row": -6,
+      "id": "pr022"
+    },
+    {
+      "type": "xylophone",
+      "col": 7,
+      "row": -6,
+      "id": "pr023"
+    },
+    {
+      "type": "mic-stand",
+      "col": -1,
+      "row": -6,
+      "id": "pr024"
     }
   ],
   "enemies": [],
-  "npcs": [],
+  "npcs": [
+    {
+      "type": "band-organ",
+      "col": -3,
+      "row": -7,
+      "id": "pn000"
+    },
+    {
+      "type": "band-drums",
+      "col": 1,
+      "row": -7,
+      "id": "pn001"
+    },
+    {
+      "type": "band-vibes",
+      "col": -9,
+      "row": -6,
+      "id": "pn002"
+    },
+    {
+      "type": "band-xylophone",
+      "col": 8,
+      "row": -6,
+      "id": "pn003"
+    },
+    {
+      "type": "band-sax",
+      "col": -5,
+      "row": -6,
+      "id": "pn004"
+    },
+    {
+      "type": "band-cello",
+      "col": 4,
+      "row": -6,
+      "id": "pn005"
+    }
+  ],
   "warps": [
     {
       "name": "door",

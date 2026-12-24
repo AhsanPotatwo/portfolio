@@ -958,7 +958,8 @@ class Arrow {
     const tile = map.get(map.colAt(x), map.rowAt(y));
     // from up on a cliff it flies out over it
     if (tile?.cliff && this.from >= 0 && Cliffs.passes(map, map.colAt(x), map.rowAt(y), this.from)) return false; // cliffs.js
-    return !tile || (tile.solid && !tile.seeThrough);
+    if (!tile) return !map.openAir?.(map.colAt(x), map.rowAt(y));
+    return tile.solid && !tile.seeThrough;
   }
 
   // is there a wall on the floor at world x, y: one drawn there, but not a raised wall's open floor?

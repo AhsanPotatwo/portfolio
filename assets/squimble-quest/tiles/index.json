@@ -25,6 +25,7 @@
   "stage-boards",
   "theatre-carpet",
   "curtain",
+  "theatre-wall",
   "stage-front",
   "stage-steps",
   "dance-pink",
@@ -74,6 +75,5 @@
   "cliff",
   "cliff-side",
   "cliff-steps",
-  "magic-sky",
-  "magic-stone"
+  "stepping-stone"
 ]

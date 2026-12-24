@@ -161,6 +161,8 @@ function mapProblems(map) {
   if (map.world && !WORLDS[map.world]) add(`The map's world "${map.world}" doesn't exist`); // worlds.js
   else if (!map.atmosphere && !ATMOSPHERES[lookNameOf(map)]) add(`Its world's ${placeOf(map)} look "${lookNameOf(map)}" doesn't exist`); // atmosphere.js
 
+  if (map.background && !BACKGROUNDS[map.background]) add(`The map's background "${map.background}" doesn't exist`); // backgrounds.js
+
   // the warps on any map that arrive at one of this map's warps (maps.js builds them)
   const arrivals = new Set();
   for (const name of Object.keys(MAPS)) {
@@ -269,7 +271,8 @@ function artSizeProblems() {
     }
     if (type.dualGrid || !loaded(type.img)) continue;
     const { width, height } = type.img;
-    if (width !== height) add('tile', type.name, texturePath(type), `is ${width} × ${height} px, so it's stretched to a square`);
+    // a stepping stone's can have a side (rises in tiles.js)
+    if (width !== height && !type.rises) add('tile', type.name, texturePath(type), `is ${width} × ${height} px, so it's stretched to a square`);
     const which = type.frameImgs.length ? 'frame' : 'variant';
     for (const img of type.frameImgs.length ? type.frameImgs : type.variantImgs) {
       if (loaded(img) && (img.width !== width || img.height !== height)) add('tile', type.name, texturePath(type), `has a ${which} that's ${img.width} × ${img.height} px, a different size`);

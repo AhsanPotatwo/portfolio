@@ -12,21 +12,23 @@
   "light": [
     {
       "light": "gel-green",
-      "x": -22,
-      "height": 148,
-      "aim": 204,
-      "throw": 335
+      "x": -20,
+      "height": 154,
+      "aim": 199,
+      "throw": 335,
+      "pool": 128
     },
     {
       "light": "gel-green",
       "x": -14,
-      "height": 138,
+      "height": 140,
       "pool": 0,
       "throw": 0,
-      "radius": 90,
+      "radius": 80,
       "strength": 0.45,
       "shaft": 0,
       "shadows": false
     }
-  ]
+  ],
+  "shadowDepth": 14
 }

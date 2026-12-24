@@ -14,8 +14,8 @@
 // objects/lighting-test/. indoors there's light-lodge (a day going round in 4 minutes through its
 // windows, a fire), light-castle (moonlight through barred, stained and side windows, lightning,
 // torches, a chandelier over the hall, a throne on a dais) and
-// light-playhouse (a raised stage lit by gels on lighting towers and a lamp under the valance, a
-// follow spot on its stand, a turning mirror ball over a lit dance floor, table lamps), joined in a
+// light-playhouse (a band on a raised stage lit by gels on lighting towers and a lamp under the valance,
+// two follow spots on stands, a turning mirror ball over a lit dance floor, table lamps), joined in a
 // ring by their doors. their art is in objects/indoor-test/ and lights/glass/.
 //
 // ---------- the files ----------
@@ -743,19 +743,21 @@ const Lighting = {
   // lit last frame and a room mask
   shaftPixels: null,
 
-  // window l's room this frame (windowRoom()), or null if it's not a window or hasn't got one
+  // window l's room this frame (windowRoom()), or an indoor spotlight's (the one its lamp stands in, so its
+  // beam doesn't hang over the walls and the dark past them), or null if it hasn't got one
   roomOf(l) {
-    if (!l.window || !this.roomsOn) return null;
-    const key = `${Math.floor((l.x + (Math.cos(l.aim) * TILE) / 2) / TILE)},${Math.floor((l.y + (Math.sin(l.aim) * TILE) / 2) / TILE)}`;
+    const on = this.roomsOn;
+    if (!on || !(l.window || (l.pool && placeOf(on.map) === 'inside'))) return null; // atmosphere.js
+    const from = l.window ? l : { x: l.x, y: l.y - 1 - TILE / 2, aim: Math.PI / 2 };
+    const key = `${Math.floor((from.x + (Math.cos(from.aim) * TILE) / 2) / TILE)},${Math.floor((from.y + (Math.sin(from.aim) * TILE) / 2) / TILE)}`;
     if (!this.rooms.has(key)) {
-      const on = this.roomsOn;
       on.tiles ??= openTiles(on.map, on.area);
-      this.rooms.set(key, windowRoom(on.tiles, l));
+      this.rooms.set(key, windowRoom(on.tiles, from));
     }
     return this.rooms.get(key);
   },
 
-  // clips ctx (in world positions) to window l's room, if l's a window with one
+  // clips ctx (in world positions) to light l's room, if it has one (roomOf())
   clipToRoom(ctx, l) {
     const room = this.roomOf(l);
     if (!room) return;
@@ -1147,8 +1149,11 @@ const Lighting = {
     this.drawWindows(f, lights, blocks, things, shade);
     // light bouncing back off everything lit so far, in its colour
     this.drawBounce(f, things, corners);
-    // beams in the air, before the things, which hide what's behind them
-    this.drawShafts(f, lights, world, things);
+    // beams in the air, before the things, which hide what's behind them. a spotlight's pointing away from you
+    // goes over everything behind its lamp, so those wait for their turn among the things (drawThings())
+    const away = (l) => Boolean(l.pool) && l.pool.y < l.y;
+    this.drawShafts(f, lights.filter((l) => !away(l)), world, things, this.canvases.glow.ctx);
+    this.beamsAway(f, lights.filter(away), world, things);
 
     yield;
 
