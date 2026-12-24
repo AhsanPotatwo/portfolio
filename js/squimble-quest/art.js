@@ -134,6 +134,7 @@ function repaintIfWiped(img) {
 // from lightGraphics() and checks its size (lighting.js)
 function remakePictures() {
   for (const art of ART_CACHE.values()) if (art) art.still = null;
+  squashedPictures = new WeakMap();
   for (const made of [
     LOOK_IMAGES, SPOILT_ART, HELD_PICTURES, GUN_SPRITES, ARROW_SPRITES, HeldLights.hung, folkFaces, critterPictures,
     AtmosphereTextures, AtmosphereEdges, AtmosphereMasks, LIGHT_GOBOS, TileCache.chunks,
@@ -268,18 +269,20 @@ function onArtGrid(v) {
 //   time    seconds into its animation
 //   facing  { x, y } for the row (artRow())
 //   angle   radians to turn it by, round x, y
-//   sx, sy  stretch, 1 is its own size (a hit squashes a character, Character.drawBody())
+//   squash  { cols, rows } art px wider and shorter it is (squashedFrame()), or null. it's never scaled, so
+//           its px are all the same size. for things standing on their bottom middle, not turned
 //   flipY   drawn upside down, for backhand swings
 //   frame   this frame instead of time's (a turning object's, objectTurn() in lightkinds.js)
-function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle = 0, sx = 1, sy = 1, flipY = false, frame = null } = {}) {
+function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle = 0, squash = null, flipY = false, frame = null } = {}) {
   if (!art?.img) return false;
   if (!artLoaded(art)) return true;
   const { w: fw, h: fh } = frameSize(art);
-  const w = fw * art.scale * sx;
-  const h = fh * art.scale * sy;
+  const w = fw * art.scale;
+  const h = fh * art.scale;
   const left = anchor === 'start' ? 0 : anchor === 'end' ? -w : -w / 2;
   const top = anchor === 'bottom' ? -h : -h / 2;
   const flipX = art.mirror && art.directions === 1 && facing?.x < 0;
+  if (squash?.cols || squash?.rows) return drawSquashed(art, x, y, artRow(art, facing), frame ?? artFrame(art, time), squash, flipX);
   const fx = (frame ?? artFrame(art, time)) * fw;
   const fy = artRow(art, facing) * fh;
   // turned: round x, y, which can't line up with the real px anyway
@@ -316,6 +319,84 @@ function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle 
   image(art.img, 0, 0, box.w, box.h, fx, fy, fw, fh);
   pop();
   return true;
+}
+
+// ---------- squashing ----------
+//
+// a hit squashes whoever it lands on (Character.bodyShape()). scaling them would make some of their px bigger than
+// others, so it's done how you'd draw it: whole rows of px come out and whole columns go in, where the picture's
+// plainest, so faces and outlines aren't cut into. the squimble's roll does the same with rows picked by hand (cuts in
+// looks.js)
+
+// squashed frames by p5 image, each a map from "row frame cols rows flipped" to a canvas
+let squashedPictures = new WeakMap();
+
+// a frame with its bottom middle at x, y, squashed. canvases are kept, there are only a few steps of each frame
+function drawSquashed(art, x, y, row, frame, { cols, rows }, flipX) {
+  if (!squashedPictures.has(art.img)) squashedPictures.set(art.img, new Map());
+  const canvas = cached(squashedPictures.get(art.img), `${row} ${frame} ${cols} ${rows} ${flipX}`, () => { // looks.js
+    const { w, h } = frameSize(art);
+    const { px, w: wide } = partPx(art.img);
+    const colour = (i, j) => px[(row * h + j) * wide + frame * w + i];
+    const { xs, ys } = squashedFrame(colour, w, h, cols, rows);
+    if (flipX) xs.reverse();
+    const out = new Uint32Array(xs.length * ys.length);
+    ys.forEach((j, to) => xs.forEach((i, at) => { out[to * xs.length + at] = colour(i, j); }));
+    return poseCanvas(out, xs.length, ys.length); // poses.js
+  });
+  const w = canvas.width * art.scale;
+  const h = canvas.height * art.scale;
+  const box = snapBox(Math.round(x) + Math.round(-w / 2), Math.round(y) + Math.round(-h), w, h);
+  drawingContext.drawImage(canvas, box.x, box.y, box.w, box.h);
+  return true;
+}
+
+// which column and row of a w x h frame each column and row of it squashed is: { xs, ys }. cols go in and rows come
+// out, or the other way round below 0. colour(x, y) is 0 where there's nothing. columns go in pairs, one each side of
+// the middle, so it stays where it is
+function squashedFrame(colour, w, h, cols, rows) {
+  const side = Math.round(cols / 2);
+  const half = Math.floor(w / 2);
+  const across = (from, to) => resized(from, to, side, h, colour);
+  const ys = resized(0, h, -rows, w, (y, x) => colour(x, y));
+  return { xs: [...across(0, half), ...(w % 2 ? [half] : []), ...across(w - half, w)], ys };
+}
+
+// the lines from `from` up to `to`, each n px long, with `more` of them doubled, or taken out below 0: whichever
+// changes the picture least (lineCosts()), one at a time, so it doesn't jump about as it eases off
+function resized(from, to, more, n, colour) {
+  const lines = Array.from({ length: to - from }, (_, i) => from + i);
+  const doubled = new Set();
+  for (let left = Math.abs(more); left > 0; left--) {
+    const costs = lineCosts(lines, n, colour).map((cost, i) => (doubled.has(lines[i]) ? Infinity : cost));
+    const least = Math.min(...costs);
+    if (least === Infinity) break;
+    const best = costs.indexOf(least);
+    if (more > 0) doubled.add(lines[best]);
+    lines.splice(best, 1, ...(more > 0 ? [lines[best], lines[best]] : []));
+  }
+  return lines;
+}
+
+// how much it'd show if each line was doubled or gone: a lot where its px are part of something thin across the lines, next
+// to nothing in the middle of something long, and most in a spot with the same colour both sides, like an eye.
+// Infinity for an empty line, as that does nothing
+function lineCosts(lines, n, colour) {
+  const costs = lines.map(() => Infinity);
+  for (let k = 0; k < n; k++) {
+    let before = null;
+    for (let from = 0, to; from < lines.length; from = to) {
+      const own = colour(lines[from], k);
+      to = from + 1;
+      while (to < lines.length && colour(lines[to], k) === own) to++;
+      const spot = from > 0 && to < lines.length && colour(lines[to], k) === before;
+      before = own;
+      if (!own) continue;
+      const cost = (spot ? 4 : 1) / (to - from) ** 2;
+      for (let i = from; i < to; i++) costs[i] = costs[i] === Infinity ? cost : costs[i] + cost;
+    }
+  }
+  return costs;
 }
 
 // x, y, w, h with its edges moved to the nearest whole real px of what's being drawn into, through

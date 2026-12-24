@@ -328,13 +328,14 @@ function lightBody(c) {
 // ---------- drawing ----------
 
 // c's body in its pose, { body, over } canvases, or null for its normal picture. over is just its arms
-// that go in front of what it's holding. stretch is how much its picture's squashed, { sx, sy }, which
-// the paws make up for, since what they hold isn't
-function posedPicture(c, { sx = 1, sy = 1 } = {}) {
+// that go in front of what it's holding. squash is how its picture's squashed (squashedFrame() in art.js).
+// the arms go on after, so they're as thick as ever and the paws stay on what they hold, which isn't squashed
+function posedPicture(c, { cols, rows } = { cols: 0, rows: 0 }) {
   const pose = bodyPose(c);
   if (!pose) return null;
   const { sheet, row, frame, paws, turn } = pose;
-  const { part } = sheet;
+  const { part, fw, fh } = sheet;
+  const lines = squashedBody(sheet, row, frame, cols, rows);
   const lean = { x: Math.round(pose.lean.x), y: constrain(Math.round(pose.lean.y), -2, 3) };
   const bob = part.bob[frame] ?? 0;
   const middle = c.h / 2 / ART_SCALE;
@@ -343,10 +344,10 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
   const facingUp = row === 3;
   const arms = paws.map((paw, i) => {
     // up the screen, they're holding it in front of them, so it's behind their back
-    const across = part.shoulders[row][i];
+    const across = movedTo(lines.xs, fw / 2 + part.shoulders[row][i]) - lines.xs.length / 2;
     const x = pose.bow && !sideOn ? Math.abs(across) * pose.bow.side * (i ? -1 : 1) : across;
-    const up = part.shoulderHeight;
-    const at = leant(lean, up + bob);
+    const at = leant(lean, part.shoulderHeight + bob);
+    const up = lines.ys.length - movedTo(lines.ys, fh - part.shoulderHeight - bob) - bob;
     // the main shoulder comes round into a blow, and the other goes back
     const round = sideOn ? swivel.x * turn * (i ? -1 : 2.5) : 0;
     const shoulder = { x: x + at.x + round, y: -up - bob + at.y };
@@ -357,7 +358,7 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
     // nothing in it, or nearly put away: it's the sheet's own arm
     const hanging = !paw || out < 0.4;
     if (!hanging) {
-      hand = { x: paw.x / sx, y: (paw.y - middle) / sy };
+      hand = { x: paw.x, y: paw.y - middle };
       // up the screen it's hidden behind their head, not poking out over the top
       if (facingUp) hand.y = Math.max(hand.y, -up - 8);
       // let go of as it's put away
@@ -386,8 +387,8 @@ function posedPicture(c, { sx = 1, sy = 1 } = {}) {
     return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging, level: row === 0 && !pose.bow && !raised, pawTo: raised ? { x: 0, y: -1 } : facingUp ? null : pose.pawTo, stub: facingUp && behind && !hanging && !pose.bow && !pose.aside, pawOver: pose.bow || raised, under: pose.bow && row === 0 && i === 1 };
   });
   const whole = (v) => Math.round(v * 2) / 2;
-  const key = [!!pose.sat, row, frame, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : []), ...(a.pawTo ? [Math.abs(a.pawTo.x) > Math.abs(a.pawTo.y), a.pawTo.x > 0, a.pawTo.y > 0] : [])])].join();
-  return cached(sheet.poses, key, () => makePose(sheet, row, frame, lean, bob, arms, pose.sat), c.folk ? 80 : 200); // looks.js. fewer for a crowd, as they add up
+  const key = [!!pose.sat, row, frame, cols, rows, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : []), ...(a.pawTo ? [Math.abs(a.pawTo.x) > Math.abs(a.pawTo.y), a.pawTo.x > 0, a.pawTo.y > 0] : [])])].join();
+  return cached(sheet.poses, key, () => makePose(sheet, row, frame, lines, lean, bob, arms, pose.sat), c.folk ? 80 : 200); // looks.js. fewer for a crowd, as they add up
 }
 
 // how far a leaning body's moved `up` art px above its feet: nothing up to its hips, all of it by its head
@@ -396,28 +397,42 @@ function leant(lean, up) {
   return { x: Math.round(lean.x * t), y: up > POSE.hips ? lean.y : 0 };
 }
 
-function makePose(sheet, row, frame, lean, bob, arms, sat = false) {
+// which columns and rows of the armless sheet's frame its body's made of, { xs, ys }, squashed or not
+function squashedBody(sheet, row, frame, cols, rows) {
+  const { px, fw, fh, img } = sheet;
+  return cached(sheet.poses, `lines ${row} ${frame} ${cols} ${rows}`, () => squashedFrame((x, y) => px[(row * fh + y) * img.width + frame * fw + x], fw, fh, cols, rows));
+}
+
+// where a spot `at` art px along a frame has got to with it squashed, lines being its xs or ys
+function movedTo(lines, at) {
+  return lines.filter((line) => line < at).length + at - Math.ceil(at);
+}
+
+function makePose(sheet, row, frame, { xs, ys }, lean, bob, arms, sat = false) {
   const { w, h, feet } = POSE;
   const { px, fw, fh, colours } = sheet;
   const body = new Uint32Array(w * h);
   const over = new Uint32Array(w * h);
-  const left = (w - fw) / 2;
+  const left = (w - xs.length) / 2;
+  // how high something is squashed, art px above its feet
+  const high = (up) => ys.length - movedTo(ys, fh - up);
   const draw = (a, on, under, only) => drawArm(a, on, under, colours, only);
   const own = arms.map((a, i) => (a.hanging || a.stub) && ownArm(sheet, row, frame, i, a.stub));
   for (const a of arms) if (a.behind && !a.hanging && !a.stub) draw(a, body, null);
   // the legs stay put and the rest moves over them. going down, the rows at its hips go under the ones
   // above, and going up they're drawn again to fill the gap
   const alone = new Uint32Array(w * h);
-  for (let y = feet - fh - 3; y < feet; y++) {
+  for (let y = feet - ys.length - 3; y < feet; y++) {
     const up = feet - 1 - y;
-    const hips = POSE.hips + bob;
+    const hips = high(POSE.hips + bob);
     const from = up <= hips ? up : Math.max(hips, up + lean.y);
-    if (from >= fh) continue;
-    const dx = leant({ x: lean.x, y: 0 }, up - bob).x;
-    const across = ((row + 1) * fh - 1 - from) * sheet.img.width + frame * fw;
-    for (let x = 0; x < fw; x++) {
-      const at = (fh - 1 - from) * fw + x;
-      const colour = (own[0] && own[0][at]) || (own[1] && own[1][at]) || px[across + x];
+    if (from >= ys.length) continue;
+    const line = ys[ys.length - 1 - from];
+    const dx = leant({ x: lean.x, y: 0 }, fh - 1 - line + up - from - bob).x;
+    const across = (row * fh + line) * sheet.img.width + frame * fw;
+    for (let x = 0; x < xs.length; x++) {
+      const at = line * fw + xs[x];
+      const colour = (own[0] && own[0][at]) || (own[1] && own[1][at]) || px[across + xs[x]];
       if (colour) body[y * w + left + x + dx] = alone[y * w + left + x + dx] = colour;
       // sat side on, the near arm's in front of its legs (townsfolk.js)
       if (sat && own[0]?.[at]) over[y * w + left + x + dx] = own[0][at];
@@ -435,8 +450,8 @@ function makePose(sheet, row, frame, lean, bob, arms, sat = false) {
   }
   // the head's over any arm in front of the chest, so none's ever drawn across the face, but not over a paw
   // held up by the chin. one held higher is reaching out past the head, behind it
-  const chin = feet - (row === 0 ? POSE.chin : POSE.jaw) - bob + lean.y;
-  const paws = arms.filter((a) => !a.behind && a.hand.y > -POSE.chin - bob + 2);
+  const chin = feet - Math.round(high((row === 0 ? POSE.chin : POSE.jaw) + bob)) + lean.y;
+  const paws = arms.filter((a) => !a.behind && a.hand.y > 2 - high(POSE.chin + bob));
   const nearPaw = (x, y) => paws.some((a) => Math.hypot(x + 0.5 - a.hand.x - w / 2, y + 0.5 - a.hand.y - feet) < 3.5);
   for (let i = 0; row !== 3 && i < chin * w; i++) {
     if (!alone[i] || (paws.length && nearPaw(i % w, Math.floor(i / w)))) continue;
@@ -557,9 +572,9 @@ function drawArm({ shoulder, hand, elbow, joint, inward, dark, apart, level, paw
 }
 
 // a posedPicture()'s canvas with its feet's middle at world x, bottom, like drawArt() (art.js) would
-function drawPose(canvas, x, bottom, { sx = 1, sy = 1 } = {}) {
+function drawPose(canvas, x, bottom) {
   const k = ART_SCALE;
-  const box = snapBox(Math.round(x) - (POSE.w / 2) * k * sx, Math.round(bottom) - POSE.feet * k * sy, POSE.w * k * sx, POSE.h * k * sy);
+  const box = snapBox(Math.round(x) - (POSE.w / 2) * k, Math.round(bottom) - POSE.feet * k, POSE.w * k, POSE.h * k);
   const ctx = drawingContext;
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;

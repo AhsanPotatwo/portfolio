@@ -1,11 +1,12 @@
 // checks the picture maths in art.js: which row a facing picks with 4 and 8 directions, which frame a
-// time picks for sheets that loop and ones that stop on their last frame, and how long one plays.
+// time picks for sheets that loop and ones that stop on their last frame, and how long one plays,
+// and that squashing one only takes out or doubles whole lines of px.
 // run it with node js/squimble-quest/tests/art-check.js
 // no output means it all passed
 const assert = require('assert');
 const { load } = require('./load');
 
-const { artRow, artFrame, artLength } = load(['art.js']);
+const { artRow, artFrame, artLength, squashedFrame } = load(['art.js']);
 
 const down = { x: 0, y: 1 };
 const up = { x: 0, y: -1 };
@@ -43,3 +44,19 @@ for (const edge of [box.x, box.x + box.w, box.y, box.y + box.h]) assert.ok(Math.
 assert.ok(Math.abs(box.w * 1.5 - 48) < 1e-9, 'a 32 px box stays 48 real px, 3 a picture px');
 const turned = load(['art.js'], { drawingContext: { getTransform: () => ({ a: 1, b: 0.5, c: -0.5, d: 1, e: 0, f: 0 }) } }).snapBox(17, 17, 32, 32);
 assert.deepStrictEqual({ ...turned }, { x: 17, y: 17, w: 32, h: 32 }, 'turned drawing is left as it is');
+
+// squashed (squashedFrame()): the right size, every line one of the picture's in order, none more than twice, the
+// same on both sides of a picture that is, and a line across its face that's like nothing else is left alone
+const face = ['..####..', '.#....#.', '.#....#.', '.#o..o#.', '.#....#.', '.#....#.', '.#....#.', '..####..'];
+const colour = (x, y) => ({ '.': 0, '#': 1, o: 2 })[face[y][x]];
+for (const [cols, rows] of [[0, 0], [2, 1], [2, 3], [-2, -2], [-2, 1]]) {
+  const { xs, ys } = squashedFrame(colour, 8, 8, cols, rows);
+  const says = `squashed ${cols} ${rows}`;
+  assert.deepStrictEqual([xs.length, ys.length], [8 + cols, 8 - rows], `${says} is the right size`);
+  for (const lines of [xs, ys]) {
+    assert.ok(lines.every((line, i) => !i || line >= lines[i - 1]), `${says} keeps its lines in order`);
+    assert.ok(lines.every((line, i) => line !== lines[i - 2]), `${says} doubles a line once at most`);
+  }
+  assert.strictEqual(ys.filter((y) => y === 3).length, 1, `${says} keeps its eyes`);
+  assert.deepStrictEqual([...xs].map((x) => 7 - x).reverse().map((x) => face[1][x]), [...xs].map((x) => face[1][x]), `${says} is the same both sides`);
+}

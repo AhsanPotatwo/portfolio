@@ -1000,14 +1000,14 @@ class Character {
   // and shadowed with the rest of it
   // EXPERIMENT(attack-poses): take it out, and its call in drawHeld()
   drawPawsOver() {
-    const { w, h, bottom, sx, sy } = this.bodyShape();
-    const posed = typeof posedPicture !== 'undefined' ? posedPicture(this, { sx, sy }) : null;
+    const { h, bottom, squash } = this.bodyShape();
+    const posed = typeof posedPicture !== 'undefined' ? posedPicture(this, squash) : null;
     if (!posed) return;
     push();
     translate(0, this.sunkBy(h));
     hideBehindWalls(this, TILE * 2); // swings.js
     this.blink();
-    drawPose(posed.over, this.x, bottom, { sx, sy });
+    drawPose(posed.over, this.x, bottom);
     pop();
   }
 
@@ -1117,12 +1117,12 @@ class Character {
   // just hit, it's squashed wide and short on its feet (COMBAT.squash), and while it can't be hit
   // again (invincible, or safe) it blinks see-through
   drawBody() {
-    const { w, h, bottom, sx, sy } = this.bodyShape();
+    const { w, h, bottom, squash } = this.bodyShape();
     const { state, time } = this.artState();
     // dead with no deathImage, it's gone (drawCharacter()), and so's its ring in a liquid
     if (state === 'death' && !characterArt(this.settings, 'death')) return;
     // with its paws on what it's holding. EXPERIMENT(attack-poses): take it out, and posed below
-    const posed = typeof posedPicture !== 'undefined' ? posedPicture(this, { sx, sy }) : null;
+    const posed = typeof posedPicture !== 'undefined' ? posedPicture(this, squash) : null;
     const plain = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), state, time, posed: posed?.body });
     // with the paint paintballs have left on it (guns.js)
     const draw = this.paint ? () => drawPainted(this, plain) : plain;
@@ -1159,15 +1159,18 @@ class Character {
     pop();
   }
 
-  // how it's drawn now, squashed by a hit, a roll or winding up: w and h, its feet (bottom), and how stretched that is
+  // how it's drawn now, squashed by a hit, a roll or winding up: w and h, its feet (bottom), and
+  // how many art px wider and shorter that is (squash). always whole ones, so its px stay one size and on the grid
+  // (squashedFrame() in art.js)
   bodyShape() {
     const body = this.bodyBox();
     // its roll's drawn that low already
     const tall = this.roll && this.settings.hasLook && lookRollArt(this.settings.look) ? this.h : body.h;
-    const squash = COMBAT.squash * (this.squash / COMBAT.squashTime) + this.coiled();
-    const w = body.w * (1 + squash);
-    const h = tall * (1 - squash);
-    return { w, h, bottom: body.y + body.h, sx: w / this.settings.width, sy: h / this.settings.height };
+    const by = COMBAT.squash * (this.squash / COMBAT.squashTime) + this.coiled();
+    // an even number of columns, half each side
+    const cols = 2 * Math.round((this.w * by) / ART_SCALE / 2);
+    const rows = Math.round((this.h - tall * (1 - by)) / ART_SCALE);
+    return { w: this.w + cols * ART_SCALE, h: this.h - rows * ART_SCALE, bottom: body.y + body.h, squash: { cols, rows } };
   }
 
   // how squashed an enemy with a tell (enemies.js) is, crouching down over its windup and springing up out of
@@ -1189,9 +1192,9 @@ class Character {
   pictureCorner() {
     const art = characterArt(this.settings, this.shown?.state ?? 'idle');
     if (!artLoaded(art)) return null;
-    const { bottom, sx, sy } = this.bodyShape();
+    const { bottom, squash } = this.bodyShape();
     const frame = frameSize(art);
-    return { x: Math.round(this.x) + Math.round((-frame.w * art.scale * sx) / 2), y: Math.round(bottom) + Math.round(-frame.h * art.scale * sy) };
+    return { x: Math.round(this.x) + Math.round((-(frame.w + squash.cols) * art.scale) / 2), y: Math.round(bottom) + Math.round(-(frame.h - squash.rows) * art.scale) };
   }
 
   // how far from its middle (x, y) drawing it can reach, world px: its picture or body, its swing or
@@ -1271,12 +1274,12 @@ function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, 
   const left = Math.round(x - w / 2);
   const top = Math.round(y - h / 2);
   const bottom = y + h / 2;
-  const stretch = { sx: w / settings.width, sy: h / settings.height };
+  const squash = { cols: Math.round((w - settings.width) / ART_SCALE), rows: Math.round((settings.height - h) / ART_SCALE) };
   const art = characterArt(settings, state);
   if (state === 'death' && !art) return;
 
   // EXPERIMENT(attack-poses): take out posed, so it's always drawArt()
-  const pictured = posed ? drawPose(posed, x, bottom, stretch) : drawArt(art, x, bottom, { time, facing, ...stretch }); // poses.js, art.js
+  const pictured = posed ? drawPose(posed, x, bottom) : drawArt(art, x, bottom, { time, facing, squash }); // poses.js, art.js
   if (!pictured) {
     stroke(settings.outline);
     strokeWeight(2);
@@ -1289,7 +1292,7 @@ function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, 
   // shows nothing, since a band would look wrong over real art
   let accessories = 0;
   for (const type of worn) {
-    if (drawArt(getArt(type.wornImage, 'item', type.name), x, bottom, { time, facing, ...stretch })) continue;
+    if (drawArt(getArt(type.wornImage, 'item', type.name), x, bottom, { time, facing, squash })) continue;
     if (pictured) continue;
     stroke(0, 0, 0, 90);
     strokeWeight(1);
