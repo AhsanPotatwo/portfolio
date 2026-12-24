@@ -59,13 +59,15 @@ const off = (x, row, dx, dy) => Cliffs.keepOff(hill, { x, y: row * 32 + 8, w: 24
 assert.deepStrictEqual([off(96, 4, 0, -4), off(96, 4, -3, -4), off(136, 4, 0, -4), off(116, 4, 3, -4), off(96, 5, 0, -4)], [2, 5, -2, 0, 0]);
 
 // a front's pieces: the row of one 2 tall, a left end under the side, and at the step back a right end with
-// grass over it, and the brink of the one behind stopping against the ground
+// grass over it, and the brink of the one behind curving down to it. corners are filled in round (the last column)
 const first = (c, r) => Array.from(Cliffs.pieces(hill, c, r), (p) => [Math.floor(p.x / 8), p.y]);
-assert.deepStrictEqual(first(2, 3), [[0, 1]]);
+assert.deepStrictEqual(first(2, 3), [[0, 1], [13, 8]]);
 assert.deepStrictEqual(first(2, 4), [[0, 2]]);
 assert.deepStrictEqual(first(1, 4), [[1, 2]]);
-assert.deepStrictEqual(first(5, 4), [[4, 2]]);
-assert.deepStrictEqual(first(6, 2), [[0, 1], [9, 0]]);
+assert.deepStrictEqual(first(1, 3), [[1, 1], [13, 6]]);
+assert.deepStrictEqual(first(1, 2), [[0, 2], [13, 4]]);
+assert.deepStrictEqual(first(5, 4), [[4, 2], [13, 1]]);
+assert.deepStrictEqual(first(6, 2), [[9, 1]]);
 
 // a hill with two ways up that don't agree is said to be wrong
 assert.ok(Cliffs.heights(drawn('....', 'F==F', 'F==F', '.==.', '....')).wrong.length === 0);
@@ -75,7 +77,7 @@ assert.ok(Cliffs.heights(drawn('....', 'F==F', 'F==.', '.==.', '....')).wrong.le
 const sheet = (name) => readPng(`${__dirname}/../../../assets/squimble-quest/tiles/normal/${name}`);
 const { CLIFF_PX, CLIFF_ACROSS, CLIFF_TALLEST } = game;
 const size = (name) => [sheet(name).w / CLIFF_PX, sheet(name).h / CLIFF_PX];
-assert.deepStrictEqual(size(TILE_TYPES.cliff.cliffSheet), [9 * CLIFF_ACROSS + 1, (CLIFF_TALLEST * (CLIFF_TALLEST + 1)) / 2]);
+assert.deepStrictEqual(size(TILE_TYPES.cliff.cliffSheet), [13 * CLIFF_ACROSS + 1, (CLIFF_TALLEST * (CLIFF_TALLEST + 1)) / 2]);
 assert.deepStrictEqual(size(TILE_TYPES['cliff-side'].cliffSheet), [4, 5]);
 assert.deepStrictEqual(size(TILE_TYPES['cliff-steps'].cliffSheet), [4, 3]);
 
