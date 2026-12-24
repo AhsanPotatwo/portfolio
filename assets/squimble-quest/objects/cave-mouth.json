@@ -1,10 +1,11 @@
 {
   "folder": "Cave",
   "width": 2,
+  "height": 2,
   "colour": "#88868e",
   "standing": true,
   "solid": true,
-  "shadowDepth": 30,
+  "shadowDepth": 54,
   "image": {
     "image": "assets/squimble-quest/objects/cave/cave-mouth.png"
   },
@@ -14,8 +15,8 @@
   "light": [
     {
       "light": "lantern",
-      "x": 28,
-      "height": 58,
+      "x": 31,
+      "height": 61,
       "radius": 150,
       "colour": "#ffb868",
       "strength": 1.3
