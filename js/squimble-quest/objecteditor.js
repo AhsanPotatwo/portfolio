@@ -121,6 +121,7 @@ const ObjectEditor = {
     const folkOk = () => visits().every(visitOk) && climbs().every((area) => area.length === 4 && area.every(Number.isFinite));
     const sellsField = new Picker({ w: 180, choices: ['', ...Object.keys(FOLK_TOOLS).sort()], value: draft.sells ?? '', label: (tool) => tool || 'nothing' });
     const doorField = new Checkbox({ w: 180, value: Boolean(draft.door), label: 'people can go in' });
+    const lampField = new Checkbox({ w: 180, value: draft.lamp, label: 'lit by hand' });
     const roundField = new Checkbox({ w: 180, value: Boolean(draft.door?.round), label: 'round at the top' });
     const doorSlider = (key, min, max, normal) => new Slider({ w: 180, labelWidth: 0, label: '', min, max, unit: 'px', value: draft.door?.[key] ?? normal, normal });
     const doorFields = { x: doorSlider('x', -256, 256, 0), w: doorSlider('w', 4, 64, 16), h: doorSlider('h', 8, 96, 32), up: doorSlider('up', 0, 64, 0) };
@@ -134,6 +135,7 @@ const ObjectEditor = {
       { label: '', field: roundField, shown: hasDoor },
       { label: 'Shut', field: pictureButton('closedImage', 'shut'), tip: "A stall's picture while nobody keeps it, the same size as its picture" },
       { label: 'Sells', field: sellsField, tip: 'What people carry off from it' },
+      { label: 'Lamp', field: lampField, tip: 'On a map where somebody lights the lamps in their day, it stays dark till they get to it. On any other it comes on by itself' },
       { label: 'Places', field: visitField, tall: 3, tip: 'Where people use it, a row each: px across and down from the middle of its front edge, which way they face, and what they do. "vend" is behind a stall' },
       { label: 'Walk on', field: climbField, tall: 2, tip: "Parts of a solid thing people can get up on, like a stage. A row each: tiles from its left, from its top, then how many across and down" },
     ];
@@ -234,6 +236,7 @@ const ObjectEditor = {
         draft.climb = climbField.value.length ? climbs() : null;
       }
       draft.sells = sellsField.value || null;
+      draft.lamp = lampField.value;
       draft.door = doorField.value ? { ...Object.fromEntries(Object.entries(doorFields).map(([key, field]) => [key, field.value])), ...(roundField.value ? { round: true } : {}) } : null;
       draft.stopsCars = stopsFromField.value > 0 ? [stopsFromField.value, Math.max(stopsFromField.value, stopsToField.value)] : null;
       const scale = scaleField.value;

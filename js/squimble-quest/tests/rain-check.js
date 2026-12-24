@@ -149,6 +149,13 @@ Rain.forget();
 Rain.decksKept = { objects: square.objects, length: 1, list: [stage] };
 const [middle, foot] = [9.5 * game.TILE, 9 * game.TILE];
 assert.deepStrictEqual([foot - 40, foot - 4, foot + 4].map((y) => Rain.upAt(square, middle, y).up), [14, 0, 0], 'only its floor is up off the ground');
+{
+  const steps = { ...stage, steps: true, foot: 10 * S, h: S };
+  Rain.decksKept.list = [steps];
+  const at = [0, 0.5, 1].map((up) => Rain.upAt(square, middle, (10 - up) * game.TILE));
+  assert.deepStrictEqual(at.map(({ up, clear }) => [up, clear]), [[0, 1], [7, 0.5], [14, 0]], 'fading out of the ground up its steps');
+  Rain.decksKept.list = [stage];
+}
 const boards = Rain.field(square, 9, 8);
 assert(boards.sheen.slice((S - 14) * S).every((v) => v === 0), 'its front mirrors nothing');
 assert(boards.part.slice(0, (S - 14) * S).every((p) => p === 3), 'its floor is its own');

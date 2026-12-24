@@ -67,6 +67,8 @@ Any NPC can have a day: where they go, when, what they do there and what they sa
 - **Homes**: send someone to a building's door and pick Indoors or In bed. It opens for them, and its windows are only lit while somebody's in and up. For your own building, tick **Door** on the People tab of its object box.
 - **Stalls**: one's only open while somebody keeps it, and shows its **Shut** picture otherwise. The **Places** on its People tab are where people stand, and `vend` is behind it.
 - **Wander**, **Tag along** (a child behind a parent, indoors and all), **Play tag** and **Do the rounds** move about by themselves once they're there. Wanderers stop at anything with Places on it.
+- **Light the lamps** and **Deliver the post** go to every lamp or door as near as **Goes** says, always the nearest one left, and people doing the same one share them out. Lamps somebody lights are dark until they've been and burn out in the morning, and any they missed light themselves when the round's over. Tick **Lamp** on the People tab of an object's box for your own. On a map with no lamplighter they come on by themselves.
+- People bring what a job needs with them (a broom, a rod, a sax) and take it home after. **Carries** is for anything else.
 - **Walk on** lets people up on part of something solid, like a stage and its steps.
 - An NPC with no day does what its file's `does` says all day, or just stands there.
 - **Map > Check for problems** lists stops nobody can get to, ones that aren't at a door or a stall, and two people stood on the same spot.

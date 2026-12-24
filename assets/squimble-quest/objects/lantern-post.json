@@ -3,6 +3,7 @@
   "colour": "#6e4e30",
   "standing": true,
   "solid": true,
+  "lamp": true,
   "image": {
     "image": "assets/squimble-quest/objects/cave/lantern-post.png"
   },

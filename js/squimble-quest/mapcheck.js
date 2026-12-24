@@ -323,9 +323,9 @@ function dayProblems(map) {
       const wrong = Routines.problem(stop, place, doors, spots);
       if (wrong) found.push({ text: `${when}: ${wrong.toLowerCase()}`, ...place });
       // someone wandering isn't stood on their pin, so it can be in the middle of a fountain
-      if (!ROAMING.has(before.does) && !ROAMING.has(stop.does) && !patchesAt(place).some((p) => patchesAt(at(before)).includes(p))) found.push({ text: `${when}: there's no way there from the one before`, ...place });
+      if (!roamsAt(before) && !roamsAt(stop) && !patchesAt(place).some((p) => patchesAt(at(before)).includes(p))) found.push({ text: `${when}: there's no way there from the one before`, ...place });
       for (const [x, y] of stop.via ?? []) if (!patchesAt({ x, y }).length) found.push({ text: `${when}: they can't get to one of the points on the way`, x, y });
-      if (INDOORS.has(stop.does) || ROAMING.has(stop.does)) return;
+      if (INDOORS.has(stop.does) || roamsAt(stop)) return;
       const key = `${Math.round(place.x / 8)},${Math.round(place.y / 8)}`;
       const until = spawn.day[i + 1]?.at ?? 24;
       const other = (taken.get(key) ?? []).find((o) => o.name !== name && o.from < until && stop.at < o.until);

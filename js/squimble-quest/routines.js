@@ -9,7 +9,8 @@
 //   says     what they say if you talk to them there, instead of their usual, and mutters what they say to themselves
 //   going    what they say on the way there
 //   carries  something they carry there (FOLK_TOOLS)
-//   roams    how many tiles round x, y a "stroll" goes
+//   roams    how many tiles round x, y a "stroll" goes, or "lamps" and "post" do every one of (ROUNDS in townsfolk.js).
+//            without it those two are at just the one place
 //   who      who a "trail" follows, by name
 //
 // the clock's the map's world's (Lighting.hourOn()), so it all goes with the light. they walk everywhere, by routes
@@ -19,7 +20,8 @@
 // buildings with a "door" (objects.js) can be gone into. while they're indoors they're off the game's list of npcs
 // (only on map.npcs), so nothing draws, lights or talks to them. a building somebody goes into has its windows lit
 // only while there's someone in and awake, and a stall somebody keeps is shut up (closedImage) while they're away.
-// buildings and stalls nobody has in their day are always lit and open, like on any other map
+// buildings and stalls nobody has in their day are always lit and open, like on any other map. on one with somebody
+// going round the lamps, those (an object's "lamp") are dark till they get to them, and burn out in the morning
 
 const ROUTINE = {
   // hours the clock can be moved on before everyone's put where they'd be by then, instead of walking it
@@ -29,6 +31,12 @@ const ROUTINE = {
   step: 12,
   // px from a door, a bench or behind a stall that still counts as being at it
   near: 16,
+  // the hour the night's lamps burn out, and how many after that the last of them does
+  dawn: [6.2, 0.6],
+  // px from a lamp somebody stands to light it, and seconds each takes them with the walk to it, for how many they'd
+  // have done by an hour the clock's moved to
+  lamp: 32,
+  perLamp: 9,
   // seconds a window takes to light up or go dark
   light: 1.2,
   // seconds ago they can have set off and still be on the way when you arrive
@@ -47,6 +55,7 @@ const ROUTINE_DOINGS = {
 const INDOORS = new Set(['inside', 'sleep']);
 // the ones that are never stood still at a place
 const ROAMING = new Set(['stroll', 'trail']);
+const roamsAt = (stop) => ROAMING.has(stop.does) || isRound(stop); // townsfolk.js
 
 const isDoing = (does) => does in ROUTINE_DOINGS || does in FOLK_DOINGS;
 
@@ -99,11 +108,15 @@ const Routines = {
   // how far the clock's been moved on (scatter())
   wound: 0,
   // the doors that can be gone into, each { obj, x, y (where to stand to go in) }, how lit each building somebody lives
-  // in is ({ level, awake }), whether each kept stall's open, and how open each door is, 0 to 1
+  // in is ({ level, awake }), whether each kept stall's open, and how open each door is, 0 to 1. lamps are the ones
+  // somebody goes round, each { obj, x, y, faces (where they stand to light it), wick (from there, art px), out (the hour
+  // it burns out), on, level (0 to 1), by }, and rounds the hours they go
   doors: [],
   homes: new Map(),
   stalls: new Map(),
   opening: new Map(),
+  lamps: new Map(),
+  rounds: [],
 
   // every frame, before the npcs (Townsfolk.update()). makes the game's list of npcs everyone who's out and about
   update(dt, map) {
@@ -130,6 +143,7 @@ const Routines = {
   learn(map) {
     Object.assign(this, { map, npcs: map.npcs, homes: new Map(), stalls: new Map(), opening: new Map() });
     this.doors = this.doorsOf(map);
+    this.learnLamps(map);
     for (const c of map.npcs) {
       for (const stop of c.day ?? []) {
         const { x, y } = this.placeOf(c, stop);
@@ -143,8 +157,65 @@ const Routines = {
 
   doorsOf: (map) => map.builtObjects().flatMap((obj) => {
     const { door, width, height } = OBJECT_TYPES[obj.type];
-    return door ? [{ obj, x: (obj.col + width / 2) * TILE + door.x, y: (obj.row + height) * TILE + 10 }] : [];
+    return door ? [{ obj, x: (obj.col + width / 2) * TILE + door.x, y: (obj.row + height) * TILE + 10, faces: 'up' }] : [];
   }),
+
+  // the lamps on it, if it's anybody's job to light them, as they'd be by now
+  learnLamps(map) {
+    this.lamps = new Map();
+    this.rounds = map.npcs.flatMap((c) => (c.day ?? []).flatMap((stop, i, day) => (stop.does === 'lamps' && isRound(stop) ? [{ ...this.placeOf(c, stop), far: stop.roams * TILE, from: stop.at, to: day[(i + 1) % day.length].at }] : [])));
+    if (!this.rounds.length) return;
+    for (const obj of map.builtObjects()) {
+      const type = OBJECT_TYPES[obj.type];
+      if (!type.lamp) continue;
+      const foot = { x: (obj.col + type.width / 2) * TILE, y: (obj.row + type.height) * TILE - 6 };
+      // stood on whichever side of it is clear, the side its lamp hangs out if it can be
+      const spot = lightSpots(type.light)[0] ?? {}; // lightkinds.js
+      const hangs = spot.x ?? 0;
+      const sides = hangs > 0 ? [1, -1] : [-1, 1];
+      const side = sides.find((way) => !Townsfolk.blocked(map, foot.x + way * ROUTINE.lamp, foot.y));
+      if (!side || !this.rounds.some((r) => Math.hypot(foot.x - r.x, foot.y - r.y) < r.far)) continue;
+      const wick = { x: (ROUTINE.lamp - side * hangs) / ART_SCALE, y: -((spot.height ?? 96) - 28) / ART_SCALE };
+      const out = ROUTINE.dawn[0] + lightHash(obj.col, obj.row) * ROUTINE.dawn[1];
+      this.lamps.set(obj, { obj, x: foot.x + side * ROUTINE.lamp, y: foot.y, faces: side > 0 ? 'left' : 'right', wick, out, on: false, level: 0, by: null });
+    }
+    this.setLamps(map);
+  },
+
+  // every lamp as it'd be at this hour: out all day, and by a round's hours as many as they'd have got to
+  setLamps(map) {
+    const lamps = [...this.lamps.values()];
+    const near = (lamp, r) => Math.hypot(lamp.x - r.x, lamp.y - r.y);
+    for (const lamp of lamps) Object.assign(lamp, { by: null, on: this.allLit(lamp) });
+    for (const round of this.rounds) {
+      if (!this.within(round.from, round.to)) continue;
+      const mine = lamps.filter((lamp) => near(lamp, round) < round.far).sort((a, b) => near(a, round) - near(b, round));
+      for (const lamp of mine.slice(0, Math.floor(this.since(map, round.from) / ROUTINE.perLamp))) lamp.on = true;
+    }
+    for (const lamp of lamps) lamp.level = lamp.on ? 1 : 0;
+  },
+
+  within(from, to) {
+    return (this.hour - from + 24) % 24 < (to - from + 24) % 24;
+  },
+
+  // is it the time of night they're all lit, whether anyone's been or not: from the last round's end till it burns out
+  allLit(lamp) {
+    const last = Math.max(...this.rounds.map((r) => r.to));
+    return this.within(last, lamp.out);
+  },
+
+  // somebody's light has touched it
+  light(lamp) {
+    lamp.on = true;
+    const { x, y } = lamp.wick;
+    Particles.burst('fire-sparks', lamp.x + (lamp.faces === 'left' ? -x : x) * ART_SCALE, lamp.y, { height: 28 - y * ART_SCALE }); // particles.js
+  },
+
+  // everywhere there is to go on a round (Townsfolk.round())
+  jobsOf(does) {
+    return does === 'lamps' ? [...this.lamps.values()] : this.doors;
+  },
 
   // what's wrong with a stop at x, y, or '', for the editor (dayplanner.js, mapcheck.js)
   problem(stop, { x, y }, doors, spots) {
@@ -157,7 +228,8 @@ const Routines = {
 
   // everyone put where they'd be by now, for a clock that's been moved on
   scatter(map) {
-    for (const spot of Townsfolk.spots) spot.by = null;
+    for (const place of [...Townsfolk.spots, ...this.doors]) place.by = null;
+    this.setLamps(map);
     for (const c of map.npcs) if (c.day) Object.assign(c, { folk: null, indoors: false });
   },
 
@@ -185,7 +257,7 @@ const Routines = {
     const before = f.stops.at(f.at - 1);
     const at = this.placeOf(c, f.stop);
     const left = c.day && f.stops.length > 1 ? this.since(map, f.stop.at) : Infinity;
-    if (left < ROUTINE.walk && !ROAMING.has(f.stop.does) && !ROAMING.has(before.does)) {
+    if (left < ROUTINE.walk && !roamsAt(f.stop) && !roamsAt(before)) {
       const from = this.placeOf(c, before);
       put(from.x, from.y);
       if (Math.hypot(at.x - from.x, at.y - from.y) > ROUTINE.near) {
@@ -200,7 +272,7 @@ const Routines = {
         }
         put(was.x, was.y);
         if (route.length) {
-          Object.assign(f, { route, heading: true, holding: f.stop.carries ? { look: f.stop.carries, since: f.t } : null });
+          Object.assign(f, { route, heading: true, holding: this.brings(f, f.stop, before) });
           return;
         }
       }
@@ -218,6 +290,9 @@ const Routines = {
     // and a little one's with whoever it's following (Townsfolk.trail() brings it the rest of the way)
     if (f.stop.does === 'trail') return;
     if (c.day) put(at.x, at.y);
+    f.holding = this.brings(f, f.stop, before);
+    // nor somebody on a round, who's off to the next of them
+    if (isRound(f.stop)) return;
     this.settle(c, f);
     if (INDOORS.has(f.stop.does)) this.goIn(c, f);
   },
@@ -257,14 +332,23 @@ const Routines = {
     return f.door ? STAND_STILL : null;
   },
 
+  // what's in their paws on the way from one stop to the next: what it says, or what they need for it, or what they've
+  // been at it with if that's them off home
+  brings(f, stop, before) {
+    const tool = WORK_TOOLS[stop.does] ?? (INDOORS.has(stop.does) ? WORK_TOOLS[before.does] : null);
+    const look = stop.carries ?? tool;
+    return look ? { look, since: f.t, tool: !stop.carries } : null;
+  },
+
   setOff(c, f, at) {
     Townsfolk.leave(c, f);
+    const before = f.stop;
     const stop = f.stops[at];
     const place = this.placeOf(c, stop);
-    const roams = ROAMING.has(stop.does);
+    const roams = roamsAt(stop);
     const heading = !roams && Math.hypot(place.x - c.x, place.y - c.y - c.h / 2) > 4;
-    Object.assign(f, { at, stop, heading, placed: !heading && !roams, route: null, spot: null, post: null, sat: false, act: null, line: null, hop: 0, it: false, path: null, pose: null });
-    if (stop.carries) f.holding = { look: stop.carries, since: f.t };
+    Object.assign(f, { at, stop, heading, placed: !heading && !roams, route: null, spot: null, post: null, sat: false, act: null, line: null, hop: 0, it: false, path: null, pose: null, done: null, began: null, looks: 0 });
+    f.holding = this.brings(f, stop, before) ?? (f.holding?.tool ? null : f.holding);
     if (!heading && !roams) this.settle(c, f);
   },
 
@@ -279,8 +363,8 @@ const Routines = {
       route: null, heading: false, placed: true, spot, faces: f.stop.faces ?? spot?.faces ?? 'down',
       seat: f.stop.seat ?? spot?.seat ?? 0, sells: spot?.sells, post: f.stop.does === 'vend' ? spot?.obj : null, home: { x: c.x, y: c.y }, groupAt: 0,
     });
-    // what they've brought is put down, unless it's their lunch
-    if (f.holding && !(FOLK_FOOD.has(f.holding.look) && ['sit', 'bench', 'eat'].includes(f.stop.does))) f.holding = null;
+    // what they've brought is put down, unless it's their lunch or they're only stood there
+    if (f.holding && !(FOLK_FOOD.has(f.holding.look) && EATING_DOINGS.has(f.stop.does)) && !(f.stop.carries && HOLDING_DOINGS.has(f.stop.does))) f.holding = null;
   },
 
   // ---------- indoors ----------
@@ -337,6 +421,11 @@ const Routines = {
       if (c.indoors && f.stop.does !== 'sleep' && this.homes.has(f.house)) this.homes.get(f.house).awake = true;
       if (f.placed && f.post && this.stalls.has(f.post)) this.stalls.set(f.post, true);
     }
+    for (const lamp of this.lamps.values()) {
+      if (this.allLit(lamp)) lamp.on = true;
+      else if (!this.rounds.some((r) => this.within(r.from, r.to))) lamp.on = false;
+      lamp.level = constrain(lamp.level + (lamp.on ? 1 : -1) * (dt / ROUTINE.light), 0, 1);
+    }
     for (const home of this.homes.values()) {
       const to = home.awake ? 1 : 0;
       home.level = home.level === null ? to : constrain(home.level + Math.sign(to - home.level) * (dt / ROUTINE.light), 0, 1);
@@ -347,7 +436,12 @@ const Routines = {
   // so's a stall that's shut. the editor shows it all lit, except the planner's look at an hour
   lit(obj) {
     if (Editor.active && !DayPlanner.showing()) return 1;
-    return this.homes.get(obj)?.level ?? (this.stalls.get(obj) === false ? 0 : 1);
+    return this.homes.get(obj)?.level ?? this.lamps.get(obj)?.level ?? (this.stalls.get(obj) === false ? 0 : 1);
+  },
+
+  // is it a lamp somebody goes round and lights?
+  byHand(obj) {
+    return this.lamps.has(obj) && !(Editor.active && !DayPlanner.showing());
   },
 
   // is stall obj shut up?

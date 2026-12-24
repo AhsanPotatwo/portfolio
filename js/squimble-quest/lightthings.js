@@ -108,8 +108,7 @@ Object.assign(Lighting, {
   // and an object's flicker is its first light's, from the frame's lights
   things(map, area, cell, characters, lights) {
     const list = [];
-    const firstLight = new Map();
-    for (const l of lights) if (l.owner && !firstLight.has(l.owner)) firstLight.set(l.owner, l);
+    const levels = glowLevels(lights); // lightkinds.js
     const snap = (v) => Math.floor(v / cell) * cell;
     const away = (footX, footY, w, h, below) => snap(footX - w / 2) > area.right || snap(footX + w / 2) + cell < area.left || snap(footY - h) > area.bottom || snap(footY + below) + cell < area.top;
     const add = (owner, footX, footY, w, h, below, extra) => {
@@ -182,7 +181,7 @@ Object.assign(Lighting, {
         // its fire is the map's (Fires.loose() in drawThings())
         glowArt,
         drawGlow: glowArt ? () => drawArt(glowArt, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectFrame(obj, glowArt, map) }) : null,
-        flicker: firstLight.get(obj)?.flicker ?? 1,
+        flicker: levels.get(obj) ?? 1,
         rowMiddle: middles.get(obj),
         // see-through while you're behind it, so what's behind it keeps that much of its own light
         alpha: type.tree && map === worldMap && !Editor.active ? Plants.treeAlpha(obj, map, player) : 1,

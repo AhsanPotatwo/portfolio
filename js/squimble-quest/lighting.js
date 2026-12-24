@@ -267,6 +267,8 @@ const LIGHTING = {
   burningArrow: { radius: 64, strength: 0.6 },
   // a laser bolt (guns.js) lights round it this far, this brightly
   laserBolt: { radius: 56, strength: 0.7 },
+  // the light on the end of a lamplighter's pole, over a candle's settings (lightkinds.js)
+  poleLight: { radius: 120, strength: 0.75, glow: 0.6, glowSize: 7, wander: 0 },
   // a gun's muzzle flash (guns.js) lights round it this far, this brightly, for its moment
   muzzleFlash: { radius: 110, strength: 1.1 },
   // windows: how much of the sky spills in as their soft beam, how bright the sky is for their glass
@@ -1043,7 +1045,7 @@ const Lighting = {
     world(lc);
     for (const l of plain) this.drawLight(lc, l, false);
     // what liquids give back: the sky, and the lights mirrored in them (surface.js)
-    Object.assign(f, { ambient, sky, lights });
+    Object.assign(f, { ambient, sky, lights, levels: glowLevels(sourced) });
     Surface.lightUp(lc, f);
     Rain.lightUp(lc, f); // rain.js
     // the glow's halos for lights not on a thing (the rest go on with their thing, step 6)

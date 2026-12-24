@@ -373,11 +373,11 @@ function spotAt(obj, spot) {
 
 // a light to draw this frame, from kind `type` (or settings like it) at ground spot x, y. options:
 // height, aim (radians), owner (the thing it's on, which doesn't block it or shadow it), shadows,
-// seed, time (seconds, for flickers and spin). brightness has its flicker in
-function lightFrom(type, x, y, { height = type.height, aim = radians(type.aim), owner = null, shadows = type.shadows, seed = null, time = Lighting.time } = {}) {
+// seed, time (seconds, for flickers and spin), dark (how far on a night one is). brightness has its flicker in
+function lightFrom(type, x, y, { height = type.height, aim = radians(type.aim), owner = null, shadows = type.shadows, seed = null, time = Lighting.time, dark = Lighting.darkness } = {}) {
   const random = seed ?? lightHash(Math.round(x) * 0.37 + Math.round(y) * 0.11, 9);
   const flicker = LIGHT_FLICKERS[type.flicker](time * type.flickerSpeed, random * 100, type.flickerAmount);
-  const on = flicker * (type.night ? Lighting.darkness : 1);
+  const on = flicker * (type.night ? dark : 1);
   const level = type.strength * on;
   // a flame licks about, and its light with it
   if (type.wander > 0) {
@@ -443,6 +443,13 @@ function fireRgb(e) {
   return hexToRgb(e.colour2).map((c, i) => (c + (bright[i] - c) * LIGHTING.fireTint) / 255);
 }
 
+// how bright each thing that gives off light is now (0 is off), by its first light, for its glowing paint
+function glowLevels(lights) {
+  const levels = new Map();
+  for (const l of lights) if (l.owner && !levels.has(l.owner)) levels.set(l.owner, l.flicker ?? 1);
+  return levels;
+}
+
 // where lights come from, each giving back a list of lightFrom()s on the map in the view (its world
 // box, with margin). sketch.js's globals are fine here since it's only for show
 const LIGHT_SOURCES = {
@@ -461,10 +468,12 @@ const LIGHT_SOURCES = {
     const fire = type.fire ? Fires.lightOf(obj) : null;
     // out while nobody's in, or at it (routines.js)
     const lit = Routines.lit(obj);
+    // one somebody's lit is all the way on, not as dark as it's got
+    const dark = Routines.byHand(obj) ? 1 : undefined;
     return spots.map((spot, i) => {
       const light = placedLight(placedLight(LIGHT_TYPES[spot.light], spot), own);
       const at = spotAt(obj, spot);
-      const l = lightFrom(light, x + at.x, y + at.y, { owner: obj, seed: lightHash(obj.col * 7 + obj.row * 13 + i * 5 + (spot.x ?? 0), 4) });
+      const l = lightFrom(light, x + at.x, y + at.y, { owner: obj, seed: lightHash(obj.col * 7 + obj.row * 13 + i * 5 + (spot.x ?? 0), 4), dark });
       // a turning one turns to where its first light points now, swinging after you or spinning
       if (lit < 1) {
         l.rgb = l.rgb.map((c) => c * lit);
@@ -517,6 +526,16 @@ const LIGHT_SOURCES = {
       if (at) c.lightOut.shone = { l, x: l.x - c.x, y: l.y - c.y };
       return l;
     }))];
+  }),
+  // the light on the end of a lamplighter's pole (townsfolk.js)
+  poles: () => npcs.flatMap((c) => {
+    const pole = c.folk?.pose?.tools?.find((tool) => tool.look === 'pole');
+    if (!pole || c.folk.door || Lighting.darkness < 0.05) return [];
+    const { look, x, y, angle } = pole;
+    // the middle of its flame, the last few px
+    const long = (FOLK_TOOLS[look].rows[0].length - FOLK_TOOLS[look].grip[0] - 2) * ART_SCALE;
+    const up = c.h / 2 - y * ART_SCALE - Math.sin(angle) * long;
+    return [lightFrom({ ...LIGHT_TYPES.candle, ...LIGHTING.poleLight }, c.x + x * ART_SCALE + Math.cos(angle) * long - Math.sin(angle), c.y + c.h / 2, { height: up, owner: c, seed: 0.4 })];
   }),
   // people and arrows on fire (fire.js), flickering in their fire's bright band, laser bolts (guns.js)
   // in their colour, and a gun's muzzle flash for its moment (its flashLight). people's cast shadows

@@ -12,7 +12,7 @@ const game = load(['config.js', 'utils.js', 'worlds.js', 'npcs.js', 'music.js', 
   console: { ...console, warn: (words) => warned.push(words) },
   DataFiles: { register: () => {} }, checkAi: (ai) => ai, easeOut: (t) => t, constrain: (v, a, b) => Math.min(b, Math.max(a, v)), lerp: (a, b, t) => a + (b - a) * t,
   Chatter: { talkOf: () => undefined, mouthing: () => false }, Dialogue: { active: false }, millis: () => 0, artFrame: () => 0, Particles: { burst: () => {} }, STAND_STILL: { move: { x: 0, y: 0 } },
-  OBJECT_TYPES: {}, frameCount: 0, npcs: [], Lighting, Editor: { active: false }, UIElement: class {}, SPAWN_KINDS: {}, formatHour: String, lookOf: () => ({ music: '' }), gameCamera: { view: () => ({ left: 0, top: 0, right: 0, bottom: 0 }) }, hexToRgb: () => [0, 0, 0],
+  OBJECT_TYPES: {}, frameCount: 0, npcs: [], Lighting, Editor: { active: false }, UIElement: class {}, SPAWN_KINDS: {}, formatHour: String, lookOf: () => ({ music: '' }), gameCamera: { view: () => ({ left: 0, top: 0, right: 0, bottom: 0 }) }, hexToRgb: () => [0, 0, 0], lightSpots: () => [], lightHash: () => 0.5,
 });
 const { Townsfolk, Routines, TILE, tidyDay, shiftDay, stopAt, dayProblems, OBJECT_TYPES } = game;
 // values made in the sandbox have its own Array and Object, so they're compared as json
@@ -124,6 +124,58 @@ same(wrong(spawn([{ at: 1, does: 'vend', x: 200, y: 200 }])), ['not behind a sta
 same(wrong(spawn([{ at: 1, does: 'idle', x: 16, y: 170 }, { at: 2, does: 'idle', x: 11.5 * TILE, y: 7.5 * TILE }])), ["there's no way there from the one before", "there's no way there from the one before"]);
 same(wrong(spawn([{ at: 1, does: 'idle', x: 16, y: 170 }], 'One'), spawn([{ at: 1, does: 'idle', x: 17, y: 170 }], 'Two')), ['One is already there']);
 same(wrong(spawn([{ at: 1, does: 'trail' }])), ['nobody to follow']);
+
+// ---------- going round the lamps ----------
+
+{
+  Object.assign(OBJECT_TYPES, { lamp: { width: 1, height: 1, solid: true, standing: true, lamp: true, light: null } });
+  const lamps = [[2, 2], [7, 4], [12, 1], [3, 8]].map(([col, row]) => ({ type: 'lamp', col, row }));
+  const open = { ...map, objects: lamps, builtObjects: () => lamps, posts: [], get: (col, row) => (row >= 0 && row < 9 && col >= 0 && col < 14 ? { name: 'cobble' } : null), isSolid: (col, row) => !open.get(col, row) || lamps.some((l) => l.col === col && l.row === row) };
+  open.footing = open.get;
+  const lighter = (x) => ({ ...keeper(), x, y: 6 * TILE - 28, home: { x, y: 6 * TILE }, day: tidyDay([{ at: 8, does: 'idle', x, y: 6 * TILE }, { at: 18, does: 'lamps', x, y: 6 * TILE, roams: 20 }, { at: 21, does: 'idle', x, y: 6 * TILE }], 'Lighter') });
+  const on = () => lamps.map((l) => Routines.lit(l));
+  const [a, b] = [lighter(5 * TILE), lighter(9 * TILE)];
+  open.npcs = [a, b];
+  Townsfolk.map = null;
+  Townsfolk.view = { left: -1e4, right: 1e4, top: -1e4, bottom: 1e4 };
+  Object.assign(Townsfolk, { costs: null, spots: [], routed: -1 });
+  Routines.map = null;
+  Lighting.hour = 12;
+  Routines.update(0.1, open);
+  same(on(), [0, 0, 0, 0], 'the lamps on a map with a lamplighter are out by day');
+  same(lamps.map((l) => Routines.lamps.has(l)), [true, true, true, true], 'all four are theirs to light');
+  Lighting.hour = 23;
+  Routines.map = null;
+  Routines.update(0.1, open);
+  same(on(), [1, 1, 1, 1], 'and all lit once the round is over, whoever got to them');
+  Lighting.hour = 12;
+  Routines.map = null;
+  open.npcs = [a, b].map(() => lighter(5 * TILE));
+  // really walked, from just before the round starts, with the clock held in it
+  const lit = [];
+  const light = Routines.light;
+  Routines.light = (lamp) => {
+    lit.push(lamp);
+    lamp.on = true;
+  };
+  open.folkHour = undefined;
+  Lighting.hour = 18;
+  Routines.update(0.1, open);
+  for (const c of open.npcs) c.folk.at = 0;
+  for (const lamp of Routines.lamps.values()) Object.assign(lamp, { on: false, level: 0 });
+  for (let i = 0; i < 6000 && lit.length < 4; i++) {
+    game.frameCount++;
+    Routines.update(1 / 30, open);
+    for (const c of open.npcs) {
+      const { move } = Townsfolk.think(c, { map: open, players: [], npcs: open.npcs }, 1 / 30);
+      c.x += (move?.x ?? 0) * c.speed / 30;
+      c.y += (move?.y ?? 0) * c.speed / 30;
+    }
+  }
+  Routines.light = light;
+  assert.strictEqual(new Set(lit).size, 4, 'the two of them get round every lamp');
+  assert.strictEqual(lit.length, 4, 'and nobody does one the other has');
+}
 
 // ---------- the maps ----------
 

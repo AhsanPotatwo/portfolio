@@ -872,8 +872,8 @@ const Rain = {
       const art = getArt(type.image, 'object', type.name);
       if (!artLoaded(art)) return null;
       const { w, h } = frameSize(art);
-      const { blank } = this.endsOf(art, type);
-      return { ...type.raised, obj, type, art, w, h: h - blank, x: (obj.col + type.width / 2) * SURFACE_ART - w / 2, foot: (obj.row + type.height) * SURFACE_ART - blank };
+      const { top, blank } = this.endsOf(art, type);
+      return { ...type.raised, obj, type, art, w, h: h - top - blank, x: (obj.col + type.width / 2) * SURFACE_ART - w / 2, foot: (obj.row + type.height) * SURFACE_ART - blank };
     });
     this.deckless = list.includes(null);
     if (this.deckless) return [];
@@ -881,13 +881,15 @@ const Rain = {
     return list;
   },
 
-  // how far up off the ground feet at x, y are, art px, and the stage they're on, if it isn't its steps
+  // how far up off the ground feet at x, y are, art px, the stage they're on, if it isn't its steps, and how clear they
+  // are in the ground: less and less going up the steps, as it's too rough to mirror what's far over it
   upAt(map, x, y) {
     const [ax, ay] = [x / ART_SCALE, y / ART_SCALE];
     const d = this.decksOf(map).find((d) => ax >= d.x && ax <= d.x + d.w && ay <= d.foot && ay >= d.foot - d.h);
-    if (!d) return { up: 0, deck: null };
-    if (d.steps) return { up: Math.round((d.height * (d.foot - ay)) / d.h), deck: null };
-    return d.foot - ay >= d.height ? { up: d.height, deck: d } : { up: 0, deck: null };
+    if (!d) return { up: 0, deck: null, clear: 1 };
+    const climbed = (d.foot - ay) / d.h;
+    if (d.steps) return { up: Math.round(d.height * climbed), deck: null, clear: 1 - climbed };
+    return d.foot - ay >= d.height ? { up: d.height, deck: d, clear: 1 } : { up: 0, deck: null, clear: 1 };
   },
 
   // how much of an object's picture is its front, art px: { high, deep }, with gable for how much higher it is in the
@@ -1005,7 +1007,7 @@ const Rain = {
     };
     for (const t of things) {
       t.low = isRoad(Math.floor(t.x / TILE), Math.floor((t.y - 1) / TILE));
-      // up on a stage it's mirrored twice that much further down in the ground
+      // up some steps it's mirrored twice that much further down in the ground
       t.wet = t.up ? [0, t.long] : [Math.max(0, t.wet[0] - lower), t.wet[1] + lower];
       // which of the two it reaches
       t.over = [false, false];
@@ -1019,9 +1021,9 @@ const Rain = {
     const atlas = this.gpu ? this.faded(things) : this.mirrorAtlas.canvas;
     const solid = this.gpu ? this.mirrorAtlas.canvas : null;
     const high = this.sheet('high');
-    this.layDown(high, atlas, things.filter((t) => t.over[0]), now, (t) => (t.low ? -lower : 0) + t.up * 2, solid);
+    this.layDown(high, atlas, things.filter((t) => t.over[0] && !t.deck), now, (t) => (t.low ? -lower : 0) + t.up * 2, solid);
     const low = this.sheet('low');
-    if (this.has[2]) this.layDown(low, atlas, things.filter((t) => t.over[1]), now, (t) => (t.low ? 0 : lower) + t.up * 2, solid);
+    if (this.has[2]) this.layDown(low, atlas, things.filter((t) => t.over[1] && !t.deck), now, (t) => (t.low ? 0 : lower) + t.up * 2, solid);
     const deck = this.sheet('deck');
     if (this.has[3]) this.layDown(deck, atlas, things.filter((t) => t.deck), now, undefined, solid);
     this.inParts(c, high.canvas, low.canvas, deck.canvas);
@@ -1237,8 +1239,7 @@ const Rain = {
 
   // everything with glowing paint, lying in the ground under its foot as bright as its light is now
   neon(soft, [high, low], map, f, washed) {
-    const lit = new Map();
-    for (const l of f.lights) if (l.owner && !lit.has(l.owner)) lit.set(l.owner, l.flicker ?? 1);
+    const lit = f.levels;
     const time = millis() / 1000;
     for (const obj of map.standingObjects()) {
       const type = OBJECT_TYPES[obj.type]; // objects.js

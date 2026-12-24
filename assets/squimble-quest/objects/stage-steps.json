@@ -3,6 +3,7 @@
   "width": 2,
   "colour": "#a8744a",
   "raised": { "height": 14, "steps": true },
+  "shadowDepth": 48,
   "image": {
     "image": "assets/squimble-quest/objects/market/stage-steps.png"
   }

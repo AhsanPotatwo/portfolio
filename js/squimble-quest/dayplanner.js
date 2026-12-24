@@ -31,15 +31,17 @@ const DAY_PLANNER = {
 const DAY_KINDS = {
   indoors: { colour: '#6477ab', does: ['inside'] },
   asleep: { colour: '#3b4875', does: ['sleep'] },
-  about: { colour: '#5d9a5a', does: ['stroll', 'trail', 'patrol'] },
-  resting: { colour: '#b8893f', does: ['sit', 'bench', 'eat', 'drink', 'read', 'doze', 'knit', 'warm', 'listen', 'idle', 'stretch', 'watch', 'browse'] },
-  fun: { colour: '#b95f8f', does: ['tag', 'catch', 'dance', 'clap', 'sing', 'chat', 'juggle', 'paint', 'feed', 'drums', 'xylophone', 'vibraphone', 'sax', 'organ', 'cello'] },
+  about: { colour: '#5d9a5a', does: ['stroll', 'trail', 'patrol', 'wait'] },
+  resting: { colour: '#b8893f', does: ['sit', 'bench', 'eat', 'drink', 'read', 'doze', 'knit', 'warm', 'listen', 'idle', 'stretch', 'watch', 'browse', 'look', 'smell', 'snack', 'tell'] },
+  fun: { colour: '#b95f8f', does: ['tag', 'cheer', 'catch', 'dance', 'clap', 'sing', 'chat', 'juggle', 'paint', 'feed', 'drums', 'xylophone', 'vibraphone', 'sax', 'organ', 'cello'] },
   working: { colour: '#b5654a', does: [] },
 };
 const dayColour = (does) => (Object.values(DAY_KINDS).find((kind) => kind.does.includes(does)) ?? DAY_KINDS.working).colour;
 
 // names for the ones that don't say it well enough themselves
-const DAY_NAMES = { stroll: 'Wander', inside: 'Indoors', sleep: 'In bed', vend: 'Keep the stall', browse: 'Have a look', idle: 'Stand about', bench: 'Sit on a bench', sit: 'Sit', haul: 'Haul up water', mend: 'Mend something', lamps: 'Light a lamp', post: 'Post a letter', feed: 'Feed the ducks', warm: 'Warm their paws', tag: 'Play tag', catch: 'Play catch', trail: 'Tag along', patrol: 'Do the rounds', wash: 'Do the washing', stir: 'Stir the pot', hoe: 'Dig', pick: 'Pick flowers' };
+const DAY_NAMES = { stroll: 'Wander', inside: 'Indoors', sleep: 'In bed', vend: 'Keep the stall', browse: 'Have a look', idle: 'Stand about', bench: 'Sit on a bench', sit: 'Sit', haul: 'Haul up water', mend: 'Mend something', lamps: 'Light the lamps', post: 'Deliver the post', look: 'Look at something', tell: 'Tell it something', cheer: 'Cheer on a game', search: 'Look for something', direct: 'Direct the traffic', wait: 'Wait for someone', smell: 'Smell the flowers', snack: 'Eat stood up', patch: 'Mend a kite', watch: 'Sway to the music', feed: 'Feed the ducks', warm: 'Warm their paws', tag: 'Play tag', catch: 'Play catch', trail: 'Tag along', patrol: 'Do the rounds', wash: 'Do the washing', stir: 'Stir the pot', hoe: 'Dig', pick: 'Pick flowers' };
+// what it's worth saying about some of them, under the picker
+const DAY_NOTES = { vend: 'Stands behind a stall. It shuts while nobody is', post: 'A letter through every door this near. 0 is just this one', lamps: 'Lights every lamp this near. 0 is just this one', listen: 'Sat down, with a paw up now and then', cheer: 'In time with Play catch close by', tell: 'Bees, ducks, a tree. Anything that won\'t interrupt' };
 const doingName = (does) => DAY_NAMES[does] ?? does[0].toUpperCase() + does.slice(1);
 
 // "7:30", "7.30", "19" or "7:30pm" as an hour, or null if it isn't a time
@@ -323,7 +325,7 @@ const DayPlanner = {
     const before = stop.does === 'patrol' ? [this.stretch(from, to)] : [];
     const way = [...before, ...points.slice(1).map((point, i) => this.stretch(points[i], point, i))];
     // someone wandering isn't stood on their pin, so it can be in the middle of a fountain
-    return ROAMING.has(stop.does) || ROAMING.has(day.at(day.indexOf(stop) - 1).does) ? way.map((part) => ({ ...part, lost: false })) : way;
+    return roamsAt(stop) || roamsAt(day.at(day.indexOf(stop) - 1)) ? way.map((part) => ({ ...part, lost: false })) : way;
   },
 
   stretch(from, to, bend = null) {
@@ -529,10 +531,12 @@ const DayPlanner = {
     const carries = new Picker({ w, choices: ['', ...Object.keys(FOLK_TOOLS).sort()], value: stop.carries ?? '', label: (name) => name || 'Nothing' });
     const others = [...new Set(worldMap.npcs.filter((c) => c !== this.who()).map((c) => c.label))].sort();
     const who = new Picker({ w, choices: ['', ...others, ...(stop.who && !others.includes(stop.who) ? [stop.who] : [])], value: stop.who ?? '', label: (name) => name || 'Nobody yet' });
-    const roams = new Slider({ w, min: 2, max: 40, step: 1, value: stop.roams ?? FOLK.roams });
+    // a round's can be nothing, for only the place it's at, so it's kept whatever it is
+    const roams = new Slider({ w, min: 0, max: 80, step: 1, value: stop.roams ?? (stop.does in ROUNDS ? 0 : FOLK.roams) });
+    const roaming = () => ROAMING.has(does.value) || (does.value in ROUNDS && roams.value > 0);
     const area = (lines, empty) => new TextArea({ w: 340, value: linesToRows(lines), empty });
     const [says, mutters, going] = [area(stop.says, 'Their usual'), area(stop.mutters, 'Their usual'), area(stop.going, 'Their usual')];
-    const about = () => ROUTINE_DOINGS[does.value] ?? { vend: 'Stands behind a stall. It shuts while nobody is', post: 'A letter through a door', lamps: 'Up to a lamp with a light on a pole', listen: 'Sat down, with a paw up now and then' }[does.value] ?? '';
+    const about = () => ROUTINE_DOINGS[does.value] ?? DAY_NOTES[does.value] ?? '';
     FormBox.open({
       title: `${this.nameOf(this.spawn)}: stop ${this.spawn.day.indexOf(stop) + 1}`,
       memory: 'day-stop',
@@ -544,10 +548,10 @@ const DayPlanner = {
           { label: 'From', field: at, after: 'when they set off, like 7:30 or 19:15' },
           { label: 'They', field: does, tip: 'What they do once they get there, till the next stop' },
           { label: '', field: new FormNote({ w: 420, words: about }), wide: true, shown: () => Boolean(about()) },
-          { label: 'Facing', field: faces, shown: () => !INDOORS.has(does.value) && !ROAMING.has(does.value) && !['tag', 'patrol'].includes(does.value) },
+          { label: 'Facing', field: faces, shown: () => !INDOORS.has(does.value) && !roaming() && !['tag', 'patrol'].includes(does.value) },
           { label: 'Follows', field: who, shown: () => does.value === 'trail', tip: 'Who they tag along behind, indoors and all' },
-          { label: 'Goes', field: roams, shown: () => does.value === 'stroll', tip: 'How many tiles from the pin they wander' },
-          { label: 'Carries', field: carries, tip: 'Something in their paws on the way there' },
+          { label: 'Goes', field: roams, shown: () => does.value === 'stroll' || does.value in ROUNDS, tip: 'How many tiles from the pin they go' },
+          { label: 'Carries', field: carries, tip: 'Something in their paws on the way there. With nothing picked they bring what the job needs, like a broom' },
         ] },
         { label: 'What they say', rows: [
           { label: 'Talked to', field: says, tall: 3, tip: 'What they say if you talk to them here. A line for each time you press on' },
@@ -568,7 +572,7 @@ const DayPlanner = {
         put('faces', faces.value);
         put('carries', carries.value);
         put('who', does.value === 'trail' ? who.value : '');
-        put('roams', does.value === 'stroll' && roams.value !== FOLK.roams ? roams.value : undefined);
+        put('roams', does.value === 'stroll' ? (roams.value !== FOLK.roams ? Math.max(2, roams.value) : undefined) : does.value in ROUNDS && roams.value > 0 ? roams.value : undefined);
         put('says', says.value);
         put('mutters', rowsToLines(mutters.value));
         put('going', going.value);
@@ -603,8 +607,8 @@ const DayPlanner = {
     push();
     ctx.globalAlpha *= picked ? 1 : 0.4;
     noFill();
-    // how far they wander
-    if (stop.does === 'stroll' && picked) {
+    // how far they go from it
+    if ((stop.does === 'stroll' || isRound(stop)) && picked) {
       stroke(dayColour(stop.does));
       strokeWeight(1.5 * px);
       ctx.setLineDash([6 * px, 6 * px]);
@@ -844,7 +848,9 @@ function openPeopleGuide() {
     { heading: 'Stalls, seats and stages' },
     { text: 'Places on that tab are where people use a thing, a row each: how far across and down from the middle of its front, the way they face, and what they do. "vend" is behind a stall, which is only open while somebody\'s there and shows its Shut picture when they aren\'t. Walk on lets people up onto something solid, like a stage.' },
     { heading: 'Moving about' },
-    { text: 'Wander goes from one thing with Places to another, near the pin. Tag along follows somebody everywhere, like a child does. Play tag and Play catch need somebody else doing it close by. Do the rounds walks from the pin through each bend and back, over and over.' },
+    { text: 'Wander goes from one thing with Places to another, near the pin. Tag along follows somebody everywhere, like a child does. Play tag and Play catch need somebody else doing it close by. Do the rounds walks from the pin through each bend and back, over and over, with a look about at each.' },
+    { text: 'Light the lamps and Deliver the post go to every lamp or door as near as Goes says, always the nearest that\'s left. Give two people the lamps and they share them. Once somebody does them, lamps they can get to stay dark till they\'ve been, and burn out in the morning. Any missed light themselves when the round\'s over. Tick Lamp on the People tab for a lamp of your own.' },
+    { text: 'People bring what they need for a job, like a broom or a rod, and take it home after. Carries is for anything else.' },
     { heading: 'Checking it' },
     { text: 'Map > Check for problems lists stops nobody can get to, ones that aren\'t at a door or behind a stall, and two people stood on the same spot. Days are kept in the map, so Ctrl + S saves them.' },
   ];

@@ -83,7 +83,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 - **Plants:** copy `objects/tall-grass.json` (settings in `PLANT_DEFAULTS`, plants.js), or change one's Plant tab in the object box. A new head is a text grid in `PLANT_HEADS`.
 - **A setting:** a line in that kind's settings list (`PLANT_SETTINGS`, `TILE_BEHAVIOURS`, `HIT_SETTINGS`, `SOUND_SETTINGS`, `PARTICLE_SETTINGS`, `ATMOSPHERE_SETTINGS`, `ENEMY_SPAWN_STATS`, `GAME_SETTINGS`), which also makes its editor row.
 - **An attack type:** a class beside `MeleeSwing`/`Jab`/`Arrow` and a `WEAPON_ATTACKS` line. Hits go through `hitWith()`.
-- **Something for townsfolk to do:** a line in `FOLK_DOINGS` (townsfolk.js), then pick it in the day planner, or put it in `"does"` in an NPC's file or `"visit"` in an object's. What it's called and its colour are in `DAY_NAMES` and `DAY_KINDS` (dayplanner.js).
+- **Something for townsfolk to do:** a line in `FOLK_DOINGS` (townsfolk.js), then pick it in the day planner, or put it in `"does"` in an NPC's file or `"visit"` in an object's. What it's called and its colour are in `DAY_NAMES` and `DAY_KINDS` (dayplanner.js), what they bring for it in `WORK_TOOLS`, and one done all over the map is a line in `ROUNDS`.
 - **A home:** `"door"` in a building's file (top of `objects.js`), or the People tab of its box.
 - **Something for NPCs to say in passing:** `mutters` (to themselves) or `chats` (with another NPC close by) in an NPC's file (top of `npcs.js`).
 - **An area's own colours:** a set in `MAP_COLOURS` (`mapcolours.js`) and a sky in `LIGHT_SKIES` (`lightkinds.js`), then pick them in Map > Atmosphere (Colour and Light tabs). The pngs stay as they are.

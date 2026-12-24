@@ -29,7 +29,7 @@ const GROUND_SHADE = {
   // the ground's seen at a slant, so it goes less far up and down the screen than across
   slant: 1.5,
   // a picture with more empty rows than this under it isn't on the ground
-  blank: 4,
+  blank: 6,
   // the picture of it goes this many tiles past the screen, so walking doesn't make another all the time
   margin: 8,
   // the most px in it. only the editor zoomed right out needs more, where it's too small to see
@@ -118,7 +118,7 @@ const GroundShade = {
       if (!shade?.w) continue;
       const at = this.placeOf(obj, shade);
       const { only, off } = this.keptTo(obj, shade, at, map, stages);
-      const one = { shade, x: at.x, y: at.y, only, off };
+      const one = { shade, x: at.x, y: at.y, only, off, cover: OBJECT_TYPES[obj.type].raised?.steps };
       if (moving.includes(obj)) {
         this.loose.push(one);
         continue;
@@ -135,19 +135,25 @@ const GroundShade = {
   },
 
   // where obj's shade can fall, art px boxes: only on `only` if it's on a stage, and never on `off`: stages it's not
-  // on, and walls in front of it, whose tops are drawn up over the ground it's on (tilemap.js)
+  // on, and walls in front of it, whose tops are drawn up over the ground it's on (tilemap.js). steps up to a stage
+  // shade its front too
   keptTo(obj, shade, at, map, stages) {
     const x = at.x - shade.x + shade.artW / 2;
     const y = at.y - shade.y;
     const under = stages.find((s) => s.obj !== obj && x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1);
     const box = { x0: at.x * ART_SCALE, y0: at.y * ART_SCALE, x1: (at.x + shade.w) * ART_SCALE, y1: (at.y + shade.h) * ART_SCALE };
     const off = map.wallsInFront(box, y * ART_SCALE).map(toArtPx);
-    for (const s of stages) if (s !== under && s.x0 < at.x + shade.w && s.x1 > at.x && s.y0 < at.y + shade.h && s.y1 > at.y) off.push(s);
+    const { raised } = OBJECT_TYPES[obj.type] ?? {};
+    for (const stage of stages) {
+      const s = raised?.steps ? { ...stage, y1: stage.y1 - raised.height } : stage;
+      if (stage !== under && s.x0 < at.x + shade.w && s.x1 > at.x && s.y0 < at.y + shade.h && s.y1 > at.y) off.push(s);
+    }
     return { only: under ?? null, off };
   },
 
   // the shades in list ({ shade, x, y, only, off (keptTo()) }) in one w x h picture whose top left is at left, top in
-  // the world, art px, on canvas if it's given one. the darkest wins where they meet, so a row of fence has no dark joins
+  // the world, art px, on canvas if it's given one. the darkest wins where they meet, so a row of fence has no dark joins.
+  // steps (cover) are last, as they're flat and over the ground, so nothing on it shades them
   picture(list, left, top, w, h, canvas = document.createElement('canvas')) {
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
@@ -155,13 +161,13 @@ const GroundShade = {
     // black, so a px is just its alpha
     const px = new Uint32Array(image.data.buffer);
     const within = (b, x, y) => x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1;
-    for (const { shade, x, y, only, off } of list) {
+    for (const { shade, x, y, only, off, cover } of [...list].sort((a, b) => Boolean(a.cover) - Boolean(b.cover))) {
       for (let j = Math.max(0, top - y); j < shade.h && y + j < top + h; j++) {
         for (let i = Math.max(0, left - x); i < shade.w && x + i < left + w; i++) {
           const v = (shade.alpha[j * shade.w + i] << 24) >>> 0;
           const at = (y + j - top) * w + x + i - left;
-          if (v <= px[at] || (only && !within(only, x + i, y + j)) || off.some((b) => within(b, x + i, y + j))) continue;
-          px[at] = v;
+          if (cover && shade.covered[j * shade.w + i]) px[at] = 0;
+          else if (v > px[at] && !(only && !within(only, x + i, y + j)) && !off.some((b) => within(b, x + i, y + j))) px[at] = v;
         }
       }
     }
@@ -180,7 +186,7 @@ const GroundShade = {
   onGround(obj, map) {
     const type = OBJECT_TYPES[obj.type];
     if (!type.image || type.plant || type.floats || type.lightMarker || type.shadow === 'none') return false;
-    return (isStage(type) || (type.standing && (type.solid || type.shadowDepth > 0))) && !map.standsOnWall(obj);
+    return (isStage(type) || type.raised?.steps || (type.standing && (type.solid || type.shadowDepth > 0))) && !map.standsOnWall(obj);
   },
 
   // works out the shade of every picture in list ([art, how deep its base is, its feet]) that has none yet. they're
@@ -305,7 +311,7 @@ function shadeOf(solid, w, h, depth, tall, feet = null) {
     if (much > 0) for (let y = front - deep; y <= front; y++) put(x, y, 255 * much * Math.min(1, (2 * (front + 1 - y)) / (deep + 1)));
   }
   // round what it stands on, from all the way against it to 0 at its reach
-  const covered = new Uint8Array(out.alpha.length);
+  const covered = (out.covered = new Uint8Array(out.alpha.length));
   for (const { x, y0, y1 } of base) for (let y = y0; y <= y1; y++) covered[(y - back + pad) * out.w + x + pad] = 1;
   for (const { x, y0, y1, much, reach } of base) {
     for (let y = y0; y <= y1; y++) {

@@ -534,7 +534,7 @@ const Surface = {
     const fade = ctx.createLinearGradient(0, feet, 0, feet - t.long / M.squash);
     M.stops ??= Array.from({ length: 9 }, (_, i) => [i / 8, `rgba(0, 0, 0, ${M.strength * (1 - i / 8) ** 0.8})`]);
     for (const [far, colour] of M.stops) fade.addColorStop(far, colour);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = t.clear ?? 1; // upAt() in rain.js
     ctx.globalCompositeOperation = 'destination-in';
     ctx.fillStyle = fade;
     ctx.fillRect(t.slot.x, t.slot.y, t.sw, t.sh);
@@ -555,6 +555,7 @@ const Surface = {
     for (const [t, from] of things.flatMap((t, n) => (hides(t, n) ? [[t, solid], [t, atlas]] : [[t, atlas]]))) {
       if (!t.slot && !t.flip) continue;
       mc.globalCompositeOperation = from === solid ? 'destination-out' : 'source-over';
+      mc.globalAlpha = from === solid ? t.clear ?? 1 : 1;
       const picture = from;
       const down = drop(t) - this.oy;
       // what floats moves about, so its gaps mustn't go by where it is
@@ -748,8 +749,6 @@ const Surface = {
     const R = SURFACE_LIGHT.reflect;
     const list = [];
     const near = (ax, ay, half, up) => ax + half >= this.ox && ax - half < this.ox + this.w && ay < this.oy + this.h && ay + up + R.tail >= this.oy;
-    const first = new Map();
-    for (const l of f.lights) if (l.owner && !first.has(l.owner)) first.set(l.owner, l);
     const pictured = new Set();
     const time = millis() / 1000;
     for (const obj of map.standingObjects?.() ?? []) {
@@ -760,7 +759,7 @@ const Surface = {
       const ax = Math.round(((obj.col + type.width / 2) * TILE) / ART_SCALE);
       const ay = Math.round(((obj.row + type.height) * TILE) / ART_SCALE);
       const pic = this.paintOf(art, objectTurn(obj)?.frame ?? artFrame(art, time)); // lightkinds.js
-      if (pic && near(ax, ay, pic.w / 2, pic.h)) list.push({ ax, ay, level: first.get(obj)?.flicker ?? 1, pic });
+      if (pic && near(ax, ay, pic.w / 2, pic.h)) list.push({ ax, ay, level: f.levels.get(obj) ?? 1, pic });
     }
     for (const l of f.lights) {
       if (l.window || pictured.has(l.owner)) continue;

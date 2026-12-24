@@ -94,6 +94,8 @@
 //   climb           bits of a solid one the townsfolk can walk about on, like a stage and its steps, or null. each is
 //                   [col, row, cols, rows] in tiles from its top left
 //   sells           what they might carry off from it (a FOLK_TOOLS name), or null
+//   lamp            true for one a lamplighter lights: on a map where somebody goes round the lamps in their day
+//                   (routines.js) it's dark till they've been. on any other it goes by its light, as ever
 //   pads            lily pads that float and get pushed about (lilypads.js), a list like
 //                   [{ "x": 0, "y": -8, "r": 7, "turn": 90, "flower": true }], or null. its image is only for the
 //                   editor then
@@ -145,6 +147,7 @@ const OBJECT_DEFAULTS = {
   visit: null,
   climb: null,
   sells: null,
+  lamp: false,
   // light and shadow (lightshadows.js explains them): the light it gives off, its shadow ("sprite",
   // "box", a list of boxes or "none"; null is sprite for standing ones), how tall it is for a box
   // shadow, and a picture of just its parts that glow in the dark, matching image

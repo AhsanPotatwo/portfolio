@@ -5,17 +5,19 @@
 const assert = require('assert');
 const { loadFighting } = require('./load');
 
-const { shadeOf, touching, baseDepth, GroundShade, GROUND_SHADE } = loadFighting({
+const game = loadFighting({
   OBJECT_TYPES: {
     pot: { image: 'pot', standing: true, solid: true, shadowDepth: 8 },
     boat: { image: 'boat', standing: true, solid: true, floats: true },
     bunting: { image: 'bunting', solid: false, shadowDepth: 0 },
+    steps: { image: 'steps', raised: { height: 14, steps: true }, shadowDepth: 48 },
     stage: { image: 'stage', solid: true, width: 4, height: 2 },
     organ: { image: 'organ', standing: true, solid: true, width: 1, height: 1, shadowDepth: 8 },
     house: { image: 'house', standing: true, solid: true, height: 3, shadow: 'box' },
     fire: { image: 'fire', standing: true, solid: true, shadow: 'none' },
   },
 }, ['groundshade.js']);
+const { shadeOf, touching, baseDepth, GroundShade, GROUND_SHADE } = game;
 
 // how dark it is at x, y of the picture (rows letters, # is solid), whose base is depth deep
 const shade = (rows, depth, feet) => {
@@ -86,3 +88,13 @@ assert.strictEqual(GroundShade.keptTo({}, small, { x: 0, y: 10 }, open, [stage])
 const beside = GroundShade.keptTo({}, small, { x: 60, y: 28 }, open, [stage]);
 assert(beside.only === null && beside.off.includes(stage), 'and off one it is next to');
 assert(GroundShade.keptTo(stage.obj, small, { x: 0, y: 10 }, open, [stage]).off.includes(stage), 'a stage has its own round it, not on it');
+const steps = GroundShade.keptTo({ type: 'steps' }, { ...small, h: 30, y: -28 }, { x: 20, y: 10 }, open, [stage]);
+assert.strictEqual(steps.off[0].y1, 18, "steps shade the stage's front, not its floor");
+{
+  let px;
+  game.ImageData = class { constructor(w, h) { this.data = new Uint8ClampedArray(w * h * 4); } };
+  const canvas = { getContext: () => ({ putImageData: (image) => { px = image.data; } }) };
+  const one = { shade: { w: 2, h: 1, alpha: [200, 200], covered: [1, 0] }, x: 0, y: 0, only: null, off: [] };
+  GroundShade.picture([{ ...one, cover: true }, one], 0, 0, 2, 1, canvas);
+  assert.deepStrictEqual([px[3], px[7]], [0, 200], 'nothing on the ground shades the steps over it');
+}
