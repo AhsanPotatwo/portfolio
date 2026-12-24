@@ -108,6 +108,10 @@ const SURFACE_LIGHT = {
   // how much of the sky's light it gives back, and of the sun's or moon's on top
   sky: 0.35,
   sun: 0.4,
+  // a low sun on it: the haze it's all there by, the colours the sky goes to towards the sun and away from it (r, g,
+  // b, how far), how much the waves show over it, and how many more glints there are on
+  // the sun's side
+  lowSun: { haze: 0.045, gold: [1, 0.68, 0.62, 0.75], violet: [0.4, 0.46, 0.8, 0.75], waves: 0.4, glints: 5 },
   // picture px the bank's shade wavers up and down, and how quickly
   waver: 1,
   waverSpeed: 1.1,
@@ -182,10 +186,16 @@ const Surface = {
     this.light(map, col0, row0, cw, ch);
     this.bank(now);
     for (const way of SURFACE_WAYS) this.foam(way, now);
+    const more = Math.round(this.lowSun() * SURFACE_LIGHT.lowSun.glints);
+    if (more) {
+      const { left, right } = gameCamera.view();
+      this.sunEdge = Lighting.outside.toward.x < 0 ? left : right;
+      this.viewWide = right - left;
+    }
     for (let row = row0; row <= row1; row++) {
       for (let col = col0; col <= col1; col++) {
         const type = map.get(col, row);
-        if (type?.liquid) this.glint(col, row, now, type);
+        if (type?.liquid) for (let i = 0; i <= more; i++) this.glint(col, row, now, type, i * 5000);
       }
     }
     this.reflections(map, now);
@@ -209,9 +219,16 @@ const Surface = {
     const top = y(2 * row0);
     if (this.shallowCanvas) ctx.drawImage(this.shallowCanvas, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
     const waves = this.waves(now);
-    if (waves) ctx.drawImage(waves, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
     const sky = this.sky(map);
-    if (sky) ctx.drawImage(sky, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
+    const onWater = (picture) => ctx.drawImage(picture, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
+    if (waves) onWater(waves);
+    if (sky) onWater(sky);
+    // and again over a sunset: their backs face the darker sky overhead, so they stay the water's own colour
+    if (waves && sky && this.lowSun() > 0) {
+      ctx.globalAlpha = SURFACE_LIGHT.lowSun.waves * this.lowSun();
+      onWater(waves);
+      ctx.globalAlpha = 1;
+    }
     if (mirrored) ctx.drawImage(this.mirrorCanvas, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
     ctx.drawImage(this.canvas, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
     ctx.imageSmoothingEnabled = smooth;
@@ -669,6 +686,31 @@ const Surface = {
     return colour?.[3] >= 0.01 ? colour : null;
   },
 
+  // how low the sun is and how clear the air, 0 to 1 at sunset and sunrise
+  lowSun() {
+    const sky = typeof Lighting === 'undefined' ? null : Lighting.frame?.sky;
+    return sky?.haze ? Math.min(1, Math.max(...sky.haze) / SURFACE_LIGHT.lowSun.haze) : 0;
+  },
+
+  // colour as the sky has it across the screen while the sun's low: turning gold towards the sun and the horizon,
+  // and violet away from them. the sky's far off, so it stays put on the screen as the water goes by
+  skyAcross(c, colour) {
+    const low = this.lowSun();
+    const { gold, violet } = SURFACE_LIGHT.lowSun;
+    if (low < 0.01) return rgbText(colour); // lighting.js
+    const { left, right, top, bottom } = gameCamera.view();
+    const { x: sunX } = Lighting.outside.toward;
+    const at = (x, y) => [x / ART_SCALE - this.ox, y / ART_SCALE - this.oy];
+    const middle = (left + right) / 2;
+    const across = (Math.sign(sunX) * (right - left)) / 3;
+    const g = c.createLinearGradient(...at(middle + across, top), ...at(middle - across, bottom));
+    const toward = (to) => rgbText(colour.map((v, i) => v + (to[i] - v) * to[3] * low));
+    g.addColorStop(0, toward(gold));
+    g.addColorStop(0.5, rgbText(colour));
+    g.addColorStop(1, toward(violet));
+    return g;
+  },
+
   // the sky's colour lying on the water at sunset and sunrise, the size of the layer, or null with none
   // (water in LIGHT_SKIES, lightkinds.js). under the reflections, and lit with the water after
   sky(map) {
@@ -687,7 +729,7 @@ const Surface = {
     c.drawImage(this.mirrorMask(), 0, 0);
     c.globalCompositeOperation = 'source-in';
     c.globalAlpha = much;
-    c.fillStyle = rgbText([r, g, b]); // lighting.js
+    c.fillStyle = this.skyAcross(c, [r, g, b]);
     c.fillRect(0, 0, w, h);
     return this.skyCanvas;
   },
@@ -1182,15 +1224,17 @@ const Surface = {
   // now and then a short dash of light somewhere on a tile, growing and shrinking over glintFor
   // seconds. each tile has its own time between them, and every one's somewhere new on it. fewer the
   // less light's on it (SURFACE_LIGHT.glints) and the less it shines (type, its tile kind)
-  glint(col, row, now, type) {
+  glint(col, row, now, type, seed = 0) {
     const [soonest, latest] = SURFACE.glintEvery;
-    const every = soonest + (latest - soonest) * surfaceHash(col, row, 1);
-    const time = now + surfaceHash(col, row, 2) * every;
+    const every = soonest + (latest - soonest) * surfaceHash(col, row, 1 + seed);
+    const time = now + surfaceHash(col, row, 2 + seed) * every;
     const shown = (time % every) / SURFACE.glintFor;
     if (shown >= 1) return;
-    const n = Math.floor(time / every);
+    const n = Math.floor(time / every) + seed;
     const lit = this.litAt(col * SURFACE_ART - this.ox + SURFACE_ART / 2, row * SURFACE_ART - this.oy + SURFACE_ART / 2, SURFACE_LIGHT.glints);
-    if (surfaceHash(col, row, n + 1000) >= lit * (type.shine ?? 1)) return;
+    // the extra ones of a low sun are thickest under it, and gone by the far side
+    const near = seed ? 1.1 - 1.5 * Math.abs((col + 0.5) * TILE - this.sunEdge) / this.viewWide : 1;
+    if (surfaceHash(col, row, n + 1000) >= lit * near * (type.shine ?? 1)) return;
     const length = Math.round(Math.sin(shown * Math.PI) * 3);
     if (!length) return;
     // clear of the shore's foam, drifting a px along as it goes

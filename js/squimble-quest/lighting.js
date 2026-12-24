@@ -91,6 +91,9 @@
 // surface drawn next frame glints and mirrors the lights by how lit it is there
 // (lightNear()). in step 1 the liquid adds the sky's light it gives back, and the lights' reflections,
 // to the light map (Surface.lightUp()).
+// while the sun's low (the golden hour, LIGHT_SKY in lightkinds.js) it also lights the air, with the shade of
+// whatever's in its way streaking through it (sunRays(), on the glow), and wraps round the side of things it's on
+// (wrapSun()). neither's on Low.
 // then Lighting.drawGlow() (sketch.js, after the atmosphere so it shows through fog) puts the glowing
 // paint over the top in its lit colours (an object's glowImage is the same picture as its image with
 // only the glowing pixels, drawn lit: the windows yellow, the neon tubes bright), as bright as its light
@@ -229,6 +232,18 @@ const LIGHTING = {
   // till then (0.75 is about 21:15), and sunsets and sunrises keep their light
   nightFull: 0.75,
   lowest: 10,
+  // a low sun (sky.low, 0 to 1): how far up it is when it starts (0 the horizon, 1 midday) and how much lower when
+  // it's all there. by then shadows are up to `shadow` times as long as their thing's tall and at least `shade`
+  // dark, and anything over `up` px tall has the sun on its top even where its feet are in the shade, `tops` as
+  // bright as its colour in LIGHT_SKIES, all of it by `full` px
+  lowSun: { from: 0.6, over: 0.35, shadow: 2.4, shade: 0.9, up: 40, full: 150, tops: 0.42 },
+  // a low sun in the air (sunRays()): how bright, times the sky's haze (LIGHT_SKIES), how far things' shade
+  // streaks through it, px, light px in one of its own, as it's soft anyway, and how bright the sun is when all of it
+  // (and of sunWrap) shows, so they go down with it
+  rays: { strength: 2.4, length: 260, step: 4, sun: 0.7 },
+  // and round the side of things it's on (wrapSun()): how far in it goes, times how big the thing is, and how
+  // much of their light again it adds at the edge
+  sunWrap: { reach: 0.3, much: 0.7 },
   // the longest a shadow gets, px
   longestShadow: 360,
   // and times as long as its thing is tall, eased up to rather than stopped at (shadowLength()): the sun's,
@@ -299,7 +314,8 @@ const LIGHTING = {
 // ---------- the sun and moon ----------
 
 // the hour's sky light, and the sun or moon: { sky, sun, elevation (degrees), angle (radians, the way
-// along the ground towards it), dark (how far lamps are on, 0 to 1) }, sun null
+// along the ground towards it), dark (how far lamps are on, 0 to 1), day (it's the sun, not the moon), haze
+// ([r, g, b] light in the air) }, sun null
 // when neither's up. a is the atmosphere. outdoors nights are darkened (LIGHTING.night), unless darken is false: what comes in
 // through windows (Lighting.outside) isn't, so moonbeams still show in a dark room
 function skyAt(a, hour, darken = true) {
@@ -309,11 +325,12 @@ function skyAt(a, hour, darken = true) {
   const reach = a.lightSun / 100;
   const sky = mix('sky').map((c) => c * reach);
   // by the sky before the night darkens it, or a bluer night would turn the lamps down
-  const dark = mix('dark') ?? Math.max(0, Math.min(1, (0.42 - Math.max(...sky)) / 0.2));
+  const dark = Math.max(mix('dark'), Math.min(1, (0.42 - Math.max(...sky)) / 0.2));
   // up is 0 at the horizon and 1 at midday (or midnight for the moon)
   const day = h >= 6 && h <= 18;
   const up = Math.sin(Math.PI * (((day ? h : h + 24 - 18) % 24) - (day ? 6 : 0)) / 12);
-  if (up <= 0 || reach <= 0) return { sky, sun: null, dark };
+  const haze = mix('haze').map((c) => c * reach);
+  if (up <= 0 || reach <= 0) return { sky, sun: null, dark, day, haze };
   const colour = day ? mix('sun') : colours.moon;
   const t = day || !darken ? 0 : Math.min(1, up / LIGHTING.nightFull);
   const night = t * t * (3 - 2 * t);
@@ -322,10 +339,18 @@ function skyAt(a, hour, darken = true) {
   const through = day ? (h - 6) / 12 : ((h + 6) % 24) / 12;
   const angle = radians(a.lightSunFrom + 90 - through * 180);
   const highest = day ? LIGHTING.sunHighest : LIGHTING.moonHighest;
+  // it comes up slowly: by its square root alone it was suddenly there, and gone at sunset
+  const risen = Math.min(up ** 0.5, up * 4.5);
+  const low = day ? Math.max(0, Math.min(1, (LIGHTING.lowSun.from - up) / LIGHTING.lowSun.over)) : 0;
   return {
+    low,
+    // it's still on the tops of things after it's gone from the ground
+    tops: low > 0 ? colour.map((c) => c * reach * LIGHTING.lowSun.tops * Math.min(1, up * 20)) : null,
     sky: sky.map((c, i) => c + (LIGHTING.night[i] * reach - c) * night),
     dark,
-    sun: colour.map((c) => c * reach * up ** 0.5 * (day ? 1 : 0.6) * moonlit),
+    day,
+    haze,
+    sun: colour.map((c) => c * reach * risen * (day ? 1 : 0.6) * moonlit),
     elevation: Math.max(LIGHTING.lowest, highest * up),
     angle,
   };
@@ -915,7 +940,7 @@ const Lighting = {
     const gpu = LIGHTING.gpu && GLCanvas.on();
     if (!this.canvases || gpu !== this.onGpu) {
       this.onGpu = gpu;
-      this.canvases = Object.fromEntries(['light', 'sharp', 'sharpGlow', 'sharpEmit', 'halos', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'bounce', 'spread', 'corners', 'ground', 'groundLost', 'solids', 'unlit', 'body', 'paint', 'drop'].map((name) => [name, this.sheet()]));
+      this.canvases = Object.fromEntries(['light', 'sharp', 'sharpGlow', 'sharpEmit', 'halos', 'final', 'glow', 'emit', 'sun', 'one', 'mask', 'strips', 'thing', 'average', 'rim', 'bloom', 'core', 'patch', 'tints', 'bounce', 'spread', 'corners', 'ground', 'groundLost', 'solids', 'unlit', 'body', 'paint', 'drop', 'rays', 'raysTo', 'wrap', 'wrapTo'].map((name) => [name, this.sheet()]));
       // the world shrunk, for its bounce (drawBounce())
       this.canvases.world = lightCanvas();
       // the beams, when they're worked out here (shaftsInJs())
@@ -1001,7 +1026,7 @@ const Lighting = {
     const oy = Math.floor(span.top / cell) * cell - cell;
     const cols = Math.ceil((span.right - ox) / cell) + 2;
     const rows = Math.ceil((span.bottom - oy) / cell) + 2;
-    const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map, sharp: this.sharpness(cell), age: 0, built: 0 };
+    const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map, sharp: this.sharpness(cell), age: 0, built: 0, plain: level.plain };
     // things off the light map (most of them, often: the rest are only about for their shadows) get no
     // light of their own worked out, since none of it would show (sample(), drawThings())
     const right = ox + cols * cell;
@@ -1104,13 +1129,15 @@ const Lighting = {
     if (!scene && map === worldMap) this.shadeGround(f, ambient, sky.sun, corners, world);
 
     // 3. the sun or moon (with lightning added to it)
+    const low = sky.low ?? 0;
     const shade = a.lightShadows / 100;
+    const sunShade = shade > 0 ? shade + Math.max(0, LIGHTING.lowSun.shade - shade) * low : 0;
     if (sky.sun || (flash > 0 && reachSky > 0)) {
       const sun = sky.sun ?? [0, 0, 0];
       const angle = sky.sun ? sky.angle : radians(inWorld.sunFrom);
       const elevation = sky.sun ? sky.elevation : 70;
       const colour = sun.map((c, i) => c + flashRgb[i] * 0.4 * reachSky);
-      this.drawSun(f, colour, angle, elevation, blocks, things, shade, world);
+      this.drawSun(f, colour, angle, elevation, blocks, things, sunShade, world);
     }
 
     yield;
@@ -1194,6 +1221,7 @@ const Lighting = {
       }
       f.loose = scene ? [] : this.loose(f);
       this.drawThings(f, things, lights, world, ambient, sky, { lc: sharp.ctx, gc: sharpGlow.ctx, ec: sharpEmit.ctx });
+      this.layRays(f, sharpGlow.ctx);
       f.glowBox = GlowMarks.box('glow', cell, cols, rows);
       f.emitBox = GlowMarks.box('emit', cell, cols, rows);
 

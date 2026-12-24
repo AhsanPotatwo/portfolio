@@ -281,6 +281,8 @@ const Rain = {
       sky: sky.sky.map((c, i) => c * (1 - S.sky * o * [1.3, 1, 0.5][i])),
       sun: sky.sun?.map((c) => c * (1 - S.sun * o)) ?? null,
       dark: Math.max(sky.dark, S.lamps * o),
+      haze: sky.haze.map((c) => c * (1 - o)),
+      low: (sky.low ?? 0) * (1 - o),
     };
   },
 

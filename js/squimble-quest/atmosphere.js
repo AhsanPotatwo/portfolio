@@ -497,14 +497,15 @@ function drawSkyHaze(ctx, { haze, toward, edge, edgeColour }, x, y, w, h) {
   }
 }
 
-// what drawSkyHaze() draws for look a under world w's sky at hour, or null if its sky has no haze
+// what drawSkyHaze() draws for look a under world w's sky at hour
 function skyInTheAir(a, w, hour) {
   const colours = LIGHT_SKIES[a.lightSky];
-  const at = colours?.edgeColour ? skyHour(colours, hour) : null;
-  if (!at) return null;
+  if (!colours) return null;
+  const at = skyHour(colours, hour);
   // like skyAt()'s (lighting.js), held at the horizon all night
   const turn = radians(w.sunFrom + 90 - (Math.max(0, Math.min(12, hour - 6)) / 12) * 180);
-  return { haze: at('haze'), edge: at('edge'), edgeColour: colours.edgeColour, toward: { x: Math.cos(turn), y: Math.sin(turn) } };
+  const clear = 1 - Rain.overcast(); // rain.js
+  return { haze: at('haze').map((c) => c * clear), edge: at('edge') ?? 0, edgeColour: colours.edgeColour, toward: { x: Math.cos(turn), y: Math.sin(turn) } };
 }
 
 // one sheet (fog or the overlay): its layers tiled onto a small canvas, then that stretched over the

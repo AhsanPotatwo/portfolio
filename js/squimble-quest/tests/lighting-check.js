@@ -18,7 +18,7 @@ const game = load(['utils.js', 'tiles.js', ...LIGHTING_FILES, 'worlds.js'], {
   HEX_COLOUR: /^#[0-9a-f]{6}$/i,
   UIElement: class {},
 });
-const { LIGHT_TYPES, LIGHT_FLICKERS, defineLight, lightSpots, boxShadow, convexHull, skyAt, tileHeight, reachesCeiling, WALL_HEIGHT, LIGHTING } = game;
+const { LIGHT_TYPES, LIGHT_SKIES, LIGHT_FLICKERS, defineLight, lightSpots, boxShadow, convexHull, skyAt, tileHeight, reachesCeiling, WALL_HEIGHT, LIGHTING } = game;
 
 // every light loads, and its flicker is one there is
 for (const [name, settings] of assetFolder('lights')) defineLight(name, settings);
@@ -137,6 +137,21 @@ assert.strictEqual(night.dark, 1, 'every lamp is full on, however blue it is');
 assert.deepStrictEqual([...noon.sky], [...skyAt(outside, 12, false).sky], 'days are not');
 assert(Math.abs(skyAt(outside, 17.99).sky[0] - skyAt(outside, 18.01).sky[0]) < 0.01, 'no jump at sunset');
 assert.strictEqual(skyAt({ lightSun: 0, lightSunFrom: 270 }, 12).sun, null, 'no sun underground');
+// golden hour, under every sky: a gold sun with bluer shade and haze in the air, none of it at noon or night, and
+// the light never jumps from one minute to the next
+for (const lightSky of Object.keys(LIGHT_SKIES)) {
+  const at = (h) => skyAt({ ...outside, lightSky }, h);
+  for (const h of [6.6, 17.3]) {
+    const { sky, sun, haze, day, low } = at(h);
+    assert(day && Math.max(...haze) > 0.02 && sun[0] > sun[1] && sun[1] > sun[2] && sky[2] > sky[1], `"${lightSky}" is golden at ${h}`);
+    // most of it's cool shade (all of it bright was a yellow wash)
+    assert(Math.max(...sky) < 0.65 && low > 0.8, `"${lightSky}" is mostly shade at ${h}`);
+  }
+  assert(at(17.8).tops[0] > at(17.8).sun[0] * 1.5, `"${lightSky}" leaves the treetops last`);
+  for (const h of [0, 12, 22]) assert(Math.max(...at(h).haze) === 0 && !at(h).low && !at(h).tops, `"${lightSky}" is clear at ${h}`);
+  const all = (h) => at(h).sky.map((c, i) => c + (at(h).sun?.[i] ?? 0));
+  for (let h = 5; h < 21; h += 1 / 60) all(h + 1 / 60).forEach((c, i) => assert(Math.abs(c - all(h)[i]) < 0.09, `"${lightSky}" jumps at ${h.toFixed(2)}`));
+}
 assert.deepStrictEqual([...skyAt({ lightSun: 0, lightSunFrom: 270 }, 12).sky], [0, 0, 0]);
 assert.deepStrictEqual([...skyAt(outside, 24.5).sky], [...skyAt(outside, 0.5).sky], 'the day goes round');
 

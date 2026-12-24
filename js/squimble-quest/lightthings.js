@@ -213,7 +213,7 @@ Object.assign(Lighting, {
     const shade = f.settings.lightShadows > 0;
     const sunUp = shade && (sky.sun || (flash > 0 && reachSky > 0));
     const angle = sky.sun ? sky.angle : radians(inWorld.sunFrom);
-    const per = shadowLength(1 / Math.tan(radians(sky.sun ? sky.elevation : 70)), 0);
+    const per = shadowLength(1 / Math.tan(radians(sky.sun ? sky.elevation : 70)), 0, sunLongest(sky.low)); // lightshadows.js
     const away = { x: -Math.cos(angle), y: -Math.sin(angle) };
     const windows = shade && lights.some((l) => l.window);
     const hills = Cliffs.on(f.map);
@@ -642,6 +642,7 @@ Object.assign(Lighting, {
         tc.fillRect(t.slot.x + c, t.slot.y, 1, roof(t.gable * Math.max(0, 1 - across)));
       }
     }
+    if (sky.tops) this.lightTops(lit, sky, ambient, cell);
     // lamps low on something tall fade out up it (lightFade), as dark as it is: by day it's all sky anyway
     for (const t of lit) {
       if (!t.lightFade || !(this.darkness > 0)) continue;
@@ -675,6 +676,7 @@ Object.assign(Lighting, {
       tc.globalCompositeOperation = 'source-over';
     }
     rc.globalCompositeOperation = 'source-over';
+    this.wrapSun(f, lit, a, W, H);
     // glowing paint blooms a light pixel out round itself, the corners too, fainter, so a lone glowing
     // pixel blooms round instead of into a plus (which reads as a sparkle)
     const glows = laid.filter((t) => t.slot && t.seen && t.drawGlow && t.flicker > 0.01);
@@ -839,6 +841,72 @@ Object.assign(Lighting, {
     }
     paintLoose(Infinity);
     cutLoose(Infinity);
+  },
+
+  // a low sun on the tops of tall things (LIGHTING.lowSun): theirs is over the shade their feet are in, and it's
+  // the last of the day to go. never darker than they were
+  lightTops(lit, { tops, low }, ambient, cell) {
+    const { up, full } = LIGHTING.lowSun;
+    const tc = this.canvases.thing.ctx;
+    tc.globalCompositeOperation = 'lighten';
+    tc.fillStyle = this.stored(ambient.map((c, i) => c + tops[i]));
+    for (const t of lit) {
+      if (t.shadow !== 'sprite' || t.owner instanceof Character) continue;
+      for (let r = 0; r < t.rows; r++) {
+        const k = (t.foot.y - (t.box.y + (r + 0.5) * cell) - up) / (full - up);
+        if (k <= 0) break;
+        tc.globalAlpha = Math.min(1, k) * low;
+        tc.fillRect(t.slot.x, t.slot.y + r, t.cols, 1);
+      }
+    }
+    tc.globalAlpha = 1;
+    tc.globalCompositeOperation = 'source-over';
+  },
+
+  // a low sun round the side of things it's on (LIGHTING.sunWrap), onto their light: more of the light they've got
+  // already, so one in the shade stays there, the less of them there is between there and the sun. that's their
+  // silhouette averaged along the way the light falls, so it fades across them like they're round
+  wrapSun(f, lit, a, W, H) {
+    const { reach, much } = LIGHTING.sunWrap;
+    const amount = f.sun && f.sky.day && a.lightRim > 0 ? much * f.sky.low * Math.min(1, Math.max(...f.sun.colour) / LIGHTING.rays.sun) : 0;
+    if (amount < 0.01) return;
+    const { thing, core, wrap, wrapTo } = this.canvases;
+    const way = this.sunFalls(f.sun);
+    const round = lit.filter((t) => t.shadow === 'sprite');
+    for (const { ctx } of [wrap, wrapTo].map((c) => fitCanvas(c, W, H) ?? c)) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.imageSmoothingEnabled = false;
+    }
+    let from = core;
+    let to = wrap;
+    for (const part of [0.5, 0.25, 0.125, 0.0625]) {
+      const c = to.ctx;
+      c.globalCompositeOperation = 'copy';
+      c.globalAlpha = 0.5;
+      c.drawImage(from.canvas, 0, 0, W, H, 0, 0, W, H);
+      c.globalCompositeOperation = 'lighter';
+      for (const { slot: s, cols, rows } of round) {
+        const d = Math.max(3, reach * Math.min(cols, rows)) * part;
+        const dx = Math.round(way.x * d);
+        const dy = Math.round(way.y * d);
+        const w = cols - Math.abs(dx);
+        const h = rows - Math.abs(dy);
+        c.drawImage(from.canvas, s.x + Math.max(0, -dx), s.y + Math.max(0, -dy), w, h, s.x + Math.max(0, dx), s.y + Math.max(0, dy), w, h);
+      }
+      c.globalAlpha = 1;
+      [from, to] = [to, to === wrap ? wrapTo : wrap];
+    }
+    const c = to.ctx;
+    c.globalCompositeOperation = 'copy';
+    c.drawImage(thing.canvas, 0, 0, W, H, 0, 0, W, H);
+    c.globalCompositeOperation = 'destination-out';
+    c.drawImage(from.canvas, 0, 0, W, H, 0, 0, W, H);
+    const tc = thing.ctx;
+    tc.globalCompositeOperation = 'lighter';
+    tc.globalAlpha = amount;
+    for (const { slot: s, cols, rows } of round) tc.drawImage(to.canvas, s.x, s.y, cols, rows, s.x, s.y, cols, rows);
+    tc.globalAlpha = 1;
+    tc.globalCompositeOperation = 'source-over';
   },
 
   // a bright edge on the side of a character, tree or post facing the strongest light behind or beside

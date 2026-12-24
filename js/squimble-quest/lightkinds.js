@@ -181,18 +181,30 @@ function lightTone(light) {
   return knee + (1 - knee) * (1 - Math.exp(-(light - knee) / (1 - knee)));
 }
 
-// the sky through the day: at each hour, the light everywhere (sky) and the sun's colour, 0 to 1 (over 1 for
-// a low sun that's still strong). in between they blend
+// the sky through the day: at each hour, the light everywhere (sky) and the sun's colour, 0 to 1. in between they
+// blend. the sun's goes well over 1 near 6 and 18, as skyAt() (lighting.js) fades it out towards the horizon. the
+// hour or so either side of those is the golden hour: a peach sun and long shadows with
+// the shade gone violet, as all that lights it is the sky, then a dusk going blue while the lamps come on. keep it
+// dimmer than noon and its blue up: brighter and yellower, it's only a tint on everything
 const LIGHT_SKY = [
-  { hour: 0, sky: [0.08, 0.1, 0.2], sun: [1, 0.55, 0.35] },
-  { hour: 5, sky: [0.12, 0.12, 0.25], sun: [1, 0.55, 0.35] },
-  { hour: 6.2, sky: [0.42, 0.32, 0.38], sun: [1, 0.58, 0.36] },
-  { hour: 7.5, sky: [0.46, 0.46, 0.53], sun: [1, 0.84, 0.64] },
-  { hour: 12, sky: [0.48, 0.52, 0.6], sun: [1, 0.96, 0.88] },
-  { hour: 16.5, sky: [0.46, 0.44, 0.5], sun: [1, 0.84, 0.6] },
-  { hour: 17.8, sky: [0.4, 0.28, 0.36], sun: [1, 0.5, 0.3] },
-  { hour: 19.3, sky: [0.12, 0.12, 0.27], sun: [1, 0.5, 0.3] },
-  { hour: 24, sky: [0.08, 0.1, 0.2], sun: [1, 0.55, 0.35] },
+  { hour: 0, sky: [0.08, 0.1, 0.2], sun: [1, 0.55, 0.35], dark: 1, haze: [0, 0, 0], water: [0.4, 0.44, 0.7, 0] },
+  { hour: 5, sky: [0.12, 0.12, 0.25], sun: [1.6, 0.8, 0.6], dark: 1, haze: [0, 0, 0], water: [0.5, 0.46, 0.7, 0.2] },
+  { hour: 5.9, sky: [0.5, 0.47, 0.62], sun: [0.2, 0.1, 0.08], dark: 0.4, haze: [0.03, 0.022, 0.032], water: [0.86, 0.66, 0.76, 0.4] },
+  { hour: 6.1, sky: [0.5, 0.47, 0.62], sun: [1.2, 0.75, 0.55], dark: 0.2, haze: [0.036, 0.024, 0.03], water: [0.9, 0.68, 0.74, 0.42] },
+  { hour: 6.6, sky: [0.44, 0.45, 0.6], sun: [1.65, 1.12, 0.72], dark: 0, haze: [0.036, 0.026, 0.026], water: [0.92, 0.74, 0.74, 0.36] },
+  { hour: 7.6, sky: [0.46, 0.48, 0.58], sun: [1.15, 0.92, 0.66], dark: 0, haze: [0.018, 0.013, 0.01], water: [1, 0.86, 0.7, 0.1] },
+  { hour: 9, sky: [0.47, 0.49, 0.56], sun: [1, 0.9, 0.75], dark: 0, haze: [0, 0, 0], water: [1, 0.86, 0.7, 0] },
+  { hour: 12, sky: [0.48, 0.52, 0.6], sun: [1, 0.96, 0.88], dark: 0, haze: [0, 0, 0], water: [1, 0.8, 0.5, 0] },
+  { hour: 15, sky: [0.47, 0.49, 0.57], sun: [1.03, 0.92, 0.76], dark: 0, haze: [0, 0, 0], water: [1, 0.8, 0.5, 0] },
+  { hour: 16.3, sky: [0.44, 0.46, 0.58], sun: [1.4, 1.05, 0.66], dark: 0, haze: [0.018, 0.012, 0.008], water: [0.94, 0.78, 0.7, 0.15] },
+  { hour: 17.3, sky: [0.41, 0.41, 0.56], sun: [2, 1.24, 0.66], dark: 0.05, haze: [0.036, 0.024, 0.024], water: [0.88, 0.64, 0.76, 0.4] },
+  { hour: 17.7, sky: [0.42, 0.4, 0.56], sun: [2.35, 1.32, 0.76], dark: 0.25, haze: [0.042, 0.026, 0.03], water: [0.9, 0.6, 0.74, 0.46] },
+  { hour: 17.9, sky: [0.43, 0.41, 0.57], sun: [2.7, 1.5, 0.95], dark: 0.4, haze: [0.042, 0.024, 0.036], water: [0.86, 0.57, 0.74, 0.5] },
+  { hour: 18.1, sky: [0.45, 0.41, 0.6], sun: [0.2, 0.1, 0.08], dark: 0.55, haze: [0.036, 0.021, 0.038], water: [0.78, 0.54, 0.74, 0.48] },
+  { hour: 18.5, sky: [0.39, 0.35, 0.56], sun: [0.2, 0.1, 0.08], dark: 0.85, haze: [0.03, 0.016, 0.036], water: [0.68, 0.5, 0.72, 0.44] },
+  { hour: 19.3, sky: [0.2, 0.19, 0.4], sun: [1, 0.5, 0.3], dark: 1, haze: [0.02, 0.01, 0.03], water: [0.5, 0.46, 0.7, 0.3] },
+  { hour: 20.5, sky: [0.1, 0.12, 0.24], sun: [1, 0.5, 0.3], dark: 1, haze: [0, 0, 0], water: [0.4, 0.44, 0.7, 0] },
+  { hour: 24, sky: [0.08, 0.1, 0.2], sun: [1, 0.55, 0.35], dark: 1, haze: [0, 0, 0], water: [0.4, 0.44, 0.7, 0] },
 ];
 const MOON_COLOUR = [0.32, 0.4, 0.58];
 
@@ -200,9 +212,9 @@ const MOON_COLOUR = [0.32, 0.4, 0.58];
 // LIGHT_SKY's and its moon's colour. lamps, if it has it, turns everything that comes on at night that
 // colour ([r, g, b], 1 is as it was, over 1 brighter), and lampReach has it reach that many times further.
 // its hours can have these too:
-//   dark   how far lamps and windows have come on, 0 to 1 (it goes by how dark the sky is otherwise)
+//   dark   how far lamps and windows have come on, 0 to 1, unless the sky's darker than that
 //   haze   [r, g, b] light hanging in the air, strongest on the side the sun's on (drawSkyHaze() in
-//          atmosphere.js)
+//          atmosphere.js), and in the sun's rays (sunRays() in lightshadows.js)
 //   water  [r, g, b, how much] the sky's colour lying on the water (Surface.sky())
 //   edge   how much the edges of the screen sink into its edgeColour, 0 to 1
 const LIGHT_SKIES = {
@@ -218,14 +230,15 @@ const LIGHT_SKIES = {
     hours: [
       { hour: 0, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
       { hour: 4.8, sky: [0.19, 0.19, 0.37], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.36, water: [0.5, 0.55, 0.66, 0.35] },
-      { hour: 6, sky: [0.58, 0.46, 0.54], sun: [1.5, 0.95, 0.8], dark: 0.5, haze: [0.14, 0.08, 0.08], edge: 0.1, water: [1, 0.76, 0.76, 0.7] },
-      { hour: 7.5, sky: [0.64, 0.56, 0.6], sun: [1.2, 0.95, 0.76], dark: 0, haze: [0.07, 0.05, 0.03], edge: 0, water: [1, 0.8, 0.7, 0] },
+      { hour: 6, sky: [0.52, 0.47, 0.6], sun: [1.2, 0.78, 0.62], dark: 0.5, haze: [0.04, 0.027, 0.034], edge: 0.1, water: [0.88, 0.7, 0.78, 0.45] },
+      { hour: 7.5, sky: [0.58, 0.54, 0.61], sun: [1.05, 0.86, 0.7], dark: 0, haze: [0.02, 0.015, 0.012], edge: 0, water: [1, 0.8, 0.7, 0] },
       { hour: 10, sky: [0.72, 0.68, 0.68], sun: [1, 0.94, 0.8], dark: 0, haze: [0, 0, 0], edge: 0, water: [1, 0.8, 0.5, 0] },
-      { hour: 14.5, sky: [0.72, 0.66, 0.66], sun: [1, 0.92, 0.74], dark: 0, haze: [0.01, 0.01, 0], edge: 0, water: [1, 0.8, 0.5, 0] },
-      { hour: 16.4, sky: [0.68, 0.56, 0.58], sun: [1.6, 1.14, 0.64], dark: 0.1, haze: [0.07, 0.04, 0.01], edge: 0, water: [0.96, 0.74, 0.72, 0.25] },
-      { hour: 17.3, sky: [0.73, 0.5, 0.5], sun: [2.6, 1.5, 0.64], dark: 0.45, haze: [0.15, 0.08, 0.02], edge: 0.04, water: [0.96, 0.66, 0.64, 0.78] },
-      { hour: 18, sky: [0.8, 0.53, 0.5], sun: [2.6, 1.1, 0.6], dark: 0.8, haze: [0.19, 0.07, 0.05], edge: 0.12, water: [0.96, 0.6, 0.55, 0.8] },
-      { hour: 18.8, sky: [0.56, 0.4, 0.48], sun: [2, 0.9, 0.7], dark: 1, haze: [0.12, 0.04, 0.06], edge: 0.24, water: [0.86, 0.55, 0.6, 0.66] },
+      { hour: 14.5, sky: [0.72, 0.66, 0.66], sun: [1, 0.92, 0.74], dark: 0, haze: [0, 0, 0], edge: 0, water: [1, 0.8, 0.5, 0] },
+      { hour: 16.4, sky: [0.56, 0.52, 0.6], sun: [1.2, 0.88, 0.6], dark: 0, haze: [0.016, 0.01, 0.008], edge: 0, water: [0.9, 0.74, 0.74, 0.2] },
+      { hour: 17.3, sky: [0.42, 0.41, 0.56], sun: [1.8, 1.14, 0.66], dark: 0.06, haze: [0.032, 0.021, 0.024], edge: 0.04, water: [0.88, 0.64, 0.76, 0.46] },
+      { hour: 17.7, sky: [0.42, 0.4, 0.56], sun: [2.2, 1.26, 0.76], dark: 0.3, haze: [0.038, 0.023, 0.03], edge: 0.08, water: [0.88, 0.6, 0.74, 0.5] },
+      { hour: 18, sky: [0.45, 0.42, 0.59], sun: [2.4, 1.3, 0.9], dark: 0.65, haze: [0.036, 0.021, 0.036], edge: 0.12, water: [0.8, 0.55, 0.74, 0.5] },
+      { hour: 18.8, sky: [0.42, 0.36, 0.56], sun: [2, 0.9, 0.7], dark: 1, haze: [0.03, 0.014, 0.034], edge: 0.24, water: [0.66, 0.5, 0.7, 0.44] },
       { hour: 19.8, sky: [0.29, 0.24, 0.43], sun: [1, 0.6, 0.5], dark: 1, haze: [0.02, 0.01, 0.03], edge: 0.36, water: [0.5, 0.5, 0.62, 0.35] },
       { hour: 21, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
       { hour: 24, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },

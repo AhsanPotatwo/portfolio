@@ -248,6 +248,11 @@ function shadowLength(per, h, times = LIGHTING.sunShadow, most = LIGHTING.longes
   return limit * Math.tanh(per / limit);
 }
 
+// the most times its height a thing's shadow from the sun gets: more the lower it is (low, skyAt() in lighting.js)
+function sunLongest(low = 0) {
+  return LIGHTING.sunShadow + (LIGHTING.lowSun.shadow - LIGHTING.sunShadow) * low;
+}
+
 // the shadow of a box from a light, as a list of points round it on the ground (convex, including the
 // box's own footprint). from a point light at x, y, z (z LIGHTING.overWall or more above the box: the
 // top's corners are pushed out from the light until they hit the ground; lower, the shadow runs out
@@ -1191,7 +1196,7 @@ Object.assign(Lighting, {
     c.fillStyle = this.stored(colour);
     c.fillRect(0, 0, f.cols, f.rows);
     // a px of height pushes a shadow this far along the ground, away from the sun
-    const per = shadowLength(1 / Math.tan(radians(elevation)), 0);
+    const per = shadowLength(1 / Math.tan(radians(elevation)), 0, sunLongest(f.sky.low));
     const away = { x: -Math.cos(angle) * per, y: -Math.sin(angle) * per };
     const size = { w: f.cols, h: f.rows };
     const m = mask.ctx;
@@ -1274,6 +1279,73 @@ Object.assign(Lighting, {
     lc.globalCompositeOperation = 'lighter';
     lc.drawImage(sun.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols, f.rows);
     f.sun = { colour, toward, elevation };
+    this.sunRays(f);
+  },
+
+  // which way a low sun's light comes down the screen, { x, y } 1 long: along the ground, and down as it's falling
+  sunFalls({ toward, elevation }) {
+    const x = -toward.x;
+    const y = -toward.y + Math.tan(radians(elevation));
+    const length = Math.hypot(x, y) || 1;
+    return { x: x / length, y: y / length };
+  },
+
+  // the low sun in the air (LIGHTING.rays): the sunlight on the ground, shadows and all, smeared the way it falls,
+  // so whatever's really in its way leaves a streak of shade in the haze and the gaps between are shafts of light.
+  // layRays() puts it on
+  sunRays(f) {
+    const { strength, length, step } = LIGHTING.rays;
+    const { colour } = f.sun;
+    const { haze, day } = f.sky;
+    if (f.plain || !day || Math.max(...haze) * strength < 0.004) return;
+    let { rays: from, raysTo: to } = this.canvases;
+    const w = Math.ceil(f.cols / step);
+    const h = Math.ceil(f.rows / step);
+    for (const c of [from, to]) {
+      fitCanvas(c, w, h);
+      c.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      c.ctx.globalAlpha = 1;
+      c.ctx.imageSmoothingEnabled = true;
+    }
+    // on black, as shade's see-through on it, and averaging would skip it
+    from.ctx.globalCompositeOperation = 'source-over';
+    from.ctx.fillStyle = '#000000';
+    from.ctx.fillRect(0, 0, w, h);
+    from.ctx.drawImage(this.canvases.sun.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols / step, f.rows / step);
+    // halfway to itself further and further along. off the edge it's as it was, not dark
+    const way = this.sunFalls(f.sun);
+    for (let d = length / 2 / f.cell / step; d >= 0.5; d /= 2) {
+      to.ctx.globalCompositeOperation = 'copy';
+      to.ctx.drawImage(from.canvas, 0, 0, w, h, 0, 0, w, h);
+      to.ctx.globalCompositeOperation = 'source-over';
+      to.ctx.globalAlpha = 0.5;
+      to.ctx.drawImage(from.canvas, 0, 0, w, h, way.x * d, way.y * d, w, h);
+      to.ctx.globalAlpha = 1;
+      [from, to] = [to, from];
+    }
+    // times itself, so the shafts stand out from the shade, then the haze's colour where it's all sun
+    to.ctx.globalCompositeOperation = 'copy';
+    to.ctx.drawImage(from.canvas, 0, 0, w, h, 0, 0, w, h);
+    to.ctx.globalCompositeOperation = 'multiply';
+    to.ctx.drawImage(from.canvas, 0, 0, w, h, 0, 0, w, h);
+    const much = strength * Math.min(1, Math.max(...colour) / LIGHTING.rays.sun);
+    to.ctx.fillStyle = rgbText(haze.map((c, i) => Math.min(1, (c * much) / Math.max(0.001, Math.min(1, colour[i] / this.headroom) ** 2)))); // lighting.js
+    to.ctx.fillRect(0, 0, w, h);
+    f.rays = { canvas: to.canvas, w, h };
+  },
+
+  // over the things, onto the glow (gc)
+  layRays(f, gc) {
+    if (!f.rays) return;
+    const { canvas, w, h } = f.rays;
+    const k = LIGHTING.rays.step * f.sharp;
+    gc.setTransform(1, 0, 0, 1, 0, 0);
+    gc.globalAlpha = 1;
+    gc.globalCompositeOperation = 'lighter';
+    gc.imageSmoothingEnabled = true;
+    gc.drawImage(canvas, 0, 0, w, h, 0, 0, w * k, h * k);
+    gc.imageSmoothingEnabled = false;
+    GlowMarks.mark('glow', f.ox, f.oy, f.cols * f.cell, f.rows * f.cell);
   },
 
   // how much of a light lights thing t's front (step 6): all of it from in front or overhead, less
