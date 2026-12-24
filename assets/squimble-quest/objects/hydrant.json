@@ -1,13 +1,23 @@
 {
   "folder": "City/Street",
-  "colour": "#c83a32",
+  "colour": "#b93a48",
   "standing": true,
   "solid": true,
   "hitbox": [
     22,
     10
   ],
+  "shadowDepth": 16,
+  "round": true,
   "image": {
     "image": "assets/squimble-quest/objects/city/hydrant.png"
-  }
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/hydrant-glow.png"
+  },
+  "light": [
+    {
+      "light": "bollard-glow"
+    }
+  ]
 }

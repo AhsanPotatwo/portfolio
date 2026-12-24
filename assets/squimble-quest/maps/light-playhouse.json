@@ -191,25 +191,25 @@
     },
     {
       "type": "tub-chair-left",
-      "col": -11,
+      "col": -12,
       "row": -1,
       "id": "pr002"
     },
     {
       "type": "tub-chair-right",
-      "col": 10,
+      "col": 11,
       "row": -1,
       "id": "pr003"
     },
     {
       "type": "tub-chair-right",
-      "col": -8,
+      "col": -7,
       "row": -1,
       "id": "pr004"
     },
     {
       "type": "tub-chair-left",
-      "col": 7,
+      "col": 6,
       "row": -1,
       "id": "pr005"
     },
@@ -227,13 +227,13 @@
     },
     {
       "type": "tub-chair-right",
-      "col": -9,
+      "col": -8,
       "row": 2,
       "id": "pr008"
     },
     {
       "type": "tub-chair-left",
-      "col": 8,
+      "col": 7,
       "row": 2,
       "id": "pr009"
     },

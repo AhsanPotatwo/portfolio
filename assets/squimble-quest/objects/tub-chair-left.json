@@ -5,7 +5,7 @@
   "solid": true,
   "shadowDepth": 20,
   "hitbox": [
-    30,
+    38,
     22
   ],
   "image": {
