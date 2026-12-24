@@ -11,6 +11,8 @@
     "image": "assets/squimble-quest/objects/market/stall-fruit-glow.png"
   },
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/market/stall-fruit-shadow.png", "frames": 16, "fps": 0 },
+  "shadowEvery": 4,
   "shadowDepth": 24,
   "light": [
     {

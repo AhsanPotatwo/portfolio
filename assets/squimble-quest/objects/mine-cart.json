@@ -4,6 +4,8 @@
   "colour": "#545a66",
   "standing": true,
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/cave/mine-cart-shadow.png", "frames": 8, "fps": 0 },
+  "shadowEvery": 2,
   "shadowDepth": 20,
   "image": {
     "image": "assets/squimble-quest/objects/cave/mine-cart.png"

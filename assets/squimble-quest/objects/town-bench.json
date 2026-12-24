@@ -8,6 +8,8 @@
     "image": "assets/squimble-quest/objects/market/town-bench.png"
   },
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/market/town-bench-shadow.png", "frames": 9, "fps": 0 },
+  "shadowEvery": 2,
   "shadowDepth": 14,
   "hitbox": [60, 16],
   "visit": [

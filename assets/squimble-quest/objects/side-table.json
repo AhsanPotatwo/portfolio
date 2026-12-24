@@ -3,6 +3,8 @@
   "colour": "#8a5a30",
   "standing": true,
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/indoor-test/side-table-shadow.png", "frames": 6, "fps": 0 },
+  "shadowEvery": 2,
   "shadowDepth": 8,
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/side-table.png"

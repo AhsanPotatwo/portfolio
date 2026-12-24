@@ -56,10 +56,11 @@
 //                   air, the first swinging back and the rest further and further over
 //   crown           how wide and how deep front to back a tree's leaves are, art px [width, depth], or null.
 //                   it's shady under it (groundshade.js)
-//   shadowImage     what a standing thing's shadow is made from if its picture won't do (a tree), or null: a sheet of
-//                   it cut across every 6 art px up, from the ground, each seen from straight above, any colour where it's
+//   shadowImage     what a standing thing's shadow is made from if its picture won't do (a tree, or anything with legs,
+//                   wheels or an awning), or null: a sheet of it cut across every shadowEvery art px up (6 if not
+//                   said), from the ground, each seen from straight above, any colour where it's
 //                   solid. the middle of a frame is the middle of its trunk, 8 px behind its front line. if its
-//                   image is a few different ones, a row for each
+//                   image is a few different ones, a row for each. one with a closedImage has a second row, shut
 //   groundImage     a picture flat on the ground round its foot, under everything (what's fallen off a tree), or
 //                   null. it can be a sheet of different ones, like a tree's
 //   solid           blocks the player
@@ -139,6 +140,7 @@ const OBJECT_DEFAULTS = {
   crown: null,
   groundImage: null,
   shadowImage: null,
+  shadowEvery: 6,
   solid: false,
   hitbox: null,
   damagePerStep: 0,

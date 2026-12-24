@@ -460,9 +460,9 @@ function shadowTilts(along, tilt) {
   ].filter((l) => l.alpha > 0);
 }
 
-// a tree's cross-sections (laySlices()): how many art px up from one to the next, how far apart they're laid
+// things' cross-sections (laySlices()), how far apart they're laid
 // along the ground at most (px, half that for bare branches), the most of them, and how much of the way up its leaves start
-const SLICE = { every: 6, apart: 9, most: 48, leaves: 0.35 };
+const SLICE = { apart: 9, most: 48, leaves: 0.35 };
 
 Object.assign(Lighting, {
   // the shadows of boxes from light l (or the sun, `away`) filled on ctx in world positions, giving
@@ -726,7 +726,7 @@ Object.assign(Lighting, {
     return any;
   },
 
-  // layShadow() for a thing with its own cross-sections (shadowImage in objects.js), a tree: each is laid on the
+  // layShadow() for a thing with its own cross-sections (shadowImage in objects.js), a tree or a cart: each is laid on the
   // ground as far along as it's high up, close enough together to make the one shape. so it starts right under the
   // trunk and is as wide as the tree is from wherever it's lit. from the front its picture's shape would do, but
   // from the side that's a card stood on its edge, and it started at the front of its roots
@@ -738,9 +738,10 @@ Object.assign(Lighting, {
     const type = OBJECT_TYPES[obj.type];
     const sheet = getArt(type.image, 'object', type.name); // art.js
     const { w } = frameSize(t.slices);
-    // a row for each of the sheet's different trees
-    const h = t.slices.img.height / sheet.frames;
-    const row = objectFrame(obj, sheet, t.map) ?? 0; // tilemap.js
+    // a row for each of the sheet's different trees, or a stall's open then shut
+    const h = t.slices.img.height / (sheet.frames * (type.closedImage ? 2 : 1));
+    const shut = type.closedImage && t.map.pictureOf(obj) === type.closedImage; // tilemap.js
+    const row = (objectFrame(obj, sheet, t.map) ?? 0) + (shut ? sheet.frames : 0);
     const s = canvas.width / t.slices.img.width;
     const x = t.foot.x;
     const y = t.foot.y - GROUND_UNDER * ART_SCALE;
@@ -750,7 +751,8 @@ Object.assign(Lighting, {
     const from = along.light ? this.shadowFrom(along.light, t, a, x, y) : null;
     const sway = type.tree ? Plants.swayOf(obj, t.map) : null; // plants.js
     const pad = (LIGHTING.softness * 4 + 6) * cell;
-    const tall = Math.min(t.height, t.slices.frames * SLICE.every * ART_SCALE);
+    const every = type.shadowEvery * ART_SCALE;
+    const tall = Math.min(t.height - (t.top || 0), t.slices.frames * every);
     // a low light (a campfire) shines in under the leaves, so theirs starts behind the trunk, not all round it: how
     // far back that is
     const len = Math.hypot(a.x, a.y) || 1;
@@ -775,7 +777,7 @@ Object.assign(Lighting, {
       const left = (from ? from.x + (x + over - from.x) * big : x + over + a.x * up) + (a.x / len) * past - sw / 2;
       const top = (from ? from.y + (y - from.y) * big : y + a.y * up) + (a.y / len) * past - sh / 2;
       if (clip && (left - pad > clip.x1 || left + sw + pad < clip.x0 || top - pad > clip.y1 || top + sh + pad < clip.y0)) continue;
-      ctx.drawImage(canvas, s * Math.floor(up / (SLICE.every * ART_SCALE)) * w, s * row * h, s * w, s * h, left, top, sw, sh);
+      ctx.drawImage(canvas, s * Math.floor(up / every) * w, s * row * h, s * w, s * h, left, top, sw, sh);
       any = true;
     }
     ctx.globalCompositeOperation = was.op;

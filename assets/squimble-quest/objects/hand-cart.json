@@ -8,6 +8,8 @@
     "image": "assets/squimble-quest/objects/market/hand-cart.png"
   },
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/market/hand-cart-shadow.png", "frames": 9, "fps": 0 },
+  "shadowEvery": 3,
   "shadowDepth": 24,
   "hitbox": [66, 20]
 }

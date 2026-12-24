@@ -8,6 +8,8 @@
     "image": "assets/squimble-quest/objects/market/well.png"
   },
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/market/well-shadow.png", "frames": 13, "fps": 0 },
+  "shadowEvery": 4,
   "shadowDepth": 32,
   "hitbox": [64, 34],
   "visit": [

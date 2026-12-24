@@ -4,6 +4,8 @@
   "colour": "#2f6b78",
   "standing": true,
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/training/deck-bench-shadow.png", "frames": 4, "fps": 0 },
+  "shadowEvery": 2,
   "shadowDepth": 18,
   "image": {
     "image": "assets/squimble-quest/objects/training/deck-bench.png"

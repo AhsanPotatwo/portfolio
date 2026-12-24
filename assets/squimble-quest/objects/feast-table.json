@@ -4,6 +4,8 @@
   "height": 3,
   "colour": "#6a4428",
   "standing": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/indoor-test/feast-table-shadow.png", "frames": 4, "fps": 0 },
+  "shadowEvery": 3,
   "shadowDepth": 76,
   "solid": true,
   "image": {

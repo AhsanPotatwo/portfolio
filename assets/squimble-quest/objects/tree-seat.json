@@ -8,6 +8,8 @@
     "image": "assets/squimble-quest/objects/market/tree-seat.png"
   },
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/market/tree-seat-shadow.png", "frames": 5, "fps": 0 },
+  "shadowEvery": 2,
   "shadowDepth": 20,
   "hitbox": [
     112,

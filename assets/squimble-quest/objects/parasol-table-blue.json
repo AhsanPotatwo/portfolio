@@ -8,6 +8,8 @@
     "image": "assets/squimble-quest/objects/market/parasol-table-blue.png"
   },
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/market/parasol-table-blue-shadow.png", "frames": 14, "fps": 0 },
+  "shadowEvery": 4,
   "shadowDepth": 10,
   "hitbox": [44, 18]
 }

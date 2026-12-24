@@ -8,6 +8,8 @@
     "image": "assets/squimble-quest/objects/market/wheelbarrow.png"
   },
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/market/wheelbarrow-shadow.png", "frames": 12, "fps": 0 },
+  "shadowEvery": 2,
   "shadowDepth": 20,
   "feet": [[3, 10], [33, 35]],
   "hitbox": [64, 24]

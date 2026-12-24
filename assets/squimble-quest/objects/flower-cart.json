@@ -8,6 +8,8 @@
     "image": "assets/squimble-quest/objects/market/flower-cart.png"
   },
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/market/flower-cart-shadow.png", "frames": 12, "fps": 0 },
+  "shadowEvery": 4,
   "shadowDepth": 28,
   "hitbox": [
     92,

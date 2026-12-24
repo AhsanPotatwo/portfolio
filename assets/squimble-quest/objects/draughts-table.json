@@ -8,7 +8,9 @@
     "image": "assets/squimble-quest/objects/market/draughts-table.png"
   },
   "solid": true,
-  "shadowDepth": 16,
+  "shadowImage": { "image": "assets/squimble-quest/objects/market/draughts-table-shadow.png", "frames": 7, "fps": 0 },
+  "shadowEvery": 2,
+  "shadowDepth": 32,
   "hitbox": [
     62,
     30

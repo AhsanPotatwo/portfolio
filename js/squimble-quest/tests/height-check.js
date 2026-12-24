@@ -335,7 +335,7 @@ assert.deepStrictEqual(fronts, [0, 64, 20, 96, 160, 0, 96, 20, 110, 160], "a par
 // a tree's shadow is laid from cuts across it (laySlices()): from under its trunk, 16 px behind its front line, along the
 // way the sun's going, with no gaps. a lamp's gets bigger further off, and a low one's keeps off its side of the trunk
 Object.assign(game, { ART_SCALE: 2, artLoaded: Boolean, frameSize: (art) => ({ w: art.img.width / art.frames, h: art.img.height }), objectFrame: () => 0, getArt: () => ({ frames: 1 }) });
-OBJECT_TYPES.oak = { image: 'oak', crown: [40, 24] };
+OBJECT_TYPES.oak = { image: 'oak', crown: [40, 24], shadowEvery: 6 };
 const oak = { owner: { type: 'oak' }, shadow: 'sprite', foot: { x: 0, y: 0 }, height: 120, slices: { frames: 10, img: { width: 500, height: 30, canvas: { width: 500 } } } };
 const lay = (along) => {
   const cuts = [];

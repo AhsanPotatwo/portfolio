@@ -4,6 +4,8 @@
   "colour": "#c83a3a",
   "standing": true,
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/city/food-cart-shadow.png", "frames": 13, "fps": 0 },
+  "shadowEvery": 4,
   "shadowDepth": 20,
   "image": {
     "image": "assets/squimble-quest/objects/city/food-cart.png"

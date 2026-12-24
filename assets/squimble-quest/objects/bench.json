@@ -4,6 +4,8 @@
   "colour": "#8a6844",
   "standing": true,
   "solid": true,
+  "shadowImage": { "image": "assets/squimble-quest/objects/city/bench-shadow.png", "frames": 12, "fps": 0 },
+  "shadowEvery": 2,
   "shadowDepth": 12,
   "image": {
     "image": "assets/squimble-quest/objects/city/bench.png"

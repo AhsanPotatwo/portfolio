@@ -1,0 +1,28 @@
+// every shadowImage (objects.js) is the size its settings say: a whole number of cross-sections across, one row for each of
+// its picture's frames, and twice that for a stall (open, then shut). a wrong one still draws, just as the wrong shape
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+
+const root = path.join(__dirname, '../../..');
+const folder = path.join(root, 'assets/squimble-quest/objects');
+const sizeOf = (file) => {
+  const png = fs.readFileSync(path.join(root, file));
+  return { w: png.readUInt32BE(16), h: png.readUInt32BE(20) };
+};
+let sheets = 0;
+for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.json') && name !== 'index.json')) {
+  const type = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'));
+  if (!type.shadowImage) continue;
+  sheets++;
+  const sheet = sizeOf(type.shadowImage.image);
+  const picture = sizeOf(type.image.image);
+  const pictures = type.image.frames ?? 1;
+  const rows = pictures * (type.closedImage ? 2 : 1);
+  assert.strictEqual(sheet.h % rows, 0, `${file}: ${sheet.h} px of rows don't go into ${rows}`);
+  assert.strictEqual(sheet.w % type.shadowImage.frames, 0, `${file}: frames don't go into ${sheet.w} px`);
+  if (!type.crown) assert.strictEqual(sheet.w / type.shadowImage.frames, picture.w / pictures, `${file}: its cross-sections aren't as wide as its picture`);
+  // no taller than its picture (one more for the last cross-section, part full)
+  assert.ok((type.shadowImage.frames - 1) * (type.shadowEvery ?? 6) < picture.h, `${file}: its shadow's taller than it is`);
+}
+assert.ok(sheets > 30, `only ${sheets} found`);
