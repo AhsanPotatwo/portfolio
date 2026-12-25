@@ -1,0 +1,38 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "width": 22,
+  "buried": true,
+  "posts": [
+    [-328, 20, 32, 550],
+    [-296, 26, 32, 544],
+    [-264, 0, 32, 570],
+    [-216, 32, 64, 538],
+    [-168, 0, 32, 570],
+    [-136, 26, 32, 544],
+    [-88, 16, 64, 552],
+    [-40, 26, 32, 544],
+    [-8, 0, 32, 570],
+    [40, 46, 64, 420],
+    [88, 10, 32, 456],
+    [120, 62, 32, 404],
+    [152, 86, 32, 380],
+    [184, 114, 32, 352],
+    [216, 158, 32, 308],
+    [248, 148, 32, 318],
+    [280, 186, 32, 280],
+    [320, 192, 48, 274]
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/great-wall-2.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/great-wall-2-shadow.png",
+    "frames": 1,
+    "fps": 0
+  },
+  "shadowEvery": 40,
+  "shadowDepth": 120
+}

@@ -15,6 +15,6 @@
     "pool-floor-2.png",
     "pool-floor-3.png"
   ],
-  "blendsWith": ["ash-sand"],
+  "blendsWith": ["ash-sand", "ash-low"],
   "stepSounds": ["step-slab-1", "step-slab-2", "step-slab-3", "step-slab-4"]
 }

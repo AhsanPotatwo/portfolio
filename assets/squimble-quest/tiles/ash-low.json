@@ -1,0 +1,17 @@
+{
+  "folder": "Wasteland/Ground",
+  "colour": "#a09272",
+  "speed": 0.92,
+  "prints": 1,
+  "stepParticles": ["step-ash-sand"],
+  "dualGrid": true,
+  "texture": "ash-low_tileset.png",
+  "field": "ash-sand_field.png",
+  "stepSounds": [
+    "step-sand-1",
+    "step-sand-2",
+    "step-sand-3",
+    "step-sand-4",
+    "step-sand-5"
+  ]
+}

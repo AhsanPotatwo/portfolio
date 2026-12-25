@@ -3,6 +3,7 @@
   "colour": "#88826f",
   "standing": true,
   "solid": true,
+  "buried": true,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/aerial.png"
   },

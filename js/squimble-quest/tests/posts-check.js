@@ -10,7 +10,8 @@ const game = loadFighting({
   ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {},
   SoundBlocks: { carried: () => [] },
   TILE_TYPES: { floor: { name: 'floor', speed: 1 } },
-  OBJECT_TYPES: { post: { width: 1, height: 1, solid: true, hitbox: [12, 8] }, crate: { width: 1, height: 1, solid: true } },
+  OBJECT_TYPES: { post: { width: 1, height: 1, solid: true, hitbox: [12, 8] }, crate: { width: 1, height: 1, solid: true },
+    ruin: { width: 3, height: 1, solid: true, posts: [[-20, 0, 30, 10], [20, 6, 40, 12]] } },
 }, ['tilemap.js']);
 const { TileMap, Character, PLAYER, TILE, SLIP_ROUND } = game;
 
@@ -21,6 +22,15 @@ const post = map.posts[0];
 assert.strictEqual(JSON.stringify(post), JSON.stringify({ x: 10 * TILE + 10, y: 11 * TILE - 8, w: 12, h: 8 }), 'its box is in the middle at the front of its tile');
 assert(map.isSolid(10, 10), 'paths still go round its tile');
 assert(!map.blocksFeet(10, 10), 'but feet only stop at its box');
+
+// more than one box (posts), for a foot that isn't square
+const wide = new TileMap(0, 0, 20, 20, 'floor');
+wide.objects.push({ type: 'ruin', col: 4, row: 4 });
+wide.updateSolidCells();
+assert.strictEqual(JSON.stringify(wide.posts), JSON.stringify([
+  { x: 5.5 * TILE - 35, y: 5 * TILE - 10, w: 30, h: 10 }, { x: 5.5 * TILE, y: 5 * TILE - 18, w: 40, h: 12 },
+]), 'each box is measured from the middle of its base, at the front');
+assert(!wide.blocksFeet(5, 4), 'and feet only stop at them');
 
 const world = { map, characters: [], enemies: [], arrows: [] };
 const walker = (x, feetBottom) => {

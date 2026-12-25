@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#624d3a",
+  "standing": true,
+  "solid": true,
+  "width": 4,
+  "buried": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/piano.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/piano-shadow.png",
+    "frames": 14,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 40,
+  "hitbox": [92, 40]
+}

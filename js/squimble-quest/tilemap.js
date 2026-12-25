@@ -482,8 +482,9 @@ class TileMap {
   markSolid(obj) {
     const type = OBJECT_TYPES[obj.type];
     if (!type.solid && !type.damagePerStep && !type.fuel) return;
-    const post = type.hitbox;
-    if (type.solid && post) this.posts.push(this.hitboxOf(obj));
+    const post = type.hitbox ?? type.posts;
+    if (type.solid && type.hitbox) this.posts.push(this.hitboxOf(obj));
+    if (type.solid) for (const [x, y, w, h] of type.posts ?? []) this.posts.push({ x: (obj.col + type.width / 2) * TILE + x - w / 2, y: (obj.row + type.height) * TILE - y - h, w, h });
     for (let r = obj.row; r < obj.row + type.height; r++) {
       for (let c = obj.col; c < obj.col + type.width; c++) {
         if (!this.inside(c, r)) continue;

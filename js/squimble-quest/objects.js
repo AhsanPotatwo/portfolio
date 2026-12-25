@@ -68,6 +68,10 @@
 //                   stop at, across the middle of its base at the front, so you brush past instead of
 //                   bumping its whole tile. null blocks all its tiles. paths still go round it. wider than its
 //                   tiles for something big and round (a fountain), so nobody beside it overlaps its rim
+//   posts           more boxes like it, for something whose foot isn't square (a building leaning out of the sand):
+//                   [[x, y, width, depth], ...] px, x across from the middle of its base, y back from its front edge
+//   buried          it goes down into the ground (a wreck in the sand), so there's no line of shade where they meet
+//                   (groundshade.js)
 //   shootOver       for a low solid thing (a campfire): arrows and shots fly over it (and through its fire)
 //                   rather than stopping at it
 //   damagePerStep   hurts whoever steps onto a tile it's on, whatever the tile is (spikes), added to the tile's own.
@@ -143,6 +147,8 @@ const OBJECT_DEFAULTS = {
   shadowEvery: 6,
   solid: false,
   hitbox: null,
+  posts: null,
+  buried: false,
   damagePerStep: 0,
   fuel: 0,
   variants: false,

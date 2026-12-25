@@ -1,9 +1,0 @@
-{
-  "folder": "Wasteland/Walls",
-  "colour": "#e2b169",
-  "texture": "flats-window-lit.png",
-  "solid": true,
-  "blendsWith": [],
-  "shadowHeight": 0,
-  "light": "window-dim"
-}

@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "width": 13,
+  "buried": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/pier-3.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/pier-3-shadow.png",
+    "frames": 11,
+    "fps": 0
+  },
+  "shadowEvery": 10,
+  "shadowDepth": 44,
+  "hitbox": [80, 40]
+}

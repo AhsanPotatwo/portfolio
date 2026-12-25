@@ -1,0 +1,30 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "width": 13,
+  "buried": true,
+  "posts": [
+    [-194, 98, 32, 226],
+    [-146, 112, 64, 224],
+    [-98, 108, 32, 250],
+    [-66, 94, 32, 276],
+    [-34, 76, 32, 306],
+    [-2, 50, 32, 342],
+    [30, 22, 32, 358],
+    [62, 4, 32, 284],
+    [94, 14, 32, 184],
+    [126, 16, 32, 92]
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/corner.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/corner-shadow.png",
+    "frames": 16,
+    "fps": 0
+  },
+  "shadowEvery": 10,
+  "shadowDepth": 120
+}

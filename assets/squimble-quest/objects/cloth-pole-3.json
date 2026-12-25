@@ -3,6 +3,7 @@
   "colour": "#7a3632",
   "standing": true,
   "solid": true,
+  "buried": true,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/cloth-pole-3.png",
     "frames": 8,

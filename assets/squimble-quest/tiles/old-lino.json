@@ -15,6 +15,6 @@
     "old-lino-4.png",
     "old-lino-4.png"
   ],
-  "blendsWith": ["ash-sand"],
+  "blendsWith": ["ash-sand", "ash-low"],
   "stepSounds": ["step-hall-1", "step-hall-2", "step-hall-3", "step-hall-4"]
 }

@@ -1,0 +1,35 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "width": 23,
+  "buried": true,
+  "posts": [
+    [-324, 122, 32, 344],
+    [-276, 118, 64, 380],
+    [-228, 104, 32, 396],
+    [-196, 88, 32, 414],
+    [-164, 64, 32, 438],
+    [-132, 38, 32, 462],
+    [-100, 32, 32, 462],
+    [-68, 26, 32, 466],
+    [-36, 20, 32, 470],
+    [76, 14, 192, 476],
+    [188, 28, 32, 452],
+    [220, 42, 32, 420],
+    [268, 48, 64, 410],
+    [316, 132, 32, 324],
+    [348, 384, 32, 72]
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/comb-block.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/comb-block-shadow.png",
+    "frames": 16,
+    "fps": 0
+  },
+  "shadowEvery": 12,
+  "shadowDepth": 156
+}

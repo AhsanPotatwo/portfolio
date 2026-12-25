@@ -1,0 +1,21 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#6b2d2d",
+  "standing": true,
+  "solid": true,
+  "width": 4,
+  "buried": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/swing.png",
+    "frames": 8,
+    "fps": 4
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/swing-shadow.png",
+    "frames": 16,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 36,
+  "hitbox": [116, 30]
+}

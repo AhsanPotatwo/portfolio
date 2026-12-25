@@ -1,0 +1,31 @@
+{
+  "folder": "Wasteland/Street",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "buried": true,
+  "light": [
+    {
+      "light": "shade-lamp",
+      "x": 8,
+      "height": 48,
+      "colour": "#ffd896",
+      "radius": 170,
+      "strength": 1
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/street-lamp-3.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/street-lamp-3-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/street-lamp-3-shadow.png",
+    "frames": 11,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 12,
+  "hitbox": [12, 12]
+}

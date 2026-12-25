@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#8b735b",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "buried": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/car-tail.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/car-tail-shadow.png",
+    "frames": 14,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 120,
+  "hitbox": [84, 120]
+}

@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#96836a",
+  "standing": true,
+  "solid": true,
+  "width": 11,
+  "buried": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/bus.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/bus-shadow.png",
+    "frames": 15,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 64,
+  "hitbox": [290, 74]
+}

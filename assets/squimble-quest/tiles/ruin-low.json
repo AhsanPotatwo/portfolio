@@ -5,5 +5,5 @@
   "texture": "ruin-top_tileset.png",
   "field": "ruin-top_field.png",
   "solid": true,
-  "shadowHeight": 32
+  "shadowHeight": 10
 }

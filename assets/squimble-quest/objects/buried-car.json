@@ -4,15 +4,16 @@
   "standing": true,
   "solid": true,
   "width": 4,
+  "buried": true,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/buried-car.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/wasteland/buried-car-shadow.png",
-    "frames": 6,
+    "frames": 12,
     "fps": 0
   },
   "shadowEvery": 3,
-  "shadowDepth": 48,
-  "hitbox": [124, 46]
+  "shadowDepth": 52,
+  "hitbox": [128, 48]
 }

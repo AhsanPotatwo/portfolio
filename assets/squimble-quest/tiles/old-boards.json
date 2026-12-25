@@ -14,6 +14,6 @@
     "old-boards-2.png",
     "old-boards-3.png"
   ],
-  "blendsWith": ["ash-sand"],
+  "blendsWith": ["ash-sand", "ash-low"],
   "stepSounds": ["step-wood-1", "step-wood-2", "step-wood-3", "step-wood-4"]
 }

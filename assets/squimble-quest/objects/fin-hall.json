@@ -1,0 +1,26 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "width": 16,
+  "buried": true,
+  "posts": [
+    [-208, 54, 32, 350],
+    [-64, 38, 256, 368],
+    [80, 52, 32, 374],
+    [112, 74, 32, 354],
+    [144, 88, 32, 338],
+    [192, 92, 64, 320]
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/fin-hall.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/fin-hall-shadow.png",
+    "frames": 14,
+    "fps": 0
+  },
+  "shadowEvery": 12,
+  "shadowDepth": 144
+}

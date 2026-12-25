@@ -198,7 +198,7 @@ const GroundShade = {
   // does object obj stand on the ground? not if it floats, hangs, is on a wall or has no picture
   onGround(obj, map) {
     const type = OBJECT_TYPES[obj.type];
-    if (!type.image || type.plant || type.floats || type.lightMarker || type.shadow === 'none') return false;
+    if (!type.image || type.plant || type.floats || type.lightMarker || type.buried || type.shadow === 'none') return false;
     return (isStage(type) || type.raised?.steps || (type.standing && (type.solid || type.shadowDepth > 0))) && !map.standsOnWall(obj);
   },
 

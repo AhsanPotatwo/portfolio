@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#585c53",
+  "standing": true,
+  "solid": true,
+  "width": 1,
+  "buried": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/street-clock.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/street-clock-shadow.png",
+    "frames": 30,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 12,
+  "hitbox": [14, 12]
+}

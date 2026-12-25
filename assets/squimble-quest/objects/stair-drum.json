@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "width": 7,
+  "buried": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/stair-drum.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/stair-drum-shadow.png",
+    "frames": 19,
+    "fps": 0
+  },
+  "shadowEvery": 8,
+  "shadowDepth": 112,
+  "hitbox": [126, 112]
+}

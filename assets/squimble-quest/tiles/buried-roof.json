@@ -1,0 +1,8 @@
+{
+  "folder": "Wasteland/Ground",
+  "colour": "#756f60",
+  "dualGrid": true,
+  "texture": "buried-roof_tileset.png",
+  "field": "buried-roof_field.png",
+  "stepSounds": ["step-slab-1", "step-slab-2", "step-slab-3", "step-slab-4"]
+}

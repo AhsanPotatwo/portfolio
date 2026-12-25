@@ -2,7 +2,7 @@
   "folder": "Wasteland/Floors",
   "colour": "#a0967f",
   "texture": "old-steps.png",
-  "blendsWith": ["ash-sand"],
+  "blendsWith": ["ash-sand", "ash-low"],
   "stepSounds": ["step-slab-1", "step-slab-2", "step-slab-3", "step-slab-4"],
   "speed": 0.85
 }

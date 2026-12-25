@@ -13,6 +13,6 @@
     "old-bath-tiles-2.png",
     "old-bath-tiles-3.png"
   ],
-  "blendsWith": ["ash-sand"],
+  "blendsWith": ["ash-sand", "ash-low"],
   "stepSounds": ["step-slab-1", "step-slab-2", "step-slab-3", "step-slab-4"]
 }

@@ -3,6 +3,7 @@
   "colour": "#8a7860",
   "standing": true,
   "solid": true,
+  "buried": true,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/lone-chair.png"
   },

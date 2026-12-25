@@ -1,0 +1,9 @@
+{
+  "folder": "Wasteland/Walls",
+  "colour": "#b8ae95",
+  "dualGrid": true,
+  "texture": "pool-rim_tileset.png",
+  "field": "pool-rim_field.png",
+  "solid": true,
+  "shadowHeight": 8
+}

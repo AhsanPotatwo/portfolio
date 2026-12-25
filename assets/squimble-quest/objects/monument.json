@@ -1,0 +1,33 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "width": 28,
+  "buried": true,
+  "posts": [
+    [0, 0, 908, 1100]
+  ],
+  "light": [
+    {
+      "light": "window-dim",
+      "height": 50,
+      "colour": "#ffc878",
+      "radius": 190,
+      "strength": 1
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/monument.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/monument-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/monument-shadow.png",
+    "frames": 2,
+    "fps": 0
+  },
+  "shadowEvery": 48,
+  "shadowDepth": 168
+}

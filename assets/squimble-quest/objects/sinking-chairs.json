@@ -3,6 +3,7 @@
   "colour": "#8a7860",
   "standing": true,
   "solid": true,
+  "buried": true,
   "width": 2,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/sinking-chairs.png"

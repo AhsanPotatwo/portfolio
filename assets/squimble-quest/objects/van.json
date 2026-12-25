@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#666a55",
+  "standing": true,
+  "solid": true,
+  "width": 6,
+  "buried": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/van.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/van-shadow.png",
+    "frames": 12,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 80,
+  "hitbox": [170, 84]
+}

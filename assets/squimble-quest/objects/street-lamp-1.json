@@ -6,8 +6,8 @@
   "light": [
     {
       "light": "shade-lamp",
-      "x": 48,
-      "height": 174,
+      "x": 32,
+      "height": 166,
       "colour": "#ffd896",
       "radius": 230,
       "strength": 1

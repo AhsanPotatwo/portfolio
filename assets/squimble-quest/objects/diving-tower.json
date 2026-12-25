@@ -3,6 +3,7 @@
   "colour": "#88826f",
   "standing": true,
   "solid": true,
+  "buried": true,
   "width": 1,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/diving-tower.png"
