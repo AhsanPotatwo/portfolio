@@ -39,6 +39,8 @@ class TileMap {
     this.place = 'outside';
     // the name of what its empty tiles are holes onto in BACKGROUNDS (backgrounds.js). '' for none
     this.background = '';
+    // the name of its colour grade in MAP_GRADES (grading.js). '' for none
+    this.grade = '';
     // boxes and ovals of tiles with an atmosphere of their own, each { atmosphere, col, row, cols, rows,
     // shape, fade, strength } (explained under "areas" in atmosphere.js)
     this.areas = [];

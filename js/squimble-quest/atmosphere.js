@@ -913,6 +913,7 @@ const AtmosphereEditor = {
     const placePicker = new Picker({ w: 180, choices: Object.keys(PLACES), value: place, label: (p) => PLACES[p].say });
     const lookPicker = new Picker({ w: 180, choices: [...new Set([...Object.keys(ATMOSPHERES), lookName])], value: lookName, label: (n) => (ATMOSPHERES[n] ? n : `${n || 'plain'} (new)`), art: drawAtmosphereChoice });
     const backdropPicker = backgroundPicker(keep.background ?? map.background); // backgrounds.js
+    const finishPicker = gradePicker(keep.grade ?? map.grade); // grading.js
     const followTick = new Checkbox({ w: 180, value: follow, label: `every ${PLACES[place].say.toLowerCase()} map` });
     const lookField = new TextField({ w: 180, value: lookName });
     const weatherPicker = new Picker({ w: 180, choices: ['', ...Object.keys(WEATHER_KINDS)], value: '', label: (k) => (k ? WEATHER_KINDS[k].say : 'pick to start from…') });
@@ -938,6 +939,7 @@ const AtmosphereEditor = {
           heading('This map'),
           { label: 'Is', field: placePicker, tip: 'Outside: the sky lights it and the weather falls. Inside: light comes in at the windows and the weather is muffled. Underground: no sky or weather at all' },
           { label: 'Background', field: backdropPicker, tip: 'What its empty tiles are holes onto, for places that float. Ground beside them gets rock hanging under it. Just this map' },
+          { label: 'Grade', field: finishPicker, tip: "A finish over the whole map once it's lit, like a film's: fresher greens, sunnier light, cooler shade. Just this map. Needs a graphics card" },
           { label: 'Look', field: lookPicker, tip: 'How it looks: its light, air, fog and colour (the next tabs). Any look works anywhere: try a dungeon in a castle, or a sewer under a city' },
           { label: '', field: followTick, shown: () => Boolean(worldPicker.value), tip: () => `Ticked, this look is ${worldSay()}'s ${placeSay()} look, so every ${placeSay()} map in it has it and changes with it. Unticked, it's just this map's` },
           { label: 'Save look as', field: lookField, tip: 'Saving under a new name makes a copy of the look, to change without changing the one it came from' },
@@ -1018,10 +1020,11 @@ const AtmosphereEditor = {
       delete map.worldDraft;
       delete map.placeDraft;
       delete map.backgroundDraft;
+      delete map.gradeDraft;
     };
     // the box's state now, to open again with some of it changed. here rather than in the pickers'
     // onChange, since the ui is mid update there
-    const now = () => ({ worldName, world, place, follow: followTick.value, lookName, look, background: backdropPicker.value });
+    const now = () => ({ worldName, world, place, follow: followTick.value, lookName, look, background: backdropPicker.value, grade: finishPicker.value });
     const reopen = (changes) => {
       FormBox.close();
       this.open(target, { ...now(), ...changes });
@@ -1043,7 +1046,7 @@ const AtmosphereEditor = {
           WorldMaker.open(() => this.open());
           return;
         }
-        if (forMap) map.backgroundDraft = backdropPicker.value;
+        if (forMap) Object.assign(map, { backgroundDraft: backdropPicker.value, gradeDraft: finishPicker.value });
         // another world: the look follows it unless this map has its own
         if (worldPicker.value !== worldName) return reopen({ worldName: worldPicker.value, world: undefined, lookName: followTick.value ? undefined : lookName, look: followTick.value ? undefined : look });
         if (placePicker.value !== place) {
@@ -1079,6 +1082,7 @@ const AtmosphereEditor = {
           map.world = savedWorld;
           map.place = place;
           map.background = backdropPicker.value;
+          map.grade = finishPicker.value;
           // its own look unless it's its world's (or the plain one for a map in none)
           map.atmosphere = follows || savedLook === worldOf(map)[place] ? '' : savedLook;
         } else target.atmosphere = savedLook;

@@ -8,6 +8,7 @@
 //   utils.js      helpers: maths, text, catalogues, loading/downloading files
 //   art.js        pictures for everything: the picture format, sheets of frames, drawing them
 //   mapcolours.js a map's own colours: its tiles, objects, plants and water pulled towards a few that go together
+//   grading.js    colour grades: a map's own finish over the whole world once it's lit, on the graphics card
 //   datafiles.js  the data folders: a file per tile, sound, item, enemy... and loading/exporting them
 //   input.js      keyboard and mouse
 //   camera.js     what's on screen, and turning world positions into screen ones and back
@@ -694,6 +695,8 @@ function drawScene() {
   Atmosphere.draw(gameCamera, worldMap);
   // halos round lights and glowing paint, through the fog
   Lighting.drawGlow();
+  // the map's own finish over all of that (grading.js)
+  Grading.draw(worldMap);
   // you and enemies outlined where something's in front of them (behind.js)
   if (!Editor.active) drawBehindOutlines(characters.filter((c) => !c.dead && (c === player || enemies.includes(c))), standing, worldMap, view);
   gameCamera.end();

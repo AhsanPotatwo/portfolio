@@ -162,6 +162,7 @@ function mapProblems(map) {
   else if (!map.atmosphere && !ATMOSPHERES[lookNameOf(map)]) add(`Its world's ${placeOf(map)} look "${lookNameOf(map)}" doesn't exist`); // atmosphere.js
 
   if (map.background && !BACKGROUNDS[map.background]) add(`The map's background "${map.background}" doesn't exist`); // backgrounds.js
+  if (map.grade && !MAP_GRADES[map.grade]) add(`The map's grade "${map.grade}" doesn't exist`); // grading.js
 
   // the warps on any map that arrive at one of this map's warps (maps.js builds them)
   const arrivals = new Set();

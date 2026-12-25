@@ -129,6 +129,7 @@ A hill has no back, so it has to go on up to the top of the map or to a higher h
 
 - `world` and `place` (`inside` or `underground`, left out outside) pick its look. `"atmosphere": "playhouse"` gives it one of its own instead.
 - `"background": "magic-sky"` is what its empty tiles show, only if it has one.
+- `"grade": "fresh-meadow"` is its colour grade, a finish over the whole map once it's lit, only if it has one. Pick it as **Grade** in **Map > Atmosphere**.
 - `rows` are tile codes separated by spaces, mapped to tile names by `legend` (`..` is empty).
 - `left`/`top` is the top-left tile; tile (0, 0) is the middle of the world. `spawn` is in pixels.
 - Lists that are missing are just empty. Spawn settings like `ai`, `voice`, `holds`, `wears` and `stats` are only there when they differ from the kind's.

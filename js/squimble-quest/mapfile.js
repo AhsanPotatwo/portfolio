@@ -125,6 +125,7 @@ function mapToData(map) {
     world: map.world || undefined,
     place: map.place !== 'outside' ? map.place : undefined,
     background: map.background || undefined,
+    grade: map.grade || undefined,
     legend,
     rows,
     // a chest's items only go in if anything starts in it (JSON leaves out undefined)
@@ -187,6 +188,7 @@ function mapFromData(data) {
   }
   if (typeof data.place === 'string') map.place = data.place;
   if (typeof data.background === 'string') map.background = data.background;
+  if (typeof data.grade === 'string') map.grade = data.grade;
   if (typeof data.world === 'string') {
     map.world = data.world;
     if (data.world && !WORLDS[data.world]) console.warn(`A map is in the world "${data.world}", which isn't in worlds/index.json, so it's in none`);

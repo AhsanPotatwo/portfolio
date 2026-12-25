@@ -197,6 +197,7 @@ function designOf(map) {
     world: map.world,
     place: map.place,
     background: map.background,
+    grade: map.grade,
     areas: plain(map.areas),
     objects: map.objects.map((obj) => ({ ...obj })),
     enemySpawns: plain(map.enemySpawns),

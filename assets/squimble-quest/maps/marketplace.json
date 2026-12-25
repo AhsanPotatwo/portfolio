@@ -6,6 +6,7 @@
   "spawn": { "x": -1264, "y": -5 },
   "atmosphere": "market",
   "world": "meadow",
+  "grade": "market-day",
   "legend": { "..": null, "gr": "grass", "di": "dirt", "co": "cobble", "wt": "water", "sa": "sand", "bo": "boardwalk", "br": "brick", "la": "lawn" },
   "rows": [
     "gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr gr",
