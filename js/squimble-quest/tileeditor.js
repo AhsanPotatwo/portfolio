@@ -4,7 +4,7 @@
 //     the palette (or Edit) opens it for one that already exists
 //   - the tabs are Look, then TILE_BEHAVIOURS' tabs (Behaviours, Effects, Sounds, Footsteps, Liquid), then Dual grid
 //     (blendsWith). settings with lots of choices (particles, which tiles blend onto it) are one row
-//     each with a list that drops down (MultiPicker in formbox.js), so the tabs never spill over
+//     each with a list that drops down (MultiPicker in formbox.js), and a long tab scrolls
 //   - the Look tab has its name, kind, colour and texture, and for normal tiles more pictures:
 //     Variants (each tile on the map shows one of them or the texture, picked by where it is) and
 //     Frames (it goes through them, every Frame time ms, so it moves). the + adds a picture, clicking
@@ -73,7 +73,7 @@ const TILE_BEHAVIOURS = [
   { tab: 'Footsteps', key: 'puddles', label: 'Puddles', after: '% of it', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 100 }), tip: 'How much rain lies on it in puddles. 100 is paving, 0 soaks it all up' },
 
   // what wading in it looks like (drawInLiquid() in character.js). sink at most 90%, or the head goes under too
-  { tab: 'Liquid', key: 'liquid', label: 'Liquid', field: (value) => new Checkbox({ w: 180, value, label: 'has a surface things go into' }), tip: 'Water, lava, slime: it gets a surface (foam, glints, wakes, reflections), and particles, arrows and dropped items that land in it go in. Leave it off for mud and quicksand, which you only sink into' },
+  { tab: 'Liquid', key: 'liquid', label: 'Liquid', field: (value) => new Checkbox({ w: 180, value, label: 'things go into it' }), tip: 'Water, lava, slime: it gets a surface (foam, glints, wakes, reflections), and particles, arrows and dropped items that land in it go in. Leave it off for mud and quicksand, which you only sink into' },
   { tab: 'Liquid', key: 'sink', label: 'Sink in', after: '% of height', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 90 }), tip: 'Whoever walks in sinks this far, liquid or not (mud, quicksand). 40 is about the waist' },
   { tab: 'Liquid', key: 'clarity', label: 'See through', after: '%', scale: 100, field: (value) => new NumberField({ w: 90, value, max: 100 }), tip: 'How much of the part under shows, wobbling. 0 hides it (lava, mud)' },
   { tab: 'Liquid', key: 'surfaceColour', label: 'Surface', field: (value) => new ColourField({ w: 180, value }), tip: 'The ring round whoever is in it, their wake, and the foam and glints on it' },
@@ -114,8 +114,8 @@ const TILE_BEHAVIOURS = [
   },
 ];
 
-// the most rows on a tab. any more carry on in a numbered tab ("Effects 2"). the box is always this
-// tall, which leaves room for the pictures down the side
+// how many rows the box shows at once, which leaves room for the pictures down the side. a tab with more
+// scrolls
 const TILE_EDITOR_ROWS = 7;
 
 // a 2 x 2 patch of dual grid tile is 3 x 3 pieces, with the bits like in DUAL_TILESET_LAYOUT
@@ -202,17 +202,9 @@ const TileEditor = {
       { label: 'Worn', field: wornPicker, tip: 'For soft ground like dirt: the dual grid tile that shows in trodden patches away from its edges. Grass on it gets a lip of shade too' },
     ];
 
-    // TILE_BEHAVIOURS' tabs and then Dual grid, split into pages of TILE_EDITOR_ROWS
-    const sections = [...new Set(TILE_BEHAVIOURS.map((b) => b.tab))]
-      .map((name) => [name, behaviourRows.filter((row) => row.tab === name)]);
-    sections.push(['Dual grid', blendRows]);
-    const tabs = [];
-    for (const [name, rows] of sections) {
-      for (let i = 0; i < rows.length; i += TILE_EDITOR_ROWS) {
-        const page = i / TILE_EDITOR_ROWS;
-        tabs.push({ label: page ? `${name} ${page + 1}` : name, rows: rows.slice(i, i + TILE_EDITOR_ROWS) });
-      }
-    }
+    // TILE_BEHAVIOURS' tabs and then Dual grid
+    const tabs = [...new Set(TILE_BEHAVIOURS.map((b) => b.tab))].map((label) => ({ label, rows: behaviourRows.filter((row) => row.tab === label) }));
+    tabs.push({ label: 'Dual grid', rows: blendRows });
 
     // the picked texture as a p5 image, either one that was just chosen or the tile's own. null if
     // there isn't one or the tile's file didn't load
@@ -282,7 +274,7 @@ const TileEditor = {
         },
         ...tabs,
       ],
-      minRows: TILE_EDITOR_ROWS,
+      mostRows: TILE_EDITOR_ROWS,
       // wider than most, so its many tabs have room
       sideWidth: 240,
       // the previews, with Choose picture (and Delete tile for one that exists) under them
@@ -304,7 +296,7 @@ const TileEditor = {
           }),
         }),
         ...(isNew ? [] : [new Button({
-          x, y: y + h - 24, w, h: 24, label: 'Delete tile', style: 'danger',
+          x, y: y + h - 24, w, h: 24, label: 'Delete tile', style: { ...BUTTON_STYLES.danger, textSize: BUTTON_STYLES.editor.textSize },
           onClick: () => {
             FormBox.close();
             this.askToDelete(type.name);
@@ -464,7 +456,7 @@ class TilePreview extends UIElement {
       const h = img.height * scale;
       const imgLeft = firstLeft + (size - w) / 2;
       const imgTop = top + (size - h) / 2;
-      image(img, imgLeft, imgTop, w, h);
+      drawSharpImage(img, imgLeft, imgTop, w, h); // palette.js
       if (dualGrid) {
         // lines between the pieces: 4 across, and 4 down plus any rows of whole ones (dualgrid.js)
         stroke(255, 255, 255, 50);
@@ -485,11 +477,11 @@ class TilePreview extends UIElement {
     if (pieces && type?.fieldArt && type.textureImg === img) {
       // its pieces are filled from its field, so it's drawn the way the map does it
       const patch = tilePatch(type); // palette.js
-      drawCrisp(patch, 0, 0, patch.width, patch.height, secondLeft, top, size, size);
+      drawSharp(patch, 0, 0, patch.width, patch.height, secondLeft, top, size, size);
     } else if (pieces) {
       const piece = size / 3;
       DUAL_PREVIEW_PATCH.forEach((row, r) => row.forEach((which, c) => {
-        image(pieces[which], secondLeft + c * piece, top + r * piece, piece, piece);
+        drawSharpImage(pieces[which], secondLeft + c * piece, top + r * piece, piece, piece);
       }));
     } else {
       // normal, or dual grid without a tileset that works: four squares
@@ -502,7 +494,7 @@ class TilePreview extends UIElement {
           const frame = animated ? Math.floor(millis() / 1000 / Math.max(0.02, frameTime)) : tileHash(i % 2, Math.floor(i / 2));
           const shown = pictures[frame % pictures.length] ?? img;
           // a stepping stone's side hangs below it, and the row under goes over that
-          image(shown, x, y, half, type?.rises ? Math.min((half * shown.height) / shown.width, top + size - y) : half);
+          drawSharpImage(shown, x, y, half, type?.rises ? Math.min((half * shown.height) / shown.width, top + size - y) : half);
         } else {
           noStroke();
           fill(fillColour);
@@ -594,7 +586,7 @@ class PictureListField extends UIElement {
     for (let i = 0; i < shown; i++) {
       const { x, y } = at(i);
       const img = this.loaded[this.value[i]];
-      if (img) image(img, x, y, size, size);
+      if (img) drawSharpImage(img, x, y, size, size); // palette.js
       noFill();
       stroke(this.under === i ? EDITOR_COLOURS.erase : EDITOR_COLOURS.edge);
       strokeWeight(1);

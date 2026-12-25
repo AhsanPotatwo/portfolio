@@ -1,0 +1,8 @@
+{
+  "folder": "Wasteland/Floors",
+  "colour": "#77715f",
+  "texture": "hall-floor.png",
+  "variants": ["hall-floor-2.png"],
+  "blendsWith": ["ash-sand"],
+  "stepSounds": ["step-hall-1", "step-hall-2", "step-hall-3", "step-hall-4"]
+}

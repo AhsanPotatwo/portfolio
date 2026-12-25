@@ -1,0 +1,17 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#8a7860",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/lone-chair.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/lone-chair-shadow.png",
+    "frames": 10,
+    "fps": 0
+  },
+  "shadowEvery": 2,
+  "shadowDepth": 20,
+  "hitbox": [22, 18]
+}

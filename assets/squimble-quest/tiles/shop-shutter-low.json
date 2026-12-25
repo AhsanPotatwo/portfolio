@@ -1,0 +1,9 @@
+{
+  "folder": "Wasteland/Walls",
+  "colour": "#6b5647",
+  "texture": "shop-shutter-low.png",
+  "variants": ["shop-shutter-low.png", "shop-shutter-low-2.png"],
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

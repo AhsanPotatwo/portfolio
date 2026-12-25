@@ -1,0 +1,17 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/payphone.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/payphone-shadow.png",
+    "frames": 14,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 20,
+  "hitbox": [34, 22]
+}

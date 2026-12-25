@@ -1,0 +1,12 @@
+{
+  "folder": "Wasteland/Street",
+  "colour": "#aa9e85",
+  "standing": true,
+  "solid": false,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/banner-2.png",
+    "frames": 8,
+    "fps": 6
+  }
+}

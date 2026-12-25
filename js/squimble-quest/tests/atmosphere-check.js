@@ -10,7 +10,7 @@ const { load, asset, assetFolder } = require('./load');
 const warnings = [];
 // UIElement is only extended when it loads. nothing gets drawn here
 const game = load(['utils.js', 'datafiles.js', 'atmosphere.js'], { console: { warn: (w) => warnings.push(w) }, UIElement: class {}, TILE: 32, constrain: (n, lo, hi) => Math.min(hi, Math.max(lo, n)) });
-const { ATMOSPHERES, ATMOSPHERE_PATTERNS, atmosphereField, coverAlpha, defineAtmosphere, areaAmount, areaNearest } = game;
+const { ATMOSPHERES, ATMOSPHERE_PATTERNS, atmosphereField, coverAlpha, defineAtmosphere, areaAmount, areaNearest, Atmosphere } = game;
 
 // every look loads with no typo'd settings or patterns, and the particles and sounds it names exist
 const particles = asset('particles/index.json');
@@ -61,3 +61,8 @@ assert.deepStrictEqual(areaNearest(box, 2 * T, 2 * T, {}), { x: 2 * T, y: 2 * T 
 const shades = (bands) => new Set(Array.from({ length: 101 }, (_, i) => coverAlpha(i / 100, 50, 100, bands))).size;
 assert.strictEqual(shades(3), 4);
 assert(shades(0) > 50);
+
+// the view lifts by the most of the map's look and each area's, by how far into it you are
+const lifts = { showing: () => ({ lookUp: 20 }), showingAreas: () => [{ area: 0, a: { lookUp: 100 } }, { area: 1, a: { lookUp: 0 } }], areaState: (i) => ({ inside: [0.5, 1][i] }) };
+assert.strictEqual(Atmosphere.lookUp.call(lifts, null), 50);
+assert.strictEqual(Atmosphere.lookUp.call({ ...lifts, showing: () => null, showingAreas: () => [] }, null), 0);

@@ -1,0 +1,21 @@
+{
+  "count": 4,
+  "countRandom": 1,
+  "area": 8,
+  "spread": 110,
+  "speed": 34,
+  "speedRandom": 40,
+  "jumpHeight": 6,
+  "floorFriction": 5,
+  "bounce": 0,
+  "shape": "wisp",
+  "colour": "#b3a684",
+  "colour2": "#8f8263",
+  "size": 8,
+  "sizeRandom": 35,
+  "endSize": 150,
+  "lifetime": 0.55,
+  "fadeTime": 0.5,
+  "opacity": 85,
+  "shadow": false
+}

@@ -39,6 +39,7 @@ const DATA_KINDS = {
   light:  'lights/',
   world:  'worlds/',
   background: 'backgrounds/',
+  grade:  'grades/',
   map:    'maps/',
 };
 

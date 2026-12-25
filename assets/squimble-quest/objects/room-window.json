@@ -1,0 +1,17 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#c9b48a",
+  "standing": true,
+  "solid": false,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "lodge-window",
+      "colour": "#ffe2b0",
+      "strength": 1.15
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/room-window.png"
+  }
+}

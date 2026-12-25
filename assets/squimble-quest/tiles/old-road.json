@@ -1,0 +1,8 @@
+{
+  "folder": "Wasteland/Ground",
+  "colour": "#57554e",
+  "dualGrid": true,
+  "texture": "old-road_tileset.png",
+  "field": "old-road_field.png",
+  "stepSounds": ["step-road-1", "step-road-2", "step-road-3", "step-road-4"]
+}

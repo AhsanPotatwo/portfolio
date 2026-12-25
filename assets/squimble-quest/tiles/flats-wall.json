@@ -1,0 +1,26 @@
+{
+  "folder": "Wasteland/Walls",
+  "colour": "#827b6b",
+  "texture": "flats-wall.png",
+  "variants": [
+    "flats-wall.png",
+    "flats-wall.png",
+    "flats-wall.png",
+    "flats-wall.png",
+    "flats-wall.png",
+    "flats-wall.png",
+    "flats-wall.png",
+    "flats-wall-2.png",
+    "flats-wall-2.png",
+    "flats-wall-2.png",
+    "flats-wall-2.png",
+    "flats-wall-2.png",
+    "flats-wall-2.png",
+    "flats-wall-3.png",
+    "flats-wall-3.png",
+    "flats-wall-4.png"
+  ],
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

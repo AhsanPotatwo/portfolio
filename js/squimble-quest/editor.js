@@ -1209,7 +1209,7 @@ const Editor = {
     const sound = this.characterSoundPicker(spawn, type);
     const name = new TextField({ w: 180, value: spawn.name ?? '', maxLength: 24 });
     const lantern = new Checkbox({ w: 180, value: spawn.lantern ?? type.lantern, label: 'Carries one after dark' });
-    const pace = new Slider({ w: 230, labelWidth: 0, min: 0.3, max: 2, step: 0.05, value: spawn.pace ?? 1, normal: 1, unit: 'x' });
+    const pace = new Slider({ w: 230, labelWidth: 0, min: 0.3, max: 2, step: 0.05, value: spawn.pace ?? 1, normal: 1, unit: '×' });
     const area = (value, empty) => new TextArea({ w: 260, value, empty });
     const says = area(spawn.dialogue ?? type.dialogue);
     const mutters = area(linesToRows(spawn.mutters ?? type.mutters), 'Nothing'); // dayplanner.js
@@ -1663,7 +1663,8 @@ class EditorMinimap extends UIElement {
   }
 
   draw() {
-    if (!Debug.show.minimap) return;
+    // the dev menu goes over the same corner
+    if (!Debug.show.minimap || Debug.menu.visible) return;
     const map = worldMap;
     if (map !== this.drawnMap || millis() - this.drawnAt > MINIMAP.redrawEvery * 1000) this.redraw(map);
     const C = EDITOR_COLOURS;
@@ -2358,7 +2359,9 @@ function drawPaletteArt(kind, name, x, y, size) {
     drawEnemyWeaponArt(enemyWithWeapon(name), x, y, size);
   } else if (isItemKind(kind)) {
     // like on the ground, with its rarity's outline (itemglow.js)
-    drawOutlinedItem({ type: ITEM_TYPES[name] }, middleX, middleY, size * 0.6);
+    const art = getArt(ITEM_TYPES[name].image, 'item', name); // art.js
+    const px = artLoaded(art) ? frameSize(art).w : 0;
+    drawOutlinedItem({ type: ITEM_TYPES[name] }, middleX, middleY, px ? wholeSteps(px, size * 0.72) : size * 0.6);
   } else {
     // objects and characters are scaled to fit but keep their picture's shape (a tree taller than its
     // tiles stays tall), or their tiles' shape without one (a 2 x 1 table looks twice as wide)
@@ -2366,11 +2369,20 @@ function drawPaletteArt(kind, name, x, y, size) {
     const img = type.img?.width > 1 ? type.img : null;
     const iw = img ? img.width : type.width;
     const ih = img ? img.height : type.height;
-    const scale = Math.min(size / iw, size / ih) * 0.8;
-    const w = iw * scale;
-    const h = ih * scale;
+    // nearly to the edges, or right to them in a shut folder's little square
+    const longest = wholeSteps(Math.max(iw, ih), img ? size - (size > 24 ? 4 : 0) : size * 0.8);
+    const w = (iw * longest) / Math.max(iw, ih);
+    const h = (ih * longest) / Math.max(iw, ih);
     drawTypeArt(type, x + (size - w) / 2, y + (size - h) / 2, w, h, 3);
   }
+}
+
+// the size to draw a picture `px` across in `room` game px: a whole number of real px each if that nearly fills
+// it, so it's as crisp as it can be, otherwise all of the room (drawSharp() in palette.js keeps that even)
+function wholeSteps(px, room) {
+  const real = (room * pixelDensity()) / px;
+  const whole = Math.floor(real);
+  return whole / real >= 0.75 ? (whole * px) / pixelDensity() : room;
 }
 
 // a tile's, object's or character's picture, or its colour if it doesn't have one. ground that blends shows
@@ -2378,8 +2390,8 @@ function drawPaletteArt(kind, name, x, y, size) {
 function drawTypeArt(type, x, y, w, h, radius = 0) {
   if (TILE_TYPES[type.name] === type && drawTileSquare(type, x, y, w)) return;
   const img = type.img;
-  if (img) {
-    image(img, x, y, w, h);
+  if (img?.canvas) {
+    drawSharpImage(img, x, y, w, h); // palette.js
   } else {
     noStroke();
     fill(type.fill);

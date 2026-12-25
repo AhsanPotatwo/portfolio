@@ -1,0 +1,18 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#948466",
+  "standing": true,
+  "solid": true,
+  "width": 4,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/buried-car.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/buried-car-shadow.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 48,
+  "hitbox": [124, 46]
+}

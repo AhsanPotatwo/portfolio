@@ -1,0 +1,18 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "width": 1,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/diving-tower.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/diving-tower-shadow.png",
+    "frames": 20,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "shadowDepth": 28,
+  "hitbox": [56, 30]
+}

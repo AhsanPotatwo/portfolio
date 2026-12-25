@@ -1,0 +1,15 @@
+{
+  "time": 16.7,
+  "dayLength": 0,
+  "sunFrom": 250,
+  "skyDay": "#b8a987",
+  "skyDusk": "#8f7a5c",
+  "skyNight": "#14120f",
+  "ground": "ash-sand",
+  "weather": ["ash-wind"],
+  "weatherAmount": 45,
+  "outside": "ash-waste",
+  "inside": "ash-indoors",
+  "underground": "ash-waste",
+  "kind": "wasteland"
+}

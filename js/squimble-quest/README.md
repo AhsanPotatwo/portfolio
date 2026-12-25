@@ -88,7 +88,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 - **A home:** `"door"` in a building's file (top of `objects.js`), or the People tab of its box.
 - **Something for NPCs to say in passing:** `mutters` (to themselves) or `chats` (with another NPC close by) in an NPC's file (top of `npcs.js`).
 - **An area's own colours:** a set in `MAP_COLOURS` (`mapcolours.js`) and a sky in `LIGHT_SKIES` (`lightkinds.js`), then pick them in Map > Atmosphere (Colour and Light tabs). The pngs stay as they are.
-- **A map's colour grade:** a line in `MAP_GRADES` (`grading.js`), then pick it as Grade in Map > Atmosphere (Map tab). It goes over the whole lit world but not the ui, fades at dusk and night, and needs a graphics card.
+- **A map's colour grade:** Map > Colour grading in the editor (`gradeeditor.js`), then its file goes in `grades/`. What each setting does is at the top of `grading.js`. It goes over the whole lit world but not the ui, fades at dusk and night, and needs a graphics card.
 - **A song:** an mp3 and a json in `music/` (top of `music.js`), its name in `index.json`, then pick it on the Air tab of Map > Atmosphere.
 - **An AI:** a function beside `chasePlayer` plus an `ENEMY_AIS` line.
 - **Something to press E on:** a line in `INTERACTABLES` (interact.js).

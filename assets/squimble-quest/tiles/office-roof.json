@@ -1,0 +1,9 @@
+{
+  "folder": "Wasteland/Roofs",
+  "colour": "#63645a",
+  "dualGrid": true,
+  "texture": "office-roof_tileset.png",
+  "field": "office-roof_field.png",
+  "solid": true,
+  "shadowHeight": 192
+}

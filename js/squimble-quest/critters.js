@@ -2,7 +2,7 @@
 // to peck about and fly off when anyone's near. some you only hear:
 // birds singing in the trees by day, and crickets in the grass at night that hush as you come up. they're only
 // for show: nothing can hit them, they aren't saved, and the editor hides them. no flowers on a map, no
-// butterflies, no trees, no birdsong, and no plants at all, none of them. nothing sings in an area with a look
+// butterflies, no trees, no birdsong, and no plants but dead ones (`dead` in a plant's settings), none of them. nothing sings in an area with a look
 // of its own (atmosphere.js), so a graveyard's quiet
 //
 // shortcut: they ignore walls and the weather. worth doing if a map with plants gets either
@@ -85,7 +85,8 @@ const Critters = {
   update(dt, map, view) {
     if (this.map !== map) Object.assign(this, { map, butterflies: [], birds: [], wait: 3, singers: [], crickets: [] });
     const plants = Plants.index?.map === map ? Plants.index.plants : [];
-    if (Editor.active || !plants.length || !PLACES[placeOf(map)].weather) return;
+    const alive = plants.some((obj) => !OBJECT_TYPES[obj.type].plant.dead);
+    if (Editor.active || !alive || !PLACES[placeOf(map)].weather) return;
     const people = [player, ...enemies, ...npcs].map((c) => ({ x: c.x, y: c.y + c.h / 2 }));
     const night = Lighting.darkness;
     // found once, and again if what's planted changes

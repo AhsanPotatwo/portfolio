@@ -1,0 +1,9 @@
+{
+  "folder": "Wasteland/Walls",
+  "colour": "#918974",
+  "texture": "room-top.png",
+  "variants": ["room-top.png", "room-top.png", "room-top.png", "room-top-2.png"],
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

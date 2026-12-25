@@ -1,0 +1,46 @@
+{
+  "format": "squimble-quest-map",
+  "version": 2,
+  "left": -9,
+  "top": -7,
+  "spawn": { "x": -32, "y": 128 },
+  "world": "ash-waste",
+  "grade": "bone-dust",
+  "place": "inside",
+  "warps": [
+    { "name": "door", "col": -2, "row": 6, "cols": 2, "to": "wasteland", "toWarp": "flat", "activate": "step" }
+  ],
+  "legend": { "..": null, "dt": "dark-top", "rt": "room-top", "rw": "ruin-wall", "rb": "ruin-base", "ol": "old-lino", "ob": "old-boards" },
+  "rows": [
+    "dt dt dt dt dt dt dt dt dt dt dt dt dt dt dt dt dt dt",
+    "dt rt rt rt rt rt rt rt rt rt rt dt rt rt rt rt rt dt",
+    "dt rw rw rw rw rw rw rw rw rw rw dt rw rw rw rw rw dt",
+    "dt rb rb rb rb rb rb rb rb rb rb dt rb rb rb rb rb dt",
+    "dt ol ol ol ol ol ol ol ol ol ol dt ob ob ob ob ob dt",
+    "dt ol ol ol ol ol ol ol ol ol ol dt ob ob ob ob ob dt",
+    "dt ol ol ol ol ol ol ol ol ol ol dt ob ob ob ob ob dt",
+    "dt ol ol ol ol ol ol ol ol ol ol dt ob ob ob ob ob dt",
+    "dt ol ol ol ol ol ol ol ol ol ol rt ob ob ob ob ob dt",
+    "dt ol ol ol ol ol ol ol ol ol ol rw ob ob ob ob ob dt",
+    "dt ol ol ol ol ol ol ol ol ol ol rb ob ob ob ob ob dt",
+    "dt ol ol ol ol ol ol ol ol ol ol ob ob ob ob ob ob dt",
+    "dt ol ol ol ol ol ol ol ol ol ol ob ob ob ob ob ob dt",
+    "dt dt dt dt dt dt dt ol ol dt dt dt dt dt dt dt dt dt"
+  ],
+  "objects": [
+    { "type": "table-for-two", "col": -6, "row": 0, "id": "aw0000" },
+    { "type": "lone-chair", "col": -4, "row": 1, "id": "aw0001" },
+    { "type": "coat-stand", "col": 0, "row": -3, "id": "aw0002" },
+    { "type": "bed-frame", "col": 6, "row": -3, "id": "aw0003" },
+    { "type": "standing-lamp", "col": 4, "row": -3, "id": "aw0004" },
+    { "type": "lone-chair", "col": 3, "row": 4, "id": "aw0005" },
+    { "type": "doorway", "col": -2, "row": 6, "light": { "colour": "#e9d3a6"}, "id": "aw0006" },
+    { "type": "room-window", "col": -7, "row": -5, "id": "aw0007" },
+    { "type": "room-window", "col": -3, "row": -5, "id": "aw0008" },
+    { "type": "room-window", "col": 6, "row": -5, "id": "aw0009" }
+  ],
+  "enemies": [],
+  "npcs": [],
+  "areas": [],
+  "sounds": []
+}

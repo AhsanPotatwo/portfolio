@@ -37,7 +37,7 @@ const LIGHT_SETTINGS = [
   { tab: 'Spot', key: 'pool', label: 'Pool', min: 0, max: 600, step: 4, unit: 'px', tip: 'Makes it a spotlight throwing a pool this wide, from up at Height, where it Points. 0 is a normal light. Its Glass picture is what it throws' },
   { tab: 'Spot', key: 'throw', label: 'Throw', min: 0, max: 600, step: 4, unit: 'px', tip: 'How far along the ground, the way it Points, the pool lands. 0 is straight down. Further and lower stretches it' },
   { tab: 'Spot', key: 'follow', label: 'Follow', tick: 'swings onto the player', tip: 'Turns to keep its pool on the player while they\'re within its Reach, catching up like someone working it' },
-  { tab: 'Spot', key: 'shaft', label: 'Beam in the air', min: 0, max: 1, step: 0.05, tip: 'How much a spotlight\'s or window\'s beam shows in the air, like a hazy or dusty room. 0 for none' },
+  { tab: 'Spot', key: 'shaft', label: 'Beam shows', min: 0, max: 1, step: 0.05, tip: 'How much a spotlight\'s or window\'s beam shows in the air, like a hazy or dusty room. 0 for none' },
   { tab: 'Spot', key: 'dust', label: 'Dust', min: 0, max: 80, tip: 'Specks of dust drifting in its beam, catching the light now and then' },
 ];
 
@@ -305,8 +305,14 @@ const LIGHT_PREVIEW = {
   person: { x: -88, y: 56 },
 };
 
-// what's picked under the preview, kept between boxes. person is where they stand, or null for nobody
-const LightPreviewState = { scene: 'night', lightOnly: false, person: { ...LIGHT_PREVIEW.person } };
+// what's picked under the preview, kept between boxes. scene is null till one's picked, which is night, or day
+// for something with no light of its own (lightScene()). person is where they stand, or null for nobody
+const LightPreviewState = { scene: null, lightOnly: false, person: { ...LIGHT_PREVIEW.person } };
+
+function lightScene(what) {
+  const thing = what.object?.();
+  return LightPreviewState.scene ?? (thing && !what.light && !thing.light && !OBJECT_TYPES[thing.type]?.light ? 'day' : 'night');
+}
 
 // a box's side column (FormBox's side, with sideWidth LIGHT_PREVIEW.sideWidth): the preview, then
 // its scene and two ticks under it. what is LightPreview's options
@@ -317,7 +323,7 @@ function lightPreviewSide(what) {
     const scene = new Picker({
       x, y: y + h - rows + 4, w, h: 24,
       choices: Object.keys(LIGHT_PREVIEW.scenes),
-      value: LightPreviewState.scene,
+      value: lightScene(what),
       label: (key) => `Scene: ${LIGHT_PREVIEW.scenes[key].say}`,
       onChange: (key) => { LightPreviewState.scene = key; },
     });
@@ -329,10 +335,19 @@ function lightPreviewSide(what) {
   };
 }
 
+// a picture for a preview to draw its little world into, with the art's px kept square like the game's
+function previewGraphics(w, h) {
+  const g = lightGraphics(w, h); // lighting.js
+  g.noSmooth();
+  return g;
+}
+
 // a camera (camera.js) for drawing a little world into a picture w x h px
 class PreviewCamera {
+  // moved up to half a px, so the art lands on whole ones and isn't smeared over two
   constructor(x, y, zoom, w, h) {
-    Object.assign(this, { x, y, zoom, w, h });
+    const whole = (at, size) => (size / 2 - Math.round(size / 2 - at * zoom)) / zoom;
+    Object.assign(this, { x: whole(x, w), y: whole(y, h), zoom, w, h });
   }
 
   begin() {
@@ -405,11 +420,7 @@ class LightPreview extends UIElement {
     const { x, y, w, h } = this;
     try {
       this.render(Math.round(w), Math.round(h));
-      const ctx = drawingContext;
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(this.g.elt, 0, 0, this.g.width, this.g.height, x, y, w, h);
-      ctx.restore();
+      drawCrisp(this.g.elt, 0, 0, this.g.width, this.g.height, x, y, w, h); // palette.js
     } catch (err) {
       // never let the preview break the box
       if (this.problem === null) console.warn(`The light preview couldn't draw: ${err.stack ?? err}`);
@@ -479,12 +490,12 @@ class LightPreview extends UIElement {
     this.camera = camera;
 
     // the scene's sky, on a map lit with every other light setting as normal
-    const scene = P.scenes[LightPreviewState.scene] ?? P.scenes.night;
+    const scene = P.scenes[lightScene(this)];
     const a = { ...ATMOSPHERE_DEFAULTS, lightSun: scene.sun, lightAmbient: '#000000' }; // atmosphere.js
 
     if (this.g?.width !== w || this.g?.height !== h) {
       this.g?.remove();
-      this.g = lightGraphics(w, h);
+      this.g = previewGraphics(w, h);
     }
     // the preview's light map uses the game's canvases after the game's own is on screen, and puts back
     // what the dev info panel and night lights go by
@@ -711,7 +722,7 @@ function openLightGuide() {
     { text: 'A window is a light with Window ticked, at the foot of the wall, pointing into the room, Length as wide as the glass, from Sill up to Height. It lets in the sky outside: a soft glow, and the sun, moon or lightning straight through as a patch the shape of its panes that moves with the time of day. Its Shows setting draws the outside on its glass (its world\'s sky at this hour, stars at night, and Ground % of it the ground it looks out on), or its object\'s glow picture. The Glass tab\'s Picture is a png of the glass (stained glass, bars, an arch) instead of panes.' },
     { heading: 'Worlds' },
     { text: 'Map > New world asks what kind of world (meadow, desert, haunted, space...), whether its days go round, what it has (outside, inside, underground) and its weather, and makes it with a look of its own for each place. The atmosphere box\'s Time tab (also Map > Time of day) changes its clock and, under Sun and sky, where the sun is, the sky\'s colours, stars and the ground its windows look out on. Weather is what falls outside, its lightning and its sound: inside it\'s muffled with the lightning at the windows, and underground it doesn\'t reach. Every map in a world changes with it. Save and export downloads it for worlds/, and save the map so it remembers which world it\'s in.' },
-    { text: 'A spotlight is a light with a Pool, hung up at Height and pointed (Points, Throw) where its pool lands. Its glass picture is what it throws: leaves, a mirror ball\'s specks. Follow swings it onto the player. Beam in the air and Dust show its beam in hazy air, for windows too.' },
+    { text: 'A spotlight is a light with a Pool, hung up at Height and pointed (Points, Throw) where its pool lands. Its glass picture is what it throws: leaves, a mirror ball\'s specks. Follow swings it onto the player. Beam shows and Dust show its beam in hazy air, for windows too.' },
     { heading: 'The preview' },
     { text: 'The preview is a little world drawn and lit like the map. Pick night, dusk, day or a cave with no sky, tick Just the light to see the light and shadows on their own, and drag in it to move the person standing there and watch their shadow go round.' },
     { heading: 'Putting it in the game' },

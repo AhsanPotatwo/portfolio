@@ -1,0 +1,17 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/aerial.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/aerial-shadow.png",
+    "frames": 15,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 10,
+  "hitbox": [6, 6]
+}

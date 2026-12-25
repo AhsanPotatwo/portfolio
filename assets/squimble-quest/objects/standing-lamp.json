@@ -1,0 +1,29 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#fbd68e",
+  "standing": true,
+  "solid": true,
+  "light": [
+    {
+      "light": "shade-lamp",
+      "height": 66,
+      "colour": "#ffcf8c",
+      "radius": 190,
+      "strength": 1.1
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/standing-lamp.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/standing-lamp-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/standing-lamp-shadow.png",
+    "frames": 13,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 16,
+  "hitbox": [14, 12]
+}

@@ -217,6 +217,11 @@ const CAMERA = {
   // add up to when they come quickly
   kickTime: 0.06,
   kickMost: 10,
+  // a look's gaze (atmosphere.js): seconds you stand still before the view climbs, how long it takes to get
+  // there, and to come back once you move
+  gazeWait: 1.2,
+  gazeTime: 6,
+  gazeBack: 0.8,
 };
 
 // ---------- combat ----------

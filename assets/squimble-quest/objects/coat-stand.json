@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#7a3632",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/coat-stand.png",
+    "frames": 8,
+    "fps": 5
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/coat-stand-shadow.png",
+    "frames": 13,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 16,
+  "hitbox": [16, 12]
+}

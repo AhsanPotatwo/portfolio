@@ -1,0 +1,16 @@
+{
+  "folder": "Wasteland/Walls",
+  "colour": "#838471",
+  "texture": "office-fins.png",
+  "variants": [
+    "office-fins.png",
+    "office-fins.png",
+    "office-fins-2.png",
+    "office-fins-2.png",
+    "office-fins-3.png",
+    "office-fins-3.png"
+  ],
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

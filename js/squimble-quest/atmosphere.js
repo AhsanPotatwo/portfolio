@@ -172,6 +172,9 @@ const ATMOSPHERE_SETTINGS = [
   { tab: 'Air', section: 'Sound', when: (a) => a.sound2, key: 'sound3', label: 'Third sound', normal: '', choices: atmosphereSoundChoices, say: sayAtmosphereSound, tip: 'A third loop on top' },
   { tab: 'Air', section: 'Sound', when: (a) => a.sound3, key: 'sound3Volume', label: 'Volume', normal: 60, min: 0, max: 100, unit: '%', tip: 'How loud the third sound is' },
 
+  { tab: 'Air', key: 'lookUp', label: 'Look up', normal: 0, min: 0, max: 200, step: 5, unit: 'px', tip: 'How far up the view sits, for a place with something tall to look up at. In an area it eases in over the soft edge' },
+  { tab: 'Air', key: 'gaze', label: 'Gaze up', normal: 0, min: 0, max: 1200, step: 20, unit: 'px', tip: 'How much further up the view climbs once you have stood still a moment, for something too tall to see all of. It comes back down as soon as you move' },
+
   ...atmosphereSheetSettings('fog', 'Fog', { colour: '#dfe6ee', pattern: 'clouds', blend: 'cover', size: 320, cover: 50, softness: 60, speed: 10, direction: 0, layers: 2, churn: 40, breathe: 30 }, 'Fog drifting over the map. 0 is none'),
   { tab: 'Fog', section: 'Low mist', key: 'mistAmount', label: 'Low mist', normal: 0, min: 0, max: 100, unit: '%', tip: 'Mist lying on the ground in banks. Things stand up out of it, lamps light it and walking parts it. 0 is none' },
   { tab: 'Fog', section: 'Low mist', when: (a) => a.mistAmount > 0, key: 'mistColour', label: 'Colour', normal: '#dfe6ee', colour: true, tip: 'The colour of it by day' },
@@ -804,6 +807,13 @@ const Atmosphere = {
     }
   },
 
+  // how far up the camera looks from where you are, px: the map's look's, and each area's by how far into it you are
+  // key 'gaze' is how much further once you've stood still (camera.js)
+  lookUp(map, key = 'lookUp') {
+    const areas = this.showingAreas(map).map(({ area, a }) => a[key] * this.areaState(area).inside);
+    return Math.max(this.showing(map)?.[key] ?? 0, ...areas);
+  },
+
   // how bright a flash of world a's lightning starts this frame (its flashes a minute, on average), or
   // 0 for none. light gets here at once and sound a second for every 340 m, so each strike is
   // somewhere from right here to Delay's seconds off: the further, the dimmer the flash, and the later,
@@ -939,7 +949,7 @@ const AtmosphereEditor = {
           heading('This map'),
           { label: 'Is', field: placePicker, tip: 'Outside: the sky lights it and the weather falls. Inside: light comes in at the windows and the weather is muffled. Underground: no sky or weather at all' },
           { label: 'Background', field: backdropPicker, tip: 'What its empty tiles are holes onto, for places that float. Ground beside them gets rock hanging under it. Just this map' },
-          { label: 'Grade', field: finishPicker, tip: "A finish over the whole map once it's lit, like a film's: fresher greens, sunnier light, cooler shade. Just this map. Needs a graphics card" },
+          { label: 'Grade', field: finishPicker, tip: "A finish over the whole map once it's lit, like a film's: fresher greens, sunnier light, cooler shade. Map > Colour grading changes it, or makes a new one. Needs a graphics card" },
           { label: 'Look', field: lookPicker, tip: 'How it looks: its light, air, fog and colour (the next tabs). Any look works anywhere: try a dungeon in a castle, or a sewer under a city' },
           { label: '', field: followTick, shown: () => Boolean(worldPicker.value), tip: () => `Ticked, this look is ${worldSay()}'s ${placeSay()} look, so every ${placeSay()} map in it has it and changes with it. Unticked, it's just this map's` },
           { label: 'Save look as', field: lookField, tip: 'Saving under a new name makes a copy of the look, to change without changing the one it came from' },
@@ -1585,11 +1595,7 @@ class AtmospherePreview extends UIElement {
     const { x, y, w, h } = this;
     try {
       const caption = this.render(Math.round(w), Math.round(h));
-      const ctx = drawingContext;
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(this.g.elt, 0, 0, this.g.width, this.g.height, x, y, w, h);
-      ctx.restore();
+      drawCrisp(this.g.elt, 0, 0, this.g.width, this.g.height, x, y, w, h); // palette.js
       // what it is, bottom left, dark behind so it reads on snow or in the dark
       setText(11, BOLD, LEFT, CENTER);
       noStroke();
@@ -1639,7 +1645,7 @@ class AtmospherePreview extends UIElement {
 
     if (this.g?.width !== w || this.g?.height !== h) {
       this.g?.remove();
-      this.g = lightGraphics(w, h);
+      this.g = previewGraphics(w, h); // lighteditor.js
     }
     // the light map uses the game's canvases after the game's own is on screen, and puts back what
     // the dev info panel, night lights and the map's lightning go by

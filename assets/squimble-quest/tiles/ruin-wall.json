@@ -1,0 +1,20 @@
+{
+  "folder": "Wasteland/Walls",
+  "colour": "#59604f",
+  "texture": "ruin-wall.png",
+  "variants": [
+    "ruin-wall.png",
+    "ruin-wall.png",
+    "ruin-wall.png",
+    "ruin-wall.png",
+    "ruin-wall.png",
+    "ruin-wall-2.png",
+    "ruin-wall-3.png",
+    "ruin-wall-3.png",
+    "ruin-wall-4.png",
+    "ruin-wall-4.png"
+  ],
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

@@ -244,6 +244,24 @@ const LIGHT_SKIES = {
       { hour: 24, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
     ],
   },
+  // a sun that never quite gets through the dust: olive shade, bone coloured light, and lamps left on in it
+  'low-dust': {
+    say: 'low dust',
+    moon: [0.34, 0.36, 0.34],
+    lamps: [1.2, 0.98, 0.74],
+    lampReach: 1.2,
+    edgeColour: '#1d1a12',
+    hours: [
+      { hour: 0, sky: [0.17, 0.18, 0.17], sun: [0.8, 0.6, 0.4], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.5, 0.5, 0.42, 0.3] },
+      { hour: 5, sky: [0.2, 0.2, 0.19], sun: [0.9, 0.62, 0.42], dark: 1, haze: [0, 0, 0], edge: 0.36, water: [0.5, 0.5, 0.42, 0.3] },
+      { hour: 7, sky: [0.47, 0.475, 0.5], sun: [1.1, 0.86, 0.62], dark: 0.3, haze: [0.03, 0.025, 0.016], edge: 0.12, water: [0.8, 0.74, 0.6, 0.3] },
+      { hour: 12, sky: [0.66, 0.65, 0.6], sun: [0.95, 0.88, 0.7], dark: 0, haze: [0, 0, 0], edge: 0.04, water: [0.8, 0.76, 0.62, 0.2] },
+      { hour: 16.7, sky: [0.48, 0.485, 0.51], sun: [1.36, 1, 0.64], dark: 0.35, haze: [0.034, 0.026, 0.015], edge: 0.12, water: [0.8, 0.7, 0.54, 0.3] },
+      { hour: 18.5, sky: [0.36, 0.35, 0.38], sun: [1.5, 0.8, 0.46], dark: 0.9, haze: [0.034, 0.02, 0.012], edge: 0.26, water: [0.7, 0.55, 0.42, 0.3] },
+      { hour: 21, sky: [0.17, 0.18, 0.17], sun: [0.8, 0.6, 0.4], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.5, 0.5, 0.42, 0.3] },
+      { hour: 24, sky: [0.17, 0.18, 0.17], sun: [0.8, 0.6, 0.4], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.5, 0.5, 0.42, 0.3] },
+    ],
+  },
 };
 
 // a sky at an hour, as a function giving what it has for a key there (blended between the hours either

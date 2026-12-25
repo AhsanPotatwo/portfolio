@@ -1,0 +1,10 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#5c6052",
+  "standing": true,
+  "solid": false,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/old-door-3.png"
+  }
+}

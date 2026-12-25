@@ -384,7 +384,7 @@ function drawCrosshair(mouse, held, overUI) {
   // UI_ART's crosshair pictures (config.js, art.js), middle on the mouse. over the ui without its own
   // picture it's the drawn ring
   const art = overUI ? uiArt('crosshairOverUI') : uiArt('crosshair');
-  if (drawArt(art, x, y, { anchor: 'centre', sx: scale, sy: scale, time: millis() / 1000 })) return;
+  if (drawArtZoomed(art, x, y, scale, { anchor: 'centre', time: millis() / 1000 })) return;
 
   if (overUI) {
     // a thin white ring on a thicker dark one, so it shows up on any button

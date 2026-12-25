@@ -1,0 +1,17 @@
+{
+  "folder": "Wasteland/Street",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/street-lamp-2.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/street-lamp-2-shadow.png",
+    "frames": 22,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 16,
+  "hitbox": [16, 14]
+}

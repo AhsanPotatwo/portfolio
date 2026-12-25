@@ -1,6 +1,6 @@
 // colour grading: a map's own finish over the whole world once it's drawn and lit, like a film's. a map
-// picks one of MAP_GRADES in its file ("grade", Map > Atmosphere's Map tab in the editor). it's just that
-// map's, unlike its look, which other maps can share (atmosphere.js).
+// picks one of MAP_GRADES in its file ("grade"), with Map > Colour grading in the editor (gradeeditor.js),
+// which makes and changes them too. maps that pick the same one share it.
 //
 // mapcolours.js repaints a map's art before it's lit, and only the place. this is everything in the world,
 // people too, with the light on it, and it can treat light and dark apart. outlines, health bars, words
@@ -19,54 +19,100 @@
 //   light   the same for the light half
 //   dusk, night  how much of it's left at sunrise and sunset, and at night, which have colours of their
 //           own (LIGHT_SKIES in lightkinds.js). in between it fades from one to the other
-const MAP_GRADES = {
-  '': { say: 'none' },
-  // the hub: rich spring green, turning emerald in the shade, with peach paths
-  'fresh-meadow': {
-    say: 'fresh meadow',
-    hues: [[25, 27, 1.05], [45, 44, 1.08], [60, 55, 1.08], [85, 84, 1.1], [105, 110, 1.1], [125, 129, 1.14], [140, 143, 1.2], [160, 158, 1.25], [230, 230, 1.15], [290, 295, 1.25], [350, 352, 1.15]],
-    most: 0.26,
-    lift: 0.035,
-    contrast: 0.16,
-    shade: ['#007a6a', 0.45],
-    light: ['#ffefb8', 0.2],
-    dusk: 0.6,
-    night: 0.3,
-  },
-  // the marketplace: rose and cream stone, leaves in a softer spring green, turquoise water and bright awnings
-  'market-day': {
-    say: 'market day',
-    hues: [[10, 8, 1.3], [30, 28, 1.25], [55, 50, 1.12], [80, 68, 1.05], [98, 96, 1.1], [112, 124, 1.35], [130, 137, 1.4], [165, 172, 1.4], [205, 207, 1.18], [235, 224, 1.18], [300, 312, 1.35], [350, 354, 1.25]],
-    most: 0.25,
-    lift: 0.045,
-    contrast: 0.18,
-    shade: ['#5a2080', 0.25],
-    light: ['#ffd9c8', 0.3],
-    dusk: 0.5,
-    night: 0.35,
-  },
+//   amount  how much of it there is all the time, 1 for all of it. dusk and night are out of this
+//   warmth  -1 (cool) to 1 (warm)
+//   strength  how strong every colour is, 1 as it was
+//   colours { reds: [turn, strength, lighter] }, for any of GRADE_COLOURS: how many degrees it moves round the
+//           colour wheel, how strong it is (1 as it was) and how much lighter (-1 to 1). on top of hues, and
+//           what the sliders change (gradeeditor.js), so a grade tuned by hand keeps its hues
+//
+// each one's a file in assets/squimble-quest/grades/ (datafiles.js), with only what isn't in here
+const GRADE_DEFAULTS = {
+  // as they were. three, since it blends the short way round between two
+  hues: [[0, 0, 1], [120, 120, 1], [240, 240, 1]],
+  most: 1,
+  lift: 0,
+  contrast: 0,
+  warmth: 0,
+  strength: 1,
+  shade: ['#1f5a6e', 0],
+  light: ['#ffe9c0', 0],
+  colours: {},
+  amount: 1,
+  dusk: 0.6,
+  night: 0.3,
 };
 
+// where each colour in a grade's `colours` is round the wheel. in between they're blended
+const GRADE_COLOURS = { reds: 25, oranges: 60, yellows: 100, greens: 140, teals: 190, blues: 250, purples: 300, pinks: 350 };
+
+const MAP_GRADES = {};
+
+DataFiles.register('grade', {
+  define: (name, settings) => defineType(MAP_GRADES, GRADE_DEFAULTS, 'grade', name, settings), // utils.js
+  names: () => Object.keys(MAP_GRADES),
+  toData: (name) => gradeSettings(MAP_GRADES[name]),
+});
+
+// a grade's settings that aren't the normal ones, for its file, and to tell if one's been changed
+function gradeSettings(g) {
+  const plain = { ...g, colours: Object.fromEntries(Object.entries(g.colours).filter(([, set]) => String(set) !== '0,1,0')) };
+  return Object.fromEntries(Object.keys(GRADE_DEFAULTS)
+    .filter((key) => JSON.stringify(plain[key]) !== JSON.stringify(GRADE_DEFAULTS[key]))
+    .map((key) => [key, plain[key]]));
+}
+
+// 32 takes about 75 ms to work out. one that's being dragged about has a rough cube of GRADE_ROUGH instead
+// (its `cube`, gradeeditor.js), which is about 10
 const GRADE_CUBE = 32;
+const GRADE_ROUGH = 16;
+
+// makeGrade() of each grade, worked out once. changing one makes a new object (gradeeditor.js)
+const gradeParts = new WeakMap();
 
 // the colour [r, g, b] (0 to 255) in grade g
 function gradeColour(rgb, g) {
   let [L, A, B] = toOklab(rgb); // mapcolours.js
   const strength = Math.hypot(A, B);
-  const [hue, times] = hueBecomes(g.hues, ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360);
+  const from = ((Math.atan2(B, A) * 180) / Math.PI + 360) % 360;
+  if (!gradeParts.has(g)) gradeParts.set(g, makeGrade(g));
+  const made = gradeParts.get(g);
+  let [hue, times] = hueBecomes(g.hues, from);
+  times *= g.strength;
+  let lighter = g.lift;
+  if (made.turns) {
+    const [turn, stronger] = hueBecomes(made.turns, from);
+    hue += turn;
+    times *= stronger;
+    // greys have no colour to go by, so they stay put
+    lighter += hueBecomes(made.lights, from)[0] * 0.15 * Math.min(1, strength / 0.06);
+  }
   // as it was up to half the most, then eased towards it
   const knee = g.most / 2;
   const much = strength * times;
   const kept = much <= knee ? much : knee + knee * Math.tanh((much - knee) / knee);
   const angle = (hue * Math.PI) / 180;
-  // the shade and light it adds, worked out once
-  g.adds ??= [g.shade, g.light].map(([colour, far]) => toOklab(hexToRgb(colour)).slice(1).map((v) => v * far)); // particles.js
   // none at black or white
-  const dark = g.adds[0].map((v) => v * Math.max(0, 1 - L / 0.6) * Math.min(1, L / 0.2));
-  const light = g.adds[1].map((v) => v * Math.max(0, (L - 0.5) / 0.5) * Math.min(1, (1 - L) / 0.1));
+  const dark = made.shade.map((v) => v * Math.max(0, 1 - L / 0.6) * Math.min(1, L / 0.2));
+  const light = made.light.map((v) => v * Math.max(0, (L - 0.5) / 0.5) * Math.min(1, (1 - L) / 0.1));
   L = Math.min(1, L);
-  L += g.lift * 4 * L * (1 - L) + g.contrast * Math.sin(2 * Math.PI * (L - 0.5)) * 0.25 * 4 * L * (1 - L);
-  return fromOklab([L, Math.cos(angle) * kept + dark[0] + light[0], Math.sin(angle) * kept + dark[1] + light[1]]);
+  const middle = 4 * L * (1 - L);
+  L += lighter * middle + g.contrast * Math.sin(2 * Math.PI * (L - 0.5)) * 0.25 * middle;
+  return fromOklab([L, Math.cos(angle) * kept + dark[0] + light[0] + made.warm[0] * middle, Math.sin(angle) * kept + dark[1] + light[1] + made.warm[1] * middle]);
+}
+
+// the parts of grade g that are the same for every colour: what the shade, light and warmth add, and its
+// colours as tables for hueBecomes() (null if there aren't any)
+function makeGrade(g) {
+  const [shade, light] = [g.shade, g.light].map(([colour, far]) => toOklab(hexToRgb(colour)).slice(1).map((v) => v * far)); // particles.js
+  const colours = Object.keys(g.colours).length > 0 ? Object.entries(GRADE_COLOURS).map(([name, hue]) => [hue, ...(g.colours[name] ?? [0, 1, 0])]) : null;
+  return {
+    shade, light,
+    // towards orange, since yellow looks sickly
+    warm: [0.02 * g.warmth, 0.035 * g.warmth],
+    turns: colours?.map(([hue, turn, strength]) => [hue, turn, strength]),
+    lights: colours?.map(([hue, , , lighter]) => [hue, lighter, 1]),
+  };
 }
 
 // how much of grade g shows under a sky (skyAt() in lighting.js), 0 to 1
@@ -75,19 +121,20 @@ function gradeAmount(g, { low = 0, dark }) {
   return day + (g.night - day) * dark;
 }
 
-// a map's grade, or null: the atmosphere box's pick while that's open (map.gradeDraft), or its own
+// a map's grade, or null: what an open box is trying (map.gradeDraft, a name or a whole grade), or its own
 function gradeOf(map) {
-  const name = map.gradeDraft ?? map.grade;
-  return name ? MAP_GRADES[name] ?? null : null;
+  const grade = map.gradeDraft ?? map.grade;
+  if (typeof grade === 'object') return grade;
+  return grade ? MAP_GRADES[grade] ?? null : null;
 }
 
-// a Picker for a map's grade (atmosphere.js)
+// a Picker for a map's grade (gradeeditor.js, atmosphere.js)
 function gradePicker(value) {
   return new Picker({
     w: 180,
-    choices: [...new Set([...Object.keys(MAP_GRADES), value])],
+    choices: [...new Set(['', ...Object.keys(MAP_GRADES), value])],
     value,
-    label: (name) => MAP_GRADES[name]?.say ?? `${name} (missing)`,
+    label: (name) => (!name ? 'none' : MAP_GRADES[name] ? name : `${name} (missing)`),
   });
 }
 
@@ -146,7 +193,13 @@ const Grading = {
     gl.activeTexture(gl.TEXTURE1);
     if (cubes.has(g)) gl.bindTexture(gl.TEXTURE_3D, cubes.get(g));
     else {
-      const n = GRADE_CUBE;
+      // ones that have been changed since (gradeeditor.js) aren't needed any more
+      for (const [old, cube] of cubes) {
+        if (Object.values(MAP_GRADES).includes(old)) continue;
+        gl.deleteTexture(cube);
+        cubes.delete(old);
+      }
+      const n = g.cube ?? GRADE_CUBE;
       const bytes = new Uint8Array(n * n * n * 4).fill(255);
       const at = (i) => (i * 255) / (n - 1);
       for (let i = 0; i < n * n * n; i++) bytes.set(gradeColour([at(i % n), at(Math.floor(i / n) % n), at(Math.floor(i / n / n))], g), i * 4);
@@ -159,14 +212,18 @@ const Grading = {
     gl.activeTexture(gl.TEXTURE0);
   },
 
-  // grades what's been drawn so far on the canvas being drawn on (sketch.js). hidden with the atmosphere
-  // (Atmosphere.hidden())
+  // whether grades can be seen: there's a graphics card, and the atmosphere isn't hidden (Atmosphere.hidden())
+  shows() {
+    return !Atmosphere.hidden() && LIGHTING.gpu && GLCanvas.on() && this.card !== false;
+  },
+
+  // grades what's been drawn so far on the canvas being drawn on (sketch.js).
   draw(map) {
     const g = gradeOf(map);
-    if (!g || Atmosphere.hidden() || !LIGHTING.gpu || !GLCanvas.on()) return;
+    if (!g || !this.shows()) return;
     const look = lookOf(map); // atmosphere.js
     // under a roof there's no hour to go by
-    const amount = look?.lightSun > 0 && PLACES[placeOf(map)].sky ? gradeAmount(g, skyAt(look, Lighting.hourOn(map))) : 1;
+    const amount = g.amount * (look?.lightSun > 0 && PLACES[placeOf(map)].sky ? gradeAmount(g, skyAt(look, Lighting.hourOn(map))) : 1);
     if (amount <= 0) return;
     if (this.card === null) this.start();
     if (!this.card) return;

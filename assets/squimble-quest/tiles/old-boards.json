@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Floors",
+  "colour": "#74634b",
+  "texture": "old-boards.png",
+  "variants": [
+    "old-boards.png",
+    "old-boards.png",
+    "old-boards.png",
+    "old-boards.png",
+    "old-boards-2.png",
+    "old-boards-2.png",
+    "old-boards-2.png",
+    "old-boards-2.png",
+    "old-boards-2.png",
+    "old-boards-3.png"
+  ],
+  "blendsWith": ["ash-sand"],
+  "stepSounds": ["step-wood-1", "step-wood-2", "step-wood-3", "step-wood-4"]
+}

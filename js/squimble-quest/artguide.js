@@ -25,7 +25,7 @@ function guideTile(name, x, y, s, col = 0, row = 0) {
 // screen, or null until it's loaded
 function guideArt(art, x, y, zoom, options = {}) {
   if (!artLoaded(art)) return null;
-  drawArt(art, Math.round(x), Math.round(y), { ...options, sx: zoom / art.scale, sy: zoom / art.scale });
+  drawArtZoomed(art, Math.round(x), Math.round(y), zoom / art.scale, options);
   const { w, h } = frameSize(art);
   return { w: w * zoom, h: h * zoom };
 }

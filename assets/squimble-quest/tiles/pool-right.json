@@ -1,0 +1,9 @@
+{
+  "folder": "Wasteland/Walls",
+  "colour": "#bdb49c",
+  "texture": "pool-right.png",
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0,
+  "ledge": true
+}

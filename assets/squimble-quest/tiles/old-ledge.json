@@ -1,0 +1,15 @@
+{
+  "folder": "Wasteland/Walls",
+  "colour": "#827b6b",
+  "texture": "old-ledge.png",
+  "variants": [
+    "old-ledge.png",
+    "old-ledge.png",
+    "old-ledge.png",
+    "old-ledge-2.png"
+  ],
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0,
+  "ledge": true
+}

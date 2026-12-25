@@ -8,8 +8,9 @@
 //   utils.js      helpers: maths, text, catalogues, loading/downloading files
 //   art.js        pictures for everything: the picture format, sheets of frames, drawing them
 //   mapcolours.js a map's own colours: its tiles, objects, plants and water pulled towards a few that go together
-//   grading.js    colour grades: a map's own finish over the whole world once it's lit, on the graphics card
 //   datafiles.js  the data folders: a file per tile, sound, item, enemy... and loading/exporting them
+//   grading.js    colour grades: a map's own finish over the whole world once it's lit, on the graphics card
+//   gradeeditor.js Map > Colour grading, the box that changes them
 //   input.js      keyboard and mouse
 //   camera.js     what's on screen, and turning world positions into screen ones and back
 //   tiles.js      tile kinds and what they do, from tiles/
@@ -781,6 +782,8 @@ function draw() {
   } else {
     updatePlaying(dt, aim);
   }
+  gameCamera.lookUp = Editor.active ? 0 : Atmosphere.lookUp(worldMap);
+  gameCamera.gaze = Editor.active ? 0 : Atmosphere.lookUp(worldMap, 'gaze');
   gameCamera.update(dt);
   Graphics.watch(deltaTime, !paused && !Editor.active); // graphics.js
   // the colours its art's in, before anything grows or is drawn in them (mapcolours.js)

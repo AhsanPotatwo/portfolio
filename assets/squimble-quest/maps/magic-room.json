@@ -48,10 +48,10 @@
     ".. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. st st .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..",
     ".. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. st st .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..",
     ".. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. st st .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..",
-    ".. .. .. .. .. .. .. .. .. .. .. .. gr gr gr gr gr .. .. .. st st .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..",
-    ".. .. .. .. .. .. .. .. .. .. .. .. gr gr gr gr gr .. .. .. st st .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..",
-    ".. .. .. .. .. .. .. .. .. .. .. .. gr gr gr gr gr st st st st st .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..",
-    ".. .. .. .. .. .. .. .. .. .. .. .. gr gr gr gr gr st st st st st .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..",
+    ".. .. .. .. .. .. .. .. .. .. .. .. gr gr gr gr gr .. .. .. st st .. .. .. gr gr gr gr gr .. .. .. .. .. .. .. .. .. .. .. ..",
+    ".. .. .. .. .. .. .. .. .. .. .. .. gr gr gr gr gr .. .. .. st st .. .. .. gr gr gr gr gr .. .. .. .. .. .. .. .. .. .. .. ..",
+    ".. .. .. .. .. .. .. .. .. .. .. .. gr gr gr gr gr st st st st st st st st gr gr gr gr gr .. .. .. .. .. .. .. .. .. .. .. ..",
+    ".. .. .. .. .. .. .. .. .. .. .. .. gr gr gr gr gr st st st st st st st st gr gr gr gr gr .. .. .. .. .. .. .. .. .. .. .. ..",
     ".. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..",
     ".. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..",
     ".. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. .. ..",
@@ -81,7 +81,8 @@
     { "type": "door-playhouse", "col": 6, "row": 6, "id": "mr0002" },
     { "type": "cave-mouth", "col": -8, "row": 13, "id": "mr0003" },
     { "type": "door-city", "col": 6, "row": 14, "id": "mr0004" },
-    { "type": "door-castle", "col": -7, "row": 22, "id": "mr0005" }
+    { "type": "door-castle", "col": -7, "row": 22, "id": "mr0005" },
+    { "type": "waste-door", "col": 6, "row": 22, "id": "mr0006" }
   ],
   "enemies": [],
   "npcs": [],
@@ -91,7 +92,8 @@
     { "name": "playhouse", "col": 6, "row": 7, "to": "light-playhouse", "toWarp": "door", "activate": "interact", "enemies": false },
     { "name": "cave", "col": -8, "row": 15, "cols": 2, "to": "light-cave", "toWarp": "door", "activate": "interact", "enemies": false },
     { "name": "city", "col": 6, "row": 15, "to": "light-city", "toWarp": "to-hub", "activate": "interact", "enemies": false },
-    { "name": "castle", "col": -7, "row": 23, "to": "light-castle", "toWarp": "door", "activate": "interact", "enemies": false }
+    { "name": "castle", "col": -7, "row": 23, "to": "light-castle", "toWarp": "door", "activate": "interact", "enemies": false },
+    { "name": "wasteland", "col": 6, "row": 23, "to": "wasteland", "toWarp": "door", "activate": "interact", "enemies": false }
   ],
   "sounds": []
 }

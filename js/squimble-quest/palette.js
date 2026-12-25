@@ -385,7 +385,7 @@ function drawThingCard(kind, name, right, middleY) {
 
   const left = x + (boxW - w) / 2;
   const bottom = y + boxH - 10;
-  if (tile) return drawCrisp(patch, 0, 0, patch.width, patch.height, left, bottom - h, w, h);
+  if (tile) return drawSharp(patch, 0, 0, patch.width, patch.height, left, bottom - h, w, h);
   push();
   translate(left + w / 2, bottom);
   scale(shrink);
@@ -405,6 +405,42 @@ function drawCrisp(canvas, sx, sy, sw, sh, x, y, w, h) {
   const box = snapBox(x, y, w, h); // art.js
   ctx.drawImage(canvas, sx, sy, sw, sh, box.x, box.y, box.w, box.h);
   ctx.imageSmoothingEnabled = smooth;
+}
+
+// a still picture (a canvas, or part of one: sx, sy, sw, sh) in the editor at any size, with its px even. left
+// to the canvas, one that isn't a whole number of times bigger or smaller gets some px wider than others, or
+// loses whole rows of them, which mangles faces. so it's made bigger in whole steps, then eased down to size.
+// only for pictures that don't change, since each size is kept
+let sharpPictures = new WeakMap();
+function drawSharp(canvas, sx, sy, sw, sh, x, y, w, h) {
+  const box = snapBox(x, y, w, h); // art.js
+  const m = drawingContext.getTransform();
+  const wide = Math.round(box.w * m.a);
+  const high = Math.round(box.h * m.d);
+  const times = Math.max(wide / sw, high / sh);
+  if (wide < 1 || high < 1 || m.b || m.c || (Number.isInteger(wide / sw) && Number.isInteger(high / sh))) return drawCrisp(canvas, sx, sy, sw, sh, x, y, w, h);
+  if (!sharpPictures.has(canvas)) sharpPictures.set(canvas, new Map());
+  const made = cached(sharpPictures.get(canvas), `${sx} ${sy} ${sw} ${sh} ${wide} ${high}`, () => { // looks.js
+    const step = Math.ceil(times);
+    const sized = (from, fx, fy, fw, fh, cw, ch, smooth) => {
+      const c = document.createElement('canvas');
+      c.width = cw;
+      c.height = ch;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = smooth;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(from, fx, fy, fw, fh, 0, 0, cw, ch);
+      return c;
+    };
+    const big = sized(canvas, sx, sy, sw, sh, sw * step, sh * step, false);
+    return sized(big, 0, 0, big.width, big.height, wide, high, true);
+  }, 60);
+  drawCrisp(made, 0, 0, wide, high, box.x, box.y, box.w, box.h);
+}
+
+// a whole p5 image with drawSharp()
+function drawSharpImage(img, x, y, w, h) {
+  drawSharp(img.canvas, 0, 0, img.canvas.width, img.canvas.height, x, y, w, h);
 }
 
 // ---------- tiles as they look on a map ----------
@@ -481,7 +517,7 @@ function drawTileSquare(type, x, y, size, middle = false) {
     noStroke();
     fill(EDITOR_COLOURS.well);
     rect(x, y, size, size);
-    image(type.img, x + (size - w) / 2, y + (size - h) / 2, w, h);
+    drawSharpImage(type.img, x + (size - w) / 2, y + (size - h) / 2, w, h);
     return true;
   }
   if (!type.dualTiles && !(type.liquid && !type.img)) return false;
@@ -493,6 +529,6 @@ function drawTileSquare(type, x, y, size, middle = false) {
   noStroke();
   fill(EDITOR_COLOURS.well);
   rect(x, y, size, size);
-  drawCrisp(tilePatch(type), from, from, across, across, x, y, size, size);
+  drawSharp(tilePatch(type), from, from, across, across, x, y, size, size);
   return true;
 }

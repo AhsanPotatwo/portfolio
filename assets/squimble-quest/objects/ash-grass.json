@@ -1,0 +1,14 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#8f8263",
+  "standing": true,
+  "plant": {
+    "dead": true,
+    "count": 4,
+    "height": [4, 9],
+    "thick": 1,
+    "regrow": 20,
+    "tuft": 2.5,
+    "colours": ["#6d6148", "#857857", "#9a8d69", "#b3a684"]
+  }
+}

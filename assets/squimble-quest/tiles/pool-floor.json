@@ -1,0 +1,20 @@
+{
+  "folder": "Wasteland/Floors",
+  "colour": "#8b9485",
+  "texture": "pool-floor.png",
+  "variants": [
+    "pool-floor.png",
+    "pool-floor.png",
+    "pool-floor.png",
+    "pool-floor.png",
+    "pool-floor.png",
+    "pool-floor-2.png",
+    "pool-floor-2.png",
+    "pool-floor-2.png",
+    "pool-floor-2.png",
+    "pool-floor-2.png",
+    "pool-floor-3.png"
+  ],
+  "blendsWith": ["ash-sand"],
+  "stepSounds": ["step-slab-1", "step-slab-2", "step-slab-3", "step-slab-4"]
+}

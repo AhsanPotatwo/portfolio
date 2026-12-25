@@ -1,0 +1,9 @@
+{
+  "folder": "Wasteland/Roofs",
+  "colour": "#aea58f",
+  "dualGrid": true,
+  "texture": "ruin-top_tileset.png",
+  "field": "ruin-top_field.png",
+  "solid": true,
+  "shadowHeight": 32
+}

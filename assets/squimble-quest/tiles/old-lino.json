@@ -1,0 +1,20 @@
+{
+  "folder": "Wasteland/Floors",
+  "colour": "#8f8770",
+  "texture": "old-lino.png",
+  "variants": [
+    "old-lino.png",
+    "old-lino.png",
+    "old-lino.png",
+    "old-lino.png",
+    "old-lino-2.png",
+    "old-lino-2.png",
+    "old-lino-2.png",
+    "old-lino-2.png",
+    "old-lino-3.png",
+    "old-lino-4.png",
+    "old-lino-4.png"
+  ],
+  "blendsWith": ["ash-sand"],
+  "stepSounds": ["step-hall-1", "step-hall-2", "step-hall-3", "step-hall-4"]
+}

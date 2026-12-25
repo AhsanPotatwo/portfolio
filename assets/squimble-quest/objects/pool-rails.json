@@ -1,0 +1,17 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/pool-rails.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/pool-rails-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 2,
+  "shadowDepth": 18,
+  "hitbox": [26, 16]
+}

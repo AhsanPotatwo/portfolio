@@ -1,0 +1,23 @@
+{
+  "lightSky": "low-dust",
+  "lightAmbient": "#6f6656",
+  "lightBounce": 45,
+  "lightBounceReach": 90,
+  "lightCorners": 45,
+  "lightCornerReach": 24,
+  "music": "groovy-ambient",
+  "sound": "wind",
+  "soundVolume": 4,
+  "particles": null,
+  "fogAmount": 8,
+  "fogColour": "#a89c80",
+  "fogPattern": "wisps",
+  "fogSize": 420,
+  "fogCover": 40,
+  "fogSoftness": 90,
+  "fogSpeed": 14,
+  "fogDirection": 10,
+  "edgeAmount": 34,
+  "edgeColour": "#1f1a12",
+  "edgeSize": 55
+}

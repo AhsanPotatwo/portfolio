@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "width": 12,
+  "height": 3,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/sunken-block.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/sunken-block-shadow.png",
+    "frames": 15,
+    "fps": 0
+  },
+  "shadowEvery": 10,
+  "shadowDepth": 144,
+  "hitbox": [384, 490]
+}

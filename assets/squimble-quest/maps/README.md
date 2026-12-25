@@ -10,6 +10,8 @@ One `.json` file per map, listed in `index.json`. The file name is the map's nam
 | `hut.json` | Inside the hut on `example` |
 | `light-city.json` | A neon city at night in the rain, made only from things in the editor: avenues with crossings, traffic lights and cars driving by (sound blocks that carry them), a tower over a plaza with turning searchlights, shops, a market, a back alley, moving walkways along a canal that mirrors the signs, vending machines (E), and a metro down to `light-village`. The road west goes back to its door on `example` |
 | `light-*.json` | Lighting tests: `light-village` (day and night, roads to `light-city` and `light-cave`), `light-cave` (the cave showcase: a mine, a crystal pool and a lava chasm, also through the cave mouth on `example`), and the lodge, castle and playhouse rooms, whose doors lead back to `example` |
+| `wasteland.json` | An empty concrete city with dust blown over it, through the red door in `magic-room`. An avenue runs north to two towers. Halfway up it's gone, so you go round, west through a flat with its front gone or east over the baths. A red door is one that opens. It's always the same late hour, and the view lifts at the towers and climbs them if you stand still (**Look up** and **Gaze up** on an area's look) |
+| `wasteland-flat.json`, `wasteland-lobby.json` | Its two rooms: a flat on the first street, and the towers' lobby |
 | `node-test.json` | Lots of linked warps for testing the warp graph |
 | `ai-test.json` | 12 rooms for watching how enemies find their way (smart, careful, reckless, direct). Stand on the planks in each room |
 | `combat-test.json` | The training deck, for tuning combat, through the lift pad at the end of the path on `example`. You arrive at the north end of a long hall, in front of the big window, and each room has its name on its back wall. The lobby in the middle of the hall has lockers with every weapon. **North, to measure:** Damage (the teal dummies show damage a second and `damage in hits`, a ring for arcs, a line for jabs, one behind a wall, one that follows you), Knockback (normal, heavy and three light ones, over rulers in tiles), Range (4 to 20 tiles out, a line for piercing, two moving) and Dodge (blue trainers that never die and swing claws, a sword, a spear and an axe, and a lane with arrows coming down it). **By the lobby, to spar:** Duel, Spear, Heavy, Armour (hits never interrupt it), Flank, Swarm, Squad and Open, which is empty for new tests. **South, whole fights:** Cover, Ambush, Hazards, Boss (Freaky Four Fingers), and Horde across the end of the hall. Enemies wait till you come in. **E at any console** starts every fight again with you at full health, and you come back there if you die. Stand on the yellow stripes. Every bay is 24 × 14 floor under its own back wall, so Select, Ctrl + X and Ctrl + V moves one to another slot on the same side of the hall. Low walls are barrier over barrier-face-top over barrier-face, and training mat, barrier and hull draw their own edges |
@@ -52,6 +54,16 @@ Warps link by **name**, so moving one is fine but renaming breaks links to it (t
 - **Areas** (Triggers tab, **area**, drag): a box or oval with its own atmosphere on top of the map's, e.g. fog over the graveyard.
 - **Worlds**: every map is in a world and is **outside**, **inside** or **underground** (New map asks). The world has the time of day, the sky, the weather, and a look for each of those places, so a new house in a world is just an inside map and looks right straight away. **Map > New world** asks what kind of world, its days, what it has and its weather, and makes it.
 - **Map > Atmosphere** is the one box for all of it: the map's world and place, the world's **Time** and **Weather** (every map in it), and its look's **Light**, **Air**, **Fog**, **Overlay** and **Colour**. The top of each tab says what it changes. Untick "every inside map" on the Map tab for a look just this map has, like a sewer under a city. The preview is a little scene with all of it on: click to walk about, drag the day bar to see another hour, and Lightning strikes. The looks in `atmospheres/` cover every kind of place.
+
+## Colour grading
+
+A **grade** is a finish over a whole map once it's lit. **Map > Colour grading** opens it at the left, and the map changes as you drag:
+
+- **Grade**: pick one to start from, or none. **Save as** a new name to make a copy. The line under it says which other maps use the same one, since they change too. **Amount** is how much of it there is, less at sunset and at night. **Look at** shows another time of day while the box is open, and **Compare** shows the map without it.
+- **Light**: brightness, contrast, warmth, how strong the colours are, and a colour to put into the shade and into the light.
+- **Hue**, **Strength** and **Lightness**: the same for one colour at a time, reds to pinks.
+
+Save keeps it until the page reloads. **Save and export** downloads its file: put it in `assets/squimble-quest/grades/` and add a new name to `grades/index.json`. Export the map as well if you gave it a different grade. Grades need a graphics card, so without one the map looks like it does with none.
 
 ## Floating maps
 
@@ -129,7 +141,7 @@ A hill has no back, so it has to go on up to the top of the map or to a higher h
 
 - `world` and `place` (`inside` or `underground`, left out outside) pick its look. `"atmosphere": "playhouse"` gives it one of its own instead.
 - `"background": "magic-sky"` is what its empty tiles show, only if it has one.
-- `"grade": "fresh-meadow"` is its colour grade, a finish over the whole map once it's lit, only if it has one. Pick it as **Grade** in **Map > Atmosphere**.
+- `"grade": "fresh-meadow"` is its colour grade, a finish over the whole map once it's lit, only if it has one. See [Colour grading](#colour-grading).
 - `rows` are tile codes separated by spaces, mapped to tile names by `legend` (`..` is empty).
 - `left`/`top` is the top-left tile; tile (0, 0) is the middle of the world. `spawn` is in pixels.
 - Lists that are missing are just empty. Spawn settings like `ai`, `voice`, `holds`, `wears` and `stats` are only there when they differ from the kind's.

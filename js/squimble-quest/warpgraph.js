@@ -115,7 +115,7 @@ function mapFamily(mapName) {
 
 // lays found (nodes by key) out as a tree from startKey, following links (each { from, to }) both
 // ways, so a family can be followed from either end. with everyone, whatever the start's tree doesn't
-// reach gets trees of its own to its right, otherwise it's left out. gives back { nodes, links } (see
+// reach gets trees of its own under it, otherwise it's left out. gives back { nodes, links } (see
 // warpFamily())
 function familyTree(found, links, startKey, everyone) {
   const linked = Object.fromEntries(Object.keys(found).map((key) => [key, new Set()]));
@@ -194,14 +194,24 @@ function familyTree(found, links, startKey, everyone) {
       row += band.depth;
     }
   };
-  // the start's tree in the middle, and any others in a line to its right, half a space apart so they
-  // read as separate
-  let right = null;
-  for (const root of roots) {
-    measure(root);
-    const x = right === null ? 0 : right + 0.5 + size[root].left;
-    place(root, x, 0);
-    right = x + size[root].right;
+  // the start's tree on top, and any others in lines under it, no wider than it is, half a space apart so
+  // they read as separate
+  roots.forEach(measure);
+  const top = size[startKey];
+  place(startKey, 0, 0);
+  let left = -top.left;
+  let row = top.depth;
+  let deepest = 0;
+  for (const root of roots.slice(1)) {
+    const { left: before, right: after, depth } = size[root];
+    if (left > -top.left && left + before + after > top.right) {
+      left = -top.left;
+      row += deepest;
+      deepest = 0;
+    }
+    place(root, left + before, row);
+    left += before + after + 0.5;
+    deepest = Math.max(deepest, depth);
   }
 
   const nodes = {};
@@ -243,13 +253,14 @@ const WarpGraph = {
   // every map, from Map > World map, starting from mapName
   openWorld(mapName) {
     const family = mapFamily(mapName);
-    this.show(`World map (${family.nodes.length} maps)`, family);
+    this.show(`World map (${family.nodes.length} maps)`, family, true);
   },
 
-  show(title, family) {
+  // whole: it always starts zoomed out until all of it fits
+  show(title, family, whole = false) {
     this.active = true;
     const add = (element) => UI.add(Object.assign(element, { group: 'warp-graph' }));
-    add(new WarpGraphView({ x: 0, y: 0, w: GAME_W, h: GAME_H, title, family, onPick: (node) => this.goTo(node) }));
+    add(new WarpGraphView({ x: 0, y: 0, w: GAME_W, h: GAME_H, title, family, whole, onPick: (node) => this.goTo(node) }));
     add(new Button({ x: GAME_W - 88, y: 12, w: 76, h: 24, label: 'Close', style: 'editor', onClick: () => this.close() }));
   },
 
@@ -295,7 +306,7 @@ class WarpGraphView extends UIElement {
     const top = -WARP_GRAPH.nodeHeight / 2;
     // the screen minus a margin and the title
     const space = { x: 20, y: 80, w: GAME_W - 40, h: GAME_H - 100 };
-    this.zoom = Math.max(WARP_GRAPH.startZoom, Math.min(1, space.w / (right - left), space.h / (bottom - top)));
+    this.zoom = Math.max(options.whole ? WARP_GRAPH.minZoom : WARP_GRAPH.startZoom, Math.min(1, space.w / (right - left), space.h / (bottom - top)));
     const fitsAcross = (right - left) * this.zoom <= space.w;
     this.panX = space.x + space.w / 2 - (fitsAcross ? (left + right) / 2 : 0) * this.zoom;
     this.panY = space.y + Math.max(0, space.h - (bottom - top) * this.zoom) / 2 - top * this.zoom;

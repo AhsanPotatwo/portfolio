@@ -1,0 +1,12 @@
+{
+  "folder": "Wasteland/Road paint",
+  "colour": "#a39d8a",
+  "standing": false,
+  "solid": false,
+  "width": 2,
+  "height": 1,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/mark-dash-across.png"
+  }
+}

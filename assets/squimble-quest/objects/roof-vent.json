@@ -1,0 +1,16 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/roof-vent.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/roof-vent-shadow.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 28
+}

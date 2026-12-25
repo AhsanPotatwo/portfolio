@@ -14,6 +14,14 @@ class Camera {
     // point like { x: 100, y: 50 }), or null to stay where it is
     this.target = null;
     this.targetZoom = 1;
+    // how far above the target it looks, world px (a look's lookUp, atmosphere.js)
+    this.lookUp = 0;
+    // how much further up it climbs once the target's stood still a moment (a look's gaze), 0 to 1 of
+    // the way there, and the seconds it's stood where it is
+    this.gaze = 0;
+    this.gazed = 0;
+    this.still = 0;
+    this.stoodAt = '';
 
     // copied from the config so they can be changed on the fly (like a slow pan for a cutscene)
     this.followSpeed = CAMERA.followSpeed;
@@ -129,7 +137,8 @@ class Camera {
     this.endGlide();
     if (this.target) {
       this.x = this.target.x;
-      this.y = this.target.y;
+      this.y = this.target.y - this.lookUp;
+      this.gazed = this.still = 0;
     }
     this.zoom = this.targetZoom;
     this.keepInBounds();
@@ -143,12 +152,23 @@ class Camera {
     } else {
       this.zoom = approach(this.zoom, this.targetZoom, this.zoomSpeed, dt);
       if (this.target) {
+        this.updateGaze(dt);
         this.x = approach(this.x, this.target.x, this.followSpeed, dt);
-        this.y = approach(this.y, this.target.y, this.followSpeed, dt);
+        this.y = approach(this.y, this.target.y - this.lookUp - easeInOut(this.gazed) * this.gaze, this.followSpeed, dt);
       }
     }
     this.keepInBounds();
     this.updateShake(dt);
+  }
+
+  // looking up at something too tall for the view: slowly, after standing still for CAMERA.gazeWait, and
+  // back down as soon as you move
+  updateGaze(dt) {
+    const at = `${Math.round(this.target.x)},${Math.round(this.target.y)}`;
+    this.still = at === this.stoodAt ? this.still + dt : 0;
+    this.stoodAt = at;
+    const up = this.gaze > 0 && this.still > CAMERA.gazeWait;
+    this.gazed = Math.max(0, Math.min(1, this.gazed + (up ? dt / CAMERA.gazeTime : -dt / CAMERA.gazeBack)));
   }
 
   // a new random jolt every frame, kept inside the bounds so a shake by the edge of the map doesn't

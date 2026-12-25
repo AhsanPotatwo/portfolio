@@ -1,0 +1,9 @@
+{
+  "folder": "Wasteland/Roofs",
+  "colour": "#756f60",
+  "dualGrid": true,
+  "texture": "slab-roof_tileset.png",
+  "field": "slab-roof_field.png",
+  "solid": true,
+  "shadowHeight": 96
+}

@@ -1,0 +1,22 @@
+{
+  "folder": "Wasteland/Walls",
+  "colour": "#6f7061",
+  "texture": "office-band.png",
+  "variants": [
+    "office-band.png",
+    "office-band.png",
+    "office-band.png",
+    "office-band.png",
+    "office-band-2.png",
+    "office-band-2.png",
+    "office-band-2.png",
+    "office-band-2.png",
+    "office-band-2.png",
+    "office-band-3.png",
+    "office-band-3.png",
+    "office-band-4.png"
+  ],
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

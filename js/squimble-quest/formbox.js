@@ -35,6 +35,11 @@ const FormBox = {
   rowsTop: 0,
   mostRows: 0,
   rowsHeight: 0,
+  // a tab with more rows than that scrolls: how many are off the top, the most that can be, and whether its
+  // scrollbar's being dragged
+  scroll: 0,
+  maxScroll: 0,
+  scrolling: false,
   // where it is on screen as { x, y, w, h } (changes when it's dragged), and its backdrop
   box: null,
   backdrop: null,
@@ -63,19 +68,20 @@ const FormBox = {
   //               puts the field across the whole row with no label (a FormHeading or FormNote)
   //   tabs        use this instead of rows: [{ label, rows }]. a row of tabs goes under the title and
   //               it shows one tab's rows at a time. the box is sized for the longest tab so it doesn't
-  //               jump around when you switch
+  //               jump around when you switch, up to the height of the screen, and longer ones scroll
   //   body        use this instead of rows for a box that's all one thing, like a grid of slots
   //               (storageeditor.js): (x, y, w, h) => [ui elements], with bodyWidth and bodyHeight its
   //               size. the box is sized round it
   //   minRows     optional smallest height in rows, like to leave room for the side column
   //   mostRows    optional height in rows for a box whose rows come and go (shown): the most it can
-  //               show at once. otherwise it's sized for every row
+  //               show at once. otherwise it's sized for every row. any more scroll
   //   hint        optional line of text under the rows
   //   values      every row's field value in row order (all the tabs')
   //   canConfirm  whether the values are ok. if it's left out they always are
   //   side        optional (x, y, w, h) => [ui elements] for a column next to the rows (like the tile
   //               editor's pictures). x, y, w, h is the space it gets
   //   sideWidth   optional px for the side column instead of FORM_BOX.sideWidth (a big preview)
+  //   aside       optional, true opens it at the left with the map in full light, for judging colours on it
   //   onUpdate    optional, runs every frame while it's open (for live previews, say)
   //   onCancel    optional, runs when it's closed without confirming (like to undo those previews)
   //   cancelLabel optional words for the Cancel button, or null to leave it out (the pause menu)
@@ -102,15 +108,17 @@ const FormBox = {
     this.rowsWidth = options.width ?? FORM_BOX.width;
     this.rowsTop = this.titleTop + FORM_BOX.titleHeight + 12 + (tabbed && !folderTabs ? FORM_BOX.tabHeight + 8 : 0);
     this.mostRows = Math.max(options.minRows ?? 0, ...(options.mostRows ? [options.mostRows] : this.tabs.map(({ rows }) => rows.reduce((n, row) => n + (row.tall ?? 1), 0))));
-    // a body gets the same gap under it as the last row's field has, so the hint isn't on it
-    this.rowsHeight = options.body ? options.bodyHeight + FORM_BOX.rowHeight - FORM_BOX.fieldHeight : this.mostRows * FORM_BOX.rowHeight;
-    const w = options.body ? options.bodyWidth + 32 : this.rowsWidth + (options.side ? options.sideWidth ?? FORM_BOX.sideWidth : 0);
     // in the look the hint goes in the footer, beside the confirm button, and the footer's taller for
     // the line above it and the button's edge
     this.hintRoom = options.hint && !this.look ? 20 : 0;
     this.footerHeight = FORM_BOX.footerHeight + (this.look ? 14 : 0);
+    // never taller than the screen
+    this.mostRows = Math.min(this.mostRows, Math.floor((GAME_H - 8 - this.rowsTop - this.hintRoom - this.footerHeight) / FORM_BOX.rowHeight));
+    // a body gets the same gap under it as the last row's field has, so the hint isn't on it
+    this.rowsHeight = options.body ? options.bodyHeight + FORM_BOX.rowHeight - FORM_BOX.fieldHeight : this.mostRows * FORM_BOX.rowHeight;
+    const w = options.body ? options.bodyWidth + 32 : this.rowsWidth + (options.side ? options.sideWidth ?? FORM_BOX.sideWidth : 0);
     const h = this.rowsTop + this.rowsHeight + this.hintRoom + this.footerHeight;
-    const x = Math.round((GAME_W - w) / 2);
+    const x = options.aside ? 8 : Math.round((GAME_W - w) / 2);
     const y = Math.round((GAME_H - h) / 2);
     this.box = { x, y, w, h };
     this.dragFrom = null;
@@ -183,16 +191,65 @@ const FormBox = {
   // other row. every frame, since turning a setting on can bring in its finer rows
   layout() {
     const { x, y } = this.box;
-    this.tabs.forEach(({ rows }, t) => {
-      let i = 0;
-      for (const row of rows) {
-        row.field.visible = t === this.tab && (!row.shown || row.shown());
-        if (!row.field.visible) continue;
-        Object.assign(row.field, { x: x + (row.wide ? 16 : 100), y: y + this.rowsTop + i * FORM_BOX.rowHeight, h: ((row.tall ?? 1) - 1) * FORM_BOX.rowHeight + FORM_BOX.fieldHeight });
-        i += row.tall ?? 1;
-      }
-    });
-    this.fields = this.rows().map(({ field }) => field).filter((field) => field instanceof TextField);
+    for (const { field } of this.tabs.flatMap(({ rows }) => rows)) field.visible = false;
+    const there = this.rowsThere();
+    // it scrolls until the last one shows
+    let room = this.mostRows;
+    this.maxScroll = there.length;
+    while (this.maxScroll > 0 && (there[this.maxScroll - 1].tall ?? 1) <= room) room -= there[--this.maxScroll].tall ?? 1;
+    this.scroll = constrain(this.scroll, 0, this.maxScroll);
+    let i = 0;
+    for (const row of there.slice(this.scroll)) {
+      if (i + (row.tall ?? 1) > this.mostRows) break;
+      row.field.visible = true;
+      const at = { x: x + (row.wide ? 16 : 100), y: y + this.rowsTop + i * FORM_BOX.rowHeight };
+      Object.assign(row.field, { ...at, h: ((row.tall ?? 1) - 1) * FORM_BOX.rowHeight + FORM_BOX.fieldHeight });
+      i += row.tall ?? 1;
+    }
+    this.fields = there.map(({ field }) => field).filter((field) => field instanceof TextField);
+  },
+
+  // the open tab's rows that are there now, scrolled off or not
+  rowsThere() {
+    return this.tabs[this.tab].rows.filter((row) => !row.shown || row.shown());
+  },
+
+  // scrolls to a field that's off the top or bottom
+  reveal(field) {
+    if (field.visible) return;
+    this.scroll = Math.min(this.scroll, this.rowsThere().findIndex((row) => row.field === field));
+    this.layout();
+    while (!field.visible && this.scroll < this.maxScroll) {
+      this.scroll++;
+      this.layout();
+    }
+  },
+
+  // the scrollbar down the right of the rows, or null when they all fit
+  scrollbar() {
+    if (this.maxScroll === 0) return null;
+    const h = this.mostRows * FORM_BOX.rowHeight - 6;
+    const thumb = Math.max(20, (h * this.mostRows) / (this.mostRows + this.maxScroll));
+    return { x: this.box.x + this.rowsWidth - 9, y: this.box.y + this.rowsTop, w: 4, h, thumb, top: (h - thumb) * (this.scroll / this.maxScroll) };
+  },
+
+  // the wheel over the box, or dragging the scrollbar. an open list or the colour picker has used up the
+  // wheel already if the mouse is on it
+  updateScroll() {
+    const bar = this.scrollbar();
+    const { x, y } = Input.mouse;
+    const over = x >= this.box.x && x < this.box.x + this.box.w && y >= this.box.y && y < this.box.y + this.box.h;
+    if (bar && UI.hovered === this.backdrop && Input.buttonsPressed.has('left') && x >= bar.x - 4 && x < bar.x + bar.w + 4 && y >= bar.y && y < bar.y + bar.h) this.scrolling = true;
+    if (!bar || !Input.buttonsHeld.has('left')) this.scrolling = false;
+    const before = this.scroll;
+    if (this.scrolling) this.scroll = Math.round(((y - bar.y - bar.thumb / 2) / (bar.h - bar.thumb)) * this.maxScroll);
+    else if (bar && over && Input.wheel !== 0) {
+      this.scroll = constrain(this.scroll + Math.sign(Input.wheel), 0, this.maxScroll);
+      Input.wheel = 0;
+    }
+    if (this.scroll === before) return;
+    ChoiceList.close();
+    this.layout();
   },
 
   // the open tab's row the mouse is over (anywhere along it, label and all) as { row, index }, or null
@@ -211,11 +268,12 @@ const FormBox = {
     ChoiceList.close();
     for (const field of this.fields) field.blur();
     this.tab = index;
+    this.scroll = 0;
     if (this.tabs[index].label !== undefined) this.lastTabs[this.memoryKey()] = this.tabs[index].label;
     this.tabButtons.forEach((button, i) => { button.on = i === index; });
     this.layout();
     // a tab with only checkboxes and pickers has nothing to type into
-    if (this.fields.length > 0) this.focus(this.fields[0]);
+    if (this.fields.length > 0) this.fields[0].focus();
   },
 
   // onCancel runs unless it was confirmed
@@ -250,6 +308,7 @@ const FormBox = {
     for (const other of this.fields) {
       if (other !== field && other.focused) other.blur();
     }
+    this.reveal(field);
     field.focus();
   },
 
@@ -257,6 +316,7 @@ const FormBox = {
   // so typing "20 Tab 12" quickly still fills in two fields properly
   update() {
     this.drag();
+    this.updateScroll();
     if (Input.buttonsPressed.has('left')) {
       const clicked = this.fields.find((field) => field.hovered);
       if (clicked) this.focus(clicked);
@@ -282,8 +342,11 @@ const FormBox = {
       if (key === 'Tab') this.focus(this.fields[(this.fields.indexOf(focused) + 1) % count]);
       // backwards, going round to the last one
       else if (key === 'Shift+Tab') this.focus(this.fields[(this.fields.indexOf(focused) - 1 + count) % count]);
-      else if (key.paste !== undefined) focused.paste(key.paste);
-      else focused.type(key);
+      else {
+        this.reveal(focused);
+        if (key.paste !== undefined) focused.paste(key.paste);
+        else focused.type(key);
+      }
     }
     // greyed out while the values aren't ok, like Export with no name
     this.confirmButton.enabled = this.canConfirm();
@@ -335,8 +398,10 @@ class FormBoxBackdrop extends UIElement {
 
     // only a little bit dark, so you can still see live changes on the map (tileeditor.js)
     noStroke();
-    fill(0, 0, 0, 40);
-    rect(0, 0, GAME_W, GAME_H);
+    if (!FormBox.options.aside) {
+      fill(0, 0, 0, 40);
+      rect(0, 0, GAME_W, GAME_H);
+    }
 
     const { titleHeight, footerHeight } = FORM_BOX;
     if (FormBox.look) return this.drawLook();
@@ -373,12 +438,23 @@ class FormBoxBackdrop extends UIElement {
         text(after, field.x + field.w + 8, middleY);
       }
     });
+    this.drawScrollbar();
 
     if (hint) {
       fill(C.dimText);
       setText(11, BOLD, LEFT, CENTER);
       text(hint, x + 16, y + rowsTop + 6 + rowsHeight);
     }
+  }
+
+  drawScrollbar() {
+    const bar = FormBox.scrollbar();
+    if (!bar) return;
+    noStroke();
+    fill(0, 0, 0, 60);
+    rect(bar.x, bar.y, bar.w, bar.h, 2);
+    fill(FormBox.scrolling ? EDITOR_COLOURS.accent : '#5d6575');
+    rect(bar.x, bar.y + bar.top, bar.w, bar.thumb, 2);
   }
 
   // on the game's panel (the pause menu) in the ui's look (uilook.js): the panel, under the folder
@@ -408,6 +484,7 @@ class FormBoxBackdrop extends UIElement {
         text(after, field.x + field.w + 8, middleY);
       }
     });
+    this.drawScrollbar();
     // level with the confirm button's face, clear of it
     if (hint) {
       fill(c.dimText);
@@ -1026,8 +1103,9 @@ class Slider extends UIElement {
     const bar = this.bar();
     if (this.dragging) this.set(this.valueAt(Math.min(1, Math.max(0, (Input.mouse.x - bar.x) / bar.w))));
     if (this.hovered && Input.buttonsPressed.has('right')) this.set(this.normal);
-    // the wheel nudges it 2% along the bar, or at least one step. used up so nothing else scrolls
-    if (this.hovered && Input.wheel !== 0) {
+    // the wheel nudges it 2% along the bar, or at least one step. used up so nothing else scrolls. on a tab
+    // that scrolls the wheel does that instead, or scrolling past would change things
+    if (this.hovered && Input.wheel !== 0 && !(this.group === 'form-box' && FormBox.maxScroll > 0)) {
       const way = -Math.sign(Input.wheel);
       const before = this.value;
       this.set(this.valueAt(Math.min(1, Math.max(0, this.positionOf(this.value) + way * 0.02))));

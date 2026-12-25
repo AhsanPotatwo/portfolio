@@ -1,0 +1,18 @@
+{
+  "folder": "Wasteland/Floors",
+  "colour": "#97967f",
+  "texture": "old-bath-tiles.png",
+  "variants": [
+    "old-bath-tiles.png",
+    "old-bath-tiles.png",
+    "old-bath-tiles.png",
+    "old-bath-tiles.png",
+    "old-bath-tiles-2.png",
+    "old-bath-tiles-2.png",
+    "old-bath-tiles-2.png",
+    "old-bath-tiles-2.png",
+    "old-bath-tiles-3.png"
+  ],
+  "blendsWith": ["ash-sand"],
+  "stepSounds": ["step-slab-1", "step-slab-2", "step-slab-3", "step-slab-4"]
+}

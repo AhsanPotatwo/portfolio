@@ -46,6 +46,8 @@ const EDITOR_COMMANDS = {
   devPanel: { label: 'Dev info panel', run: () => Debug.flip('editorPanel'), ticked: () => Debug.show.editorPanel, enabled: () => Debug.enabled },
 
   resize: { label: 'Resize…', run: () => Editor.resizeMap() },
+  // the map's finish over everything (gradeeditor.js)
+  grade: { label: 'Colour grading…', run: () => GradeEditor.open(worldMap) },
   // how the map looks, its world's time and weather, and where it is in it (atmosphere.js)
   atmosphere: { label: 'Atmosphere…', run: () => AtmosphereEditor.open() },
   // the same box on its Time tab: the map's world's clock and sky (worlds.js)
@@ -81,7 +83,7 @@ const EDITOR_MENUS = [
   ['File', ['newMap', 'openMap', '-', 'save', 'saveAs', '-', 'recover']],
   ['Edit', ['undo', 'redo', '-', 'cut', 'copy', 'paste', 'delete', '-', 'selectAll', 'deselect', '-', 'search', 'prevTab', 'nextTab']],
   ['View', ['grid', 'atmospherePreview', 'enemyPaths', 'minimap', 'textures', 'heights', '-', 'zoomIn', 'zoomOut', 'zoomReset', '-', 'hideUI', 'devMenu', 'devPanel']],
-  ['Map', ['resize', 'atmosphere', 'world', 'newWorld', 'lights', '-', 'worldMap', 'findUses', '-', 'checkMap', 'checkAll', 'artReport']],
+  ['Map', ['resize', 'atmosphere', 'grade', 'world', 'newWorld', 'lights', '-', 'worldMap', 'findUses', '-', 'checkMap', 'checkAll', 'artReport']],
   ['Tools', [...EDITOR_TOOLS.map(({ name }) => `tool-${name}`), '-', 'brushBigger', 'brushSmaller']],
   ['Help', ['shortcuts', 'artGuide', 'tileGuide', 'lightGuide', 'peopleGuide', '-', 'play', 'playHere']],
 ];
@@ -500,5 +502,6 @@ function openShortcuts() {
     ...mouse.map(([what, does]) => ({ text: does, note: what })),
     ...Object.values(EDITOR_COMMANDS).filter((command) => commandKey(command)).map((command) => ({ text: command.label.replace('…', ''), note: commandKey(command) })),
   ];
+  for (const line of lines) line.text = line.text[0].toUpperCase() + line.text.slice(1);
   UI.add(new ListWindow({ title: 'Keys and mouse', w: 340, h: 380, lines: () => lines, group: 'editor' }));
 }

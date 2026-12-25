@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#95634a",
+  "standing": true,
+  "solid": true,
+  "width": 1,
+  "height": 2,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/bed-frame.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/bed-frame-shadow.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 68,
+  "hitbox": [48, 68]
+}

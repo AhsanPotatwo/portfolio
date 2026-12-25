@@ -125,6 +125,8 @@ function findUses({ kind, name }) {
   }
 
   // other things' settings, like the lava tile's particles or the sword's hit sound
+  // (not the ones it only has because they're normal)
+  const normal = { tile: TILE_DEFAULTS };
   const catalogues = [
     ['tile', TILE_TYPES], ['object', OBJECT_TYPES], ['enemy', ENEMY_TYPES], ['npc', NPC_TYPES], ['item', ITEM_TYPES],
     ['sound', SOUNDS], ['voice', VOICES], ['particle effect', PARTICLE_EFFECTS], ['atmosphere', ATMOSPHERES],
@@ -132,7 +134,7 @@ function findUses({ kind, name }) {
   for (const [what, types] of catalogues) {
     for (const [other, settings] of Object.entries(types)) {
       if (other === name) continue;
-      if (Object.entries(settings).some(([key, value]) => key !== 'name' && key !== 'label' && mentions(value, name))) add(`The ${what} ${other} names it in its settings`);
+      if (Object.entries(settings).some(([key, value]) => key !== 'name' && key !== 'label' && value !== normal[what]?.[key] && mentions(value, name))) add(`The ${what} ${other} names it in its settings`);
     }
   }
   if (mentions(PLAYER, name)) add("The player's settings name it (PLAYER in config.js)");

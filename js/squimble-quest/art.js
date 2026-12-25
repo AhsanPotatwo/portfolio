@@ -144,6 +144,7 @@ function remakePictures() {
   outlinedSheets = new WeakMap();
   flippedPictures = new WeakMap();
   tilePatches = new WeakMap();
+  sharpPictures = new WeakMap();
   fadedPictures = new WeakMap();
   Plants.stills = new WeakMap();
   Plants.drawnAt = -1;
@@ -322,6 +323,16 @@ function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle 
   image(art.img, 0, 0, box.w, box.h, fx, fy, fw, fh);
   pop();
   return true;
+}
+
+// drawArt() `zoom` times as big, its anchor still at x, y (the art guide, the crosshair's size setting)
+function drawArtZoomed(art, x, y, zoom, options) {
+  push();
+  translate(x, y);
+  scale(zoom);
+  const drawn = drawArt(art, 0, 0, options);
+  pop();
+  return drawn;
 }
 
 // ---------- squashing ----------

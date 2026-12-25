@@ -1,0 +1,19 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#aa9e85",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/cloth-pole-2.png",
+    "frames": 8,
+    "fps": 6
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/cloth-pole-2-shadow.png",
+    "frames": 13,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 8,
+  "hitbox": [8, 8]
+}

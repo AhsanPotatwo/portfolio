@@ -35,6 +35,8 @@ const PLANT_DEFAULTS = {
   // how its stems are laid out: "blades" (tufts all over the tile), "flowers" (a few thin ones), "fern"
   // (fronds fanning out from the middle) or "shrub" (clumps of leaves in a dome)
   grows: 'blades',
+  // true for dead ones, that no birds, butterflies or crickets come to (critters.js)
+  dead: false,
   // how many tufts and blades in each (or flowers, one to a tuft), and the shortest and tallest they are
   count: 6,
   tuft: 1,

@@ -1,0 +1,17 @@
+{
+  "fogAmount": 78,
+  "fogColour": "#a3977b",
+  "fogPattern": "clouds",
+  "fogSize": 560,
+  "fogCover": 86,
+  "fogSoftness": 90,
+  "fogSpeed": 130,
+  "fogDirection": 10,
+  "fogLayers": 2,
+  "fogChurn": 60,
+  "fogBreathe": 35,
+  "particles": ["ash-wind"],
+  "particleAmount": 160,
+  "sound": "wind",
+  "soundVolume": 18
+}

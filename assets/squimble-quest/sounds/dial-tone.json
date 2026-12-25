@@ -1,0 +1,12 @@
+{
+  "wave": "sine",
+  "pitch": 350,
+  "attack": 0,
+  "sustain": 3000,
+  "decay": 0,
+  "tremolo": 12,
+  "tremoloSpeed": 0.4,
+  "lowPass": 45,
+  "volume": 22,
+  "range": 4
+}

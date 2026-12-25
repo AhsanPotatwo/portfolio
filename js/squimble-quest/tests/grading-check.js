@@ -1,16 +1,22 @@
 // checks colour grades (grading.js): black and white stay put, greys go up evenly, light colours stay lighter
 // than dark ones, nothing jumps between colours next to each other, they fade evenly from day to night, and
-// every map's is one there is
+// every map's is one there is. and that a new one changes nothing, and the sliders all the way over don't break it
 // run it with node js/squimble-quest/tests/grading-check.js
 // no output means it all passed
 const assert = require('assert');
 const { load, LIGHTING_FILES, assetFolder } = require('./load');
 
 const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-const game = load(['utils.js', 'mapcolours.js', 'grading.js', ...LIGHTING_FILES], { hexToRgb, UIElement: class {}, DataFiles: { register: () => {} }, radians: (d) => (d * Math.PI) / 180 }, ['MAP_GRADES', 'gradeColour', 'gradeAmount', 'gradeOf', 'toOklab']);
-const { MAP_GRADES, gradeColour, gradeAmount, gradeOf, toOklab } = game;
+const kinds = {};
+const game = load(['utils.js', 'mapcolours.js', 'grading.js', ...LIGHTING_FILES], { hexToRgb, UIElement: class {}, DataFiles: { register: (kind, handlers) => { kinds[kind] = handlers; } }, radians: (d) => (d * Math.PI) / 180 }, ['MAP_GRADES', 'GRADE_DEFAULTS', 'GRADE_COLOURS', 'gradeSettings', 'gradeColour', 'gradeAmount', 'gradeOf', 'toOklab']);
+const { MAP_GRADES, GRADE_DEFAULTS, GRADE_COLOURS, gradeSettings, gradeColour, gradeAmount, gradeOf, toOklab } = game;
 
-for (const [name, g] of Object.entries(MAP_GRADES).filter(([n]) => n)) {
+for (const [name, settings] of assetFolder('grades')) {
+  kinds.grade.define(name, settings);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(kinds.grade.toData(name))), JSON.parse(JSON.stringify(settings)), `${name} is saved as it was loaded`);
+}
+
+for (const [name, g] of Object.entries(MAP_GRADES)) {
   assert(g.hues.every(([h], i) => i === 0 || h > g.hues[i - 1][0]), `${name}'s hues are in order`);
   assert.deepStrictEqual([...gradeColour([0, 0, 0], g)], [0, 0, 0], `${name} keeps black`);
   assert(gradeColour([255, 255, 255], g).every((c) => c >= 253), `${name} keeps white`);
@@ -39,4 +45,22 @@ for (const [name, g] of Object.entries(MAP_GRADES).filter(([n]) => n)) {
 assert.strictEqual(gradeOf({ grade: '' }), null);
 assert.strictEqual(gradeOf({ grade: 'gone' }), null, "one that isn't there is none");
 assert.strictEqual(gradeOf({ grade: 'market-day', gradeDraft: '' }), null, 'the box can try it without');
-for (const [name, map] of assetFolder('maps')) assert((map.grade ?? '') in MAP_GRADES, `${name}'s grade "${map.grade}" is in MAP_GRADES`);
+const near = (a, b, far) => a.every((c, i) => Math.abs(c - b[i]) <= far);
+const plain = { ...GRADE_DEFAULTS };
+assert.strictEqual(gradeOf({ grade: 'market-day', gradeDraft: plain }), plain, 'or a whole one');
+assert.deepStrictEqual({ ...gradeSettings({ ...plain, colours: { reds: [0, 1, 0] } }) }, {}, 'colours put back to normal are left out');
+const all = (colour) => Object.fromEntries(Object.keys(GRADE_COLOURS).map((name) => [name, colour]));
+const furthest = [-1, 1].flatMap((lift) => [-1, 1].map((other) => ({
+  ...plain, lift: lift * 0.2, contrast: other * 0.5, warmth: other, strength: 1 + other, shade: ['#ff0000', 1], light: ['#0000ff', 1], colours: all([40 * other, 1 + other, lift]),
+})));
+for (let n = 0; n < 4096; n++) {
+  const rgb = [(n >> 8) * 17, ((n >> 4) & 15) * 17, (n & 15) * 17];
+  assert(near(gradeColour(rgb, plain), rgb, 1), `a new grade changes ${rgb}`);
+  for (const g of furthest) assert(gradeColour(rgb, g).every((c) => c >= 0 && c <= 255), `the sliders break ${rgb}`);
+}
+const lightGreens = { ...plain, colours: { greens: [0, 1, 1] } };
+assert(near(gradeColour([128, 128, 128], lightGreens), [128, 128, 128], 1), "a colour's lightness leaves greys alone");
+assert(toOklab(gradeColour([60, 140, 60], lightGreens))[0] > toOklab([60, 140, 60])[0] + 0.05, 'and lightens that colour');
+assert(near(gradeColour([200, 40, 60], lightGreens), [200, 40, 60], 1), 'and no other');
+for (const g of furthest) assert(near(gradeColour([0, 0, 0], g), [0, 0, 0], 1) && gradeColour([255, 255, 255], g).every((c) => c >= 250), 'black and white stay put');
+for (const [name, map] of assetFolder('maps')) assert(!map.grade || map.grade in MAP_GRADES, `${name}'s grade "${map.grade}" is in MAP_GRADES`);

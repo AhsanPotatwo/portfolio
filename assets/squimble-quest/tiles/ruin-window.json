@@ -1,0 +1,8 @@
+{
+  "folder": "Wasteland/Walls",
+  "colour": "#8a7d63",
+  "texture": "ruin-window.png",
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

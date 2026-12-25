@@ -1,0 +1,9 @@
+{
+  "folder": "Wasteland/Walls",
+  "colour": "#838471",
+  "texture": "office-floor.png",
+  "variants": ["office-floor.png", "office-floor.png", "office-floor-2.png"],
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

@@ -331,7 +331,7 @@ class ParticlePreview extends UIElement {
     const camera = new PreviewCamera(origin.x + ((0.5 - across) * w) / zoom, origin.y + ((0.5 - 0.65) * h) / zoom, zoom, w, h); // lighteditor.js
     if (this.g?.width !== w || this.g?.height !== h) {
       this.g?.remove();
-      this.g = lightGraphics(w, h);
+      this.g = previewGraphics(w, h); // lighteditor.js
     }
     const view = camera.view();
     const feetY = origin.y + this.body.y;
@@ -346,11 +346,7 @@ class ParticlePreview extends UIElement {
       camera.end();
       pop();
     });
-    const ctx = drawingContext;
-    ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.g.elt, 0, 0, w, h, x, y, w, h);
-    ctx.restore();
+    drawCrisp(this.g.elt, 0, 0, w, h, x, y, w, h); // palette.js
   }
 
   // the outline of the body standing (its feet at origin + body), sunk into a liquid with a ring round

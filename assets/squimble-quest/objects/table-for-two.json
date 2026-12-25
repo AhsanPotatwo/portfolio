@@ -1,0 +1,18 @@
+{
+  "folder": "Wasteland/Remains",
+  "colour": "#8a7860",
+  "standing": true,
+  "solid": true,
+  "width": 2,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/table-for-two.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/table-for-two-shadow.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 32,
+  "hitbox": [68, 32]
+}

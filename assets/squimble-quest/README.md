@@ -17,6 +17,7 @@ Everything the game is made of lives here, one JSON file per thing named after i
 | `atmospheres/` | look: light, air, fog, colour and sound, for outside, inside, underground or an area | editor Map > Atmosphere, top of `atmosphere.js` |
 | `lights/` | kind of light (lamp, neon, window, spotlight...), a point or a bar, named by objects (each with its own spot and settings), tiles and items, or placed on its own as `light-<name>`. Stained glass and spotlight pictures in `lights/glass/` | editor Lights tab, the object box (Objects tab New/Edit), Help > Lights and buildings, top of `lighting.js` |
 | `worlds/` | world: its maps' time of day, sky, weather, and looks outside, inside and underground | editor Map > New world and Map > Atmosphere, top of `worlds.js` |
+| `grades/` | colour grade: a finish over a whole map once it's lit | [maps README](maps/README.md#colour-grading), top of `grading.js` |
 | `backgrounds/` | picture behind a map that shows through its empty tiles, for places that float (pictures in `backgrounds/pictures/`) | [maps README](maps/README.md#floating-maps), top of `backgrounds.js` |
 | `maps/` | map | [maps README](maps/README.md) |
 

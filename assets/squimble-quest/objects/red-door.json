@@ -1,0 +1,10 @@
+{
+  "folder": "Wasteland/Buildings",
+  "colour": "#7a3632",
+  "standing": true,
+  "solid": false,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/red-door.png"
+  }
+}

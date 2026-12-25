@@ -169,8 +169,10 @@
   <!-- pictures for everything: loading, sheets of frames, drawing (after utils.js) -->
   <script src="js/squimble-quest/art.js"></script>
   <script src="js/squimble-quest/mapcolours.js"></script>
-  <script src="js/squimble-quest/grading.js"></script>
   <script src="js/squimble-quest/datafiles.js"></script>
+  <!-- colour grades and their editor box, which are data files -->
+  <script src="js/squimble-quest/grading.js"></script>
+  <script src="js/squimble-quest/gradeeditor.js"></script>
   <!-- the data files start downloading while the rest of the scripts do, not after them -->
   <script>if (!onPhone) for (const kind of Object.keys(DATA_KINDS)) DataFiles.fetch(kind).catch(() => {});</script>
   <!-- same p5 build as wizard battles, so the browser can reuse the cached copy -->
