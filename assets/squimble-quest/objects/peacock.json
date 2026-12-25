@@ -12,9 +12,12 @@
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/gulistan/peacock-shadow.png",
-    "frames": 9,
+    "frames": 8,
     "fps": 0
   },
-  "shadowEvery": 5,
-  "shadowDepth": 28
+  "shadowEvery": 6,
+  "shadowDepth": 16,
+  "feet": [
+    [22, 31]
+  ]
 }
