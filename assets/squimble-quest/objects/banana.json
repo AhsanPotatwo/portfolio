@@ -3,7 +3,7 @@
   "colour": "#69a148",
   "standing": true,
   "solid": true,
-  "width": 5,
+  "width": 6,
   "hitbox": [22, 16],
   "image": {
     "image": "assets/squimble-quest/objects/gulistan/banana.png"
@@ -13,7 +13,7 @@
     "frames": 9,
     "fps": 0
   },
-  "shadowEvery": 8,
+  "shadowEvery": 7,
   "shadowDepth": 52,
   "shadeImage": {
     "image": "assets/squimble-quest/objects/gulistan/banana-shade.png",

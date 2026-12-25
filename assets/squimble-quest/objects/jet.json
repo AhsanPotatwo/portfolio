@@ -3,7 +3,7 @@
   "colour": "#e4dbd9",
   "standing": true,
   "solid": false,
-  "width": 2,
+  "width": 3,
   "shadow": "none",
   "image": {
     "image": "assets/squimble-quest/objects/gulistan/jet.png",

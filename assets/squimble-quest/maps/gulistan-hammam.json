@@ -45,7 +45,7 @@
     { "type": "taaq-diya", "col": -3, "row": -8, "id": "aw0010" },
     { "type": "bel-white", "col": 8, "row": -8, "id": "aw0011" },
     { "type": "bel-white", "col": -10, "row": -8, "id": "aw0012" },
-    { "type": "jet", "col": 0, "row": -1, "id": "aw0013" },
+    { "type": "jet", "col": -1, "row": -1, "id": "aw0013" },
     { "type": "float-petals", "col": -3, "row": -2, "id": "aw0014" },
     { "type": "float-petals-3", "col": 2, "row": -1, "id": "aw0015" },
     { "type": "float-lotus", "col": 3, "row": 1, "id": "aw0016" },

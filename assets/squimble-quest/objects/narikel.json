@@ -3,7 +3,7 @@
   "colour": "#437c42",
   "standing": true,
   "solid": true,
-  "width": 7,
+  "width": 8,
   "image": {
     "image": "assets/squimble-quest/objects/gulistan/narikel.png"
   },
@@ -12,7 +12,7 @@
     "frames": 9,
     "fps": 0
   },
-  "shadowEvery": 14,
+  "shadowEvery": 12,
   "shadowDepth": 68,
   "shadeImage": {
     "image": "assets/squimble-quest/objects/gulistan/narikel-shade.png",
@@ -20,6 +20,6 @@
     "fps": 0
   },
   "posts": [
-    [-26, 2, 18, 14]
+    [-30, 2, 20, 14]
   ]
 }

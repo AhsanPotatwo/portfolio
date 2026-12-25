@@ -3,18 +3,18 @@
   "colour": "#4769b3",
   "standing": true,
   "solid": true,
-  "width": 4,
-  "hitbox": [88, 16],
+  "width": 6,
+  "hitbox": [150, 20],
   "image": {
     "image": "assets/squimble-quest/objects/gulistan/peacock.png",
     "frames": 4,
-    "fps": 1.2
+    "fps": 0.7
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/gulistan/peacock-shadow.png",
-    "frames": 6,
+    "frames": 9,
     "fps": 0
   },
-  "shadowEvery": 4,
-  "shadowDepth": 20
+  "shadowEvery": 5,
+  "shadowDepth": 28
 }

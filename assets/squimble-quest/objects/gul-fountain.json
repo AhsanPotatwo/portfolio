@@ -3,8 +3,8 @@
   "colour": "#e4dbd9",
   "standing": true,
   "solid": true,
-  "width": 4,
-  "hitbox": [36, 22],
+  "width": 5,
+  "hitbox": [52, 34],
   "particles": ["water-glints"],
   "image": {
     "image": "assets/squimble-quest/objects/gulistan/gul-fountain.png",
@@ -13,9 +13,9 @@
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/gulistan/gul-fountain-shadow.png",
-    "frames": 8,
+    "frames": 9,
     "fps": 0
   },
-  "shadowEvery": 7,
-  "shadowDepth": 48
+  "shadowEvery": 5,
+  "shadowDepth": 52
 }
