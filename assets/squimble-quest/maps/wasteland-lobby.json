@@ -38,17 +38,17 @@
   "objects": [
     { "type": "red-armchair", "col": 0, "row": -5, "id": "aw0000" },
     { "type": "standing-lamp", "col": 1, "row": -6, "id": "aw0001" },
-    { "type": "payphone", "col": -11, "row": -7, "id": "aw0002" },
+    { "type": "payphone", "col": -12, "row": -7, "id": "aw0002" },
     { "type": "sinking-chairs", "col": 10, "row": -6, "id": "aw0003" },
     { "type": "banner-1", "col": -6, "row": -9, "id": "aw0004" },
     { "type": "banner-1", "col": 7, "row": -9, "id": "aw0005" },
     { "type": "planter-1", "col": -11, "row": 5, "id": "aw0006" },
     { "type": "planter-2", "col": 10, "row": 5, "id": "aw0007" },
     { "type": "doorway", "col": 0, "row": 9, "light": { "colour": "#e9d3a6"}, "id": "aw0008" },
-    { "type": "room-window", "col": -10, "row": -10, "id": "aw0009" },
-    { "type": "room-window", "col": -3, "row": -10, "id": "aw0010" },
-    { "type": "room-window", "col": 4, "row": -10, "id": "aw0011" },
-    { "type": "room-window", "col": 11, "row": -10, "id": "aw0012" }
+    { "type": "room-window", "col": -10, "row": -9, "id": "aw0009" },
+    { "type": "room-window", "col": -3, "row": -9, "id": "aw0010" },
+    { "type": "room-window", "col": 4, "row": -9, "id": "aw0011" },
+    { "type": "room-window", "col": 11, "row": -9, "id": "aw0012" }
   ],
   "enemies": [],
   "npcs": [],

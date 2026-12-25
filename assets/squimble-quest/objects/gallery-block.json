@@ -3,24 +3,22 @@
   "colour": "#88826f",
   "standing": true,
   "solid": true,
-  "width": 27,
+  "width": 25,
+  "height": 4,
   "buried": true,
-  "posts": [
-    [-200, 0, 448, 236],
-    [56, 0, 64, 268],
-    [136, 0, 96, 248],
-    [232, 16, 96, 246],
-    [328, 18, 96, 222],
-    [392, 26, 32, 218]
-  ],
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/gallery-block.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/wasteland/gallery-block-shadow.png",
-    "frames": 15,
+    "frames": 7,
     "fps": 0
   },
-  "shadowEvery": 6,
-  "shadowDepth": 132
+  "shadowEvery": 8,
+  "shadowDepth": 128,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/wasteland/gallery-block-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
 }

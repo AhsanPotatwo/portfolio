@@ -5,6 +5,7 @@
   "solid": true,
   "width": 4,
   "buried": true,
+  "height": 2,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/swing.png",
     "frames": 8,
@@ -17,5 +18,5 @@
   },
   "shadowEvery": 3,
   "shadowDepth": 36,
-  "hitbox": [116, 30]
+  "hitbox": [122, 38]
 }

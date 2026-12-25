@@ -3,31 +3,22 @@
   "colour": "#88826f",
   "standing": true,
   "solid": true,
-  "width": 22,
+  "width": 20,
+  "height": 4,
   "buried": true,
-  "posts": [
-    [-272, 36, 96, 120],
-    [-192, 8, 64, 132],
-    [-144, 12, 32, 156],
-    [-112, 18, 32, 148],
-    [-80, 8, 32, 138],
-    [-32, 14, 64, 136],
-    [32, 6, 64, 160],
-    [80, 8, 32, 138],
-    [144, 12, 96, 150],
-    [208, 2, 32, 138],
-    [240, 32, 32, 132],
-    [272, 40, 32, 128],
-    [304, 34, 32, 122]
-  ],
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/vaults.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/wasteland/vaults-shadow.png",
-    "frames": 9,
+    "frames": 8,
     "fps": 0
   },
   "shadowEvery": 4,
-  "shadowDepth": 128
+  "shadowDepth": 128,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/wasteland/vaults-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
 }

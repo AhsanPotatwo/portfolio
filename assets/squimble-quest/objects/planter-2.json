@@ -3,16 +3,23 @@
   "colour": "#88826f",
   "standing": true,
   "solid": true,
+  "buried": true,
   "width": 3,
+  "height": 2,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/planter-2.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/wasteland/planter-2-shadow.png",
-    "frames": 6,
+    "frames": 5,
     "fps": 0
   },
   "shadowEvery": 3,
   "shadowDepth": 36,
-  "hitbox": [90, 34]
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/wasteland/planter-2-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "hitbox": [96, 36]
 }

@@ -59,6 +59,8 @@ const PICTURE_SETTINGS = [
   // an item in the hands of whoever's swinging it (swings.js), and money on the ground (inventory.js) or what's
   // fallen round an object's foot (objects.js)
   'heldImage', 'groundImage', 'shadowImage',
+  // where light from each side misses an object's picture (objects.js)
+  'shadeImage',
   // a weapon's sweep or thrust, and its arrows (weapons.js)
   'swingImage', 'arrowImage',
   // an object's parts that glow in the dark (lighting.js)

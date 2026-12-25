@@ -680,6 +680,7 @@ const GL_BLENDS = {
   lighter: ['FUNC_ADD', 'ONE', 'ONE', 'ONE', 'ONE'],
   'destination-out': ['FUNC_ADD', 'ZERO', 'ONE_MINUS_SRC_ALPHA', 'ZERO', 'ONE_MINUS_SRC_ALPHA'],
   'destination-in': ['FUNC_ADD', 'ZERO', 'SRC_ALPHA', 'ZERO', 'SRC_ALPHA'],
+  'destination-over': ['FUNC_ADD', 'ONE_MINUS_DST_ALPHA', 'ONE', 'ONE_MINUS_DST_ALPHA', 'ONE'],
   copy: ['FUNC_ADD', 'ONE', 'ZERO', 'ONE', 'ZERO'],
   // right where what's under is at least as bright, as it takes the one from the other
   difference: ['FUNC_REVERSE_SUBTRACT', 'ONE', 'ONE', 'ZERO', 'ONE'],

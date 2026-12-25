@@ -3,26 +3,22 @@
   "colour": "#88826f",
   "standing": true,
   "solid": true,
-  "width": 15,
+  "width": 11,
+  "height": 4,
   "buried": true,
-  "posts": [
-    [-196, 10, 32, 352],
-    [-148, 6, 64, 376],
-    [-100, 12, 32, 374],
-    [-36, 2, 96, 374],
-    [28, 14, 32, 372],
-    [60, 20, 32, 368],
-    [124, 28, 96, 378],
-    [188, 46, 32, 96]
-  ],
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/sunken-block.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/wasteland/sunken-block-shadow.png",
-    "frames": 16,
+    "frames": 19,
     "fps": 0
   },
-  "shadowEvery": 10,
-  "shadowDepth": 140
+  "shadowEvery": 8,
+  "shadowDepth": 128,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/wasteland/sunken-block-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
 }

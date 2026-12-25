@@ -61,6 +61,10 @@
 //                   said), from the ground, each seen from straight above, any colour where it's
 //                   solid. the middle of a frame is the middle of its trunk, 8 px behind its front line. if its
 //                   image is a few different ones, a row for each. one with a closedImage has a second row, shut
+//   shadeImage      the shade inside its picture, for something big with parts that stand out and holes in it (a block of
+//                   flats), so its balconies' shadows turn with the sun and follow a torch instead of being painted on.
+//                   a sheet of SHADE_FROM.length frames (lightthings.js) the size of its image, one for light from each
+//                   way: black, as solid as that light is lost there. null is lit flat
 //   groundImage     a picture flat on the ground round its foot, under everything (what's fallen off a tree), or
 //                   null. it can be a sheet of different ones, like a tree's
 //   solid           blocks the player
@@ -144,6 +148,7 @@ const OBJECT_DEFAULTS = {
   crown: null,
   groundImage: null,
   shadowImage: null,
+  shadeImage: null,
   shadowEvery: 6,
   solid: false,
   hitbox: null,

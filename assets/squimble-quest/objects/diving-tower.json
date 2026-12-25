@@ -5,15 +5,23 @@
   "solid": true,
   "buried": true,
   "width": 1,
+  "height": 2,
+  "posts": [
+    [-37, 0, 58, 40]
+  ],
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/diving-tower.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/wasteland/diving-tower-shadow.png",
-    "frames": 20,
+    "frames": 22,
     "fps": 0
   },
   "shadowEvery": 5,
-  "shadowDepth": 28,
-  "hitbox": [56, 30]
+  "shadowDepth": 40,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/wasteland/diving-tower-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
 }

@@ -3,17 +3,22 @@
   "colour": "#88826f",
   "standing": true,
   "solid": true,
-  "width": 7,
+  "width": 5,
+  "height": 5,
   "buried": true,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/stair-drum.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/wasteland/stair-drum-shadow.png",
-    "frames": 19,
+    "frames": 14,
     "fps": 0
   },
   "shadowEvery": 8,
-  "shadowDepth": 112,
-  "hitbox": [126, 112]
+  "shadowDepth": 160,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/wasteland/stair-drum-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
 }

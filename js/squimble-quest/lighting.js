@@ -1333,6 +1333,8 @@ const Lighting = {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
     for (const t of things) {
       if (t.held || t.blocks || t.shadow === 'none' || t.shadow === 'plant') continue;
+      // (not something as deep as a house: an oval pokes out either side of it)
+      if (t.depth > TILE * 2) continue;
       ctx.beginPath();
       for (let i = 0; i < 12; i++) ctx[i ? 'lineTo' : 'moveTo'](t.foot.x + Math.cos((i * Math.PI) / 6) * t.width * 0.4, t.foot.y - t.depth / 2 + Math.sin((i * Math.PI) / 6) * Math.max(4, t.depth / 2));
       ctx.closePath();

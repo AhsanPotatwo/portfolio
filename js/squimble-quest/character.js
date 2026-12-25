@@ -601,12 +601,17 @@ class Character {
     // counted as already overlapping it and let them walk right through
     const hair = 0.01;
     const body = { x: feet.x + hair, y: feet.y + hair, w: feet.w - hair * 2, h: feet.h - hair * 2 };
-    const stopAt = (theirs) => {
+    const stopAt = (theirs, still = false) => {
       // not in its way, wherever it goes. first and quickest, since a map can have hundreds of fences and posts
       if (theirs[side] >= body[side] + body[across] || theirs[side] + theirs[across] <= body[side]) return;
       // already overlapping (like if one got teleported onto the other, or a car drove into it): let
       // them walk apart instead of both getting stuck
-      if (boxesOverlap(body, theirs)) return;
+      // (out of one that stays where it is, only the way that's nearer: never on through it)
+      if (boxesOverlap(body, theirs)) {
+        const deeper = theirs[axis] + theirs[size] / 2 - (body[axis] + body[size] / 2);
+        if (still && deeper * amount > 0) amount = 0;
+        return;
+      }
       const moved = { ...body, [axis]: body[axis] + amount };
       if (!boxesOverlap(moved, theirs)) return;
       // put our front edge on their near edge
@@ -624,7 +629,7 @@ class Character {
     // and the feet of posts (TileMap.posts)
     for (const box of world.map.posts ?? []) {
       const was = amount;
-      stopAt(box);
+      stopAt(box, true);
       if (box.tree && amount !== was && !this.inPreview) Plants.bump(box.tree, this, world.map); // plants.js
     }
     return amount;

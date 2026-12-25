@@ -12,6 +12,20 @@ function feetInset(t) {
   return t.shadow === 'box' ? Math.min(LIGHTING.frontInset, Math.floor(t.cols / 4)) : 0;
 }
 
+// the frames of a shadeImage (objects.js): which way the light is, degrees round from the right, clockwise (90 is towards
+// you). left, front left, front, front right, right, and behind
+const SHADE_FROM = [168, 135, 90, 45, 12, 259];
+
+// the frames light from angle (degrees) falls between, and how much of each: [[frame, share], ...]
+function shadeFrames(angle) {
+  const turn = (a) => ((a % 360) + 360) % 360;
+  const near = SHADE_FROM.map((a, i) => [i, turn(angle - a)]).sort((p, q) => p[1] - q[1]);
+  const [i, past] = near[0];
+  const [j, short] = near[near.length - 1];
+  const share = past / (past + 360 - short);
+  return share < 0.02 ? [[i, 1]] : share > 0.98 ? [[j, 1]] : [[i, 1 - share], [j, share]];
+}
+
 // how far off the light grid (cell) character c's picture is, world px, in steps of step
 function offGrid(c, cell, step) {
   const corner = c.pictureCorner();
@@ -175,6 +189,7 @@ Object.assign(Lighting, {
         thick: depth || LIGHTING.thickness,
         // a tree's own shape, cut across every so far up (laySlices())
         slices: shadow === 'sprite' && type.shadowImage ? getArt(type.shadowImage, 'shadow', type.name) : null,
+        shades: type.shadeImage ? getArt(type.shadeImage, 'shade', type.name) : null,
         shadow: shadow === 'none' ? 'none' : shadow === 'sprite' ? 'sprite' : 'box',
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
         gable: type.gable ?? 0,
@@ -479,10 +494,14 @@ Object.assign(Lighting, {
   stampBody(ctx, t, art, cell) {
     const obj = t.owner;
     if (OBJECT_TYPES[obj.type].tree && t.seen) art = Plants.swayed(obj, art, t.map); // plants.js
+    this.stampFrame(ctx, t, art, cell, objectFrame(obj, art, t.map) ?? artFrame(art, millis() / 1000)); // tilemap.js
+  },
+
+  // one frame of a picture the size of object t's into its slot of the atlas, where its own is
+  stampFrame(ctx, t, art, cell, frame) {
     const { w, h } = frameSize(art);
     const x = onArtGrid(t.foot.x);
     const y = onArtGrid(t.foot.y);
-    const frame = objectFrame(obj, art, t.map) ?? artFrame(art, millis() / 1000); // tilemap.js
     // whole px of the atlas, like snapBox()
     const left = t.slot.x - (t.box.x + t.shift.x) / cell;
     const top = t.slot.y - (t.box.y + t.shift.y) / cell;
@@ -643,6 +662,7 @@ Object.assign(Lighting, {
       }
     }
     if (sky.tops) this.lightTops(lit, sky, ambient, cell);
+    this.shadeInside(f, lit, lights, ambient);
     // lamps low on something tall fade out up it (lightFade), as dark as it is: by day it's all sky anyway
     for (const t of lit) {
       if (!t.lightFade || !(this.darkness > 0)) continue;
@@ -874,6 +894,43 @@ Object.assign(Lighting, {
       }
     }
     tc.globalAlpha = 1;
+    tc.globalCompositeOperation = 'source-over';
+  },
+
+  // the shade inside pictures that have some (shadeImage, objects.js), for the sun and every lamp near enough, each by how
+  // much of the light on it is that one's. what's lost of it is taken out, and the sky's put behind
+  shadeInside(f, lit, lights, ambient) {
+    const tc = this.canvases.thing.ctx;
+    const sky = this.stored(ambient.map((c, i) => Math.max(LIGHTING.floor[i], c)));
+    for (const t of lit) {
+      if (!t.shades || !artLoaded(t.shades)) continue;
+      const from = [];
+      const add = (x, y, much) => much > 0.02 && from.push({ angle: degrees(Math.atan2(y, x)), much });
+      if (f.sun && f.settings.lightShadows > 0) add(f.sun.toward.x, f.sun.toward.y, Math.max(...f.sun.colour));
+      for (const l of lights) {
+        // from the part of it that's nearest, since a long wall's middle can be a way off
+        const far = l.x - t.foot.x;
+        const dx = Math.sign(far) * Math.max(0, Math.abs(far) - t.width / 2);
+        const dy = l.y - t.foot.y;
+        const ground = Math.hypot(dx, dy);
+        const reach = l.radius + l.length / 2;
+        if (l.cone !== null && Math.abs(((Math.atan2(-dy, -dx) - l.aim + Math.PI * 3) % (Math.PI * 2)) - Math.PI) > l.cone / 2) continue;
+        if (l.owner !== t.owner && ground < reach) add(dx, dy, Math.max(...l.rgb) * lightFade(ground / reach));
+      }
+      const all = from.reduce((sum, l) => sum + l.much, 0);
+      if (!all) continue;
+      tc.globalCompositeOperation = 'destination-out';
+      for (const { angle, much } of from) {
+        for (const [frame, share] of shadeFrames(angle)) {
+          tc.globalAlpha = (much / all) * share;
+          this.stampFrame(tc, t, t.shades, f.cell, frame);
+        }
+      }
+      tc.globalAlpha = 1;
+      tc.globalCompositeOperation = 'destination-over';
+      tc.fillStyle = sky;
+      tc.fillRect(t.slot.x, t.slot.y, t.cols, t.rows);
+    }
     tc.globalCompositeOperation = 'source-over';
   },
 

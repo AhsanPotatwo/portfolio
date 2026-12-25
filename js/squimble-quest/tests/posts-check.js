@@ -91,3 +91,11 @@ for (const [move, x, bottom] of [
   const got = who.stopAtOthers(world, who.feetBox(), move.x ? 'x' : 'y', (move.x || move.y) * 5);
   assert(Math.abs(got) < 0.01, `still stopped going ${move.x}, ${move.y} from a hair inside (${got})`);
 }
+
+// put down right in a post, it can walk back out the way that's nearer, but not on through it
+for (const [x, out] of [[post.x - 4, -1], [post.x + post.w + 4, 1]]) {
+  who = walker(x, post.y + post.h);
+  const feet = who.feetBox();
+  assert.strictEqual(who.stopAtOthers(world, feet, 'x', out * 5), out * 5, 'out of a post');
+  assert.strictEqual(who.stopAtOthers(world, feet, 'x', -out * 5), 0, 'not on through it');
+}

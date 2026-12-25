@@ -5,15 +5,21 @@
   "solid": true,
   "width": 1,
   "buried": true,
+  "height": 1,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/street-clock.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/wasteland/street-clock-shadow.png",
-    "frames": 30,
+    "frames": 20,
     "fps": 0
   },
-  "shadowEvery": 3,
+  "shadowEvery": 4,
   "shadowDepth": 12,
-  "hitbox": [14, 12]
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/wasteland/street-clock-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "hitbox": [16, 16]
 }

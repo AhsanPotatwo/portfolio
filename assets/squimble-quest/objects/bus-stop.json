@@ -3,7 +3,9 @@
   "colour": "#88826f",
   "standing": true,
   "solid": true,
+  "buried": true,
   "width": 5,
+  "height": 2,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/bus-stop.png"
   },
@@ -13,6 +15,11 @@
     "fps": 0
   },
   "shadowEvery": 4,
-  "shadowDepth": 44,
-  "hitbox": [136, 40]
+  "shadowDepth": 52,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/wasteland/bus-stop-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "hitbox": [160, 52]
 }

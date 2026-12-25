@@ -1,19 +1,25 @@
 {
   "folder": "Wasteland/Remains",
-  "colour": "#96836a",
+  "colour": "#a89a7c",
   "standing": true,
   "solid": true,
   "width": 11,
   "buried": true,
+  "height": 3,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/bus.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/wasteland/bus-shadow.png",
-    "frames": 15,
+    "frames": 11,
     "fps": 0
   },
   "shadowEvery": 4,
-  "shadowDepth": 64,
-  "hitbox": [290, 74]
+  "shadowDepth": 80,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/wasteland/bus-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "hitbox": [352, 80]
 }

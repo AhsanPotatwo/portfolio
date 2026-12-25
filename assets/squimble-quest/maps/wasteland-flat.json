@@ -32,12 +32,12 @@
     { "type": "lone-chair", "col": -4, "row": 1, "id": "aw0001" },
     { "type": "coat-stand", "col": 0, "row": -3, "id": "aw0002" },
     { "type": "bed-frame", "col": 6, "row": -3, "id": "aw0003" },
-    { "type": "standing-lamp", "col": 4, "row": -3, "id": "aw0004" },
+    { "type": "standing-lamp", "col": 3, "row": -3, "id": "aw0004" },
     { "type": "lone-chair", "col": 3, "row": 4, "id": "aw0005" },
     { "type": "doorway", "col": -2, "row": 6, "light": { "colour": "#e9d3a6"}, "id": "aw0006" },
-    { "type": "room-window", "col": -7, "row": -5, "id": "aw0007" },
-    { "type": "room-window", "col": -3, "row": -5, "id": "aw0008" },
-    { "type": "room-window", "col": 6, "row": -5, "id": "aw0009" }
+    { "type": "room-window", "col": -7, "row": -4, "id": "aw0007" },
+    { "type": "room-window", "col": -3, "row": -4, "id": "aw0008" },
+    { "type": "room-window", "col": 4, "row": -4, "id": "aw0009" }
   ],
   "enemies": [],
   "npcs": [],

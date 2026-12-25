@@ -14,5 +14,5 @@
   },
   "shadowEvery": 3,
   "shadowDepth": 12,
-  "hitbox": [40, 12]
+  "hitbox": [56, 14]
 }

@@ -1,19 +1,25 @@
 {
   "folder": "Wasteland/Remains",
-  "colour": "#8b735b",
+  "colour": "#9a7f63",
   "standing": true,
   "solid": true,
   "width": 3,
   "buried": true,
+  "height": 5,
   "image": {
     "image": "assets/squimble-quest/objects/wasteland/car-tail.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/wasteland/car-tail-shadow.png",
-    "frames": 14,
+    "frames": 10,
     "fps": 0
   },
-  "shadowEvery": 3,
-  "shadowDepth": 120,
-  "hitbox": [84, 120]
+  "shadowEvery": 4,
+  "shadowDepth": 140,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/wasteland/car-tail-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "hitbox": [96, 136]
 }

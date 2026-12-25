@@ -6,7 +6,7 @@
   "shadow": "none",
   "light": [
     {
-      "light": "lodge-window",
+      "light": "waste-window",
       "colour": "#ffe2b0",
       "strength": 1.15
     }

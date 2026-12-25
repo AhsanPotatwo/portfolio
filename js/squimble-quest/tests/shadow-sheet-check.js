@@ -10,9 +10,23 @@ const sizeOf = (file) => {
   const png = fs.readFileSync(path.join(root, file));
   return { w: png.readUInt32BE(16), h: png.readUInt32BE(20) };
 };
+// the shade inside a picture (shadeImage): one of it for each way light comes from, and between them it's shared
+const things = fs.readFileSync(path.join(root, 'js/squimble-quest/lightthings.js'), 'utf8');
+const { ways, shadeFrames } = new Function(`${/const SHADE_FROM = .*/.exec(things)[0]}
+${/function shadeFrames[\s\S]*?\n}/.exec(things)[0]}
+return { ways: SHADE_FROM.length, shadeFrames };`)();
+assert.deepStrictEqual(shadeFrames(90), [[2, 1]], 'light from the front is the front frame');
+for (let angle = -360; angle <= 360; angle += 7) {
+  const shares = shadeFrames(angle);
+  assert.ok(Math.abs(shares.reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-9 && shares.every(([i, share]) => i >= 0 && i < ways && share > 0), `light from ${angle}`);
+}
 let sheets = 0;
 for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.json') && name !== 'index.json')) {
   const type = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'));
+  if (type.shadeImage) {
+    const [shade, image] = [sizeOf(type.shadeImage.image), sizeOf(type.image.image)];
+    assert.ok(type.shadeImage.frames === ways && shade.w === image.w * ways && shade.h === image.h, `${file}: its shade isn't ${ways} of its picture`);
+  }
   if (!type.shadowImage) continue;
   sheets++;
   const sheet = sizeOf(type.shadowImage.image);
