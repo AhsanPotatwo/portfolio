@@ -1,0 +1,19 @@
+{
+  "folder": "Gulistan/Lamps",
+  "colour": "#c97e52",
+  "standing": true,
+  "solid": false,
+  "width": 1,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "diya"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/diya.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/diya-glow.png"
+  }
+}

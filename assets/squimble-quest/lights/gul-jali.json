@@ -1,0 +1,16 @@
+{
+  "colour": "#fff0dc",
+  "radius": 340,
+  "strength": 1.25,
+  "cone": 110,
+  "glow": 0,
+  "glowSize": 0,
+  "window": true,
+  "glass": "assets/squimble-quest/lights/glass/win-jali.png",
+  "shaft": 0.42,
+  "dust": 22,
+  "horizon": 0,
+  "height": 98,
+  "sill": 28,
+  "length": 52
+}

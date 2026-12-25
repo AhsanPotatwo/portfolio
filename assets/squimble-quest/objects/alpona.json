@@ -1,0 +1,12 @@
+{
+  "folder": "Gulistan/On the floor",
+  "colour": "#faecd0",
+  "standing": false,
+  "solid": false,
+  "width": 6,
+  "shadow": "none",
+  "height": 4,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/alpona.png"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "folder": "Gulistan/Floors",
+  "colour": "#f0d9b0",
+  "dualGrid": true,
+  "texture": "gul-check_tileset.png",
+  "field": "gul-check_field.png",
+  "stepSounds": ["step-hall-1", "step-hall-2", "step-hall-3", "step-hall-4"]
+}

@@ -1,0 +1,30 @@
+{
+  "folder": "Gulistan/Seats",
+  "colour": "#2e4186",
+  "standing": true,
+  "solid": true,
+  "width": 1,
+  "hitbox": [26, 18],
+  "particles": ["steam"],
+  "particleRate": 0.25,
+  "particleX": -8,
+  "particleY": -84,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/hookah.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/hookah-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/hookah-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "shadowDepth": 24,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/hookah-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "folder": "Gulistan/On the floor",
+  "colour": "#faecd0",
+  "standing": false,
+  "solid": false,
+  "width": 7,
+  "shadow": "none",
+  "height": 3,
+  "particles": ["steam"],
+  "particleRate": 0.5,
+  "particleY": -10,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/dastarkhwan.png"
+  }
+}

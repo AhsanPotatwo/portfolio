@@ -1,0 +1,14 @@
+{
+  "folder": "Gulistan/On the walls",
+  "colour": "#58a898",
+  "standing": true,
+  "solid": false,
+  "width": 1,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/taaq.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/taaq-glow.png"
+  }
+}

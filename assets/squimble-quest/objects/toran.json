@@ -1,0 +1,11 @@
+{
+  "folder": "Gulistan/Down the walls",
+  "colour": "#f09e2c",
+  "standing": true,
+  "solid": false,
+  "width": 3,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/toran.png"
+  }
+}

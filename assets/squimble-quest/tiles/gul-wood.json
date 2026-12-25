@@ -1,0 +1,7 @@
+{
+  "folder": "Gulistan/Floors",
+  "colour": "#9b6341",
+  "texture": "gul-wood.png",
+  "blendsWith": [],
+  "stepSounds": ["step-wood-1", "step-wood-2", "step-wood-3", "step-wood-4"]
+}

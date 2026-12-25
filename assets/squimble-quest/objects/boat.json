@@ -1,0 +1,52 @@
+{
+  "folder": "Gulistan/Water",
+  "colour": "#b8323f",
+  "standing": true,
+  "solid": false,
+  "width": 11,
+  "floats": true,
+  "light": [
+    {
+      "light": "gul-flame",
+      "x": -62,
+      "y": -20,
+      "height": 84,
+      "radius": 130,
+      "strength": 0.6
+    },
+    {
+      "light": "gul-flame",
+      "x": 0,
+      "y": -20,
+      "height": 84,
+      "radius": 130,
+      "strength": 0.6
+    },
+    {
+      "light": "gul-flame",
+      "x": 62,
+      "y": -20,
+      "height": 84,
+      "radius": 130,
+      "strength": 0.6
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/boat.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/boat-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/boat-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 9,
+  "shadowDepth": 44,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/boat-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

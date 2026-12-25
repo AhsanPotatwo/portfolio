@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Furniture",
+  "colour": "#dcaccc",
+  "standing": true,
+  "solid": true,
+  "width": 5,
+  "hitbox": [146, 80],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/palang.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/palang-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 9,
+  "shadowDepth": 80,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/palang-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

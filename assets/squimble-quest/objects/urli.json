@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Pots",
+  "colour": "#cd973a",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [42, 26],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/urli.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/urli-shadow.png",
+    "frames": 3,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 32,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/urli-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

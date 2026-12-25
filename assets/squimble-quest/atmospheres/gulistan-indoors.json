@@ -1,0 +1,9 @@
+{
+  "lightSky": "rose-and-saffron",
+  "lightShadows": 80,
+  "lightAmbient": "#4a3b4e",
+  "lightBounce": 55,
+  "lightBounceReach": 96,
+  "lightCorners": 60,
+  "lightCornerReach": 26
+}

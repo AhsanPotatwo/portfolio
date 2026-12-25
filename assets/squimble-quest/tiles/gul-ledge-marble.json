@@ -1,0 +1,9 @@
+{
+  "folder": "Gulistan/Steps",
+  "colour": "#e4dbd9",
+  "texture": "gul-ledge-marble.png",
+  "blendsWith": [],
+  "solid": true,
+  "shadowHeight": 0,
+  "ledge": true
+}

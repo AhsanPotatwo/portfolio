@@ -1,0 +1,19 @@
+{
+  "folder": "Gulistan/On the walls",
+  "colour": "#58a898",
+  "standing": true,
+  "solid": false,
+  "width": 1,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "gul-star"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/win-star.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/win-star-glow.png"
+  }
+}

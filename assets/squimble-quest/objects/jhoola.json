@@ -1,0 +1,26 @@
+{
+  "folder": "Gulistan/Seats",
+  "colour": "#9b6341",
+  "standing": true,
+  "solid": true,
+  "width": 5,
+  "hitbox": [150, 26],
+  "visit": [
+    [0, 2, "down", "bench", 17]
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/jhoola.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/jhoola-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 8,
+  "shadowDepth": 28,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/jhoola-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

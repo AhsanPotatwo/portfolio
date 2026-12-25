@@ -1,0 +1,34 @@
+{
+  "folder": "Gulistan/Lamps",
+  "colour": "#cd973a",
+  "standing": true,
+  "solid": true,
+  "width": 1,
+  "round": true,
+  "hitbox": [36, 24],
+  "light": [
+    {
+      "light": "gul-lamp",
+      "height": 106,
+      "y": -14
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/gul-post.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/gul-post-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/gul-post-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 7,
+  "shadowDepth": 32,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/gul-post-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

@@ -1,0 +1,49 @@
+{
+  "folder": "Gulistan/Buildings",
+  "colour": "#f4ede4",
+  "standing": true,
+  "solid": true,
+  "width": 8,
+  "particles": ["rose-petals-fall"],
+  "particleX": -126,
+  "particleY": 0,
+  "light": [
+    {
+      "light": "gul-lamp",
+      "height": 90,
+      "y": -44,
+      "radius": 200,
+      "strength": 0.7
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/baradari.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/baradari-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/baradari-shadow.png",
+    "frames": 16,
+    "fps": 0
+  },
+  "shadowEvery": 6,
+  "shadowDepth": 100,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/baradari-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "posts": [
+    [-120, 0, 16, 14],
+    [-40, 0, 16, 14],
+    [40, 0, 16, 14],
+    [120, 0, 16, 14],
+    [-120, 44, 16, 14],
+    [120, 44, 16, 14],
+    [-120, 76, 16, 14],
+    [-40, 76, 16, 14],
+    [40, 76, 16, 14],
+    [120, 76, 16, 14]
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Trees",
+  "colour": "#69a148",
+  "standing": true,
+  "solid": true,
+  "width": 5,
+  "hitbox": [22, 16],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/banana.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/banana-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 8,
+  "shadowDepth": 52,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/banana-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

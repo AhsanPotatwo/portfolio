@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Furniture",
+  "colour": "#9b6341",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [88, 38],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/sandook.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/sandook-shadow.png",
+    "frames": 4,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 40,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/sandook-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

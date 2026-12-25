@@ -1,0 +1,9 @@
+{
+  "folder": "Gulistan/Steps",
+  "colour": "#b06451",
+  "texture": "gul-chini-base.png",
+  "blendsWith": [],
+  "solid": true,
+  "shadowHeight": 0,
+  "ledge": true
+}

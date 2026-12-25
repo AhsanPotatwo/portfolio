@@ -1,0 +1,16 @@
+{
+  "folder": "Gulistan/Water",
+  "colour": "#c97e52",
+  "width": 1,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/float-diya.png"
+  },
+  "pads": [
+    {
+      "x": 0,
+      "y": -8,
+      "r": 5,
+      "kind": "diya"
+    }
+  ]
+}

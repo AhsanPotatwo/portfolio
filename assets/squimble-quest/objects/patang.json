@@ -1,0 +1,11 @@
+{
+  "folder": "Gulistan/On the walls",
+  "colour": "#d63a86",
+  "standing": true,
+  "solid": false,
+  "width": 3,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/patang.png"
+  }
+}

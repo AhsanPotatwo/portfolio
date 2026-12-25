@@ -1,0 +1,25 @@
+{
+  "folder": "Gulistan/Trees",
+  "width": 2,
+  "colour": "#317149",
+  "standing": true,
+  "tree": true,
+  "crown": [30, 96],
+  "groundImage": {
+    "image": "assets/squimble-quest/objects/gulistan/saru-ground.png",
+    "frames": 3,
+    "fps": 0
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/saru-shadow.png",
+    "frames": 15,
+    "fps": 0
+  },
+  "solid": true,
+  "hitbox": [20, 14],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/saru.png",
+    "frames": 3,
+    "fps": 0
+  }
+}

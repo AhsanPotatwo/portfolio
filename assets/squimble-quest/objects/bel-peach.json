@@ -1,0 +1,11 @@
+{
+  "folder": "Gulistan/Down the walls",
+  "colour": "#eebf98",
+  "standing": true,
+  "solid": false,
+  "width": 3,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/bel-peach.png"
+  }
+}

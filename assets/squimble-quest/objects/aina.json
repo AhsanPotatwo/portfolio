@@ -1,0 +1,11 @@
+{
+  "folder": "Gulistan/On the walls",
+  "colour": "#b8cfe8",
+  "standing": true,
+  "solid": false,
+  "width": 2,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/aina.png"
+  }
+}

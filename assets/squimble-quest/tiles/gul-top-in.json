@@ -1,0 +1,8 @@
+{
+  "folder": "Gulistan/Walls",
+  "colour": "#3a2432",
+  "dualGrid": true,
+  "texture": "gul-top-in_tileset.png",
+  "field": "gul-top-in_field.png",
+  "solid": true
+}

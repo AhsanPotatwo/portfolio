@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Furniture",
+  "colour": "#33827f",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [86, 34],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/almirah.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/almirah-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 6,
+  "shadowDepth": 36,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/almirah-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "folder": "Gulistan/On the walls",
+  "colour": "#fac555",
+  "standing": true,
+  "solid": false,
+  "width": 3,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "gul-rang"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/win-rang.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/win-rang-glow.png"
+  }
+}

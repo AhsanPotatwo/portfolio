@@ -1,0 +1,19 @@
+{
+  "folder": "Gulistan/On the walls",
+  "colour": "#9b6341",
+  "standing": true,
+  "solid": false,
+  "width": 2,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "gul-khirki"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/win-haveli.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/win-haveli-glow.png"
+  }
+}

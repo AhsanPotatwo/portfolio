@@ -1,0 +1,12 @@
+{
+  "folder": "Gulistan/On the floor",
+  "colour": "#f0d9b0",
+  "standing": false,
+  "solid": false,
+  "width": 5,
+  "shadow": "none",
+  "height": 3,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/ralli.png"
+  }
+}

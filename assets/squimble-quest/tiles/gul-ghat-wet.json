@@ -1,0 +1,8 @@
+{
+  "folder": "Gulistan/Steps",
+  "colour": "#8d7a63",
+  "texture": "gul-ghat-wet.png",
+  "blendsWith": [],
+  "speed": 0.85,
+  "stepSounds": ["step-water-1", "step-water-2", "step-water-3", "step-water-4"]
+}

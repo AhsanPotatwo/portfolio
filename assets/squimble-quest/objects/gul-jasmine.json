@@ -1,0 +1,16 @@
+{
+  "folder": "Gulistan/Flowers",
+  "colour": "#f4ede4",
+  "standing": true,
+  "plant": {
+    "grows": "flowers",
+    "thick": 1,
+    "headParticles": "petals",
+    "count": 6,
+    "height": [7, 11],
+    "heads": ["daisy"],
+    "headColours": [
+      ["#fffaf1", "#f4ede4", "#c9c0cb", "#fac555"]
+    ]
+  }
+}

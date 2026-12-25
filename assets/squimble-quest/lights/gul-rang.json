@@ -1,0 +1,17 @@
+{
+  "colour": "#ffffff",
+  "radius": 340,
+  "strength": 2,
+  "cone": 110,
+  "glow": 0,
+  "glowSize": 0,
+  "window": true,
+  "glass": "assets/squimble-quest/lights/glass/win-rang.png",
+  "shaft": 0.42,
+  "dust": 22,
+  "horizon": 0,
+  "height": 108,
+  "sill": 24,
+  "length": 72,
+  "view": "glass"
+}

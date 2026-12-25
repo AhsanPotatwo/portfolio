@@ -909,9 +909,10 @@ Object.assign(Lighting, {
     for (const t of lit) {
       if (!t.shades || !artLoaded(t.shades)) continue;
       const from = [];
-      const add = (x, y, much) => much > 0.02 && from.push({ angle: degrees(Math.atan2(y, x)), much });
+      const add = (x, y, much, side = 1) => much > 0.02 && from.push({ angle: degrees(Math.atan2(y, x)), much, side });
       const sun = f.sun && f.settings.lightShadows > 0 ? Math.max(...f.sun.colour) : 0;
       if (sun) add(f.sun.toward.x, f.sun.toward.y, sun);
+      // a lamp right overhead shades no side, and a flame swaying up there would flip which one that was
       for (const l of lights) {
         // from the part of it that's nearest, since a long wall's middle can be a way off
         const far = l.x - t.foot.x;
@@ -920,14 +921,14 @@ Object.assign(Lighting, {
         const ground = Math.hypot(dx, dy);
         const reach = l.radius + l.length / 2;
         if (l.cone !== null && Math.abs(((Math.atan2(-dy, -dx) - l.aim + Math.PI * 3) % (Math.PI * 2)) - Math.PI) > l.cone / 2) continue;
-        if (l.owner !== t.owner && ground < reach) add(dx, dy, Math.max(...l.rgb) * lightFade(ground / reach));
+        if (l.owner !== t.owner && ground < reach) add(dx, dy, Math.max(...l.rgb) * lightFade(ground / reach), Math.min(1, (2 * ground) / Math.max(1, l.z)));
       }
       const all = from.reduce((sum, l) => sum + l.much, 0);
       if (!all) continue;
       tc.globalCompositeOperation = 'destination-out';
-      for (const { angle, much } of from) {
+      for (const { angle, much, side } of from) {
         for (const [frame, share] of shadeFrames(angle)) {
-          tc.globalAlpha = (much / all) * share;
+          tc.globalAlpha = (much / all) * share * side;
           this.stampFrame(tc, t, t.shades, f.cell, frame);
         }
       }

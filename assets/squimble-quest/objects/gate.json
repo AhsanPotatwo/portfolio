@@ -1,0 +1,40 @@
+{
+  "folder": "Gulistan/Buildings",
+  "colour": "#2e4186",
+  "standing": true,
+  "solid": true,
+  "width": 10,
+  "buried": true,
+  "light": [
+    {
+      "light": "gul-lamp",
+      "height": 96,
+      "y": -10
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/gate.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/gate-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 16,
+  "shadowDepth": 92,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/gate-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/gulistan/gate-roof.png",
+    "frames": 18,
+    "fps": 0
+  },
+  "roofUp": 86,
+  "posts": [
+    [-96, 0, 96, 92],
+    [96, 0, 96, 92]
+  ]
+}

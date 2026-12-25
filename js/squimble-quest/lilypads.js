@@ -9,7 +9,8 @@
 // laid out the same. only for show
 //
 // "pads" is a list of them: x, y (art px from the middle of the object's bottom edge), r (art px across its middle,
-// halved), turn (degrees its notch points, 0 right, 90 down the screen) and flower (true for one on it)
+// halved), turn (degrees its notch points, 0 right, 90 down the screen) and flower (true for one on it). one with a
+// kind (PADS.kinds) is that floating there instead of a pad: petals, a whole flower, a little lamp that's lit at night
 
 const PADS = {
   colours: { edge: '#3d8f45', top: '#5fae49', shine: '#93cc58', under: '#1f5f4a', wet: '#3f8f58', sunk: '#2f7f74' },
@@ -18,6 +19,48 @@ const PADS = {
     colours: { p: '#e58fb0', l: '#ffd9e4', y: '#f7c843' },
     // seconds till it's back
     regrow: 25,
+  },
+  // what else floats: rows are its pictures (which one's by where it is), light the one it has at night (lights/)
+  kinds: {
+    petals: {
+      rows: [
+        ['.ab......', 'abb...a..', '.....abb.', '..ab..b..', '..bb.....'],
+        ['.....ab..', '.ab..bb..', 'abb......', '......ab.', '...a..bb.'],
+        ['...abb...', '...bb...a', 'a......ab', 'ab...a...', '....bb...'],
+      ],
+      colours: { a: '#fbaed0', b: '#d9574f' },
+    },
+    'marigold-petals': {
+      rows: [
+        ['.ab......', '.bb...a..', '......bb.', '..ab.....', '...b.....'],
+        ['.....ab..', '.a...b...', '.bb......', '......ab.', '......bb.'],
+      ],
+      colours: { a: '#ffe49a', b: '#f09e2c' },
+    },
+    'white-petals': {
+      rows: [
+        ['.aa......', 'abb..aa..', '.....ab..', '..a......', '.ab......'],
+        ['....aa...', '.a..ab...', 'ab.......', '.....aa..', '......b..'],
+      ],
+      colours: { a: '#fffaf1', b: '#e4dbd9' },
+    },
+    marigold: { rows: [['.aba.', 'abcba', 'bcdcb', 'eccce', '.eee.']], colours: { a: '#ffe49a', b: '#fac555', c: '#f09e2c', d: '#d3741f', e: '#9c4a22' } },
+    rose: { rows: [['.aab.', 'abcab', 'acdcb', 'ebabe', '.eee.']], colours: { a: '#ef8a72', b: '#d9574f', c: '#b8323f', d: '#8c2038', e: '#5c1630' } },
+    lotus: {
+      rows: [['......b......', '..b..bcb..b..', '.bcb.bcb.bcb.', '.bccbcccbccb.', 'bbcbbcccbbcbb', 'bccbcbybcbccb', '.bccbyyybccb.', '..abccccccba.', '...aaabbaaa..']],
+      colours: { a: '#a8215f', b: '#ef6dab', c: '#fddde8', y: '#fac555' },
+    },
+    // the white water lily bengal's ponds are full of
+    shapla: {
+      rows: [['.....c.....', '..c.cbc.c..', '.cbccbccbc.', '..cbcbcbc..', 'ccbcbybcbcc', '.bccyyyccb.', '..abcccba..', '...aabaa...']],
+      colours: { a: '#a096b0', b: '#e4dbd9', c: '#fffaf1', y: '#fac555' },
+    },
+    // a clay lamp on a leaf, with a petal or two
+    diya: {
+      rows: [['....n....', '...nNn...', '....N....', '..cbbbc..', '.gcaaacg.', 'gGccccccg', '.gGGrGgg.', '...ggg...']],
+      colours: { n: '#f09e2c', N: '#fff0bd', a: '#d3741f', b: '#c97e52', c: '#8a4a34', g: '#2a583f', G: '#69a148', r: '#d63a86' },
+      light: 'diya',
+    },
   },
   // how tall they look next to how wide, lying on the water
   flat: 0.56,
@@ -59,6 +102,7 @@ const LilyPads = {
   // the map's colours have changed (MapColours.wear()), so they're drawn again in them
   forgetColours() {
     padPictures.clear();
+    kindPictures.clear();
     padFlowerPicture = null;
   },
 
@@ -102,7 +146,7 @@ const LilyPads = {
         const hy = (y + p.y) / PADS.flat;
         // each object's turned its own way, so a pond of them isn't a pattern
         const turn = radians(p.turn ?? 0) + (surfaceHash(obj.col, obj.row, 500 + i) - 0.5) * 2.4; // surface.js
-        return { hx, hy, x: hx, y: hy, vx: 0, vy: 0, r: p.r, turn, home: turn, spin: 0, rock: 0, phase: (hx + hy) * 0.4, under: 0, flower: Boolean(p.flower), bare: 0, hushed: 0, swing: null };
+        return { hx, hy, x: hx, y: hy, vx: 0, vy: 0, r: p.r, turn, home: turn, spin: 0, rock: 0, phase: (hx + hy) * 0.4, under: 0, flower: Boolean(p.flower), kind: PADS.kinds[p.kind] ? p.kind : null, bare: 0, hushed: 0, swing: null };
       });
       this.beds.set(obj, bed = { type, col: obj.col, row: obj.row, pads });
     }
@@ -180,7 +224,8 @@ const LilyPads = {
   // pads that have been pushed into each other shove off again, half each
   // shortcut: every pair on screen, fine for a pond of them. sort them by x first if a map gets hundreds
   apart(map) {
-    const list = this.shown;
+    // petals lie over anything
+    const list = this.shown.filter((p) => !p.kind?.endsWith('petals'));
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
         const p = list[i];
@@ -270,7 +315,7 @@ const LilyPads = {
     const up = Math.sin(this.clock * PADS.rockSpeed * Math.PI * 2 + p.phase) * p.rock;
     // down in a dip the water's over its edge
     const look = p.under > 0.5 ? 2 : up < -0.7 ? 1 : 0;
-    const img = padPicture(p.r, p.turn, look);
+    const img = p.kind ? kindPicture(p.kind, Math.floor(Math.abs(p.phase) * 7)) : padPicture(p.r, p.turn, look);
     const x = Math.round(p.x);
     const y = Math.round(p.y * PADS.flat) - Math.round(up) + (look === 2 ? 1 : 0);
     const ctx = drawingContext;
@@ -330,16 +375,28 @@ function padPicture(r, turn, look) {
 }
 
 function padFlower() {
-  if (padFlowerPicture) return padFlowerPicture;
-  const { rows, colours } = PADS.flower;
-  padFlowerPicture = document.createElement('canvas');
-  padFlowerPicture.width = rows[0].length;
-  padFlowerPicture.height = rows.length;
-  const ctx = padFlowerPicture.getContext('2d');
+  return padFlowerPicture ??= typedPicture(PADS.flower.rows, PADS.flower.colours);
+}
+
+// a kind's nth picture (PADS.kinds), made once each
+const kindPictures = new Map();
+function kindPicture(kind, n) {
+  const { rows, colours } = PADS.kinds[kind];
+  const key = `${kind} ${n % rows.length}`;
+  if (!kindPictures.has(key)) kindPictures.set(key, typedPicture(rows[n % rows.length], colours));
+  return kindPictures.get(key);
+}
+
+// rows of letters as a little canvas, each a px of its colour and . none
+function typedPicture(rows, colours) {
+  const img = document.createElement('canvas');
+  img.width = rows[0].length;
+  img.height = rows.length;
+  const ctx = img.getContext('2d');
   rows.forEach((row, y) => [...row].forEach((letter, x) => {
     if (letter === '.') return;
     ctx.fillStyle = MapColours.hex(colours[letter]);
     ctx.fillRect(x, y, 1, 1);
   }));
-  return padFlowerPicture;
+  return img;
 }

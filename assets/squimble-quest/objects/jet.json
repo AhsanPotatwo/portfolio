@@ -1,0 +1,13 @@
+{
+  "folder": "Gulistan/Water",
+  "colour": "#e4dbd9",
+  "standing": true,
+  "solid": false,
+  "width": 2,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/jet.png",
+    "frames": 6,
+    "fps": 9
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "folder": "Gulistan/Lamps",
+  "colour": "#f8d388",
+  "standing": false,
+  "solid": false,
+  "width": 1,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/chini-lamp.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/chini-lamp-glow.png"
+  }
+}

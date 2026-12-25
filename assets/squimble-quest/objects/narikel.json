@@ -1,0 +1,25 @@
+{
+  "folder": "Gulistan/Trees",
+  "colour": "#437c42",
+  "standing": true,
+  "solid": true,
+  "width": 7,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/narikel.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/narikel-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 14,
+  "shadowDepth": 68,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/narikel-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "posts": [
+    [-26, 2, 18, 14]
+  ]
+}

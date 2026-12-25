@@ -1,0 +1,71 @@
+{
+  "folder": "Gulistan/Buildings",
+  "colour": "#dc9c78",
+  "standing": true,
+  "solid": true,
+  "width": 24,
+  "buried": true,
+  "light": [
+    {
+      "light": "gul-lamp",
+      "x": -215,
+      "y": -26,
+      "height": 84,
+      "radius": 195,
+      "strength": 0.68,
+      "shadows": false
+    },
+    {
+      "light": "gul-lamp",
+      "x": 0,
+      "y": -26,
+      "height": 84,
+      "radius": 195,
+      "strength": 0.68,
+      "shadows": false
+    },
+    {
+      "light": "gul-lamp",
+      "x": 215,
+      "y": -26,
+      "height": 84,
+      "radius": 195,
+      "strength": 0.68,
+      "shadows": false
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/dalan.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/dalan-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/dalan-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 13,
+  "shadowDepth": 64,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/dalan-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/gulistan/dalan-roof.png",
+    "frames": 10,
+    "fps": 0
+  },
+  "roofUp": 85,
+  "posts": [
+    [-376, 0, 14, 14],
+    [376, 0, 14, 14],
+    [-288, 0, 14, 14],
+    [288, 0, 14, 14],
+    [-192, 0, 14, 14],
+    [192, 0, 14, 14],
+    [-79, 0, 36, 18],
+    [79, 0, 36, 18]
+  ]
+}

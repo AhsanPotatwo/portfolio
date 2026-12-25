@@ -1,0 +1,27 @@
+{
+  "folder": "Gulistan/Trees",
+  "width": 2,
+  "colour": "#f2cc4a",
+  "standing": true,
+  "tree": true,
+  "crown": [96, 70],
+  "groundImage": {
+    "image": "assets/squimble-quest/objects/gulistan/amaltas-ground.png",
+    "frames": 3,
+    "fps": 0
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/amaltas-shadow.png",
+    "frames": 16,
+    "fps": 0
+  },
+  "solid": true,
+  "hitbox": [34, 20],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/amaltas.png",
+    "frames": 3,
+    "fps": 0
+  },
+  "particles": ["amaltas-petals"],
+  "particleY": -12
+}

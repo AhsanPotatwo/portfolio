@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Furniture",
+  "colour": "#faecd0",
+  "standing": true,
+  "solid": true,
+  "width": 7,
+  "hitbox": [200, 54],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/masnad.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/masnad-shadow.png",
+    "frames": 4,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 56,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/masnad-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

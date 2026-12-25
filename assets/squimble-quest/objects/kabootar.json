@@ -1,0 +1,24 @@
+{
+  "folder": "Gulistan/Birds",
+  "colour": "#f0d9b0",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "round": true,
+  "hitbox": [72, 46],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/kabootar.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/kabootar-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 11,
+  "shadowDepth": 56,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/kabootar-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

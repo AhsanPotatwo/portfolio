@@ -1,0 +1,27 @@
+{
+  "folder": "Gulistan/Trees",
+  "width": 2,
+  "colour": "#74b050",
+  "standing": true,
+  "tree": true,
+  "crown": [106, 56],
+  "groundImage": {
+    "image": "assets/squimble-quest/objects/gulistan/champa-ground.png",
+    "frames": 3,
+    "fps": 0
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/champa-shadow.png",
+    "frames": 11,
+    "fps": 0
+  },
+  "solid": true,
+  "hitbox": [34, 20],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/champa.png",
+    "frames": 3,
+    "fps": 0
+  },
+  "particles": ["champa-petals"],
+  "particleY": -6
+}

@@ -1,0 +1,40 @@
+{
+  "folder": "Gulistan/Water",
+  "colour": "#e4dbd9",
+  "width": 2,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/float-shapla.png"
+  },
+  "pads": [
+    {
+      "x": -7,
+      "y": -8,
+      "r": 8,
+      "turn": 13
+    },
+    {
+      "x": 7,
+      "y": -11,
+      "r": 7,
+      "turn": 138
+    },
+    {
+      "x": 3,
+      "y": -3,
+      "r": 6,
+      "turn": 78
+    },
+    {
+      "x": -6,
+      "y": -9,
+      "r": 5,
+      "kind": "shapla"
+    },
+    {
+      "x": 8,
+      "y": -12,
+      "r": 5,
+      "kind": "shapla"
+    }
+  ]
+}

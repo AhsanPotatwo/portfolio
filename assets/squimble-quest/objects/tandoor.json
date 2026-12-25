@@ -1,0 +1,36 @@
+{
+  "folder": "Gulistan/Seats",
+  "colour": "#ab6140",
+  "standing": true,
+  "solid": true,
+  "width": 4,
+  "hitbox": [128, 38],
+  "light": [
+    {
+      "light": "gul-flame",
+      "x": -22,
+      "y": -20,
+      "height": 34,
+      "radius": 120,
+      "colour": "#ff9a50"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/tandoor.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/tandoor-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/tandoor-shadow.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 40,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/tandoor-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "time": 16,
+  "dayLength": 20,
+  "sunFrom": 270,
+  "skyDay": "#bfe3e0",
+  "skyDusk": "#e9a58c",
+  "skyNight": "#1b1a3a",
+  "ground": "grass",
+  "outside": "gulistan",
+  "inside": "gulistan-indoors",
+  "underground": "gulistan-indoors",
+  "kind": "meadow"
+}

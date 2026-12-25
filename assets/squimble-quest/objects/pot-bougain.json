@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Pots",
+  "colour": "#d63a86",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [24, 18],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/pot-bougain.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/pot-bougain-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 6,
+  "shadowDepth": 36,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/pot-bougain-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

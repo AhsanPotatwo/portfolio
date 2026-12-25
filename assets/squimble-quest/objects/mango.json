@@ -1,0 +1,27 @@
+{
+  "folder": "Gulistan/Trees",
+  "width": 2,
+  "colour": "#3a7a3e",
+  "standing": true,
+  "tree": true,
+  "crown": [126, 80],
+  "groundImage": {
+    "image": "assets/squimble-quest/objects/gulistan/mango-ground.png",
+    "frames": 3,
+    "fps": 0
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/mango-shadow.png",
+    "frames": 17,
+    "fps": 0
+  },
+  "solid": true,
+  "hitbox": [46, 28],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/mango.png",
+    "frames": 3,
+    "fps": 0
+  },
+  "particles": ["tree-leaves"],
+  "particleY": -30
+}

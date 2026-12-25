@@ -1,0 +1,34 @@
+{
+  "folder": "Gulistan/Water",
+  "colour": "#ef6dab",
+  "width": 2,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/float-lotus-2.png"
+  },
+  "pads": [
+    {
+      "x": 7,
+      "y": -9,
+      "r": 8,
+      "turn": 160
+    },
+    {
+      "x": -7,
+      "y": -12,
+      "r": 6,
+      "turn": 329
+    },
+    {
+      "x": 8,
+      "y": -10,
+      "r": 5,
+      "kind": "lotus"
+    },
+    {
+      "x": -4,
+      "y": -4,
+      "r": 5,
+      "turn": 168
+    }
+  ]
+}

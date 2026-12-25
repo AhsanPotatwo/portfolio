@@ -81,3 +81,16 @@ assert.strictEqual(flower.bare, 0, 'they grow back');
 const p = LilyPads.shown[0];
 LilyPads.landed(p.x * ART_SCALE + 4, p.y * PADS.flat * ART_SCALE, 10);
 assert(p.vx < 0 && p.rock > 0, 'something landing knocks it away');
+
+// what else floats (PADS.kinds): each picture's whole, and one drifts like a pad does
+for (const [kind, { rows, colours }] of Object.entries(PADS.kinds)) {
+  for (const picture of rows) {
+    assert(picture.every((row) => row.length === picture[0].length), `${kind}'s rows are all as wide`);
+    assert([...picture.join('')].every((letter) => letter === '.' || colours[letter]), `${kind} has a colour for each letter`);
+  }
+}
+game.defineObject('afloat', { pads: [{ x: 0, y: -8, r: 5, kind: 'diya' }, { x: 1, y: -8, r: 5, kind: 'petals' }, { x: 9, y: -8, r: 5, kind: 'nothing' }] });
+objects.splice(0, objects.length, { type: 'afloat', col: 0, row: 0 });
+run(1);
+assert.deepStrictEqual(Array.from(LilyPads.shown, (q) => q.kind), ['diya', 'petals', null], 'a kind there is none of is a pad');
+assert(Math.hypot(LilyPads.shown[1].x - LilyPads.shown[0].x, LilyPads.shown[1].y - LilyPads.shown[0].y) < 3, "petals aren't shoved off what they're lying by");

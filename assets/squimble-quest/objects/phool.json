@@ -1,0 +1,12 @@
+{
+  "folder": "Gulistan/On the floor",
+  "colour": "#f09e2c",
+  "standing": false,
+  "solid": false,
+  "width": 4,
+  "shadow": "none",
+  "height": 3,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/phool.png"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "folder": "Gulistan/Water",
+  "colour": "#c6e8cf",
+  "standing": false,
+  "solid": false,
+  "width": 2,
+  "shadow": "none",
+  "height": 2,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/cascade.png",
+    "frames": 6,
+    "fps": 9
+  }
+}

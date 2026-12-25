@@ -1,0 +1,28 @@
+{
+  "folder": "Gulistan/Furniture",
+  "colour": "#cd973a",
+  "standing": true,
+  "solid": false,
+  "width": 3,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "gul-flame",
+      "height": 130,
+      "radius": 240,
+      "strength": 0.5
+    },
+    {
+      "light": "shama",
+      "height": 130,
+      "radius": 120,
+      "strength": 0.12
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/jhoomar.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/jhoomar-glow.png"
+  }
+}

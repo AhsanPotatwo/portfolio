@@ -1,0 +1,17 @@
+{
+  "folder": "Gulistan/Water",
+  "colour": "#4fae9d",
+  "speed": 0.7,
+  "sink": 0.28,
+  "clarity": 0.6,
+  "shallows": 0.25,
+  "liquid": true,
+  "stepSounds": ["step-water-1", "step-water-2", "step-water-3", "step-water-4"],
+  "waves": 0.7,
+  "surfaceColour": "#e6f7ea",
+  "splashParticles": ["water-splash"],
+  "rippleParticles": ["water-ripple"],
+  "splashSounds": ["splash"],
+  "dropParticles": ["drop-splash"],
+  "dripParticles": ["drips"]
+}

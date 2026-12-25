@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/On the walls",
+  "colour": "#fac555",
+  "standing": true,
+  "solid": false,
+  "width": 1,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "shama",
+      "height": 42,
+      "y": 4,
+      "radius": 95,
+      "strength": 0.5
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/taaq-diya.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/taaq-diya-glow.png"
+  }
+}

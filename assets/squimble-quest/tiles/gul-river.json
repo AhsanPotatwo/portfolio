@@ -1,0 +1,20 @@
+{
+  "folder": "Gulistan/Water",
+  "colour": "#3f8a86",
+  "solid": true,
+  "seeThrough": true,
+  "shadowHeight": 0,
+  "sink": 0.5,
+  "clarity": 0.4,
+  "shallows": 0.25,
+  "liquid": true,
+  "stepSounds": ["step-water-1", "step-water-2", "step-water-3", "step-water-4"],
+  "waves": 1,
+  "surfaceColour": "#e6f7ea",
+  "splashParticles": ["water-splash"],
+  "rippleParticles": ["water-ripple"],
+  "splashSounds": ["splash"],
+  "dropParticles": ["drop-splash"],
+  "dripParticles": ["drips"],
+  "reflects": 0.4
+}

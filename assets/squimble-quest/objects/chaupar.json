@@ -1,0 +1,12 @@
+{
+  "folder": "Gulistan/On the floor",
+  "colour": "#fac555",
+  "standing": false,
+  "solid": false,
+  "width": 2,
+  "shadow": "none",
+  "height": 2,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/chaupar.png"
+  }
+}

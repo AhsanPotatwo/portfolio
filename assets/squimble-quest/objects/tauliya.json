@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Furniture",
+  "colour": "#58a898",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [98, 12],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/tauliya.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/tauliya-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "shadowDepth": 16,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/tauliya-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

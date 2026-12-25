@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Furniture",
+  "colour": "#9b6341",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [92, 18],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/charkha.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/charkha-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 20,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/charkha-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

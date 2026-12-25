@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Pots",
+  "colour": "#c87e62",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [24, 18],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/pot-palm-2.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/pot-palm-2-shadow.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "shadowEvery": 6,
+  "shadowDepth": 36,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/pot-palm-2-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

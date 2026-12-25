@@ -1,0 +1,34 @@
+{
+  "folder": "Gulistan/Water",
+  "colour": "#f09e2c",
+  "width": 3,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/float-petals-2.png"
+  },
+  "pads": [
+    {
+      "x": -17,
+      "y": -5,
+      "r": 3,
+      "kind": "marigold"
+    },
+    {
+      "x": -8,
+      "y": -12,
+      "r": 4,
+      "kind": "petals"
+    },
+    {
+      "x": 5,
+      "y": -6,
+      "r": 4,
+      "kind": "marigold-petals"
+    },
+    {
+      "x": 17,
+      "y": -11,
+      "r": 4,
+      "kind": "white-petals"
+    }
+  ]
+}

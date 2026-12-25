@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Furniture",
+  "colour": "#f4ede4",
+  "standing": true,
+  "solid": true,
+  "width": 1,
+  "hitbox": [32, 22],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/sutoon.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/sutoon-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 8,
+  "shadowDepth": 28,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/sutoon-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "folder": "Gulistan/On the floor",
+  "colour": "#b8323f",
+  "standing": false,
+  "solid": false,
+  "width": 3,
+  "shadow": "none",
+  "height": 7,
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/qaleen-long.png"
+  }
+}

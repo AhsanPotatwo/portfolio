@@ -244,6 +244,30 @@ const LIGHT_SKIES = {
       { hour: 24, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
     ],
   },
+  // a clear pale morning with blue still in the shade, a white hot noon, then saffron going to rose and to a long
+  // violet dusk, with the lamps lit early and close in
+  'rose-and-saffron': {
+    say: 'rose and saffron',
+    moon: [0.32, 0.4, 0.64],
+    lamps: [1.24, 0.94, 0.66],
+    lampReach: 1.15,
+    edgeColour: '#1c1040',
+    hours: [
+      { hour: 0, sky: [0.17, 0.18, 0.36], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.36, water: [0.36, 0.5, 0.66, 0.3] },
+      { hour: 4.6, sky: [0.2, 0.2, 0.4], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.32, water: [0.42, 0.52, 0.68, 0.3] },
+      { hour: 5.8, sky: [0.46, 0.46, 0.62], sun: [1.3, 0.8, 0.66], dark: 0.6, haze: [0.03, 0.024, 0.034], edge: 0.1, water: [0.94, 0.7, 0.78, 0.36] },
+      { hour: 7.2, sky: [0.54, 0.54, 0.64], sun: [1.24, 0.94, 0.72], dark: 0, haze: [0.022, 0.017, 0.014], edge: 0, water: [1, 0.86, 0.76, 0.12] },
+      { hour: 10, sky: [0.68, 0.66, 0.68], sun: [1.06, 0.97, 0.82], dark: 0, haze: [0, 0, 0], edge: 0, water: [1, 0.9, 0.7, 0] },
+      { hour: 14.5, sky: [0.68, 0.65, 0.68], sun: [1.06, 0.95, 0.76], dark: 0, haze: [0, 0, 0], edge: 0, water: [1, 0.86, 0.6, 0] },
+      { hour: 16.4, sky: [0.5, 0.48, 0.6], sun: [1.4, 0.98, 0.62], dark: 0, haze: [0.02, 0.012, 0.008], edge: 0, water: [1, 0.76, 0.56, 0.14] },
+      { hour: 17.4, sky: [0.38, 0.37, 0.55], sun: [1.95, 1.14, 0.6], dark: 0.2, haze: [0.04, 0.022, 0.018], edge: 0.05, water: [1, 0.64, 0.5, 0.3] },
+      { hour: 18, sky: [0.4, 0.34, 0.56], sun: [2.4, 1.14, 0.72], dark: 0.7, haze: [0.042, 0.018, 0.032], edge: 0.12, water: [0.96, 0.52, 0.6, 0.38] },
+      { hour: 18.8, sky: [0.36, 0.28, 0.53], sun: [2, 0.8, 0.7], dark: 1, haze: [0.03, 0.012, 0.036], edge: 0.22, water: [0.76, 0.42, 0.68, 0.4] },
+      { hour: 19.8, sky: [0.26, 0.22, 0.45], sun: [1, 0.6, 0.5], dark: 1, haze: [0.014, 0.008, 0.026], edge: 0.32, water: [0.5, 0.44, 0.7, 0.34] },
+      { hour: 21, sky: [0.17, 0.18, 0.36], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.36, water: [0.36, 0.5, 0.66, 0.3] },
+      { hour: 24, sky: [0.17, 0.18, 0.36], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.36, water: [0.36, 0.5, 0.66, 0.3] },
+    ],
+  },
   // a sun that never quite gets through the dust: olive shade, bone coloured light, and lamps left on in it
   'low-dust': {
     say: 'low dust',
@@ -519,6 +543,11 @@ const LIGHT_SOURCES = {
       }
       return l;
     });
+  }),
+  // little lamps afloat, from wherever they've drifted to (lilypads.js)
+  afloat: () => LilyPads.shown.flatMap((p) => {
+    const type = LIGHT_TYPES[PADS.kinds[p.kind]?.light];
+    return type && p.under < 0.5 ? [lightFrom(type, p.x * ART_SCALE, p.y * PADS.flat * ART_SCALE, { seed: p.phase % 1 })] : [];
   }),
   // what characters hold and wear, from their feet line (as far back as the middle of their shadow's
   // thickness, so two people side by side throw each other's straight along the ground). a beam points

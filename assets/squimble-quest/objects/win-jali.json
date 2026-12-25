@@ -1,0 +1,19 @@
+{
+  "folder": "Gulistan/On the walls",
+  "colour": "#f4ede4",
+  "standing": true,
+  "solid": false,
+  "width": 2,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "gul-jali"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/win-jali.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/win-jali-glow.png"
+  }
+}

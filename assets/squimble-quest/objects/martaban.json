@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Furniture",
+  "colour": "#ab6140",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [104, 22],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/martaban.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/martaban-shadow.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 28,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/martaban-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

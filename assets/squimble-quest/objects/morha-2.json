@@ -1,0 +1,23 @@
+{
+  "folder": "Gulistan/Seats",
+  "colour": "#33827f",
+  "standing": true,
+  "solid": true,
+  "width": 2,
+  "hitbox": [26, 18],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/morha-2.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/morha-2-shadow.png",
+    "frames": 5,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 28,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/morha-2-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

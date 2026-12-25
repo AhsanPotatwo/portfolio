@@ -1,0 +1,27 @@
+{
+  "folder": "Gulistan/Trees",
+  "width": 2,
+  "colour": "#dc90b8",
+  "standing": true,
+  "tree": true,
+  "crown": [92, 60],
+  "groundImage": {
+    "image": "assets/squimble-quest/objects/gulistan/kachnar-ground.png",
+    "frames": 3,
+    "fps": 0
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/kachnar-shadow.png",
+    "frames": 13,
+    "fps": 0
+  },
+  "solid": true,
+  "hitbox": [32, 20],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/kachnar.png",
+    "frames": 3,
+    "fps": 0
+  },
+  "particles": ["kachnar-petals"],
+  "particleY": -6
+}

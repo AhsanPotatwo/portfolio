@@ -1,0 +1,50 @@
+{
+  "folder": "Gulistan/Furniture",
+  "colour": "#c97e52",
+  "standing": true,
+  "solid": true,
+  "width": 4,
+  "hitbox": [120, 44],
+  "particles": ["steam"],
+  "particleRate": 0.8,
+  "particleX": -32,
+  "particleY": -62,
+  "light": [
+    {
+      "light": "shama",
+      "x": -28,
+      "y": 8,
+      "height": 18,
+      "radius": 90,
+      "colour": "#ff9a50",
+      "strength": 0.6
+    },
+    {
+      "light": "shama",
+      "x": 28,
+      "y": 8,
+      "height": 18,
+      "radius": 90,
+      "colour": "#ff9a50",
+      "strength": 0.6
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/gulistan/chulha.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/chulha-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/gulistan/chulha-shadow.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 44,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/gulistan/chulha-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

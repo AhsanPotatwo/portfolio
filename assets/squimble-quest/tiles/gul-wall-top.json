@@ -1,0 +1,8 @@
+{
+  "folder": "Gulistan/Walls",
+  "colour": "#c87e62",
+  "texture": "gul-wall-top.png",
+  "blendsWith": [],
+  "solid": true,
+  "shadowHeight": 0
+}

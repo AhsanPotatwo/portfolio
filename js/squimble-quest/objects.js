@@ -121,8 +121,8 @@
 //   lamp            true for one a lamplighter lights: on a map where somebody goes round the lamps in their day
 //                   (routines.js) it's dark till they've been. on any other it goes by its light, as ever
 //   pads            lily pads that float and get pushed about (lilypads.js), a list like
-//                   [{ "x": 0, "y": -8, "r": 7, "turn": 90, "flower": true }], or null. its image is only for the
-//                   editor then
+//                   [{ "x": 0, "y": -8, "r": 7, "turn": 90, "flower": true }], or null. "kind" makes one petals, a
+//                   lotus or a lit lamp instead (PADS.kinds). its image is only for the editor then
 //   outlook         a window on space: its glowImage's glass has the planet, sun and stars painted on it
 //                   (spacewindow.js)
 //

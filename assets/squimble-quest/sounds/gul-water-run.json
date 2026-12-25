@@ -1,0 +1,16 @@
+{
+  "wave": "pink",
+  "pitch": 1500,
+  "attack": 0,
+  "sustain": 15000,
+  "decay": 0,
+  "tremolo": 16,
+  "tremoloSpeed": 0.13,
+  "crackle": 70,
+  "crackleLength": 30,
+  "crackleDepth": 26,
+  "lowPass": 52,
+  "highPass": 30,
+  "volume": 38,
+  "range": 11
+}
