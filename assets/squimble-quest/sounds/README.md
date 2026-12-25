@@ -23,6 +23,10 @@ Any sound can talk: it's played once per syllable, like the babble in old games.
 
 Renaming or deleting is by hand (the file and `index.json`). Sound blocks using a missing sound show red in the editor.
 
+## Footsteps
+
+The `step-*` sounds are real footsteps, a few takes per surface, picked for each tile on the tile editor's Footsteps tab. They're cut, softened and mixed from recordings released into the public domain (CC0): Fantozzi's Footsteps (qubodup), Sound Effects Pack (OwlishMedia), Different steps on wood, stone, leaves, gravel and mud (TinyWorlds), Water Splash and sand footsteps (Peludo), 100 CC0 SFX #2 and 25 CC0 mud sfx (rubberduck), all on OpenGameArt, and Impact Sounds (Kenney).
+
 ## Things to know
 
 - Browsers block sound until the page is clicked.

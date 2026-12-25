@@ -4,5 +4,10 @@
   "texture": "stage-steps.png",
   "blendsWith": [],
   "flammable": true,
-  "fuel": 6
+  "fuel": 6,
+  "stepSounds": [
+    "step-carpet-1",
+    "step-carpet-2",
+    "step-carpet-3"
+  ]
 }

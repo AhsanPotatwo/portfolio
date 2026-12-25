@@ -3,9 +3,9 @@
   "colour": "#5b6474",
   "texture": "deck-plate.png",
   "stepSounds": [
-    "stone-step",
-    "stone-step-2"
-  ],
-  "stepPitch": 1.35,
-  "stepVolume": 0.6
+    "step-metal-1",
+    "step-metal-2",
+    "step-metal-3",
+    "step-metal-4"
+  ]
 }

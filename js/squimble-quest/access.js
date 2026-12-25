@@ -67,7 +67,7 @@ const Captions = {
   heard(sound, voice) {
     if (!GAME_SETTINGS.captions || Editor.active || !sound.name) return;
     if ((voice.channel !== 'world' && voice.channel !== 'effects') || voice.key === 'ui') return;
-    const words = SOUND_CAPTIONS[sound.name] ?? sayName(sound.name);
+    const words = SOUND_CAPTIONS[sound.name] ?? (sound.name.startsWith('step-') ? 'Footsteps' : sayName(sound.name));
     if (!words) return;
     const at = voice.at;
     const you = Sound.listener;

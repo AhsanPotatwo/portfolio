@@ -360,8 +360,10 @@ const FOOTSTEPS = {
   firstStep: 0.6,
   // enemies' and npcs' steps, times as loud as yours. 0 turns them off
   othersVolume: 0.6,
-  // and townsfolk's (passes, npcs.js), since there's a lot of them
-  crowdVolume: 0.2,
+  // and townsfolk's (passes, npcs.js). off, as there's enough of them that a busy square would never stop pattering
+  crowdVolume: 0,
+  // each step is somewhere from this to 1 times as loud, as nobody puts their feet down exactly the same
+  softest: 0.8,
 };
 
 // how everyone sits in liquids, for every liquid (a tile's sink and the rest, tiles.js). what each

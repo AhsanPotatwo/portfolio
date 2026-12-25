@@ -8,5 +8,12 @@
   ],
   "dualGrid": true,
   "texture": "sand_tileset.png",
-  "worn": "sand-dry"
+  "worn": "sand-dry",
+  "stepSounds": [
+    "step-sand-1",
+    "step-sand-2",
+    "step-sand-3",
+    "step-sand-4",
+    "step-sand-5"
+  ]
 }

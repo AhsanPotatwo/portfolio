@@ -36,7 +36,7 @@ you.step(right, 1);
 const expected = (game.PLAYER.speed + FOOTSTEPS.stride * FOOTSTEPS.firstStep) / FOOTSTEPS.stride;
 assert(Math.abs(played.length - expected) <= 1, `about ${expected.toFixed(1)} steps a second, got ${played.length}`);
 for (let i = 1; i < played.length; i++) assert(played[i].name !== played[i - 1].name, 'never the same sound twice in a row');
-assert(played.every((p) => p.volume === 1 && p.doppler === 0 && p.rate >= 0.9 && p.rate <= 1.1), 'full volume, no doppler, pitch within 10%');
+assert(played.every((p) => p.volume >= FOOTSTEPS.softest && p.volume <= 1 && p.doppler === 0 && p.rate >= 0.9 && p.rate <= 1.1), 'full volume, no doppler, pitch within 10%');
 
 // the first step comes within (1 - firstStep) of a stride of starting again
 played.length = 0;
@@ -55,7 +55,7 @@ you.step(right, 1);
 assert(played.length > 2 && played.every((p) => p.name === 'a'), 'one sound plays every step');
 played.length = 0;
 walker(false).step(right, 1);
-assert(played.length > 2 && played.every((p) => p.volume === FOOTSTEPS.othersVolume), "others' steps are quieter");
+assert(played.length > 2 && played.every((p) => p.volume <= FOOTSTEPS.othersVolume), "others' steps are quieter");
 played.length = 0;
 game.heard = 0;
 walker(false).step(right, 1);

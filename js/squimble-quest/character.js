@@ -413,7 +413,7 @@ class Character {
     const range = tile.stepRange || sound?.range;
     if (!sound || volume <= 0 || Sound.volumeAt(at, range) === 0) return;
     const vary = tile.stepPitchVariety;
-    playSound(sound, at, null, { rate: tile.stepPitch * randomBetween(1 - vary, 1 + vary), volume, range, doppler: 0 });
+    playSound(sound, at, null, { rate: tile.stepPitch * randomBetween(1 - vary, 1 + vary), volume: volume * randomBetween(FOOTSTEPS.softest, 1), range, doppler: 0 });
   }
 
   // bursts a step's particle effects (a tile's stepParticles) out behind the foot that's just come down. none

@@ -4,5 +4,12 @@
   "texture": "cliff-steps.png",
   "speed": 0.75,
   "cliff": "steps",
-  "cliffSheet": "cliff_steps.png"
+  "cliffSheet": "cliff_steps.png",
+  "stepSounds": [
+    "step-stone-1",
+    "step-stone-2",
+    "step-stone-3",
+    "step-stone-4",
+    "step-stone-5"
+  ]
 }

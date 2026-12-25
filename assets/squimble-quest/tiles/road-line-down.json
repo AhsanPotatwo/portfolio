@@ -2,5 +2,12 @@
   "puddles": 1,
   "folder": "City",
   "colour": "#2a2c3a",
-  "texture": "road-line-down.png"
+  "texture": "road-line-down.png",
+  "stepSounds": [
+    "step-pavement-1",
+    "step-pavement-2",
+    "step-pavement-3",
+    "step-pavement-4",
+    "step-pavement-5"
+  ]
 }

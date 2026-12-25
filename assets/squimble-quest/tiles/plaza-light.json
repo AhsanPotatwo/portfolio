@@ -4,5 +4,12 @@
   "colour": "#8ee8ff",
   "texture": "plaza-light.png",
   "blendsWith": [],
-  "light": "plaza-light"
+  "light": "plaza-light",
+  "stepSounds": [
+    "step-pavement-1",
+    "step-pavement-2",
+    "step-pavement-3",
+    "step-pavement-4",
+    "step-pavement-5"
+  ]
 }

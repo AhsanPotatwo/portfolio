@@ -2,5 +2,12 @@
   "folder": "Castle",
   "colour": "#77726e",
   "texture": "dais.png",
-  "blendsWith": []
+  "blendsWith": [],
+  "stepSounds": [
+    "step-stone-1",
+    "step-stone-2",
+    "step-stone-3",
+    "step-stone-4",
+    "step-stone-5"
+  ]
 }

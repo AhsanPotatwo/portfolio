@@ -2,5 +2,12 @@
   "folder": "Training",
   "colour": "#634834",
   "texture": "deck.png",
-  "blendsWith": []
+  "blendsWith": [],
+  "stepSounds": [
+    "step-wood-1",
+    "step-wood-2",
+    "step-wood-3",
+    "step-wood-4",
+    "step-wood-5"
+  ]
 }

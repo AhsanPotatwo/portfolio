@@ -7,5 +7,12 @@
     "step-sand"
   ],
   "dualGrid": true,
-  "texture": "sand-dry_tileset.png"
+  "texture": "sand-dry_tileset.png",
+  "stepSounds": [
+    "step-sand-1",
+    "step-sand-2",
+    "step-sand-3",
+    "step-sand-4",
+    "step-sand-5"
+  ]
 }

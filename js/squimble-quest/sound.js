@@ -1339,10 +1339,10 @@ const Sound = {
       this.rendered.delete(key);
     } else {
       result = say === null ? renderSound(sound, loop, pitch) : renderSpeech(sound, say, pitch);
-      // shortcut: keeps the last 30 (Map keeps insertion order, so the first key is the oldest).
-      // plenty for one map and the editor. if lots of long sounds come along, keep fewer or count
+      // shortcut: keeps the last 80 (Map keeps insertion order, so the first key is the oldest).
+      // plenty for one map (a town has 25 takes of footsteps) and the editor. if lots of long sounds come along, keep fewer or count
       // the samples instead
-      if (this.rendered.size >= 30) this.rendered.delete(this.rendered.keys().next().value);
+      if (this.rendered.size >= 80) this.rendered.delete(this.rendered.keys().next().value);
     }
     this.rendered.set(key, result);
     return result;

@@ -4,5 +4,12 @@
   "colour": "#b07c51",
   "prints": 0.7,
   "dualGrid": true,
-  "texture": "dirt-worn_tileset.png"
+  "texture": "dirt-worn_tileset.png",
+  "stepSounds": [
+    "step-dirt-1",
+    "step-dirt-2",
+    "step-dirt-3",
+    "step-dirt-4",
+    "step-dirt-5"
+  ]
 }

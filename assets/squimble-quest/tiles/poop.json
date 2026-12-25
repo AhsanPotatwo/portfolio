@@ -1,5 +1,10 @@
 {
   "folder": "Basics",
   "colour": "#4f2e1c",
-  "speed": 0.5
+  "speed": 0.5,
+  "stepSounds": [
+    "step-mud-1",
+    "step-mud-2",
+    "step-mud-3"
+  ]
 }

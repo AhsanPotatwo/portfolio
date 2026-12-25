@@ -25,7 +25,7 @@ const away = { x: 100, y: 0, map };
 play('lava-bubbling', away, { channel: 'world' });
 assert.deepStrictEqual(words(), ['Lava bubbling'], 'a sound with no caption says its name');
 play('grass-step', away);
-play('dirt-step', { x: -100, y: 0, map });
+play('step-dirt-1', { x: -100, y: 0, map });
 assert.deepStrictEqual(words(), ['Lava bubbling', 'Footsteps'], 'steps on grass and dirt share one caption');
 assert.strictEqual(Captions.list[1].at.x, -100, 'which points at the newest');
 

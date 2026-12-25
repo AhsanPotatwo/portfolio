@@ -1,5 +1,12 @@
 {
   "puddles": 1,
   "folder": "City",
-  "colour": "#8e8a84"
+  "colour": "#8e8a84",
+  "stepSounds": [
+    "step-pavement-1",
+    "step-pavement-2",
+    "step-pavement-3",
+    "step-pavement-4",
+    "step-pavement-5"
+  ]
 }

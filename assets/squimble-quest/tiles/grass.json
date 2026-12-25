@@ -3,5 +3,12 @@
   "colour": "#6fae4f",
   "dualGrid": true,
   "texture": "grass_tileset.png",
-  "field": "grass_field.png"
+  "field": "grass_field.png",
+  "stepSounds": [
+    "step-grass-1",
+    "step-grass-2",
+    "step-grass-3",
+    "step-grass-4",
+    "step-grass-5"
+  ]
 }

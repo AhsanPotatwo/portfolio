@@ -6,5 +6,12 @@
   "variants": [
     "city-road-2.png",
     "city-road-3.png"
+  ],
+  "stepSounds": [
+    "step-pavement-1",
+    "step-pavement-2",
+    "step-pavement-3",
+    "step-pavement-4",
+    "step-pavement-5"
   ]
 }

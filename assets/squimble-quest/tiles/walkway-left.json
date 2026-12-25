@@ -11,5 +11,11 @@
   "blendsWith": [],
   "pushDirection": "left",
   "pushSpeed": 3,
-  "light": "walkway"
+  "light": "walkway",
+  "stepSounds": [
+    "step-metal-1",
+    "step-metal-2",
+    "step-metal-3",
+    "step-metal-4"
+  ]
 }
