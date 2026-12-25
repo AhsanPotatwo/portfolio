@@ -386,6 +386,46 @@ function lightNear(f, x, y) {
   return rgb;
 }
 
+// the brightest of lightNear()'s r, g and b at each corner of a grid, cols x rows of them step px apart from x0, y0,
+// row by row. a light at a time over just the corners it reaches, as a lake has thousands of them
+function lightGrid(f, x0, y0, cols, rows, step) {
+  const sum = new Float64Array(cols * rows * 3);
+  const { sun } = f.sky;
+  for (let i = 0; i < sum.length; i++) sum[i] = f.ambient[i % 3] + (sun ? sun[i % 3] : 0);
+  for (const l of f.lights) {
+    const cos = l.length ? Math.cos(l.angle) : 0;
+    const sin = l.length ? Math.sin(l.angle) : 0;
+    const half = l.length ? l.length / 2 : 0;
+    const wide = l.radius + Math.abs(cos) * half;
+    const tall = l.radius + Math.abs(sin) * half;
+    const lastCol = Math.min(cols - 1, Math.floor((l.x + wide - x0) / step));
+    const lastRow = Math.min(rows - 1, Math.floor((l.y + tall - y0) / step));
+    for (let row = Math.max(0, Math.ceil((l.y - tall - y0) / step)); row <= lastRow; row++) {
+      for (let col = Math.max(0, Math.ceil((l.x - wide - x0) / step)); col <= lastCol; col++) {
+        let dx = x0 + col * step - l.x;
+        let dy = y0 + row * step - l.y;
+        if (half) {
+          const along = Math.max(-half, Math.min(half, dx * cos + dy * sin));
+          dx -= cos * along;
+          dy -= sin * along;
+        }
+        const d = Math.hypot(dx, dy);
+        if (d >= l.radius) continue;
+        if (l.cone !== null && d > 0) {
+          const off = Math.abs(((Math.atan2(dy, dx) - l.aim + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+          if (off > l.cone / 2) continue;
+        }
+        const k = lightFade(d / l.radius);
+        const at = (row * cols + col) * 3;
+        for (let i = 0; i < 3; i++) sum[at + i] += l.rgb[i] * k;
+      }
+    }
+  }
+  const grid = new Float32Array(cols * rows);
+  for (let i = 0; i < grid.length; i++) grid[i] = Math.max(sum[i * 3], sum[i * 3 + 1], sum[i * 3 + 2]);
+  return grid;
+}
+
 // ---------- canvases ----------
 
 // a plain canvas that only ever grows, so changing size (zooming) doesn't keep remaking it

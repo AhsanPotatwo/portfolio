@@ -164,10 +164,12 @@ const Mist = {
     }
     if (!wanted.length) return (this.shown = []);
     // as many px as the biggest needs, with a clear one round each so they don't blur into each other
-    const w = Math.ceil((view.right - view.left + MIST.margin * 2) / MIST.cell) + 3;
+    // (the view's size is a hair over or under as the camera moves, and a new size wipes every row)
+    const fit = (px, each) => Math.ceil(px / each - 0.01);
+    const w = fit(view.right - view.left + MIST.margin * 2, MIST.cell) + 3;
     const h = Math.ceil(Math.max(...wanted.map(({ a }) => a.mistHeight)) / MIST.cell) + 2;
     // a slot for each row on screen, by its number, so it keeps the same one while it's in sight
-    const count = Math.ceil((view.bottom - view.top + h * MIST.cell) / MIST.apart) + 4;
+    const count = fit(view.bottom - view.top + h * MIST.cell, MIST.apart) + 4;
     const looks = [...new Set(wanted.map(({ area }) => area))];
     const canvas = (this.canvas ??= document.createElement('canvas'));
     if (canvas.width !== w || canvas.height !== h * count * looks.length) {

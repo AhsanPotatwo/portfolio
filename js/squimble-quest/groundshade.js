@@ -107,14 +107,14 @@ const GroundShade = {
       return;
     }
 
-    const all = objects.concat(moving).filter((obj) => this.onGround(obj, map));
+    const all = objects.concat(moving);
     // only what's near it, a tile over for what hangs out past its own
     const near = all.filter((obj) => {
       const type = OBJECT_TYPES[obj.type];
-      return obj.col - 1 < area.right && obj.col + type.width + 1 > area.col && obj.row - 1 < area.bottom && obj.row + type.height + 1 > area.row;
+      return obj.col - 1 < area.right && obj.col + type.width + 1 > area.col && obj.row - 1 < area.bottom && obj.row + type.height + 1 > area.row && this.onGround(obj, map);
     });
     // the whole map's as you get to it, so walking on doesn't stop to measure any
-    this.measure((map === this.map ? near : all).map((obj) => [this.artOf(obj), baseDepth(OBJECT_TYPES[obj.type]), OBJECT_TYPES[obj.type].feet, OBJECT_TYPES[obj.type].crown]));
+    this.measure((map === this.map ? near : all.filter((obj) => this.onGround(obj, map))).map((obj) => [this.artOf(obj), baseDepth(OBJECT_TYPES[obj.type]), OBJECT_TYPES[obj.type].feet, OBJECT_TYPES[obj.type].crown]));
     this.map = map;
     const stages = objects.filter((obj) => isStage(OBJECT_TYPES[obj.type])).map((obj) => ({ obj, ...toArtPx(map.objectBox(obj)) }));
 
@@ -174,12 +174,17 @@ const GroundShade = {
     const px = new Uint32Array(image.data.buffer);
     const within = (b, x, y) => x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1;
     for (const { shade, x, y, only, off, cover } of [...list].sort((a, b) => Boolean(a.cover) - Boolean(b.cover))) {
+      // most have nothing to keep off, and it's a lot of px to ask about
+      const anywhere = !only && !off.length;
+      const end = Math.min(shade.w, left + w - x);
       for (let j = Math.max(0, top - y); j < shade.h && y + j < top + h; j++) {
-        for (let i = Math.max(0, left - x); i < shade.w && x + i < left + w; i++) {
-          const v = (shade.alpha[j * shade.w + i] << 24) >>> 0;
+        for (let i = Math.max(0, left - x); i < end; i++) {
+          const alpha = shade.alpha[j * shade.w + i];
+          if (!alpha && !cover) continue;
+          const v = (alpha << 24) >>> 0;
           const at = (y + j - top) * w + x + i - left;
           if (cover && shade.covered[j * shade.w + i]) px[at] = 0;
-          else if (v > px[at] && !(only && !within(only, x + i, y + j)) && !off.some((b) => within(b, x + i, y + j))) px[at] = v;
+          else if (v > px[at] && (anywhere || !(only && !within(only, x + i, y + j)) && !off.some((b) => within(b, x + i, y + j)))) px[at] = v;
         }
       }
     }

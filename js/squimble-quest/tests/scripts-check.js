@@ -17,3 +17,13 @@ assert.strictEqual(loaded.at(-1), 'sketch.js', 'sketch.js loads last, since p5 s
 assert.deepStrictEqual(listed, loaded.slice(0, -1), "the list atop sketch.js is squimble-quest.html's <script> tags, in order");
 const files = fs.readdirSync(folder).filter((file) => file.endsWith('.js'));
 for (const file of files) assert(loaded.includes(file), `${file} is in squimble-quest.html's <script> tags`);
+
+// every file shares the page's globals, so a second function with the same name quietly takes the first one's place
+// (lightlanding.js's footprint() once did pathfinding.js's, and enemies hunting stopped the game)
+const seen = {};
+for (const file of loaded) {
+  for (const [, name] of fs.readFileSync(`${folder}/${file}`, 'utf8').matchAll(/^(?:async )?(?:function\*?|const|let|class) ([\w$]+)/gm)) {
+    assert(!seen[name], `${name} is in both ${seen[name]} and ${file}`);
+    seen[name] = file;
+  }
+}

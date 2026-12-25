@@ -196,3 +196,11 @@ assert.strictEqual(lit.lightNear({ ...sky(0), lights: [beam] }, lamp.x - 40, lam
 function packed(hex) {
   return game.packColour(game.hexToRgb(hex));
 }
+
+// the light at a lake's tile corners all at once is what lightNear() says at each
+const many = { ...sky(0.2), lights: [lamp, beam, { ...lamp, x: lamp.x + 300, y: lamp.y - 77, rgb: [0.2, 0.9, 0.4] }, { ...lamp, x: lamp.x + 90, length: 120, angle: 0.7 }] };
+const corners = lit.lightGrid(many, lamp.x - 320, lamp.y - 320, 30, 24, 32);
+corners.forEach((bright, i) => {
+  const near = lit.lightNear(many, lamp.x - 320 + (i % 30) * 32, lamp.y - 320 + Math.floor(i / 30) * 32);
+  assert.strictEqual(bright, Math.fround(Math.max(...near)), `corner ${i} is lit the same`);
+});

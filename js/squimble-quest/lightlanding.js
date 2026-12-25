@@ -183,7 +183,7 @@ function shadesFirst(q, t, D) {
 }
 
 // where thing t stands, world px
-function footprint(t) {
+function standsOn(t) {
   const deep = t.blocks ? OBJECT_TYPES[t.owner.type].height * TILE : t.depth || t.thick;
   return { x0: t.foot.x - t.width / 2, y0: t.foot.y - deep, x1: t.foot.x + t.width / 2, y1: t.foot.y };
 }
@@ -332,8 +332,8 @@ Object.assign(Lighting, {
     for (const s of falls) {
       const { l, p, t, to } = s;
       if (!l.window.shadows) continue;
-      const feet = footprint(t);
-      const casts = things.filter((q) => q.owner !== t.owner && q.owner !== l.owner && q.slot && q.body && q.shadow !== 'none' && shadesFirst(footprint(q), feet, p.D));
+      const feet = standsOn(t);
+      const casts = things.filter((q) => q.owner !== t.owner && q.owner !== l.owner && q.slot && q.body && q.shadow !== 'none' && shadesFirst(standsOn(q), feet, p.D));
       // walls between it and the window, not the one the window's in
       const inside = (b) => Math.min(...[b.x0, b.x1].flatMap((x) => [b.y0, b.y1].map((y) => (x - l.x) * Math.cos(l.aim) + (y - l.y) * Math.sin(l.aim)))) > -1;
       const walls = boxes.filter((b) => b.owner !== t.owner && inside(b) && shadesFirst(b, feet, p.D));
