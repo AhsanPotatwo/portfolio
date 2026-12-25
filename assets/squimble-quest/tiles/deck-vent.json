@@ -3,9 +3,8 @@
   "colour": "#4d5564",
   "texture": "deck-vent.png",
   "stepSounds": [
-    "step-metal-1",
-    "step-metal-2",
-    "step-metal-3",
-    "step-metal-4"
+    "step-grate-1",
+    "step-grate-2",
+    "step-grate-3"
   ]
 }

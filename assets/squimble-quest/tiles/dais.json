@@ -4,10 +4,10 @@
   "texture": "dais.png",
   "blendsWith": [],
   "stepSounds": [
-    "step-stone-1",
-    "step-stone-2",
-    "step-stone-3",
-    "step-stone-4",
-    "step-stone-5"
-  ]
+    "step-hall-1",
+    "step-hall-2",
+    "step-hall-3",
+    "step-hall-4"
+  ],
+  "stepPitch": 1.08
 }

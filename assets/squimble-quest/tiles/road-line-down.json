@@ -4,10 +4,9 @@
   "colour": "#2a2c3a",
   "texture": "road-line-down.png",
   "stepSounds": [
-    "step-pavement-1",
-    "step-pavement-2",
-    "step-pavement-3",
-    "step-pavement-4",
-    "step-pavement-5"
+    "step-road-1",
+    "step-road-2",
+    "step-road-3",
+    "step-road-4"
   ]
 }

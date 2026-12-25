@@ -6,10 +6,10 @@
   "texture": "cobble_tileset.png",
   "field": "cobble_field.png",
   "stepSounds": [
-    "step-stone-1",
-    "step-stone-2",
-    "step-stone-3",
-    "step-stone-4",
-    "step-stone-5"
+    "step-cobble-1",
+    "step-cobble-2",
+    "step-cobble-3",
+    "step-cobble-4",
+    "step-cobble-5"
   ]
 }

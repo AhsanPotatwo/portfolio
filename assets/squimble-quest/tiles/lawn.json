@@ -10,5 +10,7 @@
     "step-grass-3",
     "step-grass-4",
     "step-grass-5"
-  ]
+  ],
+  "stepVolume": 0.85,
+  "stepPitch": 1.12
 }

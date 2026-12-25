@@ -14,5 +14,6 @@
     "step-sand-3",
     "step-sand-4",
     "step-sand-5"
-  ]
+  ],
+  "stepPitch": 1.12
 }

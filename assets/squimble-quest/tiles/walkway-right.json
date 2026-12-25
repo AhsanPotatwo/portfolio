@@ -13,9 +13,11 @@
   "pushSpeed": 3,
   "light": "walkway",
   "stepSounds": [
-    "step-metal-1",
-    "step-metal-2",
-    "step-metal-3",
-    "step-metal-4"
-  ]
+    "step-plate-1",
+    "step-plate-2",
+    "step-plate-3",
+    "step-plate-4"
+  ],
+  "stepVolume": 0.8,
+  "stepPitch": 1.15
 }

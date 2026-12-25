@@ -9,5 +9,6 @@
     "step-carpet-1",
     "step-carpet-2",
     "step-carpet-3"
-  ]
+  ],
+  "stepPitch": 1.1
 }

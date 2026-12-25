@@ -6,10 +6,9 @@
   "cliff": "steps",
   "cliffSheet": "cliff_steps.png",
   "stepSounds": [
-    "step-stone-1",
-    "step-stone-2",
-    "step-stone-3",
-    "step-stone-4",
-    "step-stone-5"
+    "step-rock-1",
+    "step-rock-2",
+    "step-rock-3",
+    "step-rock-4"
   ]
 }

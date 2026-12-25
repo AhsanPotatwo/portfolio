@@ -5,10 +5,9 @@
   "dualGrid": true,
   "texture": "sidewalk_tileset.png",
   "stepSounds": [
-    "step-pavement-1",
-    "step-pavement-2",
-    "step-pavement-3",
-    "step-pavement-4",
-    "step-pavement-5"
+    "step-slab-1",
+    "step-slab-2",
+    "step-slab-3",
+    "step-slab-4"
   ]
 }

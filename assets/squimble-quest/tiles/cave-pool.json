@@ -4,9 +4,12 @@
   "colour": "#2a6878",
   "speed": 0.6,
   "stepSounds": [
-    "wade"
+    "step-water-1",
+    "step-water-2",
+    "step-water-3",
+    "step-water-4"
   ],
-  "stepVolume": 0.8,
+  "stepPitch": 0.95,
   "sink": 0.4,
   "clarity": 0.3,
   "surfaceColour": "#bff4f0",

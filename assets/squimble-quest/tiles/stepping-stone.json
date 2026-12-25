@@ -13,10 +13,11 @@
   "rises": true,
   "treadSound": "magic-step",
   "stepSounds": [
-    "step-stone-1",
-    "step-stone-2",
-    "step-stone-3",
-    "step-stone-4",
-    "step-stone-5"
-  ]
+    "step-slab-1",
+    "step-slab-2",
+    "step-slab-3",
+    "step-slab-4"
+  ],
+  "stepVolume": 0.7,
+  "stepPitch": 1.25
 }

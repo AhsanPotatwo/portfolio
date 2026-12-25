@@ -6,10 +6,9 @@
   "texture": "brick_tileset.png",
   "field": "brick_field.png",
   "stepSounds": [
-    "step-stone-1",
-    "step-stone-2",
-    "step-stone-3",
-    "step-stone-4",
-    "step-stone-5"
+    "step-brick-1",
+    "step-brick-2",
+    "step-brick-3",
+    "step-brick-4"
   ]
 }

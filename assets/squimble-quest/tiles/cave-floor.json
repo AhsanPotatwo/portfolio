@@ -4,10 +4,9 @@
   "dualGrid": true,
   "texture": "cave-floor_tileset.png",
   "stepSounds": [
-    "step-stone-1",
-    "step-stone-2",
-    "step-stone-3",
-    "step-stone-4",
-    "step-stone-5"
+    "step-cave-1",
+    "step-cave-2",
+    "step-cave-3",
+    "step-cave-4"
   ]
 }

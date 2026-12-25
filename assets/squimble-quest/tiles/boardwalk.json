@@ -9,10 +9,8 @@
   "flammable": true,
   "fuel": 6,
   "stepSounds": [
-    "step-wood-1",
-    "step-wood-2",
-    "step-wood-3",
-    "step-wood-4",
-    "step-wood-5"
+    "step-planks-1",
+    "step-planks-2",
+    "step-planks-3"
   ]
 }
