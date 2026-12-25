@@ -14,7 +14,10 @@ function feetInset(t) {
 
 // the frames of a shadeImage (objects.js): which way the light is, degrees round from the right, clockwise (90 is towards
 // you). left, front left, front, front right, right, and behind
-const SHADE_FROM = [168, 135, 90, 45, 12, 259];
+const SHADE_FROM = [180, 135, 90, 45, 0, 259];
+
+// art px up between the cuts of a roofImage (objects.js)
+const ROOF_EVERY = 3;
 
 // the frames light from angle (degrees) falls between, and how much of each: [[frame, share], ...]
 function shadeFrames(angle) {
@@ -190,6 +193,7 @@ Object.assign(Lighting, {
         // a tree's own shape, cut across every so far up (laySlices())
         slices: shadow === 'sprite' && type.shadowImage ? getArt(type.shadowImage, 'shadow', type.name) : null,
         shades: type.shadeImage ? getArt(type.shadeImage, 'shade', type.name) : null,
+        roofs: type.roofImage ? getArt(type.roofImage, 'roof', type.name) : null,
         shadow: shadow === 'none' ? 'none' : shadow === 'sprite' ? 'sprite' : 'box',
         roofAt: shadow === 'sprite' || shadow === 'none' ? null : y - objectHeight(type),
         gable: type.gable ?? 0,
@@ -497,11 +501,11 @@ Object.assign(Lighting, {
     this.stampFrame(ctx, t, art, cell, objectFrame(obj, art, t.map) ?? artFrame(art, millis() / 1000)); // tilemap.js
   },
 
-  // one frame of a picture the size of object t's into its slot of the atlas, where its own is
-  stampFrame(ctx, t, art, cell, frame) {
+  // one frame of a picture as wide as object t's into its slot of the atlas, where its own is, or up art px above its foot
+  stampFrame(ctx, t, art, cell, frame, up = 0) {
     const { w, h } = frameSize(art);
     const x = onArtGrid(t.foot.x);
-    const y = onArtGrid(t.foot.y);
+    const y = onArtGrid(t.foot.y) - up * art.scale;
     // whole px of the atlas, like snapBox()
     const left = t.slot.x - (t.box.x + t.shift.x) / cell;
     const top = t.slot.y - (t.box.y + t.shift.y) / cell;
@@ -906,7 +910,8 @@ Object.assign(Lighting, {
       if (!t.shades || !artLoaded(t.shades)) continue;
       const from = [];
       const add = (x, y, much) => much > 0.02 && from.push({ angle: degrees(Math.atan2(y, x)), much });
-      if (f.sun && f.settings.lightShadows > 0) add(f.sun.toward.x, f.sun.toward.y, Math.max(...f.sun.colour));
+      const sun = f.sun && f.settings.lightShadows > 0 ? Math.max(...f.sun.colour) : 0;
+      if (sun) add(f.sun.toward.x, f.sun.toward.y, sun);
       for (const l of lights) {
         // from the part of it that's nearest, since a long wall's middle can be a way off
         const far = l.x - t.foot.x;
@@ -926,12 +931,49 @@ Object.assign(Lighting, {
           this.stampFrame(tc, t, t.shades, f.cell, frame);
         }
       }
+      // lamps are all down below, so only the sun and moon reach what's on a roof
+      if (sun > 0.02 && t.roofs && artLoaded(t.roofs)) {
+        tc.globalAlpha = (sun / all) * f.sun.shade;
+        this.stampFrame(tc, t, this.roofShade(t, f.sun.away), f.cell, 0, OBJECT_TYPES[t.owner.type].roofUp);
+      }
       tc.globalAlpha = 1;
       tc.globalCompositeOperation = 'destination-over';
       tc.fillStyle = sky;
       tc.fillRect(t.slot.x, t.slot.y, t.cols, t.rows);
     }
     tc.globalCompositeOperation = 'source-over';
+  },
+
+  // the shadows of what's on building t's roofs (roofImage, objects.js), as a picture: each cut of it laid as far along as it's
+  // high up, like laySlices() does on the ground, softened as much, and only on their floor. away is how far a px of height's
+  // goes. kept until the sun's moved enough to see
+  roofs: new WeakMap(),
+  roofShade(t, away) {
+    const [ax, ay] = [away.x, away.y].map((v) => Math.round(v * 40) / 40);
+    const key = `${ax} ${ay}`;
+    const kept = this.roofs.get(t.roofs);
+    if (kept?.key === key) return kept;
+    const { img, frames, scale } = t.roofs;
+    const { w, h } = frameSize(t.roofs);
+    const s = img.canvas.width / img.width;
+    const [laid, soft] = [lightCanvas(), lightCanvas()];
+    for (const c of [laid, soft]) fitCanvas(c, w, h);
+    const frame = (c, i, x, y) => c.ctx.drawImage(img.canvas, s * i * w, 0, s * w, s * h, x, y, w, h);
+    // a copy for every px it goes, so something thin comes out as one line
+    const tall = (frames - 1) * ROOF_EVERY;
+    const n = Math.max(frames - 1, Math.ceil(Math.hypot(ax, ay) * tall));
+    for (let i = 0; i < n; i++) {
+      const up = ((i + 0.5) / n) * tall;
+      frame(laid, 1 + Math.floor(up / ROOF_EVERY), Math.round(ax * up), Math.round(ay * up));
+    }
+    soft.ctx.filter = `blur(${LIGHTING.softness}px)`;
+    soft.ctx.drawImage(laid.canvas, 0, 0);
+    soft.ctx.filter = 'none';
+    soft.ctx.globalCompositeOperation = 'destination-in';
+    frame(soft, 0, 0, 0);
+    const made = { key, scale, frames: 1, directions: 1, img: { canvas: soft.canvas, width: w, height: h } };
+    this.roofs.set(t.roofs, made);
+    return made;
   },
 
   // a low sun round the side of things it's on (LIGHTING.sunWrap), onto their light: more of the light they've got

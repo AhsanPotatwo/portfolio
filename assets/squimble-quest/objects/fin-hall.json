@@ -20,5 +20,11 @@
     "image": "assets/squimble-quest/objects/wasteland/fin-hall-shade.png",
     "frames": 6,
     "fps": 0
-  }
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/wasteland/fin-hall-roof.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "roofUp": 108
 }

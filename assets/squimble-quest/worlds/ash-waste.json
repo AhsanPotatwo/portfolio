@@ -1,6 +1,7 @@
 {
   "time": 16.7,
   "dayLength": 0,
+  "timeless": true,
   "sunFrom": 250,
   "skyDay": "#b8a987",
   "skyDusk": "#8f7a5c",

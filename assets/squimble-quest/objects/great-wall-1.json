@@ -20,5 +20,11 @@
     "image": "assets/squimble-quest/objects/wasteland/great-wall-1-shade.png",
     "frames": 6,
     "fps": 0
-  }
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/wasteland/great-wall-1-roof.png",
+    "frames": 11,
+    "fps": 0
+  },
+  "roofUp": 145
 }

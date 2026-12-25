@@ -61,6 +61,8 @@ const PICTURE_SETTINGS = [
   'heldImage', 'groundImage', 'shadowImage',
   // where light from each side misses an object's picture (objects.js)
   'shadeImage',
+  // what stands on an object's roofs, for their shadows (objects.js)
+  'roofImage',
   // a weapon's sweep or thrust, and its arrows (weapons.js)
   'swingImage', 'arrowImage',
   // an object's parts that glow in the dark (lighting.js)
@@ -162,6 +164,7 @@ function remakePictures() {
   Rain.bow = Rain.warmedArt = null;
   Lighting.canvases = null;
   Lighting.solid = null;
+  Lighting.roofs = new WeakMap();
   Lighting.views?.clear();
   if (ColourPicker.current) ColourPicker.current.squareFor = null;
   // the game's own canvas forgets its settings as well as what's on it

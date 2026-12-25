@@ -504,6 +504,25 @@ const CLOCK_SKY = {
   ],
 };
 
+// the clock somewhere it can't tell the time (a world's timeless, worlds.js): dust in the window, a sun that sets off one
+// way and thinks better of it, and ??? on the plate. every so often (every, seconds) it has another go: hours there aren't,
+// rattling past until each place gives up in turn (tries). and what the hint strip says, a new one each go
+const LOST_CLOCK = {
+  top: [0.5, 0.43, 0.35],
+  low: [0.83, 0.71, 0.52],
+  every: 7,
+  tries: 1.1,
+  says: ['Late afternoon. Still', 'Ask again later. Or earlier', 'A while after everyone left', "It's checking", 'Sometime, probably'],
+};
+
+// what's on its plate, seconds in
+function lostTime(seconds) {
+  const into = seconds % LOST_CLOCK.every;
+  if (into >= LOST_CLOCK.tries) return '???';
+  const digit = (i) => Math.floor(lightHash(Math.floor(seconds * 11), i) * 10); // lightkinds.js
+  return [0, 1, 2].map((i) => (into > LOST_CLOCK.tries * (0.5 + i * 0.25) ? '?' : digit(i))).join('');
+}
+
 // the window's gold frame, as drawBits() rows: half a locket (locketBits() in hud.js) with sides going straight
 // down to the plate, and nothing where the sky shows
 let clockFrame = null;
@@ -529,7 +548,9 @@ class DayClock extends UIElement {
     const frame = clockFrameBits();
     const hour = Lighting.hourOn(worldMap);
     const sky = skyHour(CLOCK_SKY, hour);
-    const [skyTop, skyLow] = [sky('top'), sky('low')];
+    const lost = worldOf(worldMap).timeless; // worlds.js
+    const seconds = millis() / 1000;
+    const [skyTop, skyLow] = lost ? [LOST_CLOCK.top, LOST_CLOCK.low] : [sky('top'), sky('low')];
     const rows = frame.length;
     const left = x + u;
     const blend = (a, b, t) => a.map((v, i) => (v + (b[i] - v) * t) * 255);
@@ -540,11 +561,11 @@ class DayClock extends UIElement {
       fill(...blend(skyTop, skyLow, (Math.floor(j / 2) * 2) / rows));
       rect(left + side * u, y + j * u, (DAY_CLOCK.w - side * 2) * u, u);
     });
-    fill(255, 255, 255, 200 * sky('stars'));
+    fill(255, 255, 255, lost ? 0 : 200 * sky('stars'));
     for (const [i, j] of [[8, 7], [13, 4], [20, 5], [23, 10], [11, 11], [17, 9]]) rect(left + i * u, y + j * u, u, u);
     // up at 6 and down at 18, and the moon the other way round, like skyAt()'s (lighting.js)
-    const day = hour >= 6 && hour < 18;
-    const across = Math.PI * (((hour + 18) % 12) / 12);
+    const day = lost || (hour >= 6 && hour < 18);
+    const across = Math.PI * (lost ? 0.5 + 0.2 * Math.sin(seconds * 0.5) + 0.14 * Math.sin(seconds * 1.3) : ((hour + 18) % 12) / 12);
     const bits = UI_BITS[day ? 'sun' : 'moon'];
     const middle = (DAY_CLOCK.w - bits[0].length) / 2;
     drawBits(bits, left + Math.round(middle - Math.cos(across) * DAY_CLOCK.swing) * u, y + Math.round(rows - 1 - Math.sin(across) ** 0.7 * DAY_CLOCK.rise) * u, day ? '#ffe07a' : '#f4efdc');
@@ -566,7 +587,7 @@ class DayClock extends UIElement {
     rect(x + u, top + u, w - u * 2, u);
     fill(c.shade);
     rect(x + u, top + h - u * 2, w - u * 2, u);
-    const digits = [...formatHour(hour)].map((letter) => UI_LETTERS[letter]); // debug.js
+    const digits = [...(lost ? lostTime(seconds) : formatHour(hour))].map((letter) => UI_LETTERS[letter]); // debug.js
     const wide = digits.reduce((sum, letter) => sum + letter[0].length + 1, -1);
     let at = x + Math.floor((w / u - wide) / 2) * u;
     for (const letter of digits) {
@@ -705,6 +726,7 @@ const InventoryScreen = {
     const equipment = slot?.inventory.equipmentAt(slot.slot);
     if (equipment) return `${equipment.label}: drag something you wear there into it`;
     if (UI.hovered instanceof DayClock) {
+      if (worldOf(worldMap).timeless) return LOST_CLOCK.says[Math.floor(millis() / 1000 / LOST_CLOCK.every) % LOST_CLOCK.says.length];
       const hour = Lighting.hourOn(worldMap);
       return `${dayPart(hour).name}, ${formatHour(hour)}`; // worlds.js
     }

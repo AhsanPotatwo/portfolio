@@ -44,6 +44,7 @@ function placeOf(map) {
 const WORLD_SETTINGS = [
   { tab: 'Time', key: 'time', label: 'Time', normal: 12, min: 0, max: 24, step: 0.25, unit: 'h', tip: 'The hour it starts at: where the sun or moon is and the colour of the sky. 12 is midday, 0 midnight' },
   { tab: 'Time', key: 'dayLength', label: 'Day length', normal: 0, min: 0, max: 60, step: 0.5, unit: 'min', tip: 'Minutes for a whole day and night to go round, starting at Time. Nights go by quicker than days. Every map in the world shares it. 0 holds it at Time' },
+  { tab: 'Time', key: 'timeless', label: 'Clock', normal: false, tick: 'lost', tip: "The clock in the inventory can't work out what time it is here" },
   { tab: 'Time', section: 'Sun and sky', more: true, key: 'sunFrom', label: 'Sun from', normal: 270, min: 0, max: 355, step: 5, unit: '°', tip: 'Where the sun is at midday. 270 is the top of the screen, so shadows fall down it and it shines in through windows in the top wall. It rises a quarter turn one way and sets a quarter turn the other' },
   { tab: 'Time', section: 'Sun and sky', more: true, key: 'skyDay', label: 'Day sky', normal: '#6fa8e8', colour: true, tip: "The sky high up in the day, as windows show it. It's paler down at the horizon" },
   { tab: 'Time', section: 'Sun and sky', more: true, key: 'skyDusk', label: 'Dusk sky', normal: '#e8875c', colour: true, tip: 'The sky as the sun rises and sets' },

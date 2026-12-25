@@ -21,11 +21,19 @@ for (let angle = -360; angle <= 360; angle += 7) {
   assert.ok(Math.abs(shares.reduce((sum, [, share]) => sum + share, 0) - 1) < 1e-9 && shares.every(([i, share]) => i >= 0 && i < ways && share > 0), `light from ${angle}`);
 }
 let sheets = 0;
+let roofs = 0;
 for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.json') && name !== 'index.json')) {
   const type = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'));
   if (type.shadeImage) {
     const [shade, image] = [sizeOf(type.shadeImage.image), sizeOf(type.image.image)];
     assert.ok(type.shadeImage.frames === ways && shade.w === image.w * ways && shade.h === image.h, `${file}: its shade isn't ${ways} of its picture`);
+  }
+  // what's on its roofs (roofImage): the floor then the cuts, each as wide as its picture, and all of it within that
+  if (type.roofImage) {
+    roofs++;
+    const [roof, image] = [sizeOf(type.roofImage.image), sizeOf(type.image.image)];
+    assert.ok(type.roofImage.frames > 1 && roof.w === image.w * type.roofImage.frames, `${file}: its roof's cuts aren't as wide as its picture`);
+    assert.ok(type.shadeImage && roof.h + type.roofUp <= image.h, `${file}: its roof goes over the top of its picture`);
   }
   if (!type.shadowImage) continue;
   sheets++;
@@ -40,3 +48,4 @@ for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.json'
   assert.ok((type.shadowImage.frames - 1) * (type.shadowEvery ?? 6) < picture.h, `${file}: its shadow's taller than it is`);
 }
 assert.ok(sheets > 30, `only ${sheets} found`);
+assert.ok(roofs > 5, `only ${roofs} roofs found`);

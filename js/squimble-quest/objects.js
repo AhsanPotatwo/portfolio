@@ -65,6 +65,10 @@
 //                   flats), so its balconies' shadows turn with the sun and follow a torch instead of being painted on.
 //                   a sheet of SHADE_FROM.length frames (lightthings.js) the size of its image, one for light from each
 //                   way: black, as solid as that light is lost there. null is lit flat
+//   roofImage       what stands on its roofs (vents, tanks, aerials), so the sun throws their shadows across those the way
+//                   it does everything else's across the ground (roofShade(), lightthings.js), or null. a sheet as wide
+//                   as its image a frame: first the floor of its roofs, the only place they fall, then what's up there
+//                   cut across every ROOF_EVERY art px up. its foot is roofUp art px above its image's
 //   groundImage     a picture flat on the ground round its foot, under everything (what's fallen off a tree), or
 //                   null. it can be a sheet of different ones, like a tree's
 //   solid           blocks the player
@@ -149,6 +153,8 @@ const OBJECT_DEFAULTS = {
   groundImage: null,
   shadowImage: null,
   shadeImage: null,
+  roofImage: null,
+  roofUp: 0,
   shadowEvery: 6,
   solid: false,
   hitbox: null,

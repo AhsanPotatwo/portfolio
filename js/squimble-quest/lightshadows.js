@@ -1278,7 +1278,7 @@ Object.assign(Lighting, {
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';
     lc.drawImage(sun.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols, f.rows);
-    f.sun = { colour, toward, elevation };
+    f.sun = { colour, toward, elevation, away, shade };
     this.sunRays(f);
   },
 

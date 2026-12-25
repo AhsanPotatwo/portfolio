@@ -20,5 +20,11 @@
     "image": "assets/squimble-quest/objects/wasteland/comb-block-shade.png",
     "frames": 6,
     "fps": 0
-  }
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/wasteland/comb-block-roof.png",
+    "frames": 17,
+    "fps": 0
+  },
+  "roofUp": 161
 }
