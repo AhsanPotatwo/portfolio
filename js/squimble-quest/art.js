@@ -165,6 +165,7 @@ function remakePictures() {
   Lighting.canvases = null;
   Lighting.solid = null;
   Lighting.roofs = new WeakMap();
+  Lighting.parts = new WeakMap();
   Lighting.views?.clear();
   if (ColourPicker.current) ColourPicker.current.squareFor = null;
   // the game's own canvas forgets its settings as well as what's on it

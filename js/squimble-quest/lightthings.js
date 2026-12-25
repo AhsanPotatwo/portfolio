@@ -666,6 +666,12 @@ Object.assign(Lighting, {
       }
     }
     if (sky.tops) this.lightTops(lit, sky, ambient, cell);
+    // the light through windows, on each part of them it lands on (lightlanding.js)
+    if (f.landed) {
+      tc.globalCompositeOperation = 'lighter';
+      tc.drawImage(f.landed.canvas, 0, 0, W, H, 0, 0, W, H);
+      tc.globalCompositeOperation = 'source-over';
+    }
     this.shadeInside(f, lit, lights, ambient);
     // lamps low on something tall fade out up it (lightFade), as dark as it is: by day it's all sky anyway
     for (const t of lit) {

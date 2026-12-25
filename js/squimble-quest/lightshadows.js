@@ -469,6 +469,16 @@ function shadowTilts(along, tilt) {
 // along the ground at most (px, half that for bare branches), the most of them, and how much of the way up its leaves start
 const SLICE = { apart: 9, most: 48, leaves: 0.35 };
 
+// the row of thing t's cross-sections (shadowImage) that's for its picture now, and one's size, art px
+function sliceRow(t) {
+  const type = OBJECT_TYPES[t.owner.type];
+  const sheet = getArt(type.image, 'object', type.name); // art.js
+  // a row for each of the sheet's different trees, or a stall's open then shut
+  const h = t.slices.img.height / (sheet.frames * (type.closedImage ? 2 : 1));
+  const shut = type.closedImage && t.map.pictureOf(t.owner) === type.closedImage; // tilemap.js
+  return { w: frameSize(t.slices).w, h, row: (objectFrame(t.owner, sheet, t.map) ?? 0) + (shut ? sheet.frames : 0) };
+}
+
 Object.assign(Lighting, {
   // the shadows of boxes from light l (or the sun, `away`) filled on ctx in world positions, giving
   // back whether there were any. boxes the light is inside or on don't count, or it'd be all shadow,
@@ -741,12 +751,7 @@ Object.assign(Lighting, {
     canvas.stamp ??= 0; // (glcanvas.js)
     const obj = t.owner;
     const type = OBJECT_TYPES[obj.type];
-    const sheet = getArt(type.image, 'object', type.name); // art.js
-    const { w } = frameSize(t.slices);
-    // a row for each of the sheet's different trees, or a stall's open then shut
-    const h = t.slices.img.height / (sheet.frames * (type.closedImage ? 2 : 1));
-    const shut = type.closedImage && t.map.pictureOf(obj) === type.closedImage; // tilemap.js
-    const row = (objectFrame(obj, sheet, t.map) ?? 0) + (shut ? sheet.frames : 0);
+    const { w, h, row } = sliceRow(t);
     const s = canvas.width / t.slices.img.width;
     const x = t.foot.x;
     const y = t.foot.y - GROUND_UNDER * ART_SCALE;

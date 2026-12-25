@@ -583,8 +583,9 @@ Object.assign(Lighting, {
       const area = { x: s.sx, y: s.sy, w: s.w, h: s.h };
       things.forEach((t, i) => {
         if (t.owner === s.l.owner) return;
+        const much = this.landsOn(f, t) ? LANDING.bounce : 1; // lightlanding.js
         const n = this.nudged(t, toward, cell);
-        this.sample(sc, patch.canvas, f.ox + (s.x - s.sx) * cell, f.oy + (s.y - s.sy) * cell, cell, t, i, n.x, n.y, this.facing(t, toward.x, toward.y, up), area);
+        this.sample(sc, patch.canvas, f.ox + (s.x - s.sx) * cell, f.oy + (s.y - s.sy) * cell, cell, t, i, n.x, n.y, much * this.facing(t, toward.x, toward.y, up), area);
       });
     }
     this.flushSamples();

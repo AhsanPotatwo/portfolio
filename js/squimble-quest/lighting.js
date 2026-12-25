@@ -25,6 +25,7 @@
 //   lightshadows.js  what blocks light: walls, buildings, standing things' shadows (steps 3 and 5)
 //   lightwindows.js  indoors: windows, spotlight pools, beams in the air, bounce and corners
 //   glcanvas.js      the canvases light's worked out on, on the graphics card (LIGHTING.gpu)
+//   lightlanding.js  step 4: the light through windows on the things in its way
 //   lightgl.js       WebGL helpers: ShaftGL, and without glcanvas.js, ShadowGL and StripGL
 //   lightlamps.js    step 4: lights with shadows, each on its own slot
 //   lightthings.js   steps 2 and 6: silhouettes, and each thing's own light, rim and glow
@@ -1147,6 +1148,7 @@ const Lighting = {
     // 4. lights with shadows and beams, each on its own canvas, then the sun through windows
     this.drawOwnLights(f, own, blocks, things, shade);
     this.drawWindows(f, lights, blocks, things, shade);
+    this.landWindows(f, lights, blocks, things);
     // light bouncing back off everything lit so far, in its colour
     this.drawBounce(f, things, corners);
     // beams in the air, before the things, which hide what's behind them. a spotlight's pointing away from you

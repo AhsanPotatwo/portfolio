@@ -85,6 +85,7 @@
 //   lightkinds.js light kinds and where lights come from
 //   lightshadows.js what blocks light: walls, buildings and standing things' shadows
 //   lightwindows.js light indoors: windows, spotlight pools, beams in the air
+//   lightlanding.js the light through windows on the furniture and people in its way
 //   lightgl.js    lighting's WebGL helpers
 //   glcanvas.js   canvases on the graphics card, for lighting
 //   lightlamps.js lights that cast shadows, each on its own slot
