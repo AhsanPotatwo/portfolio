@@ -7,5 +7,6 @@
   "stepSounds": ["step-sand-1", "step-sand-2", "step-sand-3", "step-sand-4"],
   "stepPitch": 0.8,
   "stepVolume": 0.7,
-  "prints": 1
+  "prints": 1,
+  "lip": "rgba(38, 48, 110, 0)"
 }

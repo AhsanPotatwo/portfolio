@@ -16,23 +16,20 @@
       "shadows": false,
       "x": -62,
       "y": -14,
-      "height": 90
+      "height": 90,
+      "strength": 0.36
     },
     {
       "light": "keep-lamp",
       "shadows": false,
       "x": 62,
       "y": -14,
-      "height": 90
+      "height": 90,
+      "strength": 0.5
     },
     {
       "light": "keep-room",
       "x": -300,
-      "height": 230
-    },
-    {
-      "light": "keep-room",
-      "x": 0,
       "height": 230
     },
     {

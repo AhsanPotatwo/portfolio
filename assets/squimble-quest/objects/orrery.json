@@ -3,7 +3,7 @@
   "colour": "#7a4a3a",
   "standing": true,
   "solid": true,
-  "width": 6,
+  "width": 5,
   "hitbox": [80, 30],
   "image": {
     "image": "assets/squimble-quest/objects/castle/orrery.png",

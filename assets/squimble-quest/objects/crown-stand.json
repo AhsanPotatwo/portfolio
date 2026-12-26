@@ -4,7 +4,7 @@
   "standing": true,
   "solid": true,
   "width": 3,
-  "hitbox": [90, 80],
+  "hitbox": [114, 64],
   "light": [
     {
       "light": "keep-candle",
@@ -16,19 +16,11 @@
   "image": {
     "image": "assets/squimble-quest/objects/castle/crown-stand.png"
   },
-  "glowImage": {
-    "image": "assets/squimble-quest/objects/castle/crown-stand-glow.png"
-  },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/crown-stand-shadow.png",
-    "frames": 8,
+    "frames": 6,
     "fps": 0
   },
   "shadowEvery": 10,
-  "shadowDepth": 48,
-  "shadeImage": {
-    "image": "assets/squimble-quest/objects/castle/crown-stand-shade.png",
-    "frames": 6,
-    "fps": 0
-  }
+  "shadowDepth": 48
 }

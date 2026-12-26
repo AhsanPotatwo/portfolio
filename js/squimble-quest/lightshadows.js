@@ -545,6 +545,20 @@ Object.assign(Lighting, {
     // a face stands across the floor: boxes in front throw their shadows up it, the rest are as on the
     // floor at its foot, straight up it (faceShadow()). lamps' faces are faceLight()'s
     if (away) {
+      // the sun's on a low wall's top too, but for what's taller than it. its own shadow is on the ground
+      const tops = near.filter((box) => box.tile && !box.ceiling && box.y0 < box.face);
+      for (const h of new Set(tops.map((top) => top.h))) {
+        const taller = near.filter((box) => box.h > h);
+        ctx.save();
+        ctx.beginPath();
+        for (const top of tops) if (top.h === h) ctx.rect(top.x0, top.y0, top.x1 - top.x0, top.face - top.y0);
+        ctx.clip();
+        for (const top of tops) if (top.h === h) ctx.clearRect(top.x0, top.y0, top.x1 - top.x0, top.face - top.y0);
+        // (a raised one's top is drawn its height up, as below)
+        if (tops.some((top) => top.h === h && top.raised)) ctx.translate(0, -h);
+        if (taller.length) path(taller, h);
+        ctx.restore();
+      }
       const faces = near.filter((wall) => wall.tile && wall.face < shownTo(wall));
       const hulls = faces.length ? near.map((box) => boxShadow(box, l, away)) : [];
       for (const wall of faces) {

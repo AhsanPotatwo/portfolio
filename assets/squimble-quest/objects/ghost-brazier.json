@@ -5,6 +5,8 @@
   "solid": true,
   "width": 2,
   "hitbox": [38, 28],
+  "fire": "ghost-brazier-fire",
+  "fireY": -38,
   "light": [
     {
       "light": "keep-ghost",
@@ -12,14 +14,7 @@
     }
   ],
   "image": {
-    "image": "assets/squimble-quest/objects/castle/ghost-brazier.png",
-    "frames": 4,
-    "fps": 9
-  },
-  "glowImage": {
-    "image": "assets/squimble-quest/objects/castle/ghost-brazier-glow.png",
-    "frames": 4,
-    "fps": 9
+    "image": "assets/squimble-quest/objects/castle/ghost-brazier.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/ghost-brazier-shadow.png",

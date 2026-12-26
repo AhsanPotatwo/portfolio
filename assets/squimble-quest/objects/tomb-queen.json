@@ -4,7 +4,7 @@
   "standing": true,
   "solid": true,
   "width": 4,
-  "hitbox": [90, 140],
+  "hitbox": [112, 130],
   "image": {
     "image": "assets/squimble-quest/objects/castle/tomb-queen.png"
   },
@@ -14,10 +14,5 @@
     "fps": 0
   },
   "shadowEvery": 12,
-  "shadowDepth": 144,
-  "shadeImage": {
-    "image": "assets/squimble-quest/objects/castle/tomb-queen-shade.png",
-    "frames": 6,
-    "fps": 0
-  }
+  "shadowDepth": 144
 }

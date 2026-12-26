@@ -4,12 +4,14 @@
   "standing": true,
   "solid": true,
   "width": 2,
+  "fire": "brazier-fire",
+  "fireY": -56,
   "light": [
     {
       "light": "keep-fire",
       "height": 92,
-      "radius": 230,
-      "strength": 0.75
+      "radius": 210,
+      "strength": 0.42
     }
   ],
   "hitbox": [44, 26],
@@ -17,18 +19,11 @@
   "particleRate": 0.25,
   "particleY": -84,
   "image": {
-    "image": "assets/squimble-quest/objects/castle/keep-brazier.png",
-    "frames": 4,
-    "fps": 9
-  },
-  "glowImage": {
-    "image": "assets/squimble-quest/objects/castle/keep-brazier-glow.png",
-    "frames": 4,
-    "fps": 9
+    "image": "assets/squimble-quest/objects/castle/keep-brazier.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/keep-brazier-shadow.png",
-    "frames": 8,
+    "frames": 7,
     "fps": 0
   },
   "shadowEvery": 5,

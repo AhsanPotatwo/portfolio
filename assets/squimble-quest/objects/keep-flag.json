@@ -3,7 +3,7 @@
   "colour": "#a8323f",
   "standing": true,
   "solid": true,
-  "width": 3,
+  "width": 5,
   "hitbox": [26, 18],
   "image": {
     "image": "assets/squimble-quest/objects/castle/keep-flag.png",

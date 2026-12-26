@@ -2,7 +2,7 @@
   "folder": "Winter castle/Walls",
   "colour": "#24544c",
   "texture": "keep-hedge-face.png",
-  "blendsWith": [],
+  "blendsWith": ["keep-hedge"],
   "solid": true,
   "shadowHeight": 0
 }

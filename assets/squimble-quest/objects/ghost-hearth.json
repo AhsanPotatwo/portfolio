@@ -4,24 +4,22 @@
   "standing": true,
   "solid": true,
   "width": 7,
+  "fire": "ghost-fire",
+  "fireY": -18,
   "light": [
     {
       "light": "keep-ghost",
       "y": 14,
-      "height": 26,
+      "height": 46,
       "radius": 270,
       "strength": 0.9
     }
   ],
   "image": {
-    "image": "assets/squimble-quest/objects/castle/ghost-hearth.png",
-    "frames": 4,
-    "fps": 8
+    "image": "assets/squimble-quest/objects/castle/ghost-hearth.png"
   },
   "glowImage": {
-    "image": "assets/squimble-quest/objects/castle/ghost-hearth-glow.png",
-    "frames": 4,
-    "fps": 8
+    "image": "assets/squimble-quest/objects/castle/ghost-hearth-glow.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/ghost-hearth-shadow.png",

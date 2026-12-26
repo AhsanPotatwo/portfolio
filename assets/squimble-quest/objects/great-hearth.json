@@ -4,25 +4,23 @@
   "standing": true,
   "solid": true,
   "width": 7,
+  "fire": "castle-fire",
+  "fireY": -18,
   "light": [
     {
       "light": "keep-fire",
       "y": 14,
-      "height": 26
+      "height": 46
     }
   ],
   "particles": ["embers"],
   "particleRate": 0.2,
   "particleY": -20,
   "image": {
-    "image": "assets/squimble-quest/objects/castle/great-hearth.png",
-    "frames": 4,
-    "fps": 9
+    "image": "assets/squimble-quest/objects/castle/great-hearth.png"
   },
   "glowImage": {
-    "image": "assets/squimble-quest/objects/castle/great-hearth-glow.png",
-    "frames": 4,
-    "fps": 9
+    "image": "assets/squimble-quest/objects/castle/great-hearth-glow.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/great-hearth-shadow.png",

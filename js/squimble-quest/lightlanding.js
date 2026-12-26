@@ -24,6 +24,9 @@ const LANDING = {
   skims: 0.05,
   // how much of the light on the floor at its feet comes back up onto it
   bounce: 0.75,
+  // and it only gets this far up (px): something taller has that much less of it, or a pillar's top
+  // lights up with the floor under it
+  bounceUp: 72,
   // light from behind wraps all the way round something this wide (px), less and less till twice that
   wraps: 96,
 };

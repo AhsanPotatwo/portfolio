@@ -53,7 +53,7 @@
     { "type": "cellar-steps", "col": 7, "row": 15, "id": "aw0015" },
     { "type": "ring-light", "col": -2, "row": 17, "id": "aw0016" },
     { "type": "tall-candles", "col": 4, "row": 16, "id": "aw0017" },
-    { "type": "tall-candles", "col": -11, "row": 9, "id": "aw0018" },
+    { "type": "tall-candles", "col": -4, "row": 16, "id": "aw0018" },
     { "type": "ale-barrel", "col": -10, "row": 12, "id": "aw0019" },
     { "type": "ale-barrel", "col": -8, "row": 12, "id": "aw0020" },
     { "type": "flour-sacks", "col": -10, "row": 16, "id": "aw0021" },
