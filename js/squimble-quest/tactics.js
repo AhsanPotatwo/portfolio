@@ -310,7 +310,7 @@ function shootOut(enemy, world, dt, player, weapon, s, near) {
 function nextBlow(enemy, weapon) {
   const step = enemy.comboLeft > 0 && enemy.comboWeapon === weapon ? enemy.comboStep : 0;
   const hit = wieldedHit(comboHit(weapon, step), enemy.settings, step > 0); // weapons.js
-  return { hit, landsIn: hit.windup + hit.swingTime * (hit.attack === 'jab' ? JAB.extend * 0.6 : 0.4) };
+  return { hit, landsIn: hit.windup + hit.swingTime * ({ jab: JAB.extend * 0.6, slam: SLAM.drop }[hit.attack] ?? 0.4) };
 }
 
 // a copy of player where they'll be in `seconds` if they keep walking

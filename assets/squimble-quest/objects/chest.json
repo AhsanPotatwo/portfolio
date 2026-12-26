@@ -6,5 +6,5 @@
   "solid": true,
   "image": {"image": "assets/squimble-quest/objects/indoor-test/chest.png"},
   "openImage": {"image": "assets/squimble-quest/objects/indoor-test/chest-open.png", "frames": 3, "fps": 16, "loop": false},
-  "storage": {"label": "Chest", "slots": 10}
+  "storage": {"label": "Chest", "slots": 27, "columns": 9}
 }

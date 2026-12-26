@@ -21,10 +21,13 @@
 // a spear is "attack": "jab": a straight thrust out to its reach that stops at the first thing it hits
 // (Jab), so it reaches far but hits one at a time:
 //   "weapon": { "attack": "jab", "damage": 22, "reach": 110, "swingTime": 0.16, "cooldown": 0.5 }
+// a club is "attack": "slam": heaved up and brought down on the ground in front (Slam), hitting everything
+// round where it lands at once:
+//   "weapon": { "attack": "slam", "damage": 30, "reach": 82, "impact": 38, "windup": 0.32, "stagger": 1.2 }
 //
 // settings (any that are missing come from WEAPON_DEFAULTS):
-//   attack      how it attacks, a WEAPON_ATTACKS name: "swing" (a MeleeSwing), "jab" (a Jab) or
-//               "shoot" (an Arrow)
+//   attack      how it attacks, a WEAPON_ATTACKS name: "swing" (a MeleeSwing), "jab" (a Jab),
+//               "slam" (a Slam) or "shoot" (an Arrow)
 //   damage      damage to each thing it hits
 //   tipDamage   jabs only: damage is multiplied by this when the point lands in the outer JAB.tip of its
 //               reach, so a spear hits hardest kept at arm's length. 1 is the same anywhere
@@ -32,9 +35,11 @@
 //               px it flies before it drops to the ground. a swing goes round level with the floor, so on
 //               the screen it's shorter up and down (SWING.flat in swings.js)
 //   arc         how wide the swing is in degrees on the floor, 360 is all the way round (swings only)
+//   impact      slams only: how many px round where it lands gets hit. it lands this far short of its reach,
+//               so reach is still the furthest it hits
 //   swingTime   how many seconds the swing lasts. anything in the arc gets hit once, as the blade reaches
 //               it. a jab's point gets all the way out in the first JAB.extend of it and is held there
-//               for the rest
+//               for the rest. a slam lands SLAM.drop of the way through it and rests on the ground after
 //   cooldown    seconds from the start of one attack to the next
 //   arrowSpeed  how fast its arrows fly in px/s (shooting only)
 //   colour      colour of the slash, or an arrow's head (its feathers are ARROW.fletch)
@@ -83,6 +88,7 @@
 //               when it shoots or the shot's lost (Character.stopDrawing()), so a long hold that
 //               outlasts the sound just goes quiet
 //   hitSound    the sound when it hits something, or null
+//   landSound   slams only: the sound when it hits the ground, or null
 //   killSound   the sound when it kills something, or null for its hitSound
 //   soundVolume how loud all its sounds are, 1 is as loud as the sound files
 //   soundPitch  how high all its sounds are, 1 is the sound files' own pitch, 2 an octave up
@@ -125,6 +131,8 @@
 //   Jab                   a MeleeSwing whose reach is a straight line that stops at the first hit
 //                         (hitTargets()), tipDamage, and JAB for its point's width, how fast it goes
 //                         out and where its tip starts
+//   Slam                  a MeleeSwing that hits once, as it lands: impact, landSound, and SLAM for how fast it
+//                         comes down and what it does to the ground
 //   Arrow                 arrowSpeed, reach (how far it flies, dropping at the end), pierce
 //   hitWith()             everything that happens to what's hit: knockback (times its knockbackTaken),
 //                         stagger (times its staggerTaken, or none for a windup's poise), hit stop,
@@ -142,6 +150,7 @@ const WEAPON_DEFAULTS = {
   tipDamage: 1,
   reach: 56,
   arc: 120,
+  impact: 34,
   swingTime: 0.15,
   cooldown: 0.3,
   arrowSpeed: 500,
@@ -169,6 +178,7 @@ const WEAPON_DEFAULTS = {
   attackSound: 'swing',
   drawSound: null,
   hitSound: 'thwack',
+  landSound: null,
   killSound: 'kill',
   soundVolume: 1,
   soundPitch: 1,
@@ -206,6 +216,12 @@ const WEAPON_ATTACKS = {
     start: (owner, hit) => {
       owner.swing = new Jab(owner, hit, owner.aimAngle);
       owner.backhand = !owner.backhand;
+    },
+  },
+  slam: {
+    label: 'slam the ground',
+    start: (owner, hit) => {
+      owner.swing = new Slam(owner, hit, owner.aimAngle);
     },
   },
   shoot: {
@@ -295,7 +311,9 @@ function weaponFacts(weapon) {
 
   if (hits.length > 1) notes.push(damage.at(-1) > damage[0] ? `${hits.length} hit combo, last hit hardest` : `${hits.length} hit combo`);
   if (weapon.attack === 'jab') notes.push('Hits one thing at a time');
-  if (!ranged && most('arc') >= 150) notes.push('Wide swings catch crowds');
+  if (weapon.attack === 'slam') notes.push('Hits everything round where it lands');
+  if (weapon.stagger >= 1) notes.push('Stuns what it hits');
+  if (!ranged && weapon.attack !== 'slam' && most('arc') >= 150) notes.push('Wide swings catch crowds');
   if (!ranged && most('windup') === 0 && weapon.carrySpeed >= 1) notes.push('No wind-up, full walking speed');
   if (most('windup') >= 0.1) notes.push('Winds up before it hits');
   if (weapon.poise > 0) notes.push("Light hits can't interrupt it");
@@ -714,6 +732,79 @@ class MeleeSwing {
   // the weapon and its slash (swings.js). behind draws only a weapon that's behind its owner
   draw(behind = false) {
     drawSwing(this, behind);
+  }
+}
+
+// ---------- a slam ----------
+
+// how a slam comes down: the part of its swingTime the drop takes (it's lying on the ground for the rest), how
+// much of its hit's shake and hit stop landing on nothing has, and the particle effects it throws up
+// (particles.js): dust, and bits in the ground's own colour
+const SLAM = { drop: 0.36, shake: 0.55, stop: 0.6, dust: 'slam-dust', bits: 'slam-bits' };
+
+// one slam from a "slam" weapon, like the wooden club: heaved up over the shoulder and dropped on the ground in
+// front, where everything within its impact is hit in the same moment and knocked away from it. nothing's
+// hit before it lands, so it's dodged by not being there. windup, lunge and a stagger cancelling it
+// work like a swing's (MeleeSwing), and arc does nothing. how it moves is slamPose() in swings.js
+class Slam extends MeleeSwing {
+  constructor(owner, weapon, angle) {
+    // the picture's flipped aiming left, so it's lit from above both ways
+    super(owner, weapon, angle, Math.cos(angle) < 0);
+    // where and when it hit the ground, { x, y (world px), time, strokes (slamStrokes() in swings.js) }, or null
+    // while it's still up
+    this.landed = null;
+  }
+
+  // seconds from the start of the drop till it lands
+  get drop() {
+    return this.weapon.swingTime * SLAM.drop;
+  }
+
+  hitTargets(targets, map) {
+    if (this.landed || this.time < this.drop) return;
+    this.land(map);
+    const lands = (target) => this.reaches(target) && this.clearTo(target, map);
+    for (const target of targets) {
+      const dodging = target.dodging();
+      if (!(dodging || target.hittable())) continue;
+      if (!lands(target) && !(dodging && lands(Object.assign(Object.create(target), target.roll.from)))) continue;
+      if (dodging) this.missed(target);
+      else this.strike(target, this.awayFrom(target));
+    }
+  }
+
+  // hitting the ground, whoever's there or not
+  land(map) {
+    const { owner, weapon } = this;
+    const out = slamOut(this); // swings.js
+    const angle = toFloor(this.angle);
+    const x = owner.x + Math.cos(angle) * out;
+    const y = owner.y + feetBelowCentre(owner.settings) + Math.sin(angle) * out * SWING.flat; // character.js
+    this.landed = { x, y, time: this.time, strokes: slamStrokes(angle, weapon.impact) };
+    owner.freeze(weapon.hitStop * SLAM.stop);
+    owner.camera?.shake(weapon.shake * SLAM.shake, weapon.shakeTime);
+    if (owner.settings.squashes !== false) owner.squash = COMBAT.squashTime;
+    weaponSound(owner, weapon.landSound, weapon, heaviness(weapon));
+    slamDebris(this, map); // swings.js
+  }
+
+  // the way it knocks target: away from where it landed, or the way it was aimed if it landed on them
+  awayFrom(target) {
+    const dx = target.x - this.landed.x;
+    const dy = target.y + feetBelowCentre(target.settings) - this.landed.y;
+    return Math.hypot(dx, dy) < 10 ? this.angle : Math.atan2(dy, dx);
+  }
+
+  // is any of the ground target's stood on in it?
+  reaches(target) {
+    const body = target.bodyBox();
+    const deep = Math.min(body.h, target.settings.feetHeight ?? body.h);
+    return this.inArc(constrain(this.landed.x, body.x, body.x + body.w), constrain(this.landed.y, body.y + body.h - deep, body.y + body.h));
+  }
+
+  // is a spot on the floor in it? fire and plants go by this too
+  inArc(x, y) {
+    return this.landed !== null && Math.hypot(x - this.landed.x, (y - this.landed.y) / SWING.flat) <= this.weapon.impact;
   }
 }
 

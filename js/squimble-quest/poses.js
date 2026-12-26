@@ -56,6 +56,8 @@ const POSE = {
   // a torch held up beside them, facing you or away: where its elbow is from the shoulder, out to its side and down
   raised: [4.5, 4.5],
   grip: 7,
+  // and a club's, held by the end so none of it's up by their mouth when it's on the ground
+  gripEnd: 3,
   apart: 4,
   // how wide the shading down its body side is, and on the far arm side on, which is darker
   shade: 1.3,
@@ -138,13 +140,14 @@ function swingBody(c, s) {
   const far = POSE.lean + POSE.leanHeavy * heavy(weapon);
   // -1 leant right back to 1 thrown right forward
   const back = weapon.windup > 0 ? POSE.back : POSE.back / 2;
-  const into = easeOut(time / (weapon.swingTime * 0.6));
+  const slam = s instanceof Slam;
+  const into = slam ? constrain(time / s.drop, 0, 1) ** 2 : easeOut(time / (weapon.swingTime * 0.6));
   const after = easeInOut(constrain((time - weapon.swingTime) / (weapon.swingTime * SWING.settle), 0, 1));
   const push = s.windingUp ? -back * easeOut(1 + time / weapon.windup) : lerp(lerp(-back, 1, into), POSE.held, after);
   const out = pose.alpha;
   const lean = { x: aim.x * push * far, y: aim.y * push * far };
   // round with the blade
-  if (!jab) {
+  if (!jab && !slam) {
     const round = seen(s, pose.hand);
     lean.x += (round.x - aim.x) * far * 0.6;
     lean.y += (round.y - aim.y) * far * 0.6;
@@ -193,7 +196,7 @@ function inReach(s, hand, along, length) {
   const top = s.owner.h / 2 / ART_SCALE - part.shoulderHeight;
   const tip = { x: hand.x + along.x * length, y: hand.y + along.y * length };
   if (s.item.hands !== 2 && (row === 0 || stabsDown(s))) return armBehind({ x: part.shoulders[row][0], y: top }, most, tip, along, length);
-  if (row === 0 && !(s instanceof Jab)) return bothHands(part, top, tip, along, length);
+  if (row === 0 && !(s instanceof Jab)) return bothHands(part, top, tip, along, length, s instanceof Slam ? POSE.gripEnd : POSE.grip);
   hand = { ...hand };
   // down till neither paw's up by their mouth
   const lower = (along) => {
@@ -243,14 +246,14 @@ function armBehind(from, reach, tip, along, length) {
 
 // and for one swung in both: out in front of their belly on the side it's gone to, the paws apart on its handle
 // with the end of it showing. pointing at you they slide together, so neither arm ever crosses the other
-function bothHands(part, top, tip, along, length) {
+function bothHands(part, top, tip, along, length, grip) {
   const size = Math.hypot(along.x, along.y) || 1;
   // all the way out to its side by the time it's halfway round there
   const side = constrain((along.x / size) * 1.5, -1, 1);
   const middle = { x: side * POSE.swung, y: top + POSE.low };
   const apart = POSE.apart * side;
   const far = ((tip.x - middle.x) * along.x + (tip.y - middle.y) * along.y) / size;
-  const held = heldAt(middle, POSE.grip, [POSE.grip - apart, POSE.grip + apart], along, constrain(far / (length - POSE.grip), size, size * POSE.longer));
+  const held = heldAt(middle, grip, [grip - apart, grip + apart], along, constrain(far / (length - grip), size, size * POSE.longer));
   // raised, it's lower down so the top paw's still under their chin
   held.hand.y += Math.max(0, POSE.under - POSE.low + Math.abs(apart * held.along.y));
   // and no further over than the arm across them goes

@@ -1,0 +1,78 @@
+// checks slams (Slam in weapons.js), like the wooden club's: nothing's hit until it lands, then everything
+// round where it lands is hit at once and knocked away from it, it breaks a brute's windup, being hit while it's still
+// raised stops it, and it's short of a wall. run it with
+// node js/squimble-quest/tests/slam-check.js
+// no output means it all passed
+const assert = require('assert');
+const { loadFighting, asset } = require('./load');
+
+const game = loadFighting({
+  ENEMY_TYPES: {}, NPC_TYPES: {}, TWO_PI: Math.PI * 2, lerp: (a, b, t) => a + (b - a) * t,
+  TILE_TYPES: { floor: { speed: 1, colour: '#808080' }, wall: { speed: 1, solid: true } },
+  tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
+}, ['tilemap.js']);
+const { Character, PLAYER, STAND_STILL, TILE, TileMap, slamOut } = game;
+TileMap.prototype.movingSolids = () => [];
+game.Particles ??= { burst() {} };
+game.hexToRgb ??= () => [0, 0, 0];
+const club = game.makeWeapon(asset('items/wooden-club.json').weapon, 'wooden-club');
+const bruteWeapon = game.makeWeapon(asset('enemies/brute.json').weapon, 'brute');
+const dt = 1 / 60;
+
+const map = new TileMap(-20, -20, 40, 40, 'floor');
+const someone = (x, y, settings = {}) => Object.assign(new Character(x, y, { ...PLAYER, hitParticles: null, ...settings }), { hitParticles: null, health: 1000 });
+function fighter(targets, on = map) {
+  const c = Object.assign(new Character(0, 0, PLAYER), { currentWeapon: () => club, targets: () => targets });
+  const world = { map: on, characters: [c, ...targets], arrows: [] };
+  c.step = (attack = false) => c.update({ ...STAND_STILL, aim: { x: 100, y: 0 }, attack }, dt, world);
+  return c;
+}
+
+// two together where it lands, one just behind the swinger, one too far to the side
+const out = club.reach - club.impact;
+const [near, far, behind, aside] = [someone(out - 12, 4), someone(out + 24, -4), someone(-46, 0), someone(out, 90)];
+const c = fighter([near, far, behind, aside]);
+c.step(true);
+const slam = c.swing;
+assert(slam instanceof game.Slam);
+while (!slam.landed) {
+  assert.strictEqual(slam.hit.size, 0, 'nothing hit before it lands');
+  c.step();
+}
+assert(near.health < 1000 && far.health < 1000, 'both hit at once');
+assert(behind.health === 1000 && aside.health === 1000, 'only round where it lands');
+assert(near.stagger >= 1 && far.pushVelocity.x > 0, 'stunned, and knocked away from it');
+const health = near.health;
+while (c.swing) c.step();
+assert.strictEqual(near.health, health, 'only once');
+
+// a brute mid windup is stopped, which nothing lighter does (its poise)
+const brute = someone(out, 0, asset('enemies/brute.json'));
+brute.settings.hasLook = false;
+brute.swing = { windingUp: true, weapon: bruteWeapon };
+game.hitWith(c, brute, club, 0);
+assert(brute.stagger > 0, "breaks a brute's windup");
+
+// hit while it's still raised, it never lands
+const rushed = fighter([]);
+rushed.step(true);
+rushed.stagger = 0.2;
+rushed.step();
+assert.strictEqual(rushed.swing, null);
+
+// a wall in the way: it comes down in front of it, and nobody behind it's hit
+const walled = new TileMap(-20, -20, 40, 40, 'floor');
+for (let row = -20; row < 20; row++) walled.tiles[walled.index(1, row)] = 'wall';
+const hidden = someone(TILE * 2 + 14, 0);
+const by = fighter([hidden], walled);
+by.step(true);
+const blocked = by.swing;
+while (!blocked.landed) by.step();
+assert(slamOut(blocked) < TILE && blocked.landed.x < TILE, 'lands short of the wall');
+assert.strictEqual(hidden.health, 1000, 'not through it');
+
+// the marks it leaves are bits of a ring, never all the way round
+for (let i = 0; i < 200; i++) {
+  const strokes = game.slamStrokes(0, club.impact);
+  assert(strokes.length > 1 && strokes.reduce((sum, { long }) => sum + long, 0) < Math.PI * 1.2);
+}

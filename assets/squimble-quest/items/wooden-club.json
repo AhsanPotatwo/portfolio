@@ -1,0 +1,35 @@
+{
+  "label": "Wooden Club",
+  "category": "weapon",
+  "weapon": {
+    "attack": "slam",
+    "damage": 30,
+    "reach": 84,
+    "impact": 38,
+    "swingTime": 0.34,
+    "cooldown": 0.72,
+    "colour": "#f3e3c4",
+    "windup": 0.36,
+    "knockback": 190,
+    "stagger": 1.2,
+    "lunge": 110,
+    "shake": 9,
+    "shakeTime": 0.4,
+    "hitStop": 0.1,
+    "rollHit": {
+      "damage": 36,
+      "impact": 44,
+      "windup": 0.16,
+      "lunge": 260
+    },
+    "comboWindow": 0.3,
+    "carrySpeed": 0.85,
+    "landSound": "club-slam",
+    "soundPitch": 0.8
+  },
+  "rarity": "common",
+  "colour": "#93663c",
+  "image": "assets/squimble-quest/items/wooden-club.png",
+  "heldImage": "assets/squimble-quest/items/wooden-club-held.png",
+  "hands": 2
+}

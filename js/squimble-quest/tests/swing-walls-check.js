@@ -12,7 +12,7 @@ const game = loadFighting({
   // walls up to the ceiling (tiles.js isn't loaded)
   tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
 }, ['tilemap.js', 'guns.js']);
-const { Character, PLAYER, TileMap, TILE, SWING, Jab, MeleeSwing, heldPose, swingPose, swingRoom } = game;
+const { Character, PLAYER, TileMap, TILE, SWING, Jab, Slam, MeleeSwing, heldPose, swingPose, swingRoom } = game;
 
 // 12 x 12 of floor with a wall down column 8 and a block on its own at 4, 4
 const map = new TileMap(0, 0, 12, 12, 'floor');
@@ -23,16 +23,17 @@ const solid = (x, y) => map.get(map.colAt(x), map.rowAt(y))?.solid !== undefined
 // with the middle of its feet at x, y
 const at = (x, y) => Object.assign(new Character(x, y - down, PLAYER), { map });
 
-const LENGTHS = { sword: 40, axe: 48, spear: 84 };
+const LENGTHS = { sword: 40, axe: 48, spear: 84, 'wooden-club': 54 };
 const spots = [[8 * TILE - 12, 200], [8 * TILE - 30, 200], [8 * TILE - 55, 100], [4 * TILE - 12, 144], [5 * TILE + 12, 144], [144, 4 * TILE - 7], [144, 5 * TILE + 7], [5 * TILE + 13, 5 * TILE + 8]];
 for (const [name, length] of Object.entries(LENGTHS)) {
   const weapon = game.makeWeapon(asset(`items/${name}.json`).weapon, name);
   const jab = weapon.attack === 'jab';
+  const slam = weapon.attack === 'slam';
   for (const [x, y] of spots) {
     for (let deg = 0; deg < 360; deg += 15) {
       const owner = at(x, y);
       const angle = (deg * Math.PI) / 180;
-      const swing = jab ? new Jab(owner, weapon, angle) : new MeleeSwing(owner, weapon, angle, deg % 2 === 1);
+      const swing = slam ? new Slam(owner, weapon, angle) : jab ? new Jab(owner, weapon, angle) : new MeleeSwing(owner, weapon, angle, deg % 2 === 1);
       for (let t = -weapon.windup; t < 0.5; t += 1 / 60) {
         swing.time = t;
         const pose = heldPose(swing, length);
@@ -48,7 +49,7 @@ for (const [name, length] of Object.entries(LENGTHS)) {
   // nothing near: not touched
   const open = at(6 * TILE - 20, 9 * TILE);
   open.map = new TileMap(-20, -20, 60, 60, 'floor');
-  const swing = jab ? new Jab(open, weapon, 0) : new MeleeSwing(open, weapon, 0, false);
+  const swing = slam ? new Slam(open, weapon, 0) : jab ? new Jab(open, weapon, 0) : new MeleeSwing(open, weapon, 0, false);
   swing.time = 0.05;
   assert.strictEqual(swingRoom(swing), null);
   const { angle, hold } = swingPose(swing, length);

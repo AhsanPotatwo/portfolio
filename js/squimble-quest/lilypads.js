@@ -256,7 +256,8 @@ const LilyPads = {
   // a swing (weapons.js) over them, once each: they're blown off the way it's going, and flowers lose their petals
   swung(c) {
     const s = c.swing;
-    if (s.windingUp || !(s.weapon.reach > 0)) return;
+    // a slam's still up (Slam in weapons.js)
+    if (s.windingUp || s.landed === null || !(s.weapon.reach > 0)) return;
     const reach = s.weapon.reach / ART_SCALE;
     // a jab's only what's along it
     const half = s instanceof Jab ? 0.25 : radians(s.weapon.arc) / 2;

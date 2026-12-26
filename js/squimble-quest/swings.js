@@ -23,6 +23,9 @@
 // away or towards you. everything about a sweep (its arc, where its blade is, who it reaches) is worked
 // out on the floor, and only flattened, and leant a bit (SWING.lean), to be drawn (seen()). a jab goes straight at the mouse, on the screen.
 //
+// a slam (Slam) goes up over the shoulder and down on the ground instead: slamPose(), and drawSlam() for what
+// it leaves in the air and along the ground.
+//
 // someone with arms (poses.js) holds it in their paws, and weaponAt() keeps those where arms go: in front
 // of their chest, clear of their face, and over their shoulder for a big one.
 //
@@ -80,6 +83,32 @@ const SWING = {
   lift: 20,
 };
 
+// a slam (slamPose()), in degrees up from level unless said
+const SLAMMING = {
+  // how far back over the shoulder it's heaved, and how much further it sags at the top before it drops
+  raised: 124,
+  sag: 20,
+  // how far out to their side it is up there, in parts of its length: aimed up or down the screen, and side on
+  // (away from you, behind their head)
+  aside: 0.8,
+  asideFlat: 0.16,
+  // px up from their middle their hands are held out as it lands, so it comes down at a slant onto its end
+  lift: 7,
+  // how high it bounces off the ground, and how quickly that dies down (seconds)
+  bounce: 11,
+  settles: 0.09,
+  // how far down the picture a px of height is, next to one along the floor
+  up: Math.sqrt(1 - SWING.flat ** 2),
+  // its smear: seconds it lasts after landing, how much of the weapon it's as wide as, and art px wide
+  // seen end on
+  linger: 0.13,
+  wide: 0.62,
+  thick: 5,
+  // the strokes along the ground: seconds they last, and how far out they get in parts of its impact
+  life: 0.26,
+  out: [0.55, 1.15],
+};
+
 // how much room there is to swing (swingRoom()): looked at in this many directions, every step px out,
 // stopping gap px short of a wall, or bladeGap for the weapon, which has some width. it opens back up
 // past a wall's end by at most ease of itself a radian, so the blade and slash swing out round a corner
@@ -95,6 +124,8 @@ const SLASH = { thick: 0.28, thickHeavy: 2.5, thrust: 6, life: 1.3, linger: 0.09
 
 // 0 to 1.5, how hard a hit is by its knockback
 function heavy(weapon) {
+  // it's its weight that does it, not how far it knocks things
+  if (weapon.attack === 'slam') return 1.5;
   return Math.min(weapon.knockback / 500, 1.5);
 }
 
@@ -119,6 +150,7 @@ function toFloor(angle) {
 
 // how far sweep s leans: px up the screen for each px right
 function swingLean(s) {
+  if (s instanceof Slam) return 0;
   return SWING.lean * Math.sin(s.angle);
 }
 
@@ -134,6 +166,8 @@ function seen(s, angle) {
 // wasn't out
 function swingFrom(s, last) {
   if (!last) return null;
+  // heaved up off the ground again
+  if (s instanceof Slam) return last instanceof Slam ? swingPose(last, heldPicture(last.item)?.length ?? 0).tilt : null;
   const { angle } = swingPose(last);
   if (!(s instanceof Jab)) return angleDifference(last instanceof Jab ? toFloor(angle) : angle, toFloor(s.angle));
   const at = seen(last, angle);
@@ -144,6 +178,7 @@ function swingFrom(s, last) {
 // (sketch.js), so you see it go through whoever it hits. no further than what stops it, which is in front
 function swingDepth(s) {
   if (s instanceof Jab) return Math.max(0, Math.sin(s.angle)) * Math.min(s.weapon.reach, roomAt(s, s.angle));
+  if (s instanceof Slam) return Math.max(0, Math.sin(toFloor(s.angle))) * (slamOut(s) + TILE / 4) * SWING.flat;
   const room = swingRoom(s);
   const down = room ? Math.max(...room.map((r, i) => r * Math.sin((i / ROOM.turns) * TWO_PI))) : s.weapon.reach;
   return down * SWING.flat;
@@ -234,6 +269,7 @@ function handsUp(flat) {
 // tipped at all, and behind whether it goes behind the body
 function heldPose(s, length) {
   const pose = swingPose(s, length);
+  if (s instanceof Slam) return pose;
   pose.flat = 1;
   pose.down = 0;
   pose.behind = Math.sin(pose.angle) < -0.4;
@@ -302,6 +338,7 @@ function hideBehindWalls(owner, r, down = 0) {
 // way out to the hands and hold how far (px), and alpha. a jab's out
 // is how far through its thrust it is, 0 to 1. a sweep's off is how far round from its aim the blade is. length is how long the weapon is, px
 function swingPose(s, length = 0) {
+  if (s instanceof Slam) return slamPose(s, length);
   const pose = s instanceof Jab ? jabPose(s, length) : sweepPose(s, length);
   // put away: dropping and coming in, gone by the end
   const away = constrain((s.away ?? 0) / SWING.away, 0, 1);
@@ -359,6 +396,202 @@ function jabPose(s, length) {
   return { angle, hand: angle, hold: time <= weapon.swingTime ? thrust : thrust + (ready - thrust) * back, out: time <= weapon.swingTime ? gone : 1 - back };
 }
 
+// ---------- slams ----------
+
+// px along the floor from its owner that slam s comes down: short of its reach by its impact, or of a wall
+function slamOut(s) {
+  return Math.max(0, Math.min(s.weapon.reach - s.weapon.impact, roomAt(s, toFloor(s.angle)) - ROOM.bladeGap));
+}
+
+// swingPose() and heldPose() of a slam: tilt is how far up from level it's pointing (radians, past a quarter turn is
+// back over the shoulder), rise how much of its length is up, and flat how much is along the floor
+function slamPose(s, length) {
+  const { owner, weapon, time } = s;
+  const aim = toFloor(s.angle);
+  const away = constrain((s.away ?? 0) / SWING.away, 0, 1);
+  // as far as the ground, or up against a wall there's no room to come down in front of
+  const long = Math.max(1, length);
+  const room = (angle) => constrain((roomAt(s, angle) - ROOM.bladeGap - SWING.hold) / long, 0, 1);
+  let land = -Math.asin(constrain((feetBelowCentre(owner.settings) + SLAMMING.lift) / SLAMMING.up / long, 0, 0.8));
+  const ahead = room(aim);
+  if (Math.cos(land) > ahead) land = Math.acos(ahead);
+  // and no further back than a wall behind lets it
+  const back = Math.PI / 2 + Math.asin(room(aim + Math.PI));
+  const raised = Math.min(radians(SLAMMING.raised), back);
+  const top = Math.min(raised + radians(SLAMMING.sag), back);
+  let tilt;
+  if (s.windingUp) {
+    // slow to get moving, up, and then its weight takes it over a bit further
+    const t = 1 + time / weapon.windup;
+    tilt = lerp(s.from ?? land, raised, easeInOut(Math.min(1, t / 0.7))) + (top - raised) * easeInOut(constrain((t - 0.6) / 0.4, 0, 1));
+  } else if (time < s.drop) {
+    // falling, so it's quickest as it lands
+    tilt = lerp(weapon.windup > 0 ? top : raised, land, (time / s.drop) ** 2);
+  } else {
+    const since = (time - s.drop) / SLAMMING.settles;
+    tilt = land + radians(SLAMMING.bounce) * Math.abs(Math.sin(since * 1.6)) * Math.exp(-since);
+  }
+  // out to their side the further up it is, clear of their head, so it comes down in one curve across them
+  const up = constrain((tilt - land) / (top - land), 0, 1);
+  const side = SLAMMING.aside * Math.abs(Math.sin(aim)) - SLAMMING.asideFlat * Math.cos(aim);
+  const aside = Math.sign(side) * Math.min(Math.abs(side) * up, room(aim + (Math.sign(side) * Math.PI) / 2));
+  const size = Math.hypot(1, aside);
+  const fore = Math.cos(tilt) / size;
+  let flat = Math.hypot(fore, aside / size);
+  let rise = Math.sin(tilt) / size;
+  const angle = aim + Math.atan2(aside / size, fore);
+  const hold = Math.min(SWING.hold * (1 - away) * (1 - 0.4 * up), Math.max(0, roomAt(s, aim) - ROOM.bladeGap));
+  // stood up straighter wherever a wall's still in the way of any of it
+  if (swingRoom(s)) {
+    const fits = (part) => {
+      const x = Math.cos(aim) * hold + Math.cos(angle) * flat * length * part;
+      const y = Math.sin(aim) * hold + Math.sin(angle) * flat * length * part;
+      return Math.hypot(x, y) <= Math.max(hold, roomAt(s, Math.atan2(y, x)) - ROOM.bladeGap);
+    };
+    while (flat > 0 && ![0.25, 0.5, 0.75, 1].every(fits)) {
+      flat = Math.max(0, flat - 1 / 16);
+      rise = Math.sqrt(1 - flat ** 2);
+    }
+  }
+  return {
+    tilt, rise, flat, angle, hold, hand: aim, alpha: 1 - away, lift: SLAMMING.lift * (1 - up),
+    // behind them on the far side of them, or up behind their head
+    behind: Math.sin(aim) < -0.4 || (owner.facing.x === 0 && owner.facing.y < 0) || tilt > 1.1,
+    down: (Math.sin(aim) * hold + Math.max(0, Math.sin(angle) * flat) * length) * SWING.flat,
+  };
+}
+
+// what a slam does to the ground at angle (radians, on the floor): a few bits of a ring being pushed out, each its own
+// length, distance and time, bunched up ahead of it and mostly missing, so it's never a whole circle. each
+// is { a (its middle), long (radians), out (px it gets to), thick (art px), late (seconds), bend }
+function slamStrokes(angle, impact) {
+  let a = angle - randomBetween(1.5, 2.1);
+  const strokes = [];
+  while (a < angle + 2) {
+    const ahead = Math.cos(a - angle);
+    const long = randomBetween(0.3, 0.75);
+    strokes.push({
+      a: a + long / 2, long, thick: randomBetween(2, 3.4) + Math.max(0, ahead) * 1.8, late: randomBetween(0, 0.05),
+      out: impact * randomBetween(...SLAMMING.out) * (0.85 + 0.15 * ahead), bend: randomBetween(-0.22, 0.22),
+    });
+    a += long + randomBetween(0.25, 0.95);
+  }
+  return strokes;
+}
+
+// dust, and bits of whatever ground it hit, thrown out of slam s in a few uneven spurts, mostly on past it
+function slamDebris(s, map) {
+  const { owner, landed, weapon } = s;
+  if (owner.inPreview) return;
+  const tile = map.get(map.colAt(landed.x), map.rowAt(landed.y));
+  // water has its own splashes
+  if (!tile || tile.sink || tile.solid) return;
+  const angle = toFloor(s.angle);
+  // darker than its top, since it's from under it
+  const rgb = hexToRgb(tile.colour).map((v) => v * 0.66);
+  // no dust off wet ground (rain.js)
+  const wet = typeof Rain !== 'undefined' && Rain.damp > 0.5;
+  let round = randomBetween(-0.5, 0.5);
+  for (const turn of [0, 1.1, -1.2, 2.3]) {
+    const a = angle + turn + round;
+    const out = weapon.impact * randomBetween(0.1, 0.4);
+    const at = [landed.x + Math.cos(a) * out, landed.y + Math.sin(a) * out * SWING.flat];
+    if (!wet) Particles.burst(SLAM.dust, ...at, { angle: a });
+    if (turn < 2) Particles.burst(SLAM.bits, ...at, { angle: a, rgb });
+    round = randomBetween(-0.4, 0.4);
+  }
+}
+
+// the smear of slam s coming down, over what its weapon's end has just been through, then the strokes along
+// the ground. behind is which side of its owner to draw
+function drawSlam(s, picture, behind) {
+  const { weapon, time, landed, owner } = s;
+  if (s.windingUp) return;
+  const since = time - s.drop;
+  if (picture && since < SLAMMING.linger) drawSmash(s, picture, behind, Math.min(1, time / s.drop), constrain(since / SLAMMING.linger, 0, 1));
+  if (!landed || since > SLAMMING.life + 0.05) return;
+  const cx = (landed.x - owner.x) / ART_SCALE;
+  const cy = (landed.y - owner.y) / ART_SCALE;
+  if ((landed.y < owner.y + feetBelowCentre(owner.settings) - 4) !== behind) return;
+  const r = (weapon.impact * 1.5) / ART_SCALE;
+  stampStroke([cx - r, cy - r, cx + r, cy + r], weapon.colour, (put) => {
+    for (const stroke of landed.strokes) {
+      const t = (since - stroke.late) / SLAMMING.life;
+      if (t <= 0 || t >= 1) continue;
+      const out = (stroke.out / ART_SCALE) * (0.35 + 0.65 * easeOut(t));
+      const thick = stroke.thick * (1 - t * t);
+      // it closes up from its ends as it slows
+      const long = stroke.long * (1 - 0.6 * t * t);
+      const steps = Math.ceil(long * out * 3);
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const a = stroke.a + (u - 0.5) * long;
+        const here = thick * Math.sin(Math.PI * u);
+        const far = out * (1 + stroke.bend * (u - 0.5) + 0.05 * Math.sin(u * 7 + stroke.a * 9));
+        for (let deep = 0; deep <= here; deep += 0.5) put(cx + Math.cos(a) * (far - deep), cy + Math.sin(a) * (far - deep) * SWING.flat, deep < 1 ? 1 : 2);
+      }
+    }
+  });
+}
+
+// that smear, from where the weapon was let drop to t of the way down (0 to 1), its tail catching up as it's
+// gone (0 to 1). it goes by where the weapon was drawn at each moment (weaponAt()), so it's always on it
+function drawSmash(s, picture, behind, t, gone) {
+  const from = lerp(0.12, 0.95, easeInOut(gone));
+  if (t - from < 0.05) return;
+  const long = picture.length / ART_SCALE;
+  const spots = Array.from({ length: 13 }, (_, i) => {
+    // evenly along the way it goes round, not in time
+    const pose = Object.assign(Object.create(s), { time: s.drop * Math.sqrt(lerp(from * from, t * t, i / 12)) * 0.9999 });
+    return weaponAt(pose, picture);
+  });
+  // across it on the floor, for its width seen from the front
+  const aim = toFloor(s.angle);
+  const across = { x: -Math.sin(aim), y: Math.cos(aim) * SWING.flat };
+  const r = long * 2 + SWING.lift;
+  stampStroke([-r, -r, r, r], s.weapon.colour, (put) => {
+    // close enough together that no px are missed, however far it went between two of them
+    const tip = ({ hand, along }) => ({ x: hand.x + along.x * long, y: hand.y + along.y * long });
+    const steps = [];
+    for (let n = 0; n < 12; n++) {
+      if (spots[n].pose.behind !== behind) continue;
+      const [from, to] = [tip(spots[n]), tip(spots[n + 1])];
+      const count = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) * 1.6) + 1;
+      for (let i = 0; i < count; i++) steps.push([n, i / count]);
+    }
+    for (const [n, k] of steps) {
+      const [a, b, u] = [spots[n], spots[n + 1], (n + k) / 12];
+      const hand = { x: lerp(a.hand.x, b.hand.x, k), y: lerp(a.hand.y, b.hand.y, k) };
+      const along = { x: lerp(a.along.x, b.along.x, k), y: lerp(a.along.y, b.along.y, k) };
+      const shape = Math.sin((Math.PI / 2) * Math.min(1, u / 0.8)) * (1 - 0.8 * gone);
+      // seen end on there's only its edge
+      const flat = Math.abs(Math.cos(aim));
+      const side = (SLAMMING.thick / 2) * (1 - flat) * shape;
+      const here = long * SLAMMING.wide * shape * (0.35 + 0.65 * flat);
+      for (let v = -side; v <= side; v += 0.5) {
+        for (let deep = 0; deep <= here; deep += 0.5) {
+          const tone = strokeTone(u, Math.max(deep * flat, Math.abs(v) * 2), Math.max(here * flat, side * 2));
+          if (tone) put(hand.x + along.x * (long - deep) + across.x * v, hand.y + along.y * (long - deep) + across.y * v, tone);
+        }
+      }
+    }
+  });
+}
+
+// a stroke put down a px at a time: stamp is given put(x, y, tone), art px and strokeTone()'s tones, hard going over
+// soft, all inside box (left, top, right, bottom)
+function stampStroke(box, colour, stamp) {
+  const [left, top, right, bottom] = [Math.floor(box[0]), Math.floor(box[1]), Math.ceil(box[2]), Math.ceil(box[3])];
+  const wide = right - left + 1;
+  const tones = new Uint8Array(wide * (bottom - top + 1));
+  stamp((x, y, tone) => {
+    const col = Math.floor(x) - left;
+    const at = (Math.floor(y) - top) * wide + col;
+    if (col >= 0 && col < wide && at >= 0 && at < tones.length && (!tones[at] || tone < tones[at])) tones[at] = tone;
+  });
+  fillStroke([left, top, right, bottom], colour, (x, y) => (x < left || x > right ? 0 : tones[(y - top) * wide + x - left]));
+}
+
 // moves a finished swing on (Character.follow): settling, turning with the aim, and put away once the
 // combo's run out. gives back false once it's gone. only for drawing
 function followThrough(s, dt) {
@@ -387,7 +620,8 @@ function drawSwing(s, behind = false) {
     push();
     hideBehindWalls(owner, r);
     translate(at.x, at.y);
-    drawSlash(s, picture, behind, pose);
+    if (s instanceof Slam) drawSlam(s, picture, behind);
+    else drawSlash(s, picture, behind, pose);
     pop();
   }
   // EXPERIMENT(attack-poses): take out tucked and cutOff
@@ -431,15 +665,16 @@ function drawSwungWeapon(s) {
 function weaponAt(s, picture, pose = heldPose(s, picture.length)) {
   const hand = seen(s, pose.hand);
   const points = seen(s, pose.angle);
-  const along = { x: points.x * pose.flat, y: points.y * pose.flat - tippedUp(pose.flat) };
+  const slam = s instanceof Slam;
+  const along = { x: points.x * pose.flat, y: points.y * pose.flat - (slam ? pose.rise * SLAMMING.up : tippedUp(pose.flat)) };
   // pointing nearly straight at you there'd be nothing to see
   if (Math.hypot(along.x, along.y) < 0.5) along.y = (along.y > 0 ? 1 : -1) * Math.sqrt(0.25 - along.x ** 2);
-  const at = { x: hand.x * pose.hold, y: hand.y * pose.hold - (s instanceof Jab ? 0 : handsUp(pose.flat)) };
+  const at = { x: hand.x * pose.hold, y: hand.y * pose.hold - (slam ? pose.lift : s instanceof Jab ? 0 : handsUp(pose.flat)) };
   // EXPERIMENT(attack-poses): take out grips and this whole if
   let grips = [];
   if (hasPaws(s.owner)) {
     // raised, it's still held in front of their chest and not their face
-    if (!(s instanceof Jab) && pose.flat === 1) {
+    if (!(s instanceof Jab) && !slam && pose.flat === 1) {
       const { facing } = s.owner;
       if (facing.y >= 0 || facing.x !== 0) at.y = Math.max(at.y, at.y * SWING.chest);
       if (facing.x !== 0) {

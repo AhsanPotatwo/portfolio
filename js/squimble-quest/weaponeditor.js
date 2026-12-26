@@ -37,7 +37,8 @@ const HIT_SETTINGS = [
   { key: 'damage', tab: 'Hit', label: 'Damage', min: 0, max: 200, tip: 'Taken off each thing it hits' },
   { key: 'tipDamage', tab: 'Hit', label: 'Tip damage', min: 0.5, max: 3, step: 0.05, unit: '×', tip: "Jabs only. Damage times this when the point lands near the end of its reach, so it's best kept at arm's length" },
   { key: 'reach', tab: 'Hit', label: 'Reach', min: 8, max: 600, unit: 'px', tip: "How far a swing reaches from your middle, or how far an arrow flies. A tile's 32" },
-  { key: 'arc', tab: 'Hit', label: 'Arc', min: 5, max: 360, unit: '°', tip: 'How wide a swing is, 360 all the way round. Swings only, a jab is a straight line' },
+  { key: 'arc', tab: 'Hit', label: 'Arc', min: 5, max: 360, unit: '°', tip: 'How wide a swing is, 360 all the way round. Swings only, a jab is a straight line and a slam goes by its impact' },
+  { key: 'impact', tab: 'Hit', label: 'Impact', min: 8, max: 160, unit: 'px', tip: 'Slams only. How far round where it lands gets hit' },
   { key: 'windup', tab: 'Hit', label: 'Windup', min: 0, max: 1, step: 0.01, unit: 's', tip: 'A pause with the weapon raised before it swings. Heavy, and shows it coming. Getting hit stops it' },
   { key: 'swingTime', tab: 'Hit', label: 'Swing time', min: 0.02, max: 1, step: 0.01, unit: 's', tip: 'How long a swing takes to sweep across, or a jab is out for (its point gets there in the first half)' },
   { key: 'cooldown', tab: 'Hit', label: 'Cooldown', min: 0.02, max: 3, step: 0.01, unit: 's', tip: 'From this attack to the next. Longer on a big last hit' },
@@ -76,6 +77,7 @@ const WEAPON_SOUNDS = [
   { key: 'attackSound', label: 'Attack', tip: 'When it swings, jabs or shoots. Picking one plays it' },
   { key: 'drawSound', label: 'Draw', tip: 'While a bow with a charge time is drawn back. Cut off when it shoots' },
   { key: 'hitSound', label: 'Hit', tip: 'When it hits something' },
+  { key: 'landSound', label: 'Land', tip: 'Slams only. When it hits the ground, whoever it hits' },
   { key: 'killSound', label: 'Kill', tip: 'When it kills something. None uses the hit sound' },
 ];
 
@@ -130,7 +132,7 @@ function weaponForm(weapon, { item = null, attacker, target }) {
     {
       label: 'Weapon',
       rows: [
-        { label: 'Attack', field: attackPicker, tip: 'Swing it in an arc, jab straight out at one thing like a spear, shoot arrows like a bow, or fire a gun (a laser, bullets or paintballs), whose shots mark what they hit' },
+        { label: 'Attack', field: attackPicker, tip: 'Swing it in an arc, jab straight out at one thing like a spear, slam the ground like a club, shoot arrows like a bow, or fire a gun (a laser, bullets or paintballs), whose shots mark what they hit' },
         { label: 'Combo', field: comboPicker, tip: 'How many hits before it starts over. Each gets its own numbers on Hit and Feel' },
         ...WEAPON_WIDE_SETTINGS.filter((line) => !line.tab).map(wideRow),
         { label: 'Colour', field: colourField, tip: "The swoosh, or the arrows' heads" },

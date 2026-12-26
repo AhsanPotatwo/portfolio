@@ -439,8 +439,9 @@ const PLAYER = {
   feetHeight: 14,
   maxHealth: 100,
   // what's in the inventory at the start, filling from hotbar slot 1 (names are item files, items/). you
-  // attack with the item in the picked slot, and empty hands can't attack
-  startingItems: ['sword', 'axe', 'bow', 'spear', 'laser-gun', 'scrap-pistol', 'paintball-gun', 'water-gun', 'arrows', 'laser-cells', 'scrap-bullets', 'paintballs', 'healing-potion', 'healing-potion', 'healing-potion'],
+  // attack with the item in the picked slot, and empty hands can't attack. every other weapon and its ammo is in the
+  // chest by the spawn (the example map)
+  startingItems: ['sword', 'healing-potion', 'healing-potion', 'healing-potion'],
   // seconds after drinking a potion before they can drink or attack again, so it's a risk in a fight
   drinkTime: 0.8,
   colour: '#4a7bd8',

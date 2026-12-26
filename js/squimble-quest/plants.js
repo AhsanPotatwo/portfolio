@@ -166,6 +166,8 @@ const PLANTS = {
   // the line of a jab it has to be to be cut and to be knocked aside
   swingLow: 0.5,
   breath: 1.45,
+  // and the same past a slam's impact
+  slamBreath: 1.7,
   blow: 14,
   stubble: [2, 4],
   jabCuts: 2.5,
@@ -656,7 +658,7 @@ const Plants = {
       const y = post.y + post.h / 2;
       for (const { c } of people) {
         const s = c.swing;
-        if (!s || s.windingUp || !(s.weapon.reach > 0) || this.shaken.get(post.tree)?.swing === s) continue;
+        if (!s || s.windingUp || s.landed === null || !(s.weapon.reach > 0) || this.shaken.get(post.tree)?.swing === s) continue;
         const dx = x - c.x;
         const dy = y - (c.y + feetBelowCentre(c.settings)); // character.js
         if (Math.hypot(dx, dy / SWING.flat) > s.weapon.reach + post.w / 2) continue;
@@ -899,6 +901,10 @@ const Plants = {
   swung(c, map) {
     const s = c.swing;
     if (s.windingUp || !(s.weapon.reach > 0)) return;
+    if (s instanceof Slam) {
+      this.slammed(s, map);
+      return;
+    }
     const jab = s instanceof Jab;
     const down = feetBelowCentre(c.settings); // character.js
     const ox = c.x;
@@ -948,6 +954,33 @@ const Plants = {
       this.was.set(s, true);
       const sound = this.shown.find((b) => b.plant.cutSound && b.stems.some((stem) => stem.swing === s))?.plant.cutSound;
       if (sound && !c.inPreview) playSound(sound, { x: c.x, y: c.y, map }, null, { rate: randomBetween(0.9, 1.1), volume: c.camera ? 1 : FOOTSTEPS.othersVolume });
+    }
+  },
+
+  // a slam landing (Slam in weapons.js), once each: what's under it's flattened for a while, and what's round it is
+  // blown outwards, less the further off it is
+  slammed(s, map) {
+    if (!s.landed) return;
+    const { x, y } = s.landed;
+    const far = s.weapon.impact * PLANTS.slamBreath;
+    for (const bed of this.shown) {
+      const mx = (bed.x0 + bed.x1) / 2 * ART_SCALE;
+      const my = (bed.y0 + bed.y1) / 2 * ART_SCALE;
+      if (Math.hypot(mx - x, my - y) > far + TILE || !map.clearLine(x, y, mx, my)) continue;
+      for (const stem of bed.stems) {
+        if (stem.swing === s) continue;
+        const dx = stem.x * ART_SCALE - x;
+        const dy = stem.y * ART_SCALE - y;
+        // ragged round its edge
+        const off = Math.hypot(dx, dy / SWING.flat) * (0.8 + 0.4 * surfaceHash(stem.seed, stem.x, 31)); // surface.js
+        if (off > far) continue;
+        stem.swing = s;
+        const long = Math.hypot(dx, dy) || 1;
+        const near = 1 - off / far;
+        this.shove(stem, dx / long, dy / long, PLANTS.blow * 1.4 * near);
+        if (off < s.weapon.impact * 0.6 && bed.plant.grows !== 'shrub') Object.assign(stem, { lx: dx / long, ly: dy / long, trod: 1 });
+        this.knock(stem, bed, near);
+      }
     }
   },
 

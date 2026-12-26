@@ -107,7 +107,7 @@
 //                   from the middle of its base, moved fireX, fireY px (fireY -20 is up)
 //   storage         makes it something you keep items in (a chest, barrel, wardrobe), or null if it
 //                   isn't. it's its own settings, only the ones that differ from STORAGE_DEFAULTS, like
-//                   objects/chest.json's { "label": "Chest", "slots": 10 }. E opens it beside your
+//                   objects/chest.json's { "label": "Chest", "slots": 27, "columns": 9 }. E opens it beside your
 //                   inventory (StorageObjects in inventory.js)
 //   resets          E at it puts every enemy back to its start and you back to full health, and you come back
 //                   here if you die (restartFights() in sketch.js), like the training deck's consoles
