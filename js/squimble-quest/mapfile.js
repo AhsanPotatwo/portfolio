@@ -10,6 +10,7 @@
 //     "spawn": { "x": 0, "y": 0 },          player start, world pixels
 //     "atmosphere": "playhouse",            a look of its own (atmosphere.js), only if it isn't its world's
 //     "world": "meadow",                    its world: clock, sky, weather, looks (worlds.js), only if in one
+//     "region": "village",                  the maps it's loaded with (falling.js), only if not its world's
 //     "place": "inside",                    inside or underground (PLACES in worlds.js), left out outside
 //     "background": "magic-sky",            what its empty tiles are holes onto (backgrounds.js), only if it has one
 //     "legend": {                         code: tile
@@ -123,6 +124,7 @@ function mapToData(map) {
     // left out when there isn't one (JSON leaves out undefined)
     atmosphere: map.atmosphere || undefined,
     world: map.world || undefined,
+    region: map.region || undefined,
     place: map.place !== 'outside' ? map.place : undefined,
     background: map.background || undefined,
     grade: map.grade || undefined,
@@ -186,6 +188,7 @@ function mapFromData(data) {
     map.atmosphere = data.atmosphere;
     if (data.atmosphere && !ATMOSPHERES[data.atmosphere]) console.warn(`A map uses the look "${data.atmosphere}", which isn't in atmospheres/index.json, so it's plain`);
   }
+  if (typeof data.region === 'string') map.region = data.region;
   if (typeof data.place === 'string') map.place = data.place;
   if (typeof data.background === 'string') map.background = data.background;
   if (typeof data.grade === 'string') map.grade = data.grade;

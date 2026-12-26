@@ -147,7 +147,7 @@ const Teleport = {
     }
     this.cues(n, was);
     if (n.way < 0 && n.t <= -TELEPORT.drop) n.free = true;
-    if (n.way > 0 && n.t >= TELEPORT.end) this.arrive(n);
+    if (n.way > 0 && n.t >= TELEPORT.end) Falling.through(n.warp.to, () => this.arrive(n), true); // falling.js
     else if (n.way < 0 && n.t <= -TELEPORT.lock) this.now = null;
   },
 

@@ -9,6 +9,7 @@
   },
   "atmosphere": "playhouse",
   "world": "meadow",
+  "region": "playhouse",
   "place": "inside",
   "legend": {
     "..": null,

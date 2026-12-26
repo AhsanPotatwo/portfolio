@@ -87,7 +87,7 @@ const MagicDoor = {
       if (kick) n.player.camera?.kick(Math.PI / 2, kick);
     }
     if (n.way > 0) {
-      if (n.age >= MAGIC_DOOR.in.end) this.arrive(n);
+      if (n.age >= MAGIC_DOOR.in.end) Falling.through(n.warp.to, () => this.arrive(n), true); // falling.js
       return;
     }
     if (!n.free && n.age >= MAGIC_DOOR.out.gone) {

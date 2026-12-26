@@ -15,6 +15,7 @@ const game = load(['config.js', 'teleport.js'], {
   hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
   feetBelowCentre: () => 20,
   OBJECT_TYPES: { pad: { width: 2, height: 2 } },
+  Falling: { through: (name, then) => then() },
   playSound: (name) => { sounds.push(name); },
   gameCamera: { snap() {} },
   worldMap: maps[0],

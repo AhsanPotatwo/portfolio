@@ -62,6 +62,8 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | UI | `ui.js`, `button.js`, `uilook.js`, `textfield.js`, `formbox.js`, `hud.js`, `pausemenu.js`, `access.js` |
 | Editor | `editor.js`, `palette.js` (folders, tile pictures), `editormenu.js`, `edittools.js`, `edithistory.js`, `mapcheck.js`, `artguide.js` (Help > Art guide) |
 | Title screen | `titlescreen.js`, pictures in `assets/squimble-quest/title/` |
+| Loading a region of maps when you first go there, and the fall through space while it does | `falling.js`, a map's `region` (its `world` without one) |
+| One file of all the data for the live site | `tests/bundle.js` makes `all.json` from the data files. localhost reads the files themselves |
 | Dev mode | `debug.js` |
 
 ## Rules to keep

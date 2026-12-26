@@ -132,6 +132,9 @@ const TitleScreen = {
   // and coming back, the same two backwards: since the game started shutting, and since this started opening
   closing: null,
   arriving: null,
+  // what to do once it's shut, and if it's in a hurry (shut())
+  shutThen: null,
+  brisk: false,
 
   // its pictures, from setup() (sketch.js)
   loadArt() {
@@ -145,7 +148,6 @@ const TitleScreen = {
     this.active = true;
     this.at = 0;
     this.under = -1;
-    this.closing = null;
     // the game's ui is put away, so none of it shows or can be clicked under this
     this.gameUi = UI.elements;
     UI.elements = [];
@@ -156,11 +158,25 @@ const TitleScreen = {
     this.clickMe.picked = true;
   },
 
-  // the pause menu's Main menu. the game shuts to the player's head, paused, with its sounds fading
+  // the pause menu's Main menu
   comeBack() {
+    this.shut(this.toTitle);
+    uiSound('ui-respawn');
+  },
+
+  toTitle() {
+    TitleScreen.open();
+    TitleScreen.arriving = 0;
+    setPace(false); // sketch.js
+  },
+
+  // the game shuts to the player's head, paused, with its sounds fading, then `then`. brisk doesn't stop to look at
+  // you, or wait in the dark (falling.js)
+  shut(then, brisk = false) {
     this.closing = 0;
     this.opening = null;
-    uiSound('ui-respawn');
+    this.shutThen = then;
+    this.brisk = brisk;
   },
 
   // how much the buttons are there, 0 to 1: they fade in once the face it opens from is nearly off them
@@ -280,6 +296,7 @@ const TitleScreen = {
     } else if (this.opening !== null || this.closing !== null) {
       if (this.opening !== null) this.opening += step;
       else this.closing += step;
+      if (this.closing !== null && this.brisk && this.closing > open) this.closing = Math.max(this.closing, open + stare);
       const whole = black + blink + stare + open;
       const t = (this.opening ?? whole - this.closing) - black;
       if (t >= blink + stare + open) {
@@ -293,12 +310,11 @@ const TitleScreen = {
         Math.round(player.y + player.h / 2 - gameCamera.y) + GAME_H / 2 - 23.5 * ART_SCALE, px, false);
       if (this.closing === null) return;
       Sound.loops = Math.max(0, 1 - this.closing / (whole - black));
-      if (this.closing < whole) return;
+      if (this.closing < whole - (this.brisk ? black : 0)) return;
       Sound.stopAll();
       Sound.loops = 1;
-      this.open();
-      this.arriving = 0;
-      setPace(false); // sketch.js
+      this.closing = null;
+      this.shutThen();
     }
   },
 

@@ -487,6 +487,8 @@ const Editor = {
     // every way in comes through here, so this is the one check (ROLES in config.js)
     if (!player.can('build')) return;
     this.active = true;
+    // for the palette (falling.js)
+    Regions.loadAll();
     // the editor has its own bars, so the dev menu would only be in the way (View > Dev menu opens it)
     Debug.menu.visible = false;
     // nothing from the game keeps playing while you edit, except what you press Play on (sound.js)

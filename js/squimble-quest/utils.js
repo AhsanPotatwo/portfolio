@@ -153,15 +153,19 @@ function artProblem(kind, name, file, problem) {
 //
 // type.img is its image's first frame facing down (artStill()), for things that show a still picture:
 // icons, the editor's palette, particles cut from it (a plant's is drawn, plants.js). drawing it in the world goes through getArt()
-function prepareArt(types, kind) {
+function prepareArt(types, kind, load = true) {
   for (const type of Object.values(types)) {
     type.fill = color(type.colour);
-    for (const holder of [type, type.weapon, ...(type.weapon?.combo ?? [])]) {
-      for (const key of PICTURE_SETTINGS) {
-        if (holder?.[key]) getArt(holder[key], kind, type.name);
-      }
-    }
+    if (load) loadArtOf(type, kind);
     Object.defineProperty(type, 'img', { get: () => (type.plant ? Plants.still(type) : artStill(getArt(type.image, kind, type.name))), configurable: true });
+  }
+}
+
+function loadArtOf(type, kind) {
+  for (const holder of [type, type.weapon, ...(type.weapon?.combo ?? [])]) {
+    for (const key of PICTURE_SETTINGS) {
+      if (holder?.[key]) getArt(holder[key], kind, type.name);
+    }
   }
 }
 

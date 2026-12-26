@@ -35,6 +35,8 @@ class TileMap {
     this.atmosphere = '';
     // the name of its world in WORLDS (worlds.js): its clock, sky, weather and looks. '' for none
     this.world = '';
+    // which region it's loaded with (Regions in falling.js). '' is its world's
+    this.region = '';
     // where it is in its world: 'outside', 'inside' or 'underground' (PLACES in worlds.js)
     this.place = 'outside';
     // the name of what its empty tiles are holes onto in BACKGROUNDS (backgrounds.js). '' for none

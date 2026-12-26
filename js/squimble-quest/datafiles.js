@@ -13,6 +13,9 @@
 // grid tile goes on top where two meet). `node js/squimble-quest/tests/data-check.js` lists any file
 // that's missing from its index.json, or named there but missing.
 //
+// the live site gets them all in one file, all.json, which tests/bundle.js makes, and this computer (localhost) the files
+// themselves, so what you've just changed is always what you see.
+//
 // the editor's Export buttons download every file of their kinds that's new or changed since the page
 // loaded (DataFiles.export()), and say which folder each one goes in and which names to add to
 // index.json.
@@ -43,6 +46,10 @@ const DATA_KINDS = {
   map:    'maps/',
 };
 
+// every file in one, by its path in DATA_FOLDER, or null to get them one by one (tests/bundle.js)
+const ALL_DATA = typeof location === 'undefined' || ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) ? null
+  : fetchJson(`${DATA_FOLDER}all.json`).catch(() => null); // utils.js
+
 const DataFiles = {
   // what each kind does with its files, from register()
   kinds: {},
@@ -72,7 +79,7 @@ const DataFiles = {
     const folder = DATA_FOLDER + DATA_KINDS[kind];
     const get = (file) => {
       this.files.asked++;
-      return fetchJson(folder + file).finally(() => this.files.done++); // utils.js
+      return Promise.resolve(ALL_DATA).then((all) => all?.[DATA_KINDS[kind] + file] ?? fetchJson(folder + file)).finally(() => this.files.done++); // utils.js
     };
     return this.fetched[kind] ??= get('index.json').then((names) => {
       if (!Array.isArray(names) || names.some((name) => typeof name !== 'string')) {

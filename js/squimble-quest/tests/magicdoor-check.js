@@ -17,6 +17,7 @@ const game = load(['config.js', 'utils.js', 'teleport.js', 'magicdoor.js'], {
   hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
   word: ([r, g, b]) => (0xff000000 | (b << 16) | (g << 8) | r) >>> 0,
   OBJECT_TYPES: { 'magic-door': { width: 2, height: 1 } },
+  Falling: { through: (name, then) => then() },
   Particles: { burst() {} },
   playSound: (name) => { sounds.push(name); },
   gameCamera: { snap() {}, pixelSnap: (v) => v },

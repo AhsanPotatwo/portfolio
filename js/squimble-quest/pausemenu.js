@@ -81,9 +81,9 @@ const PauseMenu = {
   // sketch.js opens the menu
   away: false,
 
-  // not in the editor, on the title screen or going back to it, or with the menu already open (resuming would open it again)
+  // not in the editor, on the title screen or going back to it (or falling somewhere, falling.js, which it waits for), or with the menu already open (resuming would open it again)
   leave() {
-    if (GAME_SETTINGS.pauseWhenAway && !this.active && !Editor.active && !TitleScreen.active && TitleScreen.closing === null) this.away = true;
+    if (GAME_SETTINGS.pauseWhenAway && !this.active && !Editor.active && !TitleScreen.active && (TitleScreen.closing === null || TitleScreen.shutThen !== TitleScreen.toTitle)) this.away = true;
   },
 
   // puts the saved settings in place. runs at the start of setup(), before the keys are listened for

@@ -102,6 +102,7 @@
 //   pausemenu.js  the pause menu: sound, screen, accessibility and assist settings, and keys (after formbox.js)
 //   deathscreen.js the placeholder death screen: "You died" and Respawn (after button.js)
 //   titlescreen.js the title screen: a bedroom ceiling with the logo, the buttons and glow in the dark stars (after button.js)
+//   falling.js    loading a region of maps the first time you go there, and the fall through space while it does
 //   inspector.js  the texture inspector: what tile, picture and dual grid piece is drawn where (U)
 //   artguide.js   Help > Art guide: making tiles, walls, objects and characters, drawn with the real art
 //   debug.js      dev mode (` or Ctrl + D)
@@ -284,6 +285,8 @@ async function loadGame() {
     first = Object.keys(MAPS)[0];
     console.warn(`START_MAP is "${START_MAP}", but that map didn't load. Starting on "${first}" instead.`);
   }
+  // only the pictures of where it starts. the rest are for when you go there (falling.js)
+  Regions.load(first);
   loadMap(first);
   // console warnings for broken warp links (warps.js)
   checkAllWarps();
@@ -406,6 +409,7 @@ function loadMap(name, warpName = '', along = undefined) {
   // worldMap is undefined the very first time
   if (worldMap) worldMap.characters = { enemies, npcs };
   const map = getMap(name);
+  Regions.load(name); // falling.js. it already is, unless it was the editor that went there
   const sameMap = map === worldMap;
   worldMap = map;
   // particles are just for show, so the last map's are forgotten (particles.js), and so are its arrows
@@ -757,13 +761,15 @@ function draw() {
   // the title screen has the whole screen, and the game waits (titlescreen.js)
   TitleScreen.skip();
   if (TitleScreen.active) return TitleScreen.frame(dt);
+  // and so does the fall to somewhere new (falling.js)
+  if (Falling.now) return Falling.frame(dt);
 
   // the mouse in world positions
   const aimScreen = Input.aimPoint();
   const aim = aimScreen ? gameCamera.screenToWorld(aimScreen.x, aimScreen.y) : null;
 
   // 2. update: dev tools first (they can move the player and zoom), and the camera last
-  const goingBack = TitleScreen.closing !== null; // to the title screen
+  const goingBack = TitleScreen.closing !== null; // to the title screen, or off to somewhere new
   if (!goingBack) Debug.update(player, gameCamera, worldMap, aim, dt);
   // in the editor WASD moves the camera and everyone stands still. the pause menu stops everything
   // (pausemenu.js)

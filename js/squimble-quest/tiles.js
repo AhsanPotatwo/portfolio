@@ -284,6 +284,7 @@ const SLIPPERY_GRIP = 10;
 //   dualTiles   a dual grid tileset cut into pieces (dualgrid.js), or null
 //   cliffImg    a cliff's sheet of pieces (cliffs.js), or null
 //   fieldArt    a dual grid tile's field (cutField() in dualgrid.js), or null
+//   waiting     its pictures haven't been asked for yet (Regions in falling.js)
 // without an img or dualTiles (no texture, or it hasn't loaded) it's drawn in its colour
 const TILE_TYPES = {};
 
@@ -295,6 +296,11 @@ const TILE_TYPES = {};
 // rules only need the settings, so the colour and pictures would go in a drawing-only step after.
 // prepareArt() (utils.js) does the same for the other catalogues
 function setTile(settings, picture = null) {
+  return loadTilePictures(defineTile(settings), picture);
+}
+
+// the same without its pictures, which wait for loadTilePictures(). gives back the tile
+function defineTile(settings) {
   // a tile that's being changed keeps its place, a new one goes on the end (after the last one, since
   // deleting tiles leaves gaps)
   const type = TILE_TYPES[settings.name] ?? { layer: Math.max(-1, ...Object.values(TILE_TYPES).map((other) => other.layer)) + 1 };
@@ -303,7 +309,14 @@ function setTile(settings, picture = null) {
   Object.assign(type, TILE_DEFAULTS, settings);
   TILE_TYPES[type.name] = type;
   type.fill = color(MapColours.hex(type.colour)); // mapcolours.js
+  // just its colour for now
+  Object.assign(type, { waiting: true, textureImg: null, img: null, dualTiles: null, variantImgs: [], frameImgs: [], cliffImg: null, fieldArt: null });
+  return type;
+}
 
+// loads its pictures, or uses `picture` for its texture. gives back a promise like setTile()'s
+function loadTilePictures(type, picture = null) {
+  type.waiting = false;
   useTexture(type, picture);
   const extras = Promise.all([useExtraPictures(type), useField(type)]).then(() => MapColours.dressTile(type));
   // nothing to load
@@ -425,8 +438,8 @@ function useTexture(type, img) {
 
 // ---------- the tile files ----------
 
-// every tile and its texture loads once at the start, before the maps (mapfile.js), because those
-// check their tiles exist (datafiles.js)
+// every tile loads once at the start, before the maps (mapfile.js), because those check their tiles exist
+// (datafiles.js). its pictures wait till you go somewhere it's used (Regions in falling.js)
 DataFiles.register('tile', {
   define: (name, entry) => {
     // only keys from TILE_DEFAULTS, so a typo can't add junk
@@ -435,7 +448,7 @@ DataFiles.register('tile', {
       if (key in entry) settings[key] = entry[key];
     }
     // a word where a number should be keeps the default (utils.js), or whoever walks on it goes NaN
-    return setTile(withDefaults(TILE_DEFAULTS, 'tile', name, settings));
+    defineTile(withDefaults(TILE_DEFAULTS, 'tile', name, settings));
   },
   // the blank stand-in map (maps.js) still needs a floor
   loaded: () => {

@@ -259,8 +259,8 @@ function objectToData(type) {
 // every kind of object loads once at the start, before the maps (datafiles.js)
 DataFiles.register('object', {
   define: defineObject,
-  // colours and pictures (utils.js)
-  loaded: () => prepareArt(OBJECT_TYPES, 'object'),
+  // colours (utils.js). their pictures wait till you go somewhere they are (Regions in falling.js)
+  loaded: () => prepareArt(OBJECT_TYPES, 'object', false),
   // for the editor's object box (ObjectEditor in objecteditor.js) to export them. lights on their own
   // (light-<name>) aren't files
   names: () => Object.keys(OBJECT_TYPES).filter((name) => !OBJECT_TYPES[name].lightMarker),

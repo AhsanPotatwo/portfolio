@@ -195,6 +195,7 @@ function designOf(map) {
     spawn: { x: map.spawn.x, y: map.spawn.y },
     atmosphere: map.atmosphere,
     world: map.world,
+    region: map.region,
     place: map.place,
     background: map.background,
     grade: map.grade,

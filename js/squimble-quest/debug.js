@@ -232,7 +232,8 @@ const Debug = {
   // game's (sketch.js)
   nextMap() {
     const names = Object.keys(MAPS);
-    loadMap(names[(names.indexOf(worldMap.name) + 1) % names.length]); // in sketch.js
+    const next = names[(names.indexOf(worldMap.name) + 1) % names.length];
+    Falling.through(next, () => loadMap(next)); // falling.js, sketch.js
   },
 
   // every frame, before the player and camera update. aim is the mouse's world position or null
