@@ -13,7 +13,8 @@
 //             (Escape keeps the old one). a key that something else uses too says so under it. Reset
 //             keys puts them all back
 // changes happen straight away and are kept in this browser (localStorage), like dev mode's ticks. it's
-// only settings, not saving the game. Resume, Escape or the × carry on. while it's open nothing in the
+// only settings, not saving the game. Resume, Escape or the × carry on, and Main menu goes
+// back to the title screen. while it's open nothing in the
 // game moves (sketch.js)
 //
 // multiplayer: one player can't stop the game for everyone, so pausing and Auto pause (away below)
@@ -235,6 +236,7 @@ const PauseMenu = {
       title: TitleScreen.active ? 'Settings' : 'Paused',
       confirmLabel: TitleScreen.active ? 'Done' : 'Resume',
       cancelLabel: null,
+      extra: TitleScreen.active ? null : { label: 'Main menu', onClick: () => this.quit() },
       // UI_ART.panel (config.js), like the inventory screen, or the ui's look
       art: 'panel',
       width: PAUSE_WIDTH,
@@ -294,6 +296,19 @@ const PauseMenu = {
 
   resume() {
     uiSound('ui-resume');
+    this.closed();
+  },
+
+  // back to the title screen. the game stays as it is behind it, so Play carries on from here
+  quit() {
+    FormBox.close(true);
+    this.closed();
+    Sound.stopAll();
+    TitleScreen.open();
+    setPace(false); // sketch.js
+  },
+
+  closed() {
     this.active = false;
     this.waitingFor = null;
     Input.captureNextKey(null);

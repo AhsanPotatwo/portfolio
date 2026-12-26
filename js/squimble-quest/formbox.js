@@ -85,6 +85,8 @@ const FormBox = {
   //   onUpdate    optional, runs every frame while it's open (for live previews, say)
   //   onCancel    optional, runs when it's closed without confirming (like to undo those previews)
   //   cancelLabel optional words for the Cancel button, or null to leave it out (the pause menu)
+  //   extra       optional { label, onClick } for one more button beside the confirm one (the pause menu's Main
+  //               menu), only in the ui's look
   //   art         optional UI_ART name (config.js) for the box's picture instead of the editor's drawn
   //               window. 'panel' is the game's panel (the pause menu): with no picture for it the box,
   //               its buttons and its fields are drawn in the ui's look (uilook.js)
@@ -168,6 +170,7 @@ const FormBox = {
     this.confirmButton = add(this.look
       ? new LookButton({ ...confirm, x: x + w - 112, y: y + h - 40, w: 96, h: 30, kind: 'primary', textSize: 14 })
       : new Button({ ...confirm, style: 'editorPrimary' }));
+    if (options.extra) add(new LookButton({ x: x + w - 216, y: y + h - 40, w: 96, h: 30, textSize: 14, ...options.extra }));
     // last, so it's on top of the fields
     add(new FormBoxTip());
 
@@ -461,7 +464,7 @@ class FormBoxBackdrop extends UIElement {
   // tabs if there are any, with a line under the title in the folder style
   drawLook() {
     const { x, y, w, h } = this.box;
-    const { title, hint } = FormBox.options;
+    const { title, hint, extra } = FormBox.options;
     const { rowsTop, rowsHeight, tabStrip, titleTop } = FormBox;
     const c = uiLook();
     const titleMiddle = y + titleTop + FORM_BOX.titleHeight / 2 + 2;
@@ -489,7 +492,7 @@ class FormBoxBackdrop extends UIElement {
     if (hint) {
       fill(c.dimText);
       setText(11, BOLD, LEFT, CENTER);
-      text(fitText(hint, w - 140), x + 16, y + h - 26);
+      text(fitText(hint, w - (extra ? 244 : 140)), x + 16, y + h - 26);
     }
   }
 }

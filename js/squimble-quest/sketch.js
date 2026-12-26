@@ -326,7 +326,7 @@ async function loadGame() {
   // anything only asked for once it was drawn
   await picturesLoaded();
   // over the game till Play (titlescreen.js), drawn once so it's there as the loading screen fades
-  TitleScreen.open();
+  if (TITLE.show) TitleScreen.open();
   redraw();
   setPace();
   clearInterval(bar);

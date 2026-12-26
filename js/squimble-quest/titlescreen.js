@@ -6,7 +6,7 @@
 // the stars work like the real ones: the light's just gone out when it opens, so they start bright and fade to
 // a faint glow. the mouse is a torch, and whatever it shines on glows again for a while.
 //
-// the buttons are pictures with their words on, in the logo's family of letters (Jersey 15), since live text is
+// the buttons are pictures with their words on, in the logo's family of letters (Jersey 10), since live text is
 // blurry that close to pixel art. a new one needs a button-<name>.png: two frames, plain and then picked
 //
 // sketch.js opens it once the maps are in, and while it's active draws frame() here instead of the game. the
@@ -39,7 +39,7 @@ const TITLE = {
     { name: 'settings', y: 142, w: 108, pick: () => PauseMenu.open() },
     { name: 'exit', y: 172, w: 108, pick: () => document.exitFullscreen?.() },
   ],
-  click: { name: 'click-to-play', y: 128, w: 145 },
+  click: { name: 'click-to-play', y: 128, w: 130 },
   // the room round one in its picture, for its shade
   buttonRoom: 2,
   // leaving it (seconds): the screen shuts to a face, which looks at you, then shuts to black. after a moment
@@ -135,10 +135,12 @@ const TitleScreen = {
     for (const { name } of [...TITLE.buttons, TITLE.click]) TITLE_ART.set(`button-${name}`, titleArt(`button-${name}`, 2));
   },
 
-  // from loadGame() (sketch.js), once everything's loaded
+  // from loadGame() (sketch.js), once everything's loaded, and the pause menu's Main menu
   open() {
-    if (!TITLE.show) return;
     this.active = true;
+    this.at = 0;
+    this.under = -1;
+    this.opening = null;
     // the game's ui is put away, so none of it shows or can be clicked under this
     this.gameUi = UI.elements;
     UI.elements = [];
@@ -150,6 +152,7 @@ const TitleScreen = {
 
   // every frame instead of the game's (draw() in sketch.js)
   frame(dt) {
+    Music.update(''); // the game's fades out, and carries on where it was after
     if (PauseMenu.active) FormBox.update();
     else this.update(dt);
     // just gone into the game, which draws from the next frame

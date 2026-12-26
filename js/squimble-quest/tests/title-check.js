@@ -1,6 +1,7 @@
 // checks the title screen (titlescreen.js): every picture it asks for is there, the buttons
 // are as big as their pictures and apart, nothing's stuck over them or the logo, it waits to be clicked, its
-// stars fade and light up again, and Play gives the game its ui back. run it with
+// stars fade and light up again, and Play gives the game its ui back, again
+// after coming back to it from the pause menu. run it with
 // node js/squimble-quest/tests/title-check.js
 // no output means it all passed
 const fs = require('fs');
@@ -20,7 +21,7 @@ const nothing = () => {};
 const gameUi = ['the hotbar'];
 const game = load(['config.js', 'utils.js', 'titlescreen.js'], {
   Button, onArtGrid: (v) => Math.round(v / 2) * 2, UI: { elements: gameUi, add(el) { this.elements.push(el); return el; }, draw: nothing, hovered: null }, VOICES: {}, hudMessage: null,
-  PauseMenu: { active: false }, player: { can: () => false }, playSound: nothing, uiSound: nothing, getArt: (art) => { asked.push(art); return null; },
+  PauseMenu: { active: false }, Music: { update: nothing }, player: { can: () => false }, playSound: nothing, uiSound: nothing, getArt: (art) => { asked.push(art); return null; },
   artLoaded: () => false, OBJECT_TYPES: {}, drawCrosshair: nothing, lerp: (a, b, t) => a + (b - a) * t, noStroke: nothing, fill: nothing, rect: nothing, background: nothing,
   constrain: (v, low, high) => Math.min(high, Math.max(low, v)),
   Input: { focused: false, mouse: { x: null, y: null, inside: false }, wasPressed: () => false, mouseHeld: () => false },
@@ -93,3 +94,11 @@ assert.strictEqual(dark(160, true), 0, 'and starts off with none of it on screen
 assert.strictEqual(dark(10, true) - dark(10, false), 8 * 100, 'the face is its two eyes and mouth');
 run(5);
 assert(!TitleScreen.active && UI.elements === gameUi, 'Play goes to the game, with its ui back');
+// and back to it from the pause menu, as it was the first time
+TitleScreen.open();
+assert(TitleScreen.active && TitleScreen.buttons.length === TITLE.buttons.length && UI.elements.length === TITLE.buttons.length + 1, 'it opens again with one of each button');
+run(0.1);
+assert(TitleScreen.active && TitleScreen.at === 0 && TitleScreen.buttons[0].visible, 'and waits there, on Play');
+TitleScreen.buttons[0].click();
+run(5);
+assert(!TitleScreen.active && UI.elements === gameUi, 'Play carries on again');
