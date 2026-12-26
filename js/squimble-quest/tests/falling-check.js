@@ -6,12 +6,12 @@
 const assert = require('assert');
 const { load, asset, assetFolder } = require('./load');
 
-const MAPS = Object.fromEntries(assetFolder('maps').map(([name, map]) => [name, { name, region: map.region ?? '', world: map.world ?? '', tiles: [`${name} floor`], objects: [{ type: `${name} chair` }] }]));
+const MAPS = Object.fromEntries(assetFolder('maps').map(([name, map]) => [name, { name, region: map.region ?? '', world: map.world ?? '', tiles: [`${name} floor`], objects: [{ type: `${name} chair` }], sounds: [{ sound: 'car', carries: `${name} car` }] }]));
 const things = (kind) => Object.fromEntries(Object.keys(MAPS).map((name) => [`${name} ${kind}`, { name: `${name} ${kind}`, waiting: true }]));
 let asked, arrive, opened;
 const nothing = () => {};
 const game = load(['falling.js'], {
-  MAPS, getMap: (name) => MAPS[name] ?? null, WORLDS: {}, LIGHT_TYPES: {}, TILE_TYPES: things('floor'), OBJECT_TYPES: things('chair'),
+  MAPS, getMap: (name) => MAPS[name] ?? null, WORLDS: {}, LIGHT_TYPES: {}, TILE_TYPES: things('floor'), OBJECT_TYPES: { ...things('chair'), ...things('car') },
   loadTilePictures: (type) => { type.waiting = false; asked.push(type.name); }, loadArtOf: (type) => asked.push(type.name),
   picturesLoaded: () => new Promise((resolve) => { arrive = resolve; }), breathe: () => Promise.resolve(),
   GAME_W: 960, GAME_H: 540, ART_SCALE: 2, constrain: (v, low, high) => Math.min(high, Math.max(low, v)), randomBetween: (a, b) => (a + b) / 2, random: (list) => list[0],
@@ -42,6 +42,7 @@ const settle = () => new Promise(setImmediate);
   Regions.load('example');
   assert(asked.includes('marketplace floor') && asked.includes('magic-room chair'), 'all of a region is asked for');
   assert(asked.includes('trodden'), 'with the tiles its own are drawn with');
+  assert(asked.includes('marketplace car'), 'and what its sounds take along');
   assert(!asked.some((name) => name.startsWith('light-castle')), "and nothing that isn't in it");
   arrive();
   await settle();

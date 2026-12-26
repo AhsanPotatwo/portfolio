@@ -41,7 +41,8 @@ const Regions = {
     const tiles = new Set(maps.flatMap((map) => map.tiles));
     // what windows look out on (lightwindows.js)
     for (const { ground } of [...Object.values(WORLDS), ...Object.values(LIGHT_TYPES)]) tiles.add(ground);
-    const objects = new Set(maps.flatMap((map) => map.objects.map((obj) => obj.type)));
+    // and what sounds take along, like the city's cars (soundblocks.js)
+    const objects = new Set(maps.flatMap((map) => [...map.objects.map((obj) => obj.type), ...map.sounds.map((block) => block.carries)]));
     this.want(tiles, objects);
     await picturesLoaded(); // art.js
     // what's made from them as they come in, like a tile's pieces, is a moment after
