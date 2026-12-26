@@ -1309,6 +1309,8 @@ const Sound = {
   // (npcs talking), world (loops: sound blocks, tiles, atmospheres, things characters carry) and
   // effects (everything else: hits, steps, one-off blocks). the editors' previews only go by all
   volumes: { all: 1, music: 1, voices: 1, world: 1, effects: 1 },
+  // 0 to 1, turns down everything that keeps going, on the way out to the title screen (titlescreen.js)
+  loops: 1,
   // true puts everything in the middle, so both ears hear the same (the pause menu's Mono)
   mono: false,
   // optional (sound, voice) => { ... }, told about every sound that plays (the game's captions,
@@ -1444,7 +1446,7 @@ const Sound = {
   loudness(voice) {
     const near = this.volumeAt(voice.at, voice.range);
     if (voice.at && voice.at.map !== this.listener?.map) return 0;
-    const setting = this.volumes.all * (voice.channel ? this.volumes[voice.channel] : 1);
+    const setting = this.volumes.all * (voice.channel ? this.volumes[voice.channel] : 1) * (voice.loop ? this.loops : 1);
     return SOUND_MASTER_VOLUME * setting * voice.volume * Math.max(voice.minVolume, near);
   },
 

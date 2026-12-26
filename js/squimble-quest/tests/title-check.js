@@ -21,7 +21,8 @@ const nothing = () => {};
 const gameUi = ['the hotbar'];
 const game = load(['config.js', 'utils.js', 'titlescreen.js'], {
   Button, onArtGrid: (v) => Math.round(v / 2) * 2, UI: { elements: gameUi, add(el) { this.elements.push(el); return el; }, draw: nothing, hovered: null }, VOICES: {}, hudMessage: null,
-  PauseMenu: { active: false }, Music: { update: nothing }, player: { can: () => false }, playSound: nothing, uiSound: nothing, getArt: (art) => { asked.push(art); return null; },
+  PauseMenu: { active: false }, Music: { update: nothing }, Sound: { loops: 1, stopAll: nothing }, setPace: nothing,
+  drawingContext: {}, player: { x: 100, y: 100, h: 40, can: () => false }, gameCamera: { x: 100, y: 100 }, playSound: nothing, uiSound: nothing, getArt: (art) => { asked.push(art); return null; },
   artLoaded: () => false, OBJECT_TYPES: {}, drawCrosshair: nothing, lerp: (a, b, t) => a + (b - a) * t, noStroke: nothing, fill: nothing, rect: nothing, background: nothing,
   constrain: (v, low, high) => Math.min(high, Math.max(low, v)),
   Input: { focused: false, mouse: { x: null, y: null, inside: false }, wasPressed: () => false, mouseHeld: () => false },
@@ -94,8 +95,21 @@ assert.strictEqual(dark(160, true), 0, 'and starts off with none of it on screen
 assert.strictEqual(dark(10, true) - dark(10, false), 8 * 100, 'the face is its two eyes and mouth');
 run(5);
 assert(!TitleScreen.active && UI.elements === gameUi, 'Play goes to the game, with its ui back');
-// and back to it from the pause menu, as it was the first time
-TitleScreen.open();
+// and back to it from the pause menu: the game shuts to black over 1.65 s, then the title opens
+TitleScreen.opening = null;
+TitleScreen.comeBack();
+let frames = 0;
+for (let quieter = 1; !TitleScreen.active && frames < 600; frames++) {
+  TitleScreen.drawHole(1 / 60);
+  assert(TitleScreen.active || game.Sound.loops <= quieter, 'the world only gets quieter');
+  quieter = game.Sound.loops;
+}
+assert(Math.abs(frames / 60 - (TITLE.open + TITLE.stare + TITLE.blink + TITLE.black)) < 0.05, 'going back takes as long as going in');
+assert(game.Sound.loops === 1 && TitleScreen.closing === null, 'and the world is back to full for next time');
+run(0.1);
+assert(TitleScreen.arriving > 0 && TitleScreen.buttonsIn() === 0 && !TitleScreen.buttons[0].interactive, "the buttons aren't there yet");
+run(2);
+assert(TitleScreen.arriving === null && TitleScreen.buttonsIn() === 1, 'then they are');
 assert(TitleScreen.active && TitleScreen.buttons.length === TITLE.buttons.length && UI.elements.length === TITLE.buttons.length + 1, 'it opens again with one of each button');
 run(0.1);
 assert(TitleScreen.active && TitleScreen.at === 0 && TitleScreen.buttons[0].visible, 'and waits there, on Play');

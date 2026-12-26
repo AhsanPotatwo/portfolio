@@ -763,7 +763,8 @@ function draw() {
   const aim = aimScreen ? gameCamera.screenToWorld(aimScreen.x, aimScreen.y) : null;
 
   // 2. update: dev tools first (they can move the player and zoom), and the camera last
-  Debug.update(player, gameCamera, worldMap, aim, dt);
+  const goingBack = TitleScreen.closing !== null; // to the title screen
+  if (!goingBack) Debug.update(player, gameCamera, worldMap, aim, dt);
   // in the editor WASD moves the camera and everyone stands still. the pause menu stops everything
   // (pausemenu.js)
   //
@@ -772,14 +773,14 @@ function draw() {
   // would become just a menu over a world that keeps going, with your player standing still like the
   // inventory does. the editor opening would need the same, or to only work alone. any other box open
   // while playing (dev mode's Player look, player.js) pauses it the same way, so typing doesn't walk
-  const paused = !Editor.active && (PauseMenu.active || FormBox.active || warmingUp);
+  const paused = !Editor.active && (PauseMenu.active || FormBox.active || warmingUp || goingBack);
   // cars drive on, stopping at red lights and for each other, before anything reads where they are
   // this frame (soundblocks.js). in the editor too, honking at nobody
   if (!paused) SoundBlocks.drive(worldMap, dt, Editor.active ? [] : [player, ...enemies, ...npcs]);
   if (Editor.active) {
     Editor.update(worldMap, gameCamera, aim, dt);
   } else if (paused) {
-    if (!warmingUp) FormBox.update();
+    if (FormBox.active) FormBox.update();
   } else {
     updatePlaying(dt, aim);
   }
@@ -822,7 +823,7 @@ function draw() {
   // (like the sound editor's previews) still get tidied up
   Sound.update({ x: player.x, y: player.y + feetBelowCentre(PLAYER), map: worldMap }, dt);
   // the map's song for the hour, quieter under someone talking or the pause menu (music.js)
-  if (!warmingUp) Music.update(Editor.active ? '' : Music.wanted(lookOf(worldMap), Lighting.hourOn(worldMap)), PauseMenu.active ? MUSIC.paused : Dialogue.active ? MUSIC.talking : 1);
+  if (!warmingUp) Music.update(Editor.active || goingBack ? '' : Music.wanted(lookOf(worldMap), Lighting.hourOn(worldMap)), PauseMenu.active ? MUSIC.paused : Dialogue.active ? MUSIC.talking : 1);
 
   // 3. draw, from back to front. the warp graph and the sound editor cover the whole screen
   // (warpgraph.js, soundeditor.js), so skip drawing the world under them. a big map with lots of warps

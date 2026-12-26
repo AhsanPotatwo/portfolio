@@ -1,7 +1,7 @@
 // the title screen: a child's bedroom ceiling at night, with the logo, three buttons and glow in the dark
 // stars. it's a screen of its own, only pictures (assets/squimble-quest/title/), and the game isn't
 // running or drawn while it's up. Play shuts the screen down to a squimble's face and then to black, and the
-// game opens out from the player's head.
+// game opens out from the player's head. the pause menu's Main menu is the same backwards.
 //
 // the stars work like the real ones: the light's just gone out when it opens, so they start bright and fade to
 // a faint glow. the mouse is a torch, and whatever it shines on glows again for a while.
@@ -111,7 +111,9 @@ class TitleButton extends Button {
   draw() {
     // pushed in a px while it's held
     const down = this.pressed && this.hovered ? 1 : 0;
+    drawingContext.globalAlpha = TitleScreen.buttonsIn();
     drawTitleArt(TITLE_ART.get(`button-${this.name}`), this.x / ART_SCALE - TITLE.buttonRoom, this.y / ART_SCALE - TITLE.buttonRoom + down, this.picked ? 1 : 0);
+    drawingContext.globalAlpha = 1;
   }
 }
 
@@ -127,6 +129,9 @@ const TitleScreen = {
   // seconds since Play was picked, and since the game started till the hole's open, or null
   leaving: null,
   opening: null,
+  // and coming back, the same two backwards: since the game started shutting, and since this started opening
+  closing: null,
+  arriving: null,
 
   // its pictures, from setup() (sketch.js)
   loadArt() {
@@ -135,19 +140,32 @@ const TitleScreen = {
     for (const { name } of [...TITLE.buttons, TITLE.click]) TITLE_ART.set(`button-${name}`, titleArt(`button-${name}`, 2));
   },
 
-  // from loadGame() (sketch.js), once everything's loaded, and the pause menu's Main menu
+  // from loadGame() (sketch.js), once everything's loaded, and once the game's shut (drawHole())
   open() {
     this.active = true;
     this.at = 0;
     this.under = -1;
-    this.opening = null;
+    this.closing = null;
     // the game's ui is put away, so none of it shows or can be clicked under this
     this.gameUi = UI.elements;
     UI.elements = [];
     this.stars = TITLE.stars.map(([name, x, y]) => ({ name, x, y, faint: randomBetween(...TITLE.faint), lit: 1 }));
     this.buttons = TITLE.buttons.map((settings) => UI.add(new TitleButton(settings)));
+    this.buttons[0].picked = true;
     this.clickMe = UI.add(new TitleButton(TITLE.click));
     this.clickMe.picked = true;
+  },
+
+  // the pause menu's Main menu. the game shuts to the player's head, paused, with its sounds fading
+  comeBack() {
+    this.closing = 0;
+    this.opening = null;
+    uiSound('ui-respawn');
+  },
+
+  // how much the buttons are there, 0 to 1: they fade in once the face it opens from is nearly off them
+  buttonsIn() {
+    return this.arriving === null ? 1 : constrain((this.arriving - TITLE.blink - TITLE.stare) / TITLE.shut * 2 - 1, 0, 1);
   },
 
   // every frame instead of the game's (draw() in sketch.js)
@@ -159,7 +177,7 @@ const TitleScreen = {
     if (!this.active) return background(TITLE.dark);
     this.draw();
     UI.draw();
-    if (Input.focused && this.leaving === null) drawCrosshair(Input.mouse, Input.mouseHeld('left'), UI.hovered !== null); // hud.js
+    if (Input.focused && this.leaving === null && this.arriving === null) drawCrosshair(Input.mouse, Input.mouseHeld('left'), UI.hovered !== null); // hud.js
     this.drawHole(dt);
   },
 
@@ -168,13 +186,14 @@ const TitleScreen = {
     // nothing but the sky behind the face it shuts to
     for (const b of this.buttons) b.visible = here && this.leaving === null;
     this.clickMe.visible = !here;
+    for (const b of [...this.buttons, this.clickMe]) b.interactive = this.arriving === null;
 
     this.shine(dt);
 
     if (this.leaving !== null) {
       this.leaving += dt;
       if (this.leaving > TITLE.shut + TITLE.stare + TITLE.blink) this.start();
-    } else if (here) this.menu();
+    } else if (here && this.arriving === null) this.menu();
   },
 
   menu() {
@@ -214,6 +233,7 @@ const TitleScreen = {
   start() {
     this.active = false;
     this.leaving = null;
+    this.arriving = null;
     this.opening = 0;
     UI.elements = this.gameUi;
     // "Full screen. Press F to leave" hasn't been seen yet (drawMessage() in hud.js)
@@ -239,20 +259,29 @@ const TitleScreen = {
     drawTitleArt(titleArt('logo'), ...TITLE.logo);
   },
 
-  // the screen shutting to a face (in the middle of it), or the game opening from the player's head (sketch.js)
+  // the screen shutting to a face (in the middle of it), or the game opening from the player's head (sketch.js),
+  // or either backwards
   drawHole(dt) {
     const { shut, stare, blink, black, open, facePx } = TITLE;
     // from one size to another by the same share every moment, so it doesn't rush at the end
     const between = (a, b, t) => a * (b / a) ** easeInOut(constrain(t, 0, 1));
-    if (this.leaving !== null) {
-      const t = this.leaving;
+    // a slow frame doesn't skip any of it
+    const step = Math.min(dt, 1 / 30);
+    if (this.leaving !== null || this.arriving !== null) {
+      if (this.arriving !== null) this.arriving += step;
+      const t = this.leaving ?? shut + stare + blink - this.arriving;
+      if (t <= 0 && this.arriving !== null) {
+        this.arriving = null;
+        return;
+      }
       // from so close up that its eyes are just off the sides of the screen
       const px = t < shut + stare ? between(GAME_W / 6, facePx, t / shut) : facePx * Math.max(0, 1 - (t - shut - stare) / blink);
       this.drawHead(GAME_W / 2, GAME_H / 2, px, true);
-    } else if (this.opening !== null) {
-      // a slow frame doesn't skip any of it
-      this.opening += Math.min(dt, 1 / 30);
-      const t = this.opening - black;
+    } else if (this.opening !== null || this.closing !== null) {
+      if (this.opening !== null) this.opening += step;
+      else this.closing += step;
+      const whole = black + blink + stare + open;
+      const t = (this.opening ?? whole - this.closing) - black;
       if (t >= blink + stare + open) {
         this.opening = null;
         return;
@@ -262,6 +291,14 @@ const TitleScreen = {
       this.drawHead(
         Math.round(player.x - gameCamera.x) + GAME_W / 2,
         Math.round(player.y + player.h / 2 - gameCamera.y) + GAME_H / 2 - 23.5 * ART_SCALE, px, false);
+      if (this.closing === null) return;
+      Sound.loops = Math.max(0, 1 - this.closing / (whole - black));
+      if (this.closing < whole) return;
+      Sound.stopAll();
+      Sound.loops = 1;
+      this.open();
+      this.arriving = 0;
+      setPace(false); // sketch.js
     }
   },
 

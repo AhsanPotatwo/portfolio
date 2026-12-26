@@ -81,9 +81,9 @@ const PauseMenu = {
   // sketch.js opens the menu
   away: false,
 
-  // not in the editor, on the title screen, or with the menu already open (resuming would open it again)
+  // not in the editor, on the title screen or going back to it, or with the menu already open (resuming would open it again)
   leave() {
-    if (GAME_SETTINGS.pauseWhenAway && !this.active && !Editor.active && !TitleScreen.active) this.away = true;
+    if (GAME_SETTINGS.pauseWhenAway && !this.active && !Editor.active && !TitleScreen.active && TitleScreen.closing === null) this.away = true;
   },
 
   // puts the saved settings in place. runs at the start of setup(), before the keys are listened for
@@ -303,8 +303,7 @@ const PauseMenu = {
   quit() {
     FormBox.close(true);
     this.closed();
-    Sound.stopAll();
-    TitleScreen.open();
+    TitleScreen.comeBack();
     setPace(false); // sketch.js
   },
 
