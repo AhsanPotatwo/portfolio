@@ -10,7 +10,7 @@
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/keep-armour-shadow.png",
-    "frames": 7,
+    "frames": 6,
     "fps": 0
   },
   "shadowEvery": 11,

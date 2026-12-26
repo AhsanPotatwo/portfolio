@@ -7,7 +7,8 @@
 // in lighting.js), so either of them shining on it fills it in and it's deepest where a shadow lies. things take
 // their own light before that and are drawn after the ground, so it never darkens them
 //
-// where a thing touches the ground comes from its picture (touching()). the lowest px of each column is the front of
+// where a thing touches the ground is the lowest of its cross-sections, if it has any (standingBase()): the true shape of its
+// base, so nothing runs up its sides. if not it comes from its picture (touching()). the lowest px of each column is the front of
 // its base, and the back of its base is that the other way up, its base's depth away (shadowDepth in objects.js, or a
 // building's tiles). so a round fountain's is round, a table's is round its legs and a tree's round its trunk. what's
 // held up over the ground between them (a cart, a table top) keeps some of the sky off what's under it, and so do a
@@ -27,6 +28,9 @@ const GROUND_SHADE = {
   // how dark it is under what's held up right over the ground, to none at all this many of its depths up
   under: 0.6,
   high: 1.5,
+  // the same for a thing with cross-sections: to none at all this far up, and how soft its edge is, art px
+  held: 22,
+  soft: 4,
   // how dark it is right under a tree's leaves (crown in objects.js), and how far behind its front line their
   // middle is, art px
   crown: 0.28,
@@ -114,7 +118,7 @@ const GroundShade = {
       return obj.col - 1 < area.right && obj.col + type.width + 1 > area.col && obj.row - 1 < area.bottom && obj.row + type.height + 1 > area.row && this.onGround(obj, map);
     });
     // the whole map's as you get to it, so walking on doesn't stop to measure any
-    this.measure((map === this.map ? near : all.filter((obj) => this.onGround(obj, map))).map((obj) => [this.artOf(obj), baseDepth(OBJECT_TYPES[obj.type]), OBJECT_TYPES[obj.type].feet, OBJECT_TYPES[obj.type].crown]));
+    this.measure((map === this.map ? near : all.filter((obj) => this.onGround(obj, map))).map((obj) => [this.artOf(obj), OBJECT_TYPES[obj.type]]));
     this.map = map;
     const stages = objects.filter((obj) => isStage(OBJECT_TYPES[obj.type])).map((obj) => ({ obj, ...toArtPx(map.objectBox(obj)) }));
 
@@ -207,30 +211,45 @@ const GroundShade = {
     return (isStage(type) || type.raised?.steps || (type.standing && (type.solid || type.shadowDepth > 0))) && !map.standsOnWall(obj);
   },
 
-  // works out the shade of every picture in list ([art, how deep its base is, its feet, its crown]) that has none yet. they're
+  // works out the shade of every picture in list ([art, its type]) that has none yet. they're
   // read all at once, only the bottom of each, as every read waits for the graphics card (one at a time
   // froze the market for half a second)
   measure(list) {
     const news = new Map();
     let w = 0;
     let h = 0;
-    for (const [art, depth, feet, crown] of list) {
+    for (const [art, type] of list) {
+      const depth = baseDepth(type);
       if (!artLoaded(art) || news.has(art) || this.shades.get(art)?.depth === depth) continue;
+      // a tree's are nearly all leaves, and its roots are in its picture
+      const cuts = type.shadowImage && !type.crown ? getArt(type.shadowImage, 'shadow', type.name) : null;
+      if (cuts && !artLoaded(cuts)) continue;
       const size = frameSize(art);
-      // enough to see what's held up over it as well
-      const rows = Math.min(size.h, GROUND_SHADE.blank + Math.ceil(Math.max(2, depth / ART_SCALE) * GROUND_SHADE.high) + 1);
-      news.set(art, { depth, feet, crown, size, rows, y: h });
+      const cut = cuts && { w: frameSize(cuts).w, h: cuts.img.height / (art.frames * (type.closedImage ? 2 : 1)) };
+      // enough to see what's held up over it as well, or all its cross-sections could be on
+      const rows = Math.min(size.h, cut ? GROUND_UNDER + Math.ceil(cut.h / 2) : GROUND_SHADE.blank + Math.ceil(Math.max(2, depth / ART_SCALE) * GROUND_SHADE.high) + 1);
+      const one = { depth, type, size, rows, y: h };
+      news.set(art, one);
       w = Math.max(w, size.w);
       h += rows;
+      if (!cuts) continue;
+      const many = Math.min(cuts.frames, Math.ceil(GROUND_SHADE.held / type.shadowEvery));
+      one.cuts = { ...cut, many, img: cuts.img.canvas, every: type.shadowEvery, y: h };
+      w = Math.max(w, cut.w * many);
+      h += cut.h;
     }
     if (!news.size) return;
     const ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
-    for (const [art, { size, rows, y }] of news) ctx.drawImage(art.img.canvas, 0, size.h - rows, size.w, rows, 0, y, size.w, rows);
+    for (const [art, { size, rows, y, cuts: c }] of news) {
+      ctx.drawImage(art.img.canvas, 0, size.h - rows, size.w, rows, 0, y, size.w, rows);
+      if (c) ctx.drawImage(c.img, 0, 0, c.w * c.many, c.h, 0, c.y, c.w * c.many, c.h);
+    }
     const all = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
-    for (const [art, { depth, feet, crown, size, rows, y }] of news) {
+    for (const [art, { depth, type, size, rows, y, cuts: c }] of news) {
       const solid = (i, j) => all[(y + j) * w + i] >>> 24 > 127;
+      const cut = c && standingBase((i, j, k) => all[(c.y + j) * w + k * c.w + i] >>> 24 > 127, c, size, (i, j) => i >= 0 && i < size.w && j + rows >= 0 && j < 0 && solid(i, j + rows));
       this.made++;
-      this.shades.set(art, { ...underCrown(shadeOf(solid, size.w, rows, depth / ART_SCALE, size.h, feet), crown), depth, id: this.made });
+      this.shades.set(art, { ...(cut ?? underCrown(shadeOf(solid, size.w, rows, depth / ART_SCALE, size.h, type.feet), type.crown)), depth, id: this.made });
     }
   },
 
@@ -272,6 +291,82 @@ function touching(lowest, deep, feet = null) {
   for (let x = 1; x < on.length; x++) spread(x, 1);
   for (let x = on.length - 2; x >= 0; x--) spread(x, -1);
   return on;
+}
+
+// the shade round a thing from its cross-sections: solid(x, y, k) is the k'th from the ground, each w x h and every px up, `many`
+// of them, for a picture the size of `size` (drawn(x, y) says which px it covers, y from its bottom). where something stands is
+// always behind some of its picture, so whatever's not isn't its base. the same as shadeOf() gives, or null if none of it's on the ground
+function standingBase(solid, { w, h, many, every }, size, drawn) {
+  const { spread, least, most, slant, narrow, thin, under: dark, held, soft } = GROUND_SHADE;
+  const pad = most + 1;
+  const W = w + pad * 2;
+  const H = h + pad * 2;
+  const left = Math.round((size.w - w) / 2);
+  const top = -GROUND_UNDER - h / 2;
+  // how far up it goes from the ground at each px, 0 where it doesn't touch, and how dark it is under what's held up there
+  const up = new Float32Array(W * H);
+  const over = new Float32Array(W * H);
+  const on = [];
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const at = (y + pad) * W + x + pad;
+      let k = 0;
+      if (drawn(left + x, Math.floor(top + y))) while (k < many && solid(x, y, k)) k++;
+      up[at] = k * every;
+      if (k) on.push(at);
+      while (k < many && !solid(x, y, k)) k++;
+      if (k && k < many) over[at] = 255 * dark * (1 - (k * every) / held);
+    }
+  }
+  if (!on.length) return null;
+  const out = { artW: size.w, w: W, h: H, x: left - pad, y: top - pad };
+  out.alpha = new Uint8ClampedArray(W * H);
+  out.covered = Uint8Array.from(up, (v) => (v ? 1 : 0));
+  // under what's held up, going soft at its edges: across, then up and down
+  for (const step of [1, W]) {
+    const from = over.slice();
+    for (let at = soft * step; at < over.length - soft * step; at++) {
+      let sum = 0;
+      for (let i = -soft; i <= soft; i++) sum += from[at + i * step];
+      over[at] = sum / (soft * 2 + 1);
+    }
+  }
+  for (let at = 0; at < over.length; at++) out.alpha[at] = up[at] ? 255 : over[at];
+  // round each piece of it that touches (four legs are four), less for a thin one
+  const seen = new Uint8Array(W * H);
+  const tallest = Math.max(least, Math.min(most, size.h * spread));
+  for (const start of on) {
+    if (seen[start]) continue;
+    const piece = [start];
+    seen[start] = 1;
+    let x0 = W;
+    let x1 = 0;
+    for (const at of piece) {
+      x0 = Math.min(x0, at % W);
+      x1 = Math.max(x1, at % W);
+      for (const next of [at - 1, at + 1, at - W, at + W]) {
+        if (!up[next] || seen[next]) continue;
+        seen[next] = 1;
+        piece.push(next);
+      }
+    }
+    const much = Math.min(1, thin + ((1 - thin) * (x1 - x0 + 1)) / narrow);
+    for (const at of piece) {
+      if (up[at - 1] && up[at + 1] && up[at - W] && up[at + W]) continue;
+      // a low edge (a drift of snow, the last coins of a heap) hardly keeps any light off: as tall as it is just in from it
+      let rise = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) rise = Math.max(rise, up[at + dy * W + dx]);
+      const reach = Math.max(least, Math.min(tallest, rise / 2) * much);
+      for (let dy = -pad; dy <= pad; dy++) {
+        for (let dx = -pad; dx <= pad; dx++) {
+          const near = 1 - Math.max(0, Math.hypot(dx, dy * slant) - 0.5) / reach;
+          const a = near ** 1.5 * 255 * much;
+          if (near > 0 && a > out.alpha[at + dy * W + dx]) out.alpha[at + dy * W + dx] = a;
+        }
+      }
+    }
+  }
+  return out;
 }
 
 // the shade round the foot of a picture whose base is depth px deep and that's tall px high, from its bottom h

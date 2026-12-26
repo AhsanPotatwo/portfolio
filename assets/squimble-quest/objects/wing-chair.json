@@ -4,7 +4,7 @@
   "standing": true,
   "solid": true,
   "width": 3,
-  "hitbox": [72, 40],
+  "hitbox": [78, 54],
   "image": {
     "image": "assets/squimble-quest/objects/castle/wing-chair.png"
   },

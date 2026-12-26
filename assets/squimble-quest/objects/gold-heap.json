@@ -4,7 +4,7 @@
   "standing": true,
   "solid": true,
   "width": 8,
-  "hitbox": [232, 84],
+  "hitbox": [208, 76],
   "image": {
     "image": "assets/squimble-quest/objects/castle/gold-heap.png"
   },

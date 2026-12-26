@@ -9,13 +9,13 @@
     {
       "light": "keep-lamp",
       "x": -70,
-      "y": 12,
+      "y": -4,
       "height": 96
     },
     {
       "light": "keep-lamp",
       "x": 70,
-      "y": 12,
+      "y": -4,
       "height": 96
     }
   ],
@@ -27,10 +27,10 @@
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/gatehouse-shadow.png",
-    "frames": 9,
+    "frames": 8,
     "fps": 0
   },
-  "shadowEvery": 26,
+  "shadowEvery": 28,
   "shadowDepth": 120,
   "shadeImage": {
     "image": "assets/squimble-quest/objects/castle/gatehouse-shade.png",
@@ -38,7 +38,9 @@
     "fps": 0
   },
   "posts": [
-    [-111, 14, 134, 48],
-    [111, 14, 134, 48]
+    [-132, 2, 96, 62],
+    [132, 2, 96, 62],
+    [-68, 32, 46, 40],
+    [68, 32, 46, 40]
   ]
 }

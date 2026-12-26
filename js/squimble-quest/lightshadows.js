@@ -1432,6 +1432,9 @@ Object.assign(Lighting, {
     const crown = OBJECT_TYPES[t.owner.type]?.crown; // objects.js
     if (crown) return { x: Math.round(toward.x * ((crown[0] * ART_SCALE) / 2 / cell + n)), y: Math.round(toward.y * ((crown[1] * ART_SCALE) / 2 / cell + n) - (GROUND_UNDER * ART_SCALE) / cell) };
     const behind = t.depth ? Math.min(1, Math.max(0, -toward.y * 3)) : 0;
+    // something long that runs away from you (a bridge's side): past its far end is somewhere else altogether, so
+    // it's beside its foot, on the light's side
+    if (behind && t.depth > t.box.w * 3) return { x: (toward.x < 0 ? -1 : 1) * (t.cols + n), y: -n };
     const y = t.depth ? n * (1 - behind) - (t.depth / cell + n) * behind : toward.y * n;
     return { x: Math.round(toward.x * n), y: Math.round(y) };
   },

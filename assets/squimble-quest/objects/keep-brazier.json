@@ -23,7 +23,7 @@
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/keep-brazier-shadow.png",
-    "frames": 7,
+    "frames": 8,
     "fps": 0
   },
   "shadowEvery": 5,

@@ -10,7 +10,7 @@
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/keep-topiary-shadow.png",
-    "frames": 7,
+    "frames": 8,
     "fps": 0
   },
   "shadowEvery": 11,

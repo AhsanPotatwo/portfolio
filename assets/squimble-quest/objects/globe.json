@@ -4,13 +4,13 @@
   "standing": true,
   "solid": true,
   "width": 3,
-  "hitbox": [56, 28],
+  "hitbox": [72, 28],
   "image": {
     "image": "assets/squimble-quest/objects/castle/globe.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/globe-shadow.png",
-    "frames": 7,
+    "frames": 8,
     "fps": 0
   },
   "shadowEvery": 9,
