@@ -23,14 +23,15 @@
 //   "weapon": { "attack": "jab", "damage": 22, "reach": 110, "swingTime": 0.16, "cooldown": 0.5 }
 // a club is "attack": "slam": heaved up and brought down on the ground in front (Slam), hitting everything
 // round where it lands at once:
-//   "weapon": { "attack": "slam", "damage": 30, "reach": 82, "impact": 38, "windup": 0.32, "stagger": 1.2 }
+//   "weapon": { "attack": "slam", "damage": 24, "tipDamage": 2.5, "reach": 82, "impact": 38, "windup": 0.36, "daze": 2.5 }
 //
 // settings (any that are missing come from WEAPON_DEFAULTS):
 //   attack      how it attacks, a WEAPON_ATTACKS name: "swing" (a MeleeSwing), "jab" (a Jab),
 //               "slam" (a Slam) or "shoot" (an Arrow)
 //   damage      damage to each thing it hits
-//   tipDamage   jabs only: damage is multiplied by this when the point lands in the outer JAB.tip of its
-//               reach, so a spear hits hardest kept at arm's length. 1 is the same anywhere
+//   tipDamage   damage is multiplied by this when a jab's point lands in the outer JAB.tip of its reach, so a
+//               spear hits hardest kept at arm's length, and for the one thing a slam lands square on
+//               (SLAM.square). 1 is the same anywhere
 //   reach       a swing or jab: how many px from the middle of whoever's attacking. an arrow: how many
 //               px it flies before it drops to the ground. a swing goes round level with the floor, so on
 //               the screen it's shorter up and down (SWING.flat in swings.js)
@@ -49,6 +50,8 @@
 //               slides about knockback / 8 px). it can't walk against it until it's slowed down
 //               (Character.pushedHard())
 //   stagger     seconds whatever it hits can't walk or attack afterwards
+//   daze        seconds whatever it hits is dazed (DAZE): a stagger that poise doesn't stop, and everything
+//               hurts them more till it's over. a slam only dazes the closest thing to where it lands
 //   poise       while its windup's going, hits that stagger for this many seconds or less don't stagger
 //               the wielder at all, so the windup isn't lost (hitWith()). a heavy axe swings through a
 //               crowd's little hits; something that staggers for longer still stops it
@@ -131,11 +134,11 @@
 //   Jab                   a MeleeSwing whose reach is a straight line that stops at the first hit
 //                         (hitTargets()), tipDamage, and JAB for its point's width, how fast it goes
 //                         out and where its tip starts
-//   Slam                  a MeleeSwing that hits once, as it lands: impact, landSound, and SLAM for how fast it
-//                         comes down and what it does to the ground
+//   Slam                  a MeleeSwing that hits once, as it lands: impact, landSound, tipDamage for what it lands
+//                         square on, daze for the closest thing it hits, and SLAM for how fast it comes down and what it does to the ground
 //   Arrow                 arrowSpeed, reach (how far it flies, dropping at the end), pierce
 //   hitWith()             everything that happens to what's hit: knockback (times its knockbackTaken),
-//                         stagger (times its staggerTaken, or none for a windup's poise), hit stop,
+//                         stagger (times its staggerTaken, or none for a windup's poise), daze, hit stop,
 //                         damage, screen shake, and the squash, damage number and sound (COMBAT in
 //                         config.js has their settings)
 //   drawing               swings.js (bolder the more knockback), drawDrawnBow()
@@ -158,6 +161,7 @@ const WEAPON_DEFAULTS = {
   windup: 0,
   knockback: 120,
   stagger: 0.1,
+  daze: 0,
   poise: 0,
   lunge: 0,
   recoil: 0,
@@ -302,6 +306,7 @@ function weaponFacts(weapon) {
   const damage = hits.map((hit) => hit.damage);
   if (chargesUp(weapon)) rows.push(['Damage', `${Math.round(weapon.damage * weapon.minPower)} to ${weapon.damage}`]);
   else if (weapon.attack === 'jab' && weapon.tipDamage > 1) rows.push(['Damage', `${weapon.damage}, ${Math.round(weapon.damage * weapon.tipDamage)} at the tip`]);
+  else if (weapon.attack === 'slam' && weapon.tipDamage > 1) rows.push(['Damage', `${weapon.damage}, ${Math.round(weapon.damage * weapon.tipDamage)} square on`]);
   else rows.push(['Damage', damage.join(' / ')]);
   if (chargesUp(weapon)) rows.push(['Draw', `${weapon.chargeTime}s`]);
   else rows.push(['Speed', `${+(hits.length / hits.reduce((sum, hit) => sum + hit.cooldown, 0)).toFixed(1)} a second`]);
@@ -312,7 +317,7 @@ function weaponFacts(weapon) {
   if (hits.length > 1) notes.push(damage.at(-1) > damage[0] ? `${hits.length} hit combo, last hit hardest` : `${hits.length} hit combo`);
   if (weapon.attack === 'jab') notes.push('Hits one thing at a time');
   if (weapon.attack === 'slam') notes.push('Hits everything round where it lands');
-  if (weapon.stagger >= 1) notes.push('Stuns what it hits');
+  if (weapon.daze > 0) notes.push(weapon.attack === 'slam' ? 'Dazes the closest thing it hits' : 'Dazes what it hits', `Dazed enemies take ${Math.round((DAZE.hurt - 1) * 100)}% more from any weapon`);
   if (!ranged && weapon.attack !== 'slam' && most('arc') >= 150) notes.push('Wide swings catch crowds');
   if (!ranged && most('windup') === 0 && weapon.carrySpeed >= 1) notes.push('No wind-up, full walking speed');
   if (most('windup') >= 0.1) notes.push('Winds up before it hits');
@@ -492,15 +497,19 @@ function hitWith(attacker, target, weapon, angle) {
   // a windup with poise shrugs off hits that stagger for no longer than it (the axe through a crowd)
   const stagger = weapon.stagger * (target.settings.staggerTaken ?? 1);
   if (!(target.swing?.windingUp && stagger <= target.swing.weapon.poise)) target.stagger = Math.max(target.stagger, stagger);
+  // the hit that dazes them isn't one of the ones that hurts more for it
+  const dazed = target.dazed > 0;
+  const damage = weapon.damage * (dazed ? DAZE.hurt : 1);
+  if (weapon.daze > 0) daze(target, weapon.daze);
   target.freeze(weapon.hitStop);
   attacker.fighting = target.fighting = ROLL.fightTime;
   // before the damage, so it pops up from where the hit landed whatever dying does
-  if (!target.inPreview) DamageNumbers.add(target, weapon.damage, Boolean(target.camera), weapon.counter);
+  if (!target.inPreview) DamageNumbers.add(target, damage, Boolean(target.camera), weapon.counter || dazed);
   target.struck?.(attacker);
   const health = target.health;
-  target.hurt(weapon.damage);
+  target.hurt(damage);
   // hurting things gets breath back for rolling (ROLL in config.js). a car's no character, so it has none
-  attacker.gainBreath?.(Math.min(health, weapon.damage) / ROLL.breathDamage + (target.dead ? ROLL.killBreath : 0));
+  attacker.gainBreath?.(Math.min(health, damage) / ROLL.breathDamage + (target.dead ? ROLL.killBreath : 0));
   if (target.settings.squashes !== false) target.squash = COMBAT.squashTime;
   target.invincible = target.settings.hitInvincible ?? 0;
   // the dummy refills instead of dying (ENEMY_DEATHS in enemies.js), so it's never a kill
@@ -511,6 +520,47 @@ function hitWith(attacker, target, weapon, angle) {
   weaponSound(target, (kill && weapon.killSound) || weapon.hitSound, weapon, heaviness(weapon), heard);
   // the player's own ouch (PLAYER in config.js)
   if (target.camera) weaponSound(target, target.settings.hurtSound);
+}
+
+// being dazed, by a heavy hit (daze in WEAPON_DEFAULTS). `least`: seconds it lasts at the shortest, however little
+// staggerTaken a big enemy has. rest: seconds after it before they can be dazed again, so nobody's kept in it.
+// hurt: how many times the damage they take during it. the rest is the stars going round their head (drawDazed()):
+// how many, their colours, how fast they go round (radians a second) and how long they take to fade
+const DAZE = { least: 1.2, rest: 2, hurt: 1.5, stars: 3, colour: '#ffd84a', shade: '#b9852a', spin: 5, fade: 0.2 };
+
+// dazes target for that many seconds (times its staggerTaken, and one that can't be staggered can't be dazed)
+function daze(target, seconds) {
+  const taken = target.settings.staggerTaken ?? 1;
+  if (target.dazeRest > 0 || taken === 0) return;
+  target.dazed = Math.max(DAZE.least, seconds * taken);
+  target.dazeRest = target.dazed + DAZE.rest;
+  target.stagger = Math.max(target.stagger, target.dazed);
+}
+
+// a dazed character's stars, going round its head in world positions (inside camera.begin/end). the ones at the
+// back are behind the head. five points, in the art's 2 px pixels
+const DAZE_STAR = ['..#..', '#####', '.###.', '#...#'];
+function drawDazed(who) {
+  if (!(who.dazed > 0)) return;
+  const alpha = Math.min(1, who.dazed / DAZE.fade);
+  const px = (n) => Math.round(n / 2) * 2;
+  const top = who.y - who.h / 2 + who.sink * who.h + 8;
+  noStroke();
+  for (let i = 0; i < DAZE.stars; i++) {
+    const turn = who.dazed * DAZE.spin + (i * TWO_PI) / DAZE.stars;
+    const side = Math.cos(turn);
+    if (Math.sin(turn) < 0 && Math.abs(side) < 0.8) continue;
+    const x = px(who.x + side * (who.w / 2 + 5)) - 5;
+    const y = px(top + Math.sin(turn) * 6 + Math.sin(turn * 2 + i) * 2) - 4;
+    const paint = (colour, down) => {
+      const c = color(colour);
+      c.setAlpha(255 * alpha);
+      fill(c);
+      DAZE_STAR.forEach((line, row) => [...line].forEach((on, col) => { if (on === '#') rect(x + col * 2, y + row * 2 + down, 2, 2); }));
+    };
+    paint(DAZE.shade, 2);
+    paint(DAZE.colour, 0);
+  }
 }
 
 // how deep a hit sounds: lower the more knockback it has, so a combo's big last hit thuds, by the
@@ -739,8 +789,9 @@ class MeleeSwing {
 
 // how a slam comes down: the part of its swingTime the drop takes (it's lying on the ground for the rest), how
 // much of its hit's shake and hit stop landing on nothing has, and the particle effects it throws up
-// (particles.js): dust, and bits in the ground's own colour
-const SLAM = { drop: 0.36, shake: 0.55, stop: 0.6, dust: 'slam-dust', bits: 'slam-bits' };
+// (particles.js): dust, and bits in the ground's own colour. square: how many px from where it lands is right under
+// it, for tipDamage. squareStop: times the hit stop for that one
+const SLAM = { drop: 0.36, shake: 0.55, stop: 0.6, square: 10, squareStop: 1.6, dust: 'slam-dust', bits: 'slam-bits' };
 
 // one slam from a "slam" weapon, like the wooden club: heaved up over the shoulder and dropped on the ground in
 // front, where everything within its impact is hit in the same moment and knocked away from it. nothing's
@@ -763,12 +814,17 @@ class Slam extends MeleeSwing {
   hitTargets(targets, map) {
     if (this.landed || this.time < this.drop) return;
     this.land(map);
+    const { weapon } = this;
     const lands = (target) => this.reaches(target) && this.clearTo(target, map);
+    // the closest gets the worst of it: dazed, and hit harder if it came down right on top of them
+    const [closest] = targets.filter((t) => !t.dodging() && t.hittable() && lands(t)).sort((a, b) => this.offBy(a) - this.offBy(b) || this.offBy(a, true) - this.offBy(b, true));
     for (const target of targets) {
       const dodging = target.dodging();
       if (!(dodging || target.hittable())) continue;
       if (!lands(target) && !(dodging && lands(Object.assign(Object.create(target), target.roll.from)))) continue;
       if (dodging) this.missed(target);
+      else if (target !== closest) this.strike(target, this.awayFrom(target), { ...weapon, daze: 0 });
+      else if (this.offBy(target) <= SLAM.square) this.strike(target, this.awayFrom(target), { ...weapon, damage: weapon.damage * weapon.tipDamage, hitStop: weapon.hitStop * SLAM.squareStop });
       else this.strike(target, this.awayFrom(target));
     }
   }
@@ -795,11 +851,17 @@ class Slam extends MeleeSwing {
     return Math.hypot(dx, dy) < 10 ? this.angle : Math.atan2(dy, dx);
   }
 
-  // is any of the ground target's stood on in it?
-  reaches(target) {
+  // how many px on the floor from where it landed to the ground target's stood on, or to the middle of that
+  offBy(target, middle = false) {
     const body = target.bodyBox();
     const deep = Math.min(body.h, target.settings.feetHeight ?? body.h);
-    return this.inArc(constrain(this.landed.x, body.x, body.x + body.w), constrain(this.landed.y, body.y + body.h - deep, body.y + body.h));
+    const x = middle ? body.x + body.w / 2 : constrain(this.landed.x, body.x, body.x + body.w);
+    const y = middle ? body.y + body.h - deep / 2 : constrain(this.landed.y, body.y + body.h - deep, body.y + body.h);
+    return Math.hypot(x - this.landed.x, (y - this.landed.y) / SWING.flat);
+  }
+
+  reaches(target) {
+    return this.offBy(target) <= this.weapon.impact;
   }
 
   // is a spot on the floor in it? fire and plants go by this too

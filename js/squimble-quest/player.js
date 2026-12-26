@@ -247,7 +247,7 @@ class Player extends Character {
     // the knockback that killed you (or anything else shoving you) doesn't carry on after
     this.pushVelocity = { x: 0, y: 0 };
     this.pushLocked = false;
-    this.stagger = 0;
+    this.stagger = this.dazed = this.dazeRest = 0;
     this.roll = null;
     this.gliding = 0;
     this.breath = ROLL.breaths;

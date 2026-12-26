@@ -1,6 +1,7 @@
 // checks slams (Slam in weapons.js), like the wooden club's: nothing's hit until it lands, then everything
-// round where it lands is hit at once and knocked away from it, it breaks a brute's windup, being hit while it's still
-// raised stops it, and it's short of a wall. run it with
+// round where it lands is hit at once and knocked away from it, the closest is dazed, and hit harder if it's square on, which
+// breaks a brute's windup, hurts more and can't be kept up, being hit while it's still raised stops it, and it's short
+// of a wall. run it with
 // node js/squimble-quest/tests/slam-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -30,7 +31,7 @@ function fighter(targets, on = map) {
 
 // two together where it lands, one just behind the swinger, one too far to the side
 const out = club.reach - club.impact;
-const [near, far, behind, aside] = [someone(out - 12, 4), someone(out + 24, -4), someone(-46, 0), someone(out, 90)];
+const [near, far, behind, aside] = [someone(out + 8, 4), someone(out + 44, -4), someone(-46, 0), someone(out, 90)];
 const c = fighter([near, far, behind, aside]);
 c.step(true);
 const slam = c.swing;
@@ -41,7 +42,16 @@ while (!slam.landed) {
 }
 assert(near.health < 1000 && far.health < 1000, 'both hit at once');
 assert(behind.health === 1000 && aside.health === 1000, 'only round where it lands');
-assert(near.stagger >= 1 && far.pushVelocity.x > 0, 'stunned, and knocked away from it');
+assert(near.dazed >= 1 && near.stagger >= near.dazed && far.pushVelocity.x > 0, 'dazed, and knocked away from it');
+assert.strictEqual(1000 - near.health, club.damage * club.tipDamage, 'harder square on');
+assert(far.dazed === 0 && 1000 - far.health === club.damage, 'only one thing is dazed or square on');
+
+// clipping someone with the edge of it still dazes them, just not as hard
+const clipped = someone(out + 48, 0);
+const clip = fighter([clipped]);
+clip.step(true);
+while (clip.swing) clip.step();
+assert(clipped.dazed > 0 && 1000 - clipped.health === club.damage, 'the edge dazes too');
 const health = near.health;
 while (c.swing) c.step();
 assert.strictEqual(near.health, health, 'only once');
@@ -51,7 +61,20 @@ const brute = someone(out, 0, asset('enemies/brute.json'));
 brute.settings.hasLook = false;
 brute.swing = { windingUp: true, weapon: bruteWeapon };
 game.hitWith(c, brute, club, 0);
-assert(brute.stagger > 0, "breaks a brute's windup");
+assert(brute.stagger > 0 && brute.dazed > 0, "breaks a brute's windup");
+
+// dazed, anything hurts more, but it isn't dazed again till it's had a rest
+const sword = game.makeWeapon(asset('items/sword.json').weapon, 'sword');
+const before = brute.health;
+game.hitWith(c, brute, sword, 0);
+assert.strictEqual(before - brute.health, sword.damage * game.DAZE.hurt);
+const world = { map, characters: [brute], arrows: [] };
+while (brute.dazed > 0) brute.update(STAND_STILL, dt, world);
+game.hitWith(c, brute, club, 0);
+assert.strictEqual(brute.dazed, 0, "can't be kept dazed");
+for (let i = 0; i < 600 && brute.dazeRest > 0; i++) brute.update(STAND_STILL, dt, world);
+game.hitWith(c, brute, club, 0);
+assert(brute.dazed > 0, 'and can be again after');
 
 // hit while it's still raised, it never lands
 const rushed = fighter([]);

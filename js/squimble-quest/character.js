@@ -171,6 +171,9 @@ class Character {
     // stagger: seconds it can't walk or attack
     this.frozen = 0;
     this.stagger = 0;
+    // seconds it's dazed for, and till it can be again (daze() in weapons.js)
+    this.dazed = 0;
+    this.dazeRest = 0;
     // seconds it can't be hit again after a hit, blinking (its hitInvincible), and seconds it's drawn
     // squashed (COMBAT.squashTime)
     this.invincible = 0;
@@ -260,7 +263,7 @@ class Character {
     // the trail waits for the hurt flash, then drains down. healing tops it straight up
     if (this.hurtTimer === 0) this.trailHealth = Math.max(this.health, this.trailHealth - this.maxHealth * COMBAT.healthDrain * dt);
     this.trailHealth = Math.max(this.trailHealth, this.health);
-    for (const timer of ['hurtTimer', 'attackCooldown', 'attackBuffer', 'comboLeft', 'stagger', 'rollCooldown', 'rollBuffer', 'gliding', 'gettingUp', 'fromRoll', 'counter', 'fighting', 'winded', 'invincible', 'safe', 'squash']) {
+    for (const timer of ['hurtTimer', 'attackCooldown', 'attackBuffer', 'comboLeft', 'stagger', 'dazed', 'dazeRest', 'rollCooldown', 'rollBuffer', 'gliding', 'gettingUp', 'fromRoll', 'counter', 'fighting', 'winded', 'invincible', 'safe', 'squash']) {
       // a roll asked for mid-swing waits for the end of it
       if (this.swing && timer === 'rollBuffer') continue;
       this[timer] = Math.max(0, this[timer] - dt);

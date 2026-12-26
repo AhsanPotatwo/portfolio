@@ -35,7 +35,7 @@
 // the sliders on the Hit and Feel tabs, one for each setting a combo hit can have its own of
 const HIT_SETTINGS = [
   { key: 'damage', tab: 'Hit', label: 'Damage', min: 0, max: 200, tip: 'Taken off each thing it hits' },
-  { key: 'tipDamage', tab: 'Hit', label: 'Tip damage', min: 0.5, max: 3, step: 0.05, unit: '×', tip: "Jabs only. Damage times this when the point lands near the end of its reach, so it's best kept at arm's length" },
+  { key: 'tipDamage', tab: 'Hit', label: 'Tip damage', min: 0.5, max: 3, step: 0.05, unit: '×', tip: "Damage times this when a jab lands near the end of its reach, or for the one thing a slam lands square on. Not for swings" },
   { key: 'reach', tab: 'Hit', label: 'Reach', min: 8, max: 600, unit: 'px', tip: "How far a swing reaches from your middle, or how far an arrow flies. A tile's 32" },
   { key: 'arc', tab: 'Hit', label: 'Arc', min: 5, max: 360, unit: '°', tip: 'How wide a swing is, 360 all the way round. Swings only, a jab is a straight line and a slam goes by its impact' },
   { key: 'impact', tab: 'Hit', label: 'Impact', min: 8, max: 160, unit: 'px', tip: 'Slams only. How far round where it lands gets hit' },
@@ -45,6 +45,7 @@ const HIT_SETTINGS = [
   { key: 'arrowSpeed', tab: 'Hit', label: 'Arrow speed', min: 50, max: 1500, step: 10, unit: 'px/s', tip: 'How fast its arrows fly. Shooting only' },
   { key: 'knockback', tab: 'Feel', label: 'Knockback', min: 0, max: 1500, step: 10, unit: 'px/s', tip: 'How hard it shoves what it hits. They slide about an eighth of this in px' },
   { key: 'stagger', tab: 'Feel', label: 'Stagger', min: 0, max: 2, step: 0.05, unit: 's', tip: "How long what it hits can't walk or attack" },
+  { key: 'daze', tab: 'Feel', label: 'Daze', min: 0, max: 5, step: 0.1, unit: 's', tip: "How long what it hits is dazed: it can't walk or attack, and every hit hurts it more. A slam only dazes the closest thing it hits" },
   { key: 'poise', tab: 'Feel', label: 'Poise', min: 0, max: 1, step: 0.05, unit: 's', tip: "While winding up, hits that stagger for this long or less don't stop you, so a heavy swing goes through a crowd's little hits" },
   { key: 'lunge', tab: 'Feel', label: 'Lunge', min: 0, max: 800, step: 10, unit: 'px/s', tip: 'Steps the attacker forwards with each attack, hit or miss' },
   { key: 'recoil', tab: 'Feel', label: 'Recoil', min: 0, max: 800, step: 10, unit: 'px/s', tip: 'Shoves the attacker back when a swing or jab lands, or a gun goes off' },
@@ -305,7 +306,7 @@ class WeaponPreview extends UIElement {
   start() {
     for (const c of [this.attacker, this.target]) {
       Object.assign(c, {
-        y: 0, health: c.maxHealth, pushVelocity: { x: 0, y: 0 }, pushLocked: false, stagger: 0, frozen: 0, swing: null, follow: null,
+        y: 0, health: c.maxHealth, pushVelocity: { x: 0, y: 0 }, pushLocked: false, stagger: 0, dazed: 0, dazeRest: 0, frozen: 0, swing: null, follow: null,
         attackCooldown: 0, attackBuffer: 0, comboStep: 0, comboLeft: 0, backhand: false, roll: null, breath: ROLL.breaths, fighting: 0, winded: 0, gliding: 0, gettingUp: 0, fromRoll: 0, counter: 0,
         invincible: 0, squash: 0,
       });

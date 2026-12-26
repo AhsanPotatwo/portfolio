@@ -847,6 +847,7 @@ function draw() {
     // front of a lit door without lighting the ground round them (npcs and the dead have none)
     const onTheWay = Teleport.busy() || MagicDoor.busy();
     for (const c of [player, ...enemies]) if (!c.dead && !(c === player && onTheWay) && c.trailHealth < c.maxHealth) c.drawHealthBar();
+    for (const c of [player, ...enemies]) if (!c.dead && !(c === player && onTheWay)) drawDazed(c); // weapons.js
     if (!player.dead && !onTheWay) player.drawBreath();
     for (const enemy of enemies) enemy.drawMeter(); // enemy.js
     // over everything, so they're never hidden behind someone (weapons.js)
