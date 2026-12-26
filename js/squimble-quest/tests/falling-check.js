@@ -20,6 +20,9 @@ const game = load(['falling.js'], {
   TitleScreen: { opening: null, shut: (then) => then() },
 });
 const { Regions, Falling, FALL } = game;
+// drawn over the hub's floor, and in no map itself, like dirt-worn
+game.TILE_TYPES['example floor'].worn = 'trodden';
+game.TILE_TYPES.trodden = { name: 'trodden', waiting: true };
 // what it looks like is for looking at
 Falling.draw = nothing;
 
@@ -38,6 +41,7 @@ const settle = () => new Promise(setImmediate);
   asked = [];
   Regions.load('example');
   assert(asked.includes('marketplace floor') && asked.includes('magic-room chair'), 'all of a region is asked for');
+  assert(asked.includes('trodden'), 'with the tiles its own are drawn with');
   assert(!asked.some((name) => name.startsWith('light-castle')), "and nothing that isn't in it");
   arrive();
   await settle();

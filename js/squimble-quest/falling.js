@@ -50,7 +50,9 @@ const Regions = {
   },
 
   want(tiles, objects) {
-    for (const name of tiles) if (TILE_TYPES[name]?.waiting) loadTilePictures(TILE_TYPES[name]);
+    // and the tiles those are drawn with, which no map says it has: trodden patches (dirt-worn), the ground under a cliff
+    const all = new Set([...tiles].flatMap((name) => [name, TILE_TYPES[name]?.worn, TILE_TYPES[name]?.cliffGround]));
+    for (const name of all) if (TILE_TYPES[name]?.waiting) loadTilePictures(TILE_TYPES[name]);
     for (const name of objects) if (OBJECT_TYPES[name]) loadArtOf(OBJECT_TYPES[name], 'object'); // utils.js
   },
 
