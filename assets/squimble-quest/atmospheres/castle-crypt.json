@@ -8,7 +8,7 @@
   "lightCornerReach": 30,
   "sound": "cave-drip",
   "soundVolume": 20,
-  "particles": ["motes"],
+  "particles": ["castle-dust"],
   "particleAmount": 20,
   "mistAmount": 70,
   "mistColour": "#a8c4ec",

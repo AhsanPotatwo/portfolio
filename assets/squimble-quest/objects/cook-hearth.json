@@ -4,7 +4,7 @@
   "standing": true,
   "solid": true,
   "width": 7,
-  "fire": "hearth-fire",
+  "fire": "cook-fire",
   "fireY": -10,
   "light": [
     {

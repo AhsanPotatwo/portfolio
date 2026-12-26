@@ -5,6 +5,6 @@
   "lightBounce": 40,
   "lightCorners": 35,
   "lightCornerReach": 20,
-  "particles": ["motes"],
+  "particles": ["castle-dust"],
   "particleAmount": 25
 }

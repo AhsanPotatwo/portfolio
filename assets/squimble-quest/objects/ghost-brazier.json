@@ -6,7 +6,7 @@
   "width": 2,
   "hitbox": [38, 28],
   "fire": "ghost-brazier-fire",
-  "fireY": -38,
+  "fireY": -45,
   "light": [
     {
       "light": "keep-ghost",

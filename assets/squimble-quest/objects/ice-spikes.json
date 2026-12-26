@@ -9,6 +9,9 @@
   "image": {
     "image": "assets/squimble-quest/objects/castle/ice-spikes.png"
   },
+  "groundImage": {
+    "image": "assets/squimble-quest/objects/castle/ice-spikes-ground.png"
+  },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/ice-spikes-shadow.png",
     "frames": 7,

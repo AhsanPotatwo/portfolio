@@ -4,9 +4,13 @@
   "standing": true,
   "solid": true,
   "width": 3,
+  "buried": true,
   "hitbox": [42, 24],
   "image": {
     "image": "assets/squimble-quest/objects/castle/snow-squimble.png"
+  },
+  "groundImage": {
+    "image": "assets/squimble-quest/objects/castle/snow-squimble-ground.png"
   },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/snow-squimble-shadow.png",

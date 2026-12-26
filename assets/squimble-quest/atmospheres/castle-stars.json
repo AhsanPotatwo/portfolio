@@ -8,6 +8,6 @@
   "lightCornerReach": 30,
   "sound": "wind",
   "soundVolume": 18,
-  "particles": ["motes"],
+  "particles": ["castle-dust"],
   "particleAmount": 15
 }

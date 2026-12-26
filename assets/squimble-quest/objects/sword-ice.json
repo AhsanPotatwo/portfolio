@@ -18,6 +18,9 @@
   "image": {
     "image": "assets/squimble-quest/objects/castle/sword-ice.png"
   },
+  "groundImage": {
+    "image": "assets/squimble-quest/objects/castle/sword-ice-ground.png"
+  },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/castle/sword-ice-shadow.png",
     "frames": 8,

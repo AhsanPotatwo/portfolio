@@ -10,8 +10,7 @@
 //
 // it's cheap: a few px in the picture for every tile, worked out a few times a second with the rows taking
 // turns, all kept on one small canvas. only for show, like particles.
-// shortcut: it doesn't know about walls, so on a map with tall ones it lies over their tops. skip the rows
-// that stand on one (thickness() 0) when a look for a walled map wants it
+// none stands on a wall, or it'd lie over their tops and out across the dark round a room (paint())
 
 const MIST = {
   // world px across one of its px, and between one row and the next
@@ -160,7 +159,7 @@ const Mist = {
       const x1 = Math.min(box.right, view.right + MIST.margin);
       const last = Math.min(box.bottom, view.bottom + a.mistHeight);
       if (x1 <= x0) continue;
-      for (let row = Math.ceil(Math.max(box.top, view.top) / MIST.apart); row * MIST.apart < last; row++) wanted.push({ a, area, strength, row, x0, x1 });
+      for (let row = Math.ceil(Math.max(box.top, view.top) / MIST.apart); row * MIST.apart < last; row++) wanted.push({ map, a, area, strength, row, x0, x1 });
     }
     if (!wanted.length) return (this.shown = []);
     // as many px as the biggest needs, with a clear one round each so they don't blur into each other
@@ -203,7 +202,7 @@ const Mist = {
   },
 
   // works out one row's picture and puts it in its slot
-  paint({ a, area, row, x0, x1 }, slot, w, h) {
+  paint({ map, a, area, row, x0, x1 }, slot, w, h) {
     const ctx = this.canvas.getContext('2d');
     if (this.pixels?.width !== w || this.pixels.height !== h) this.pixels = ctx.createImageData(w, h);
     const data = this.pixels.data;
@@ -215,10 +214,13 @@ const Mist = {
     const tall = a.mistHeight / MIST.cell;
     const y = row * MIST.apart;
     const cols = Math.min(w - 2, Math.ceil((x1 - x0) / MIST.cell));
+    const tileRow = map.rowAt(y);
     for (let col = 0; col < cols; col++) {
       const x = x0 + (col + 0.5) * MIST.cell;
       const thick = this.thickness(a, area, x, y);
       if (thick <= 0) continue;
+      const tile = map.get(map.colAt(x), tileRow);
+      if (tile?.solid && !tile.liquid) continue;
       // billows along the top, each its own height
       const lump = mistNoise(noise, (x - gone) / lumps.across, y / lumps.down + this.clock * 0.02);
       const top = (0.4 + 0.6 * thick) * tall * (1 - lumps.much + lumps.much * lump);

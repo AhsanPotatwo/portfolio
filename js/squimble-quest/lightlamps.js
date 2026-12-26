@@ -208,6 +208,7 @@ Object.assign(Lighting, {
       }
     }
     this.beamsUpFaces(ctx, done, cell);
+    this.lampsUpFaces(ctx, done, cell);
     ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = smooth;
   },
@@ -216,7 +217,7 @@ Object.assign(Lighting, {
   // and above that as far as it's widened sideways getting there (its cone), fading off over
   // LIGHTING.faceBeamSoft. a face's light is its foot's stretched up it, so a flashlight held along a
   // wall lit its face to the top with the brightest of its light, right by it: a lit block in a corner.
-  // lamps (no cone) still light faces all the way up. done: faceLight()'s faces of each square
+  // lamps (no cone) are lampsUpFaces()'s. done: faceLight()'s faces of each square
   beamsUpFaces(ctx, done, cell) {
     const beams = done.filter((d) => d.s.l.cone !== null && !d.s.l.pool && !(d.s.l.length > 0));
     if (!beams.length) return;
@@ -239,6 +240,21 @@ Object.assign(Lighting, {
       }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+  },
+
+  // a lamp's light fades off up a tall face, from LIGHTING.faceFade of the way up its reach to none at the end of
+  // it. its foot's light went up at full strength to the edge of the lamp's square, and stopped there in a hard line
+  lampsUpFaces(ctx, done, cell) {
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const { s, b, x0, x1, y0, y1, px, py } of done) {
+      if (s.l.cone !== null || s.l.pool) continue;
+      const from = b.y1 - (b.y1 - s.y0) * LIGHTING.faceFade;
+      if (y0 >= from) continue;
+      const fade = ctx.createLinearGradient(0, py(s.y0), 0, py(s.y0) + (from - s.y0) / cell);
+      for (const [at, a] of [[0, 1], [0.25, 0.84], [0.5, 0.5], [0.75, 0.16], [1, 0]]) fade.addColorStop(at, `rgba(0, 0, 0, ${a})`);
+      ctx.fillStyle = fade;
+      ctx.fillRect(px(x0), py(y0), px(x1) - px(x0), py(Math.min(from, y1)) - py(y0));
+    }
   },
 
   // drawOwnLights()'s squares, each { l, reach, x0, y0 (world px of its top left), size, sx, sy (its

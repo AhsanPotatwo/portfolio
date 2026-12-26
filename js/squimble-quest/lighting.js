@@ -187,6 +187,8 @@ const LIGHTING = {
   // a beam (a light with a cone) lights a face up to its own height and as far again above as it's
   // spread out sideways by then, fading off over this many world px above that (faceLight())
   faceBeamSoft: 16,
+  // how far up a wall a lamp's light stays full, as a part of how far it reaches, before it fades (lampsUpFaces())
+  faceFade: 0.55,
   // and one shining at something standing (a tree) lights a round patch of it, fading off over this many world
   // px above that (beamUp())
   beamFade: 56,
