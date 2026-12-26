@@ -1,6 +1,6 @@
-// checks the title screen (titlescreen.js): every picture it asks for is there, the words fit their buttons
-// and the buttons are in the middle of the screen and apart, it waits to be clicked, its squimbles wander
-// without leaving the field, and Play gives the game its ui back. run it with
+// checks the title screen (titlescreen.js): every picture it asks for is there, the buttons
+// are as big as their pictures and apart, nothing's stuck over them or the logo, it waits to be clicked, its
+// stars fade and light up again, and Play gives the game its ui back. run it with
 // node js/squimble-quest/tests/title-check.js
 // no output means it all passed
 const fs = require('fs');
@@ -20,25 +20,42 @@ const nothing = () => {};
 const gameUi = ['the hotbar'];
 const game = load(['config.js', 'utils.js', 'titlescreen.js'], {
   Button, onArtGrid: (v) => Math.round(v / 2) * 2, UI: { elements: gameUi, add(el) { this.elements.push(el); return el; }, draw: nothing, hovered: null }, VOICES: {}, hudMessage: null,
-  PauseMenu: { active: false }, player: { can: () => false }, playSound: nothing, uiSound: nothing, getArt: (file) => { asked.push(file); return null; },
-  artLoaded: () => false, OBJECT_TYPES: {}, drawCrosshair: nothing, drawCharacter: nothing, lerp: (a, b, t) => a + (b - a) * t, noStroke: nothing, fill: nothing, rect: nothing, background: nothing,
+  PauseMenu: { active: false }, player: { can: () => false }, playSound: nothing, uiSound: nothing, getArt: (art) => { asked.push(art); return null; },
+  artLoaded: () => false, OBJECT_TYPES: {}, drawCrosshair: nothing, lerp: (a, b, t) => a + (b - a) * t, noStroke: nothing, fill: nothing, rect: nothing, background: nothing,
   constrain: (v, low, high) => Math.min(high, Math.max(low, v)),
-  Input: { focused: false, mouse: { x: null, y: null }, wasPressed: () => false, mouseHeld: () => false },
+  Input: { focused: false, mouse: { x: null, y: null, inside: false }, wasPressed: () => false, mouseHeld: () => false },
 });
 const { TITLE, TitleScreen, Input, UI } = game;
 
 TitleScreen.loadArt();
 assert(asked.length >= 11, 'it loads its pictures');
-for (const file of asked) assert(fs.existsSync(`${ASSETS}../../${file}`), `${file} is there`);
+for (const art of asked) {
+  const file = art.image ?? art;
+  assert(fs.existsSync(`${ASSETS}../../${file}`), `${file} is there`);
+  assert.strictEqual(readPng(`${ASSETS}../../${file}`).w % (art.frames ?? 1), 0, `${file} cuts into its frames`);
+}
 
+TITLE.buttons.slice(1).forEach((b, i) => assert(b.y >= TITLE.buttons[i].y + TITLE.buttonHeight, "the buttons don't touch"));
 const [first, last] = [TITLE.buttons[0], TITLE.buttons.at(-1)];
-assert.strictEqual(first.x, 480 - last.x - last.w, 'as much room left of the buttons as right');
-TITLE.buttons.slice(1).forEach((b, i) => assert(b.x > TITLE.buttons[i].x + TITLE.buttons[i].w, "the buttons don't touch"));
-for (const { word, w } of [...TITLE.buttons, TITLE.click]) {
-  const art = readPng(`${ASSETS}title/word-${word}.png`);
-  assert(art.w + 16 <= w, `"${word}" fits on its button`);
-  // a half px off would be blurry
-  assert.strictEqual((w - art.w) % 2, 0, `"${word}" goes in the middle on a whole px`);
+for (const { name, w } of [...TITLE.buttons, TITLE.click]) {
+  const art = readPng(`${ASSETS}title/button-${name}.png`);
+  assert.deepStrictEqual([art.w / 2, art.h], [w + TITLE.buttonRoom * 2, TITLE.buttonHeight + TITLE.buttonRoom * 2], `"${name}" is as big as its picture`);
+}
+// what's stuck on the ceiling is all on it, and clear of the words, the logo and each other
+const logo = readPng(`${ASSETS}title/logo.png`);
+const side = (480 - TITLE.click.w) / 2;
+const boxes = [
+  { name: 'the buttons', left: side, right: 480 - side, top: first.y, bottom: last.y + TITLE.buttonHeight },
+  { name: 'the logo', left: TITLE.logo[0], right: TITLE.logo[0] + logo.w, top: TITLE.logo[1], bottom: TITLE.logo[1] + logo.h },
+];
+for (const [name, x, y] of TITLE.stars) {
+  // without the room round it for its glow
+  const art = readPng(`${ASSETS}title/${name}.png`);
+  const [w, h] = [art.w / TITLE.starFrames / 2 - 9, art.h / 2 - 9];
+  const box = { name: `${name} at ${x}, ${y}`, left: x - w, right: x + w, top: y - h, bottom: y + h };
+  assert(box.left >= 0 && box.right <= 480 && box.top >= 0 && box.bottom <= 270, `${box.name} is on the ceiling`);
+  for (const o of boxes) assert(box.right <= o.left || box.left >= o.right || box.bottom <= o.top || box.top >= o.bottom, `${box.name} is clear of ${o.name}`);
+  boxes.push(box);
 }
 
 const run = (seconds) => {
@@ -51,16 +68,14 @@ assert(TitleScreen.clickMe.visible && TitleScreen.buttons.every((b) => !b.visibl
 Input.focused = true;
 run(0.1);
 assert(!TitleScreen.clickMe.visible && TitleScreen.buttons.every((b) => b.visible), 'then the buttons');
-const { left, right, top, bottom } = TITLE.field;
-let walked = 0;
-for (let i = 0; i < 60; i++) {
-  run(1);
-  for (const c of TitleScreen.squimbles) {
-    assert(c.x >= left && c.x <= right && c.y >= top && c.y <= bottom, 'they stay in the field');
-    if (c.to) walked++;
-  }
-}
-assert(walked > 20 && walked < 60 * TITLE.squimbles - 20, 'they walk some of the time and stand about the rest');
+// the stars start bright and fade to faint, and light up in the torch
+const { stars } = TitleScreen;
+run(60);
+for (const s of stars) assert(s.lit >= s.faint && s.lit < s.faint + 0.01 && s.faint < 0.6, 'they fade to a faint glow');
+Input.mouse = { x: stars[0].x * 2, y: stars[0].y * 2, inside: true };
+run(1);
+assert(stars[0].lit === 1 && stars[7].lit < 0.6, 'the torch lights what it shines on and nothing else');
+Input.mouse.inside = false;
 TitleScreen.buttons[0].click();
 // the face is as wide in every row, and the same both sides like a squimble's
 const { TITLE_HEAD } = game;

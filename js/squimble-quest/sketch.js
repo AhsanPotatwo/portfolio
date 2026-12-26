@@ -101,7 +101,7 @@
 //   access.js     accessibility settings that draw: sound captions (after sound.js)
 //   pausemenu.js  the pause menu: sound, screen, accessibility and assist settings, and keys (after formbox.js)
 //   deathscreen.js the placeholder death screen: "You died" and Respawn (after button.js)
-//   titlescreen.js the title screen: the logo, the buttons and some squimbles in a field (after button.js, uilook.js)
+//   titlescreen.js the title screen: a bedroom ceiling with the logo, the buttons and glow in the dark stars (after button.js)
 //   inspector.js  the texture inspector: what tile, picture and dual grid piece is drawn where (U)
 //   artguide.js   Help > Art guide: making tiles, walls, objects and characters, drawn with the real art
 //   debug.js      dev mode (` or Ctrl + D)
@@ -237,7 +237,7 @@ function timeScreen() {
 }
 
 // the game's only played full screen, so on the page it does just enough to look right, and the page scrolls
-// smoothly: the title screen's squimbles move the same at 30, nothing moves behind the pause menu, and neither
+// smoothly: the title screen's stars fade the same at 30, nothing moves behind the pause menu, and neither
 // is drawn at all once it's scrolled away. it carries on as normal with Auto pause off
 function setPace(time = true) {
   // away is about to be paused (updatePlaying())

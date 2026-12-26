@@ -1,41 +1,47 @@
-// the title screen: the logo, three buttons, and a few squimbles pottering about in a field. it's a screen of
-// its own, only pictures (assets/squimble-quest/title/) and the player's own look for the squimbles, and the
-// game isn't running or drawn while it's up. Play shuts the screen down to a squimble's face and then to
-// black, and the game opens out from the player's head.
+// the title screen: a child's bedroom ceiling at night, with the logo, three buttons and glow in the dark
+// stars. it's a screen of its own, only pictures (assets/squimble-quest/title/), and the game isn't
+// running or drawn while it's up. Play shuts the screen down to a squimble's face and then to black, and the
+// game opens out from the player's head.
 //
-// the buttons' words are pictures too, in the logo's letters, since live text is blurry that close to pixel
-// art. a new button needs a word-<name>.png (dark on clear, 14 art px tall, its capitals the top 10).
+// the stars work like the real ones: the light's just gone out when it opens, so they start bright and fade to
+// a faint glow. the mouse is a torch, and whatever it shines on glows again for a while.
+//
+// the buttons are pictures with their words on, in the logo's family of letters (Jersey 15), since live text is
+// blurry that close to pixel art. a new one needs a button-<name>.png: two frames, plain and then picked
 //
 // sketch.js opens it once the maps are in, and while it's active draws frame() here instead of the game. the
-// mouse works it, or left and right and Enter. to start straight in the game (while working on it), set
+// mouse works it, or up and down and Enter. to start straight in the game (while working on it), set
 // TITLE.show to false, or press B or ` on it, which go to the game with the editor or dev mode open
 
 const TITLE = {
   show: true,
   // all in art px (ART_SCALE), from the top left of a 480 x 270 screen
-  logo: [73, 18],
-  clouds: [{ picture: 'cloud-big', y: 66, x: 40, speed: 3 }, { picture: 'cloud-small', y: 84, x: 388, speed: 2 }],
-  trees: [['tree-small', 380, 124], ['tree-big', 4, 108]],
-  // the squimbles: how many, the field their feet stay in, how far apart they stop, how fast they walk (art
-  // px a second, and its frames a second), and the seconds they stand about for, from and to
-  squimbles: 4,
-  field: { left: 128, right: 368, top: 194, bottom: 225 },
-  apart: 36,
-  speed: 26,
-  fps: 4,
-  rest: [1, 5],
-  shadow: '#4f8a38',
-  // the buttons: their word's picture, left edge and width. the last's on its own till the game's clicked
-  buttonTop: 231,
+  logo: [67, 24],
+  // what's stuck on the ceiling: a picture and its middle. the first seven are the big dipper
+  stars: [
+    ['star-3', 14, 104], ['star-3', 43, 106], ['star-3', 66, 118], ['star-4', 87, 134], ['star-3', 91, 164], ['star-3', 124, 170], ['star-4', 128, 138],
+    ['moon', 414, 138], ['saturn', 62, 218], ['star-6', 372, 216], ['star-5', 442, 230], ['star-5', 28, 164],
+    ['star-4', 26, 24], ['star-3', 454, 44], ['star-2', 346, 112], ['star-2', 352, 164], ['star-2', 456, 180], ['star-2', 134, 222],
+    ['star-1', 60, 58], ['star-1', 130, 14], ['star-1', 268, 12], ['star-1', 392, 14], ['star-1', 120, 104], ['star-1', 344, 192], ['star-1', 460, 88], ['star-1', 112, 250], ['star-1', 328, 246], ['star-1', 20, 246],
+  ],
+  // each has this many pictures, from faded to fully lit. how lit they settle at (0 to 1, from and to), how
+  // long the glow takes to mostly go, and how long in the light fills it back up (seconds)
+  starFrames: 6,
+  faint: [0.3, 0.55],
+  fade: 7,
+  fill: 0.3,
+  // how far the mouse's torch reaches
+  torch: 40,
+  // the buttons, one under another down the middle. the last's on its own till the game's clicked
   buttonHeight: 26,
   buttons: [
-    { word: 'play', x: 100, w: 88, pick: () => TitleScreen.play() },
-    { word: 'settings', x: 196, w: 88, pick: () => PauseMenu.open() },
-    { word: 'exit', x: 292, w: 88, pick: () => document.exitFullscreen?.() },
+    { name: 'play', y: 112, w: 112, pick: () => TitleScreen.play() },
+    { name: 'settings', y: 145, w: 112, pick: () => PauseMenu.open() },
+    { name: 'exit', y: 178, w: 112, pick: () => document.exitFullscreen?.() },
   ],
-  click: { word: 'click-to-play', x: 188, w: 104 },
-  // how tall a word's capitals are, which is what's put in the middle of a button
-  capitals: 10,
+  click: { name: 'click-to-play', y: 128, w: 151 },
+  // the room round one in its picture, for its glow
+  buttonRoom: 6,
   // leaving it (seconds): the screen shuts to a face, which looks at you, then shuts to black. after a moment
   // of that the game opens to the player's head, stays there, and opens the rest of the way
   shut: 0.8,
@@ -66,23 +72,34 @@ const TITLE_HEAD = [
   '...################...',
 ];
 
-function titleArt(name) {
-  return getArt(`assets/squimble-quest/title/${name}.png`, 'title screen', name); // art.js
+function titleArt(name, frames = 1) {
+  const image = `assets/squimble-quest/title/${name}.png`;
+  return getArt(frames > 1 ? { image, frames } : image, 'title screen', name); // art.js
 }
 
 // a picture with its top left at x, y art px
-function drawTitleArt(art, x, y) {
+function drawTitleArt(art, x, y, frame = 0) {
   if (!artLoaded(art)) return;
   const { w, h } = frameSize(art);
-  drawArt(art, (x + w / 2) * ART_SCALE, (y + h) * ART_SCALE);
+  drawArt(art, (x + w / 2) * ART_SCALE, (y + h) * ART_SCALE, { frame });
 }
 
-// a key in the ui's colours (uilook.js), yellow when it's picked, with its word's picture on
+// one with its middle there instead, on a whole art px
+function drawTitleStar(name, x, y, lit) {
+  const art = TITLE_ART.get(name);
+  if (!artLoaded(art)) return;
+  const { w, h } = frameSize(art);
+  drawTitleArt(art, Math.round(x - w / 2), Math.round(y - h / 2), Math.round(lit * (TITLE.starFrames - 1)));
+}
+
+// the ones with frames, by name, since getArt() looks those up by their setting
+const TITLE_ART = new Map();
+
+// one of the buttons, which lights up when it's picked
 class TitleButton extends Button {
-  constructor(settings) {
-    const { x, w, pick } = settings;
-    super({ x: x * ART_SCALE, y: TITLE.buttonTop * ART_SCALE, w: w * ART_SCALE, h: TITLE.buttonHeight * ART_SCALE, onClick: pick });
-    this.word = settings.word;
+  constructor({ name, y, w, pick }) {
+    super({ x: Math.floor(GAME_W / ART_SCALE / 2 - w / 2) * ART_SCALE, y: y * ART_SCALE, w: w * ART_SCALE, h: TITLE.buttonHeight * ART_SCALE, onClick: pick });
+    this.name = name;
     this.picked = false;
   }
 
@@ -92,35 +109,30 @@ class TitleButton extends Button {
   }
 
   draw() {
-    const c = uiLook();
-    const top = drawRaisedKey(this.x, this.y, this.w, this.h, this.picked ? c.accent : c.key, this.picked ? c.accentEdge : c.keyEdge, this.picked ? c.accentLight : '#ffffff', this.pressed && this.hovered);
-    const art = titleArt(`word-${this.word}`);
-    if (!artLoaded(art)) return;
-    // the key's face is two ui px shorter than the button, for its edge
-    const face = this.h / ART_SCALE - 2;
-    drawTitleArt(art, this.x / ART_SCALE + (this.w / ART_SCALE - frameSize(art).w) / 2, top / ART_SCALE + (face - TITLE.capitals) / 2);
+    // pushed in a px while it's held
+    const down = this.pressed && this.hovered ? 1 : 0;
+    drawTitleArt(TITLE_ART.get(`button-${this.name}`), this.x / ART_SCALE - TITLE.buttonRoom, this.y / ART_SCALE - TITLE.buttonRoom + down, this.picked ? 1 : 0);
   }
 }
 
 const TitleScreen = {
   active: false,
-  time: 0,
   // the buttons, the one that's there till the game's clicked, and which is picked and under the mouse
   buttons: [],
   clickMe: null,
   at: 0,
   under: -1,
-  // the squimbles, each { x, y (its feet, art px), facing, to (where it's walking, or null), walked (seconds),
-  // rest (seconds till it's off again) }
-  squimbles: [],
+  // what's stuck on the ceiling, each { name, x, y (its middle, art px), faint, lit (0 to 1) }
+  stars: [],
   // seconds since Play was picked, and since the game started till the hole's open, or null
   leaving: null,
   opening: null,
 
   // its pictures, from setup() (sketch.js)
   loadArt() {
-    const words = [...TITLE.buttons, TITLE.click].map(({ word }) => `word-${word}`);
-    for (const name of ['back', 'front', 'logo', ...TITLE.trees.map(([picture]) => picture), ...TITLE.clouds.map((c) => c.picture), ...words]) titleArt(name);
+    for (const name of ['back', 'logo', 'torch']) titleArt(name);
+    for (const [name] of TITLE.stars) TITLE_ART.set(name, titleArt(name, TITLE.starFrames));
+    for (const { name } of [...TITLE.buttons, TITLE.click]) TITLE_ART.set(`button-${name}`, titleArt(`button-${name}`, 2));
   },
 
   // from loadGame() (sketch.js), once everything's loaded
@@ -130,13 +142,7 @@ const TitleScreen = {
     // the game's ui is put away, so none of it shows or can be clicked under this
     this.gameUi = UI.elements;
     UI.elements = [];
-    const { left, right } = TITLE.field;
-    for (let i = 0; i < TITLE.squimbles; i++) {
-      const c = { x: 0, y: 0, facing: { x: 0, y: 1 }, to: null, walked: 0, rest: randomBetween(0, TITLE.rest[1]) };
-      // spread along the field to start with
-      Object.assign(c, this.spot(), { x: lerp(left, right, (i + randomBetween(0.2, 0.8)) / TITLE.squimbles) });
-      this.squimbles.push(c);
-    }
+    this.stars = TITLE.stars.map(([name, x, y]) => ({ name, x, y, faint: randomBetween(...TITLE.faint), lit: 1 }));
     this.buttons = TITLE.buttons.map((settings) => UI.add(new TitleButton(settings)));
     this.clickMe = UI.add(new TitleButton(TITLE.click));
     this.clickMe.picked = true;
@@ -150,17 +156,17 @@ const TitleScreen = {
     if (!this.active) return background(TITLE.dark);
     this.draw();
     UI.draw();
-    if (Input.focused) drawCrosshair(Input.mouse, Input.mouseHeld('left'), UI.hovered !== null); // hud.js
+    if (Input.focused && this.leaving === null) drawCrosshair(Input.mouse, Input.mouseHeld('left'), UI.hovered !== null); // hud.js
     this.drawHole(dt);
   },
 
   update(dt) {
-    this.time += dt;
     const here = Input.focused;
-    for (const b of this.buttons) b.visible = here;
+    // nothing but the sky behind the face it shuts to
+    for (const b of this.buttons) b.visible = here && this.leaving === null;
     this.clickMe.visible = !here;
 
-    for (const c of this.squimbles) this.walk(c, dt);
+    this.shine(dt);
 
     if (this.leaving !== null) {
       this.leaving += dt;
@@ -173,7 +179,7 @@ const TitleScreen = {
     const under = this.buttons.findIndex((b) => b.hovered);
     if (under >= 0 && under !== this.under) this.move(under);
     this.under = under;
-    const step = (Input.wasPressed('right') ? 1 : 0) - (Input.wasPressed('left') ? 1 : 0);
+    const step = (Input.wasPressed('down') ? 1 : 0) - (Input.wasPressed('up') ? 1 : 0);
     if (step) this.move((this.at + step + this.buttons.length) % this.buttons.length);
     this.buttons.forEach((b, i) => { b.picked = i === this.at; });
     if (Input.wasPressed('confirm') || Input.wasPressed('interact')) this.buttons[this.at].click();
@@ -185,37 +191,14 @@ const TitleScreen = {
     uiSound('ui-tick');
   },
 
-  // somewhere in the field
-  spot() {
-    const { left, right, top, bottom } = TITLE.field;
-    return { x: randomBetween(left, right), y: randomBetween(top, bottom) };
-  },
-
-  // squimble c stands about, then goes somewhere nobody else is or is going, then stands about
-  walk(c, dt) {
-    if (!c.to) {
-      c.rest -= dt;
-      if (c.rest > 0) return;
-      const to = this.spot();
-      // taken, so it has another think next frame
-      if (this.squimbles.some((o) => o !== c && Math.abs((o.to ?? o).x - to.x) < TITLE.apart)) return;
-      c.to = to;
-      c.walked = 0;
+  // the stars fade, but for the ones in the torch's light
+  shine(dt) {
+    const { torch, fade, fill } = TITLE;
+    const { x, y, inside } = Input.mouse;
+    for (const s of this.stars) {
+      if (inside && Math.hypot(x / ART_SCALE - s.x, y / ART_SCALE - s.y) < torch) s.lit = Math.min(1, s.lit + dt / fill);
+      else s.lit = s.faint + (s.lit - s.faint) * Math.exp(-dt / fade);
     }
-    c.walked += dt;
-    const dx = c.to.x - c.x;
-    const dy = c.to.y - c.y;
-    const far = Math.hypot(dx, dy);
-    const step = TITLE.speed * dt;
-    c.facing = Math.abs(dx) > Math.abs(dy) ? { x: Math.sign(dx), y: 0 } : { x: 0, y: Math.sign(dy) || 1 };
-    if (far > step) {
-      c.x += (dx / far) * step;
-      c.y += (dy / far) * step;
-      return;
-    }
-    Object.assign(c, c.to, { to: null, rest: randomBetween(...TITLE.rest) });
-    // mostly turns round to you, sometimes carries on looking where it was going
-    if (randomBetween(0, 1) < 0.7) c.facing = { x: 0, y: 1 };
   },
 
   play() {
@@ -246,26 +229,11 @@ const TitleScreen = {
 
   draw() {
     drawTitleArt(titleArt('back'), 0, 0);
-    for (const { picture, x, y, speed } of TITLE.clouds) {
-      // off one side and back on the other
-      const w = 100;
-      drawTitleArt(titleArt(picture), Math.floor(((x + w + this.time * speed) % (GAME_W / ART_SCALE + w)) - w), y);
-    }
-    drawTitleArt(titleArt('front'), 0, 0);
-    for (const [picture, x, y] of TITLE.trees) drawTitleArt(titleArt(picture), x, y);
-    for (const c of [...this.squimbles].sort((a, b) => a.y - b.y)) this.drawSquimble(c);
+    const { x, y, inside } = Input.mouse;
+    const torch = titleArt('torch');
+    if (inside && artLoaded(torch)) drawTitleArt(torch, Math.round(x / ART_SCALE) - frameSize(torch).w / 2, Math.round(y / ART_SCALE) - frameSize(torch).h / 2);
+    for (const s of this.stars) drawTitleStar(s.name, s.x, s.y, s.lit);
     drawTitleArt(titleArt('logo'), ...TITLE.logo);
-  },
-
-  // one of them the player's size, in the player's look, with its shade on the grass
-  drawSquimble(c) {
-    const x = Math.round(c.x) * ART_SCALE;
-    const feet = Math.round(c.y) * ART_SCALE;
-    noStroke();
-    fill(TITLE.shadow);
-    for (const [row, wide] of [[-2, 18], [-1, 24], [0, 24], [1, 18]]) rect(x - wide, feet + row * ART_SCALE, wide * ART_SCALE, ART_SCALE);
-    const settings = { ...PLAYER, walkImage: { ...PLAYER.walkImage, fps: TITLE.fps } };
-    drawCharacter(settings, x, feet - PLAYER.height / 2, { facing: c.facing, state: c.to ? 'walk' : 'idle', time: c.walked }); // character.js
   },
 
   // the screen shutting to a face (in the middle of it), or the game opening from the player's head (sketch.js)

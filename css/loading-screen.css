@@ -12,42 +12,43 @@
 }
 .loading-screen.ls-hidden{ opacity:0; }
 
-/* ---------- squimble: the squimble quest page's meadow (css/squimble-quest.css) ---------- */
+/* ---------- squimble: squimble quest's title screen (js/squimble-quest/titlescreen.js) ---------- */
 .ls-squimble{
-  --ink:#4a2c17;
-  --cream:#fbefd6;
-  gap:calc(30 * var(--u));
-  /* the page's grass tile, 2 design px to its pixel */
-  background:#6fae4f url("../assets/squimble-quest-page/meadow.svg") 0 0 / calc(320 * var(--u));
-  color:var(--ink);
+  /* one of the title pictures' px: they're for a screen 480 wide */
+  --px:calc(2 * var(--u));
+  background:#10143e url("../assets/squimble-quest/title/back.png") 0 0 / 100% 100%;
+  color:#dfe5ff;
 }
-/* the page's logo (assets/squimble-quest-page/logo.svg, 111 x 16) at a whole number of screen px per
-   pixel, about 6 design px, so every pixel is the same size. the plain width first for browsers without
-   round() */
+/* everything's where it is on the title screen, from the top left */
+.ls-squimble > *{ position:absolute; margin:0; }
 .ls-squimble .ls-title{
-  --px:max(1px, round(down, calc(6 * var(--u)), 1px));
-  width:calc(666 * var(--u));
-  width:calc(111 * var(--px));
+  left:calc(67 * var(--px));
+  top:calc(24 * var(--px));
+  width:calc(345 * var(--px));
   height:auto;
-  image-rendering:pixelated;
 }
-/* a bar in the green of the frame round the game, filling in yellow blocks */
-.ls-squimble .ls-bar{
-  position:relative;
-  width:calc(360 * var(--u));
-  height:calc(30 * var(--u));
-  padding:calc(6 * var(--u));
-  background:#1f4f3e;
-  box-shadow:0 calc(6 * var(--u)) 0 #163b30;
+/* seven stars, faded in the picture's top half and lit in its bottom half, which shows a star at a time */
+.ls-squimble .ls-stars{
+  left:calc(131.5 * var(--px));
+  top:calc(120 * var(--px));
+  width:calc(217 * var(--px));
+  height:calc(30 * var(--px));
 }
-.ls-squimble .ls-bar-fill{
+.ls-squimble .ls-stars,
+.ls-squimble .ls-stars-lit{
+  background:url("../assets/squimble-quest/title/loading-stars.png") 0 0 / calc(217 * var(--px)) calc(60 * var(--px)) no-repeat;
+}
+.ls-squimble .ls-stars-lit{
+  /* the plain width first for browsers without round(), and a touch over so the last one isn't rounded away */
   width:calc(var(--progress) * 100%);
+  width:round(down, calc(var(--progress) * 100.1%), calc(100% / 7));
   height:100%;
-  background:repeating-linear-gradient(90deg, #f7c843 0 calc(14 * var(--u)), transparent 0 calc(18 * var(--u)));
-  transition:width .3s steps(4);
+  background-position:0 100%;
 }
 .ls-squimble .ls-text{
-  margin:0;
-  font-family:'Jersey 10', 'Quicksand', sans-serif;
-  font-size:calc(30 * var(--u));
+  left:0; right:0;
+  top:calc(156 * var(--px));
+  text-align:center;
+  font-family:'Jersey 15', 'Jersey 10', sans-serif;
+  font-size:calc(27 * var(--u));
 }

@@ -14,10 +14,11 @@
 //                        design drawn at that width scales to any size, e.g. font-size: calc(22 * var(--u))
 const LoadingScreen = {
   THEMES: {
-    // the squimble quest page's meadow and logo, and a bar. the logo's path is from squimble-quest.html
+    // squimble quest's title screen before its stars are up (js/squimble-quest/titlescreen.js): the same sky and
+    // logo in the same place, so one fades into the other, and a row of its stars lighting up one by one
     squimble: `
-      <img class="ls-title" src="assets/squimble-quest-page/logo.svg" alt="" width="111" height="16">
-      <div class="ls-bar"><div class="ls-bar-fill"></div></div>
+      <img class="ls-title" src="assets/squimble-quest/title/logo.png" alt="" width="345" height="60">
+      <div class="ls-stars"><div class="ls-stars-lit"></div></div>
       <p class="ls-text" data-ls-text></p>`,
   },
 
