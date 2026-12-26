@@ -92,7 +92,7 @@
     { "name": "lodge", "col": -7, "row": 7, "to": "light-lodge", "toWarp": "door", "activate": "interact", "enemies": false },
     { "name": "playhouse", "col": 6, "row": 7, "to": "light-playhouse", "toWarp": "door", "activate": "interact", "enemies": false },
     { "name": "cave", "col": -8, "row": 15, "cols": 2, "to": "light-cave", "toWarp": "door", "activate": "interact", "enemies": false },
-    { "name": "city", "col": 6, "row": 15, "to": "light-city", "toWarp": "to-hub", "activate": "interact", "enemies": false },
+    { "name": "city", "col": 6, "row": 15, "to": "light-city", "toWarp": "door", "activate": "interact", "enemies": false },
     { "name": "castle", "col": -7, "row": 23, "to": "light-castle", "toWarp": "door", "activate": "interact", "enemies": false },
     { "name": "wasteland", "col": 6, "row": 23, "to": "wasteland", "toWarp": "door", "activate": "interact", "enemies": false },
     { "name": "gulistan", "col": -7, "row": 31, "to": "gulistan", "toWarp": "door", "activate": "interact", "enemies": false }

@@ -9,6 +9,11 @@
   "image": {
     "image": "assets/squimble-quest/objects/city/car-taxi-left.png"
   },
+  "wetImage": {
+    "image": "assets/squimble-quest/objects/city/car-taxi-left-wet.png"
+  },
+  "front": [22, 99],
+  "wetGlow": 5,
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/car-taxi-left-glow.png"
   },

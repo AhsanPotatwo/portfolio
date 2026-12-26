@@ -8,5 +8,9 @@
   "shadowDepth": 30,
   "image": {
     "image": "assets/squimble-quest/objects/city/parked-car-white.png"
-  }
+  },
+  "wetImage": {
+    "image": "assets/squimble-quest/objects/city/parked-car-white-wet.png"
+  },
+  "front": [22, 99]
 }

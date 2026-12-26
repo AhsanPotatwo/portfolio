@@ -4,8 +4,8 @@
   "left": -30,
   "top": -14,
   "spawn": {
-    "x": -16,
-    "y": -150
+    "x": 240,
+    "y": -164
   },
   "world": "night-city",
   "legend": {
@@ -210,7 +210,8 @@
     { "type": "fence-chain", "col": -25, "row": -10, "id": "ne0016" },
     { "type": "fence-chain", "col": -24, "row": -10, "id": "ne0017" },
     { "type": "container-rust", "col": -30, "row": -12, "id": "ne0018" },
-    { "type": "crates", "col": -25, "row": -11, "id": "ne0019" }
+    { "type": "crates", "col": -25, "row": -11, "id": "ne0019" },
+    { "type": "door-city", "col": 7, "row": -7, "id": "ne0020" }
   ],
   "npcs": [
     { "type": "noodle-cook", "col": -27, "row": 11, "id": "nc0026" },
@@ -219,7 +220,7 @@
     { "type": "night-owl", "col": -1, "row": 15, "id": "nc0029" }
   ],
   "warps": [
-    { "name": "to-hub", "col": -30, "row": -2, "rows": 4, "to": "magic-room", "toWarp": "city", "activate": "step", "enemies": true },
+    { "name": "door", "col": 7, "row": -6, "to": "magic-room", "toWarp": "city", "activate": "interact", "enemies": false },
     { "name": "to-village", "col": 18, "row": -4, "cols": 2, "to": "light-village", "toWarp": "from-city", "activate": "interact", "enemies": false }
   ],
   "sounds": [

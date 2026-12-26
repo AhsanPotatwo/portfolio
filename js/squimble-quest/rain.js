@@ -1207,8 +1207,8 @@ const Rain = {
     for (const l of f.lights) {
       const up = Math.round((l.up ?? l.z) / ART_SCALE);
       const most = Math.max(...l.rgb);
-      // down in the water of something, where the ground can't see it
-      if (OBJECT_TYPES[l.owner?.type]?.wetImage) continue;
+      // down in the water of something, where the ground can't see it (a car's headlights have its front)
+      if (OBJECT_TYPES[l.owner?.type]?.wetImage && !OBJECT_TYPES[l.owner.type].front) continue;
       const x = Math.round(l.x / ART_SCALE) - this.ox;
       const foot = Math.round(l.y / ART_SCALE) - this.oy;
       // up on a stage it stops at the edge
@@ -1277,7 +1277,8 @@ const Rain = {
     let frames = this.glows.get(art);
     if (!frames) this.glows.set(art, (frames = { soft: [], sharp: [] }));
     if (frames[kind][frame]) return frames[kind][frame];
-    const { strength, smear, spread, reach } = RAIN.neon[kind];
+    const { smear, spread, reach } = RAIN.neon[kind];
+    const strength = RAIN.neon[kind].strength * type.wetGlow;
     const base = getArt(type.image, 'object', type.name);
     const seen = this.seen(art, frame, type, base);
     const { w } = frameSize(art);

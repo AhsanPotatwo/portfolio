@@ -33,7 +33,9 @@
 //                   its picture's last height rows are its front. matte is an oval on it that nothing shows in (a
 //                   rug): x, how far up, and half its width and height. "steps": true goes up to one. art px
 //   wetImage        how it shows in wet ground, already upside down (rain.js), its top left in line with its picture's.
-//                   for things whose picture's mostly their top, like a pool. null turns its picture over
+//                   for things whose picture's mostly their top, like a pool or a car. null turns its picture over
+//   wetGlow         how strongly its glowing picture shows in wet ground, 1 is as strong as neon. thin lamps that are
+//                   really much brighter than their paint, like a car's, want more
 //   standing        true for things that stand up off the floor (trees, wardrobes, lamp posts), so
 //                   characters behind them are hidden by them and ones in front aren't, sorted by its
 //                   bottom edge. false lies on the floor under everyone (rugs, puddles, the
@@ -144,6 +146,7 @@ const OBJECT_DEFAULTS = {
   openImage: null,
   closedImage: null,
   wetImage: null,
+  wetGlow: 1,
   front: null,
   raised: null,
   door: null,

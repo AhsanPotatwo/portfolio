@@ -749,8 +749,8 @@ const Surface = {
       mc.globalAlpha = from === solid ? t.clear ?? 1 : 1;
       const picture = from;
       const down = drop(t) - this.oy;
-      // what floats moves about, so its gaps mustn't go by where it is
-      const seed = t.flip ? 0 : (t.ax * 7 + t.ay * 13) % 1000;
+      // what moves about would shiver if its waves went by where it is
+      const seed = t.flip || !t.obj || t.obj.carried ? 0 : (t.ax * 7 + t.ay * 13) % 1000;
       const left = t.flip ? Math.round(t.left / ART_SCALE) : t.ax - t.half - 1;
       // rows next to each other that slide as far go as one strip: its first row, how many, where from and how far
       let strip = null;
