@@ -6,8 +6,12 @@
     "image": "assets/squimble-quest/objects/market/chalkboard.png"
   },
   "solid": true,
-  "hitbox": [
-    38,
-    10
-  ]
+  "hitbox": [40, 14],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/market/chalkboard-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 12
 }

@@ -6,5 +6,12 @@
     "image": "assets/squimble-quest/objects/market/signpost.png"
   },
   "solid": true,
-  "hitbox": [10, 8]
+  "hitbox": [24, 12],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/market/signpost-shadow.png",
+    "frames": 13,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "shadowDepth": 8
 }

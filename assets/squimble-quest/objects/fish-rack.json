@@ -7,5 +7,12 @@
     "image": "assets/squimble-quest/objects/market/fish-rack.png"
   },
   "solid": true,
-  "hitbox": [64, 8]
+  "hitbox": [66, 24],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/market/fish-rack-shadow.png",
+    "frames": 12,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 22
 }

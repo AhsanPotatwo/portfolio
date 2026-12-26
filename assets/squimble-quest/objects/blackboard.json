@@ -7,5 +7,12 @@
     "image": "assets/squimble-quest/objects/market/blackboard.png"
   },
   "solid": true,
-  "hitbox": [74, 10]
+  "hitbox": [76, 22],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/market/blackboard-shadow.png",
+    "frames": 12,
+    "fps": 0
+  },
+  "shadowEvery": 3,
+  "shadowDepth": 20
 }

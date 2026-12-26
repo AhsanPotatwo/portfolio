@@ -3,10 +3,7 @@
   "colour": "#6a4430",
   "standing": true,
   "solid": true,
-  "hitbox": [
-    8,
-    6
-  ],
+  "hitbox": [20, 10],
   "image": {
     "image": "assets/squimble-quest/objects/city/lantern-pole.png"
   },
@@ -18,5 +15,12 @@
       "light": "paper-lantern",
       "height": 92
     }
-  ]
+  ],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/lantern-pole-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 7,
+  "shadowDepth": 6
 }

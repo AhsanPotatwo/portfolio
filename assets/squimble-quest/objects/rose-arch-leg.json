@@ -6,8 +6,12 @@
     "image": "assets/squimble-quest/objects/market/rose-arch-leg.png"
   },
   "solid": true,
-  "hitbox": [
-    24,
-    8
-  ]
+  "hitbox": [26, 14],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/market/rose-arch-leg-shadow.png",
+    "frames": 15,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 14
 }

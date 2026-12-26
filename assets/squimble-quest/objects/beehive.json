@@ -7,6 +7,12 @@
     "image": "assets/squimble-quest/objects/market/beehive.png"
   },
   "solid": true,
-  "shadowDepth": 6,
-  "hitbox": [34, 14]
+  "shadowDepth": 20,
+  "hitbox": [38, 20],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/market/beehive-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 3
 }

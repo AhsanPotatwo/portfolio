@@ -7,10 +7,7 @@
     "image": "assets/squimble-quest/objects/market/notice-board.png"
   },
   "solid": true,
-  "hitbox": [
-    74,
-    12
-  ],
+  "hitbox": [82, 12],
   "visit": [
     [
       -12,
@@ -24,5 +21,12 @@
       "up",
       "browse"
     ]
-  ]
+  ],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/market/notice-board-shadow.png",
+    "frames": 14,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 8
 }

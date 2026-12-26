@@ -5,5 +5,12 @@
   "standing": true,
   "image": {
     "image": "assets/squimble-quest/objects/market/garden-gate.png"
-  }
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/market/garden-gate-shadow.png",
+    "frames": 12,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "shadowDepth": 16
 }

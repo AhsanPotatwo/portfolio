@@ -4,7 +4,7 @@
   "standing": true,
   "solid": true,
   "lamp": true,
-  "hitbox": [16, 10],
+  "hitbox": [24, 12],
   "image": {
     "image": "assets/squimble-quest/objects/lighting-test/street-lamp.png",
     "scale": 2
@@ -18,5 +18,12 @@
       "light": "street-lamp",
       "height": 106
     }
-  ]
+  ],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/lighting-test/street-lamp-shadow.png",
+    "frames": 10,
+    "fps": 0
+  },
+  "shadowEvery": 7,
+  "shadowDepth": 6
 }

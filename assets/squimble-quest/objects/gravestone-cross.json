@@ -3,5 +3,12 @@
   "colour": "#8d929b",
   "standing": true,
   "solid": true,
-  "image": {"image": "assets/squimble-quest/objects/lighting-test/gravestone-cross.png"}
+  "image": {"image": "assets/squimble-quest/objects/lighting-test/gravestone-cross.png"},
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/lighting-test/gravestone-cross-shadow.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 6
 }

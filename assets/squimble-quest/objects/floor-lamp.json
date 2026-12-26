@@ -14,5 +14,12 @@
       "light": "shade-lamp",
       "height": 62
     }
-  ]
+  ],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/indoor-test/floor-lamp-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "shadowDepth": 4
 }

@@ -8,11 +8,8 @@
     "image": "assets/squimble-quest/objects/market/rug-rack.png"
   },
   "solid": true,
-  "shadowDepth": 6,
-  "hitbox": [
-    104,
-    12
-  ],
+  "shadowDepth": 18,
+  "hitbox": [104, 18],
   "visit": [
     [
       0,
@@ -21,5 +18,11 @@
       "browse"
     ]
   ],
-  "sells": "parcel"
+  "sells": "parcel",
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/market/rug-rack-shadow.png",
+    "frames": 10,
+    "fps": 0
+  },
+  "shadowEvery": 4
 }

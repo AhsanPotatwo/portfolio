@@ -14,10 +14,17 @@
     {
       "light": "lantern",
       "x": 8,
-      "height": 96,
+      "height": 86,
       "radius": 200,
       "colour": "#ffb868",
       "strength": 1.3
     }
-  ]
+  ],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/cave/lantern-post-shadow.png",
+    "frames": 10,
+    "fps": 0
+  },
+  "shadowEvery": 7,
+  "shadowDepth": 8
 }

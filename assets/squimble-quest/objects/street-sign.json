@@ -6,5 +6,12 @@
   "image": {
     "image": "assets/squimble-quest/objects/lighting-test/street-sign.png",
     "scale": 2
-  }
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/lighting-test/street-sign-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "shadowDepth": 4
 }
