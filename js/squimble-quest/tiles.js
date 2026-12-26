@@ -89,6 +89,8 @@ const TILE_DEFAULTS = {
   // away from its edges (wornAt() in dualgrid.js). other ground lying on it (grass) gets a lip of shade
   // too. null for neither
   worn: null,
+  // the colour of that lip of shade, like "rgba(38, 48, 110, 0.38)" for snow on stone. null for earth brown
+  lip: null,
   // a dual grid tile's: one big picture of the ground (DUAL_TILESET_FOLDER) its pieces are filled from by
   // where they are, like "grass_field.png", so its patches run on over lots of tiles and don't repeat for
   // a long way. cutField() in dualgrid.js says how it's laid out. null for just the tileset's whole pieces

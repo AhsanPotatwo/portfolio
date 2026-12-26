@@ -1,0 +1,25 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7a4a3a",
+  "standing": true,
+  "solid": true,
+  "width": 6,
+  "hitbox": [80, 30],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/orrery.png",
+    "frames": 36,
+    "fps": 3
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/orrery-glow.png",
+    "frames": 36,
+    "fps": 3
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/orrery-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 6,
+  "shadowDepth": 36
+}

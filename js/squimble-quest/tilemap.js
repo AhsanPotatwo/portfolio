@@ -1079,9 +1079,11 @@ class TileMap {
   }
 
   // where standing object obj sorts by among characters, world px: its base, or the foot of the wall it's on.
-  // by its base, someone behind that wall would go after it, and the wall drawn again over them would cut it
+  // by its base, someone behind that wall would go after it, and the wall drawn again over them would cut it.
+  // over everyone if it's overhead
   objectFoot(obj) {
     const type = OBJECT_TYPES[obj.type];
+    if (type.overhead) return Infinity;
     const row = obj.row + type.height - 1;
     const wall = this.standsOnWall(obj) ? this.frontFoot(obj.col + Math.floor(type.width / 2), row) : null;
     return wall ?? (row + 1) * TILE;

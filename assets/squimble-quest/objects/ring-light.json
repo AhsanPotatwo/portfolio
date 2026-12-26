@@ -1,0 +1,23 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7a4a3a",
+  "standing": true,
+  "solid": false,
+  "width": 6,
+  "shadow": "none",
+  "overhead": true,
+  "light": [
+    {
+      "light": "keep-candle",
+      "height": 150,
+      "radius": 270,
+      "strength": 0.5
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/ring-light.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/ring-light-glow.png"
+  }
+}

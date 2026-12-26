@@ -1,0 +1,20 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7a4a3a",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [68, 26],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/tall-mirror.png",
+    "frames": 12,
+    "fps": 1.1
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/tall-mirror-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 9,
+  "shadowDepth": 40
+}

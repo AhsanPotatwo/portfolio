@@ -1,0 +1,12 @@
+{
+  "folder": "Winter castle/On the floor",
+  "colour": "#e0a93c",
+  "standing": false,
+  "solid": false,
+  "width": 6,
+  "shadow": "none",
+  "height": 2,
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/gold-drift.png"
+  }
+}

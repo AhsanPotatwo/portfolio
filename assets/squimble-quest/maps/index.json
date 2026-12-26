@@ -20,5 +20,13 @@
   "gulistan",
   "gulistan-mahal",
   "gulistan-hammam",
-  "gulistan-haveli"
+  "gulistan-haveli",
+  "castle-hall",
+  "castle-library",
+  "castle-vault",
+  "castle-kitchen",
+  "castle-bedchamber",
+  "castle-glasshouse",
+  "castle-crypt",
+  "castle-observatory"
 ]

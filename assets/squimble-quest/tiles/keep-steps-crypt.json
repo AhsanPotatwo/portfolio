@@ -1,0 +1,8 @@
+{
+  "folder": "Winter castle/Floors",
+  "colour": "#4a5578",
+  "texture": "keep-steps-crypt.png",
+  "blendsWith": [],
+  "speed": 0.85,
+  "stepSounds": ["step-slab-1", "step-slab-2", "step-slab-3", "step-slab-4"]
+}

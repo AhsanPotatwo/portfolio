@@ -1,0 +1,12 @@
+{
+  "folder": "Winter castle/On the floor",
+  "colour": "#a8323f",
+  "standing": false,
+  "solid": false,
+  "width": 3,
+  "shadow": "none",
+  "height": 17,
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/hall-runner.png"
+  }
+}

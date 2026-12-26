@@ -1,0 +1,35 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7a4a3a",
+  "standing": true,
+  "solid": true,
+  "width": 6,
+  "hitbox": [168, 62],
+  "light": [
+    {
+      "light": "keep-candle",
+      "x": -62,
+      "y": -40,
+      "height": 54,
+      "radius": 150
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/chart-table.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/chart-table-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/chart-table-shadow.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "shadowEvery": 8,
+  "shadowDepth": 48,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/chart-table-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

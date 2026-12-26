@@ -1,0 +1,9 @@
+{
+  "folder": "Winter castle/Floors",
+  "colour": "#cfe0d2",
+  "dualGrid": true,
+  "texture": "keep-tile_tileset.png",
+  "field": "keep-tile_field.png",
+  "lip": "rgba(38, 48, 110, 0.38)",
+  "stepSounds": ["step-hall-1", "step-hall-2", "step-hall-3", "step-hall-4"]
+}

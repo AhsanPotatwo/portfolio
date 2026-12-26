@@ -1,0 +1,13 @@
+{
+  "lightSky": "frost-and-ember",
+  "lightAmbient": "#5a659c",
+  "lightShadows": 80,
+  "lightBounce": 55,
+  "lightBounceReach": 96,
+  "lightCorners": 65,
+  "lightCornerReach": 30,
+  "sound": "wind",
+  "soundVolume": 18,
+  "particles": ["motes"],
+  "particleAmount": 15
+}

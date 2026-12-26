@@ -1,0 +1,34 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7a4a3a",
+  "standing": true,
+  "solid": true,
+  "width": 7,
+  "light": [
+    {
+      "light": "keep-fire",
+      "y": 14,
+      "height": 26
+    }
+  ],
+  "particles": ["steam"],
+  "particleRate": 0.7,
+  "particleY": -52,
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/cook-hearth.png",
+    "frames": 4,
+    "fps": 9
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/cook-hearth-glow.png",
+    "frames": 4,
+    "fps": 9
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/cook-hearth-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 7,
+  "shadowDepth": 36
+}

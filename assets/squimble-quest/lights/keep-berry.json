@@ -1,0 +1,17 @@
+{
+  "colour": "#ffffff",
+  "radius": 330,
+  "strength": 1.7,
+  "cone": 70,
+  "glow": 0,
+  "glowSize": 0,
+  "window": true,
+  "glass": "assets/squimble-quest/lights/glass/win-berry.png",
+  "shaft": 0.2,
+  "dust": 16,
+  "horizon": 0,
+  "view": "glass",
+  "height": 198,
+  "sill": 68,
+  "length": 36
+}

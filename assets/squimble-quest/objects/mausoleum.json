@@ -1,0 +1,36 @@
+{
+  "folder": "Winter castle/Buildings",
+  "colour": "#8c9cc4",
+  "standing": true,
+  "solid": true,
+  "width": 8,
+  "buried": true,
+  "hitbox": [164, 116],
+  "light": [
+    {
+      "light": "keep-ghost",
+      "y": 12,
+      "height": 70,
+      "shadows": false,
+      "night": true
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/mausoleum.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/mausoleum-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/mausoleum-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 16,
+  "shadowDepth": 120,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/mausoleum-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

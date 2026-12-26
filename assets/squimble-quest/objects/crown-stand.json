@@ -1,0 +1,34 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#e0a93c",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [90, 80],
+  "light": [
+    {
+      "light": "keep-candle",
+      "height": 120,
+      "radius": 280,
+      "strength": 0.95
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/crown-stand.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/crown-stand-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/crown-stand-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 10,
+  "shadowDepth": 48,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/crown-stand-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

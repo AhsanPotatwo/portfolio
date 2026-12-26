@@ -1,0 +1,11 @@
+{
+  "folder": "Winter castle/On the walls",
+  "colour": "#a8323f",
+  "standing": true,
+  "solid": false,
+  "width": 5,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/copper-pans.png"
+  }
+}

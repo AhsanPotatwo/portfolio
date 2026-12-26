@@ -1,0 +1,17 @@
+{
+  "colour": "#ffffff",
+  "radius": 520,
+  "strength": 2,
+  "cone": 110,
+  "glow": 0,
+  "glowSize": 0,
+  "window": true,
+  "glass": "assets/squimble-quest/lights/glass/win-rose.png",
+  "shaft": 0.2,
+  "dust": 16,
+  "horizon": 0,
+  "view": "glass",
+  "height": 244,
+  "sill": 104,
+  "length": 128
+}

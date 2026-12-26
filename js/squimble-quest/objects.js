@@ -80,6 +80,8 @@
 //                   [[x, y, width, depth], ...] px, x across from the middle of its base, y back from its front edge
 //   buried          it goes down into the ground (a wreck in the sand), so there's no line of shade where they meet
 //                   (groundshade.js)
+//   overhead        for a standing thing that's up over everyone's heads or hangs from the ceiling (a chandelier, the
+//                   side of a bridge you skate past): it's drawn over them wherever they stand
 //   shootOver       for a low solid thing (a campfire): arrows and shots fly over it (and through its fire)
 //                   rather than stopping at it
 //   damagePerStep   hurts whoever steps onto a tile it's on, whatever the tile is (spikes), added to the tile's own.
@@ -169,6 +171,7 @@ const OBJECT_DEFAULTS = {
   particleX: 0,
   particleY: 0,
   fire: null,
+  overhead: false,
   shootOver: false,
   fireX: 0,
   fireY: 0,

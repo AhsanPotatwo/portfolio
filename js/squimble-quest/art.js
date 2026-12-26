@@ -85,8 +85,9 @@ function pictureProblem(setting) {
 }
 
 // how many picture files have been asked for and how many are in (or failed), and what's waiting for the
-// rest (picturesLoaded())
-const PICTURES = { asked: 0, done: 0, waiting: [] };
+// rest (picturesLoaded()). queue is the ones not started yet: past about 1500 downloads at once Chrome turns
+// some away, so only this many (most) go at a time
+const PICTURES = { asked: 0, done: 0, waiting: [], queue: [], going: 0, most: 100 };
 
 // a picture file as a p5 image, 1 x 1 until it's in, then onLoad(img), or onFail(). every picture in the
 // game's folders comes through here instead of p5's loadImage(), which downloads each file twice (once to
@@ -97,6 +98,8 @@ function loadPicture(path, onLoad, onFail) {
   PICTURES.asked++;
   const done = () => {
     PICTURES.done++;
+    PICTURES.going--;
+    startPictures();
     if (PICTURES.done === PICTURES.asked) PICTURES.waiting.splice(0).forEach((resolve) => resolve());
   };
   file.onload = () => {
@@ -114,8 +117,16 @@ function loadPicture(path, onLoad, onFail) {
     onFail?.();
     done();
   };
-  file.src = path;
+  PICTURES.queue.push(() => (file.src = path));
+  startPictures();
   return img;
+}
+
+function startPictures() {
+  while (PICTURES.going < PICTURES.most && PICTURES.queue.length) {
+    PICTURES.going++;
+    PICTURES.queue.shift()();
+  }
 }
 
 // ---------- when the graphics card resets ----------

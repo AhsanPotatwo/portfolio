@@ -1,0 +1,9 @@
+{
+  "folder": "Winter castle/Walls",
+  "colour": "#2f6a5c",
+  "dualGrid": true,
+  "texture": "keep-hedge_tileset.png",
+  "field": "keep-hedge_field.png",
+  "solid": true,
+  "shadowHeight": 44
+}

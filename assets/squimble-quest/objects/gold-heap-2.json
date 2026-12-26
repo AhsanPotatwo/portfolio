@@ -1,0 +1,23 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#e0a93c",
+  "standing": true,
+  "solid": true,
+  "width": 5,
+  "hitbox": [154, 50],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/gold-heap-2.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/gold-heap-2-shadow.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "shadowEvery": 8,
+  "shadowDepth": 80,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/gold-heap-2-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

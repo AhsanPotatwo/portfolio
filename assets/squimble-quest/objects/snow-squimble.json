@@ -1,0 +1,23 @@
+{
+  "folder": "Winter castle/Garden",
+  "colour": "#e4ecfb",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [42, 24],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/snow-squimble.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/snow-squimble-shadow.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "shadowEvery": 6,
+  "shadowDepth": 48,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/snow-squimble-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

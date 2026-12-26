@@ -1,0 +1,20 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#a9b4c8",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [56, 36],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/keep-armour-2.png",
+    "frames": 8,
+    "fps": 0.9
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/keep-armour-2-shadow.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "shadowEvery": 11,
+  "shadowDepth": 48
+}

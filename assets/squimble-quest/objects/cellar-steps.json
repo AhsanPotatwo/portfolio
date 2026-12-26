@@ -1,0 +1,13 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#8c9cc4",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [104, 110],
+  "shadow": "none",
+  "buried": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/cellar-steps.png"
+  }
+}

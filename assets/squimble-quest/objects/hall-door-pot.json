@@ -1,0 +1,16 @@
+{
+  "folder": "Winter castle/On the walls",
+  "colour": "#7a4a3a",
+  "standing": true,
+  "solid": false,
+  "width": 3,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/hall-door-pot.png"
+  },
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/hall-door-pot-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

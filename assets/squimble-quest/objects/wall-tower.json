@@ -1,0 +1,27 @@
+{
+  "folder": "Winter castle/Buildings",
+  "colour": "#8c9cc4",
+  "standing": true,
+  "solid": true,
+  "width": 6,
+  "buried": true,
+  "hitbox": [150, 84],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/wall-tower.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/wall-tower-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/wall-tower-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 24,
+  "shadowDepth": 104,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/wall-tower-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

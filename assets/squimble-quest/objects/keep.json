@@ -1,0 +1,62 @@
+{
+  "folder": "Winter castle/Buildings",
+  "colour": "#8c9cc4",
+  "standing": true,
+  "solid": true,
+  "width": 28,
+  "buried": true,
+  "posts": [
+    [0, 0, 224, 30],
+    [0, 22, 190, 70],
+    [0, 44, 880, 160]
+  ],
+  "light": [
+    {
+      "light": "keep-lamp",
+      "shadows": false,
+      "x": -62,
+      "y": -14,
+      "height": 90
+    },
+    {
+      "light": "keep-lamp",
+      "shadows": false,
+      "x": 62,
+      "y": -14,
+      "height": 90
+    },
+    {
+      "light": "keep-room",
+      "x": -300,
+      "height": 230
+    },
+    {
+      "light": "keep-room",
+      "x": 0,
+      "height": 230
+    },
+    {
+      "light": "keep-room",
+      "x": 300,
+      "height": 230
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/keep.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/keep-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/keep-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 48,
+  "shadowDepth": 208,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/keep-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

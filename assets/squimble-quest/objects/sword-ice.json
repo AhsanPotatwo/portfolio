@@ -1,0 +1,28 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7fbfe0",
+  "standing": true,
+  "solid": true,
+  "width": 5,
+  "buried": true,
+  "hitbox": [150, 56],
+  "light": [
+    {
+      "light": "keep-ghost",
+      "height": 90,
+      "radius": 200,
+      "strength": 0.45,
+      "shadows": false
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/sword-ice.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/sword-ice-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 14,
+  "shadowDepth": 72
+}

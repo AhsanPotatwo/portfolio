@@ -1,0 +1,22 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7a4a3a",
+  "standing": true,
+  "solid": true,
+  "width": 5,
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/glass-planter-1.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/glass-planter-1-shadow.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 30,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/glass-planter-1-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

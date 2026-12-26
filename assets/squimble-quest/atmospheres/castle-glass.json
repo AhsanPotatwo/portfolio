@@ -1,0 +1,10 @@
+{
+  "lightSky": "frost-and-ember",
+  "lightAmbient": "#c6c2c8",
+  "lightShadows": 40,
+  "lightBounce": 40,
+  "lightCorners": 35,
+  "lightCornerReach": 20,
+  "particles": ["motes"],
+  "particleAmount": 25
+}

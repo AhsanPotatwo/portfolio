@@ -1,0 +1,20 @@
+{
+  "folder": "Winter castle/Garden",
+  "width": 2,
+  "colour": "#dbe6fa",
+  "standing": true,
+  "tree": true,
+  "crown": [96, 60],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/nature/blossom-tree-shadow.png",
+    "frames": 12,
+    "fps": 0
+  },
+  "solid": true,
+  "hitbox": [32, 20],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/frost-tree.png",
+    "frames": 3,
+    "fps": 0
+  }
+}

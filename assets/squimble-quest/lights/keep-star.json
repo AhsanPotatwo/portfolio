@@ -1,0 +1,17 @@
+{
+  "colour": "#dbe6ff",
+  "radius": 420,
+  "strength": 1.3,
+  "cone": 110,
+  "glow": 0,
+  "glowSize": 0,
+  "window": true,
+  "glass": "assets/squimble-quest/lights/glass/win-star.png",
+  "shaft": 0.2,
+  "dust": 16,
+  "horizon": 0,
+  "view": "glass",
+  "height": 176,
+  "sill": 44,
+  "length": 184
+}

@@ -1,0 +1,9 @@
+{
+  "folder": "Winter castle/Walls",
+  "colour": "#e4ecfb",
+  "dualGrid": true,
+  "texture": "keep-top_tileset.png",
+  "field": "keep-top_field.png",
+  "solid": true,
+  "shadowHeight": 96
+}

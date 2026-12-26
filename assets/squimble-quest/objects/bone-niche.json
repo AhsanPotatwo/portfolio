@@ -1,0 +1,23 @@
+{
+  "folder": "Winter castle/On the walls",
+  "colour": "#3d4668",
+  "standing": true,
+  "solid": false,
+  "width": 2,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "keep-ghost",
+      "height": 44,
+      "y": 4,
+      "radius": 80,
+      "strength": 0.5
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/bone-niche.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/bone-niche-glow.png"
+  }
+}

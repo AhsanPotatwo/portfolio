@@ -1,0 +1,8 @@
+{
+  "folder": "Winter castle/Walls",
+  "colour": "#8c9cc4",
+  "texture": "keep-wall-base.png",
+  "blendsWith": [],
+  "solid": true,
+  "shadowHeight": 0
+}

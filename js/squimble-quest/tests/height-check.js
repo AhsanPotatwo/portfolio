@@ -81,6 +81,8 @@ assert(!map.standsOnWall({ type: 'sign', col: 0, row: 2 }), 'a sign on the floor
 // so it sorts by the wall's foot, or someone behind the wall would have it drawn again over them and the sign
 assert.strictEqual(map.objectFoot({ type: 'sign', col: 1, row: 2 }), 160, "a sign on a wall sorts by the wall's foot");
 assert.strictEqual(map.objectFoot({ type: 'sign', col: 0, row: 2 }), 96, 'one on the floor by its own base');
+OBJECT_TYPES.hanging = { ...OBJECT_TYPES.sign, overhead: true };
+assert.strictEqual(map.objectFoot({ type: 'hanging', col: 0, row: 2 }), Infinity, 'and one overhead over everyone');
 
 // tiles looked for by what they do are found where they are, as long as the box looked in, and again
 // when a tile's changed (eachTileWith())

@@ -1,0 +1,13 @@
+{
+  "folder": "Winter castle/On the walls",
+  "colour": "#a8323f",
+  "standing": true,
+  "solid": false,
+  "width": 3,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/portrait-queen.png",
+    "frames": 16,
+    "fps": 1.4
+  }
+}

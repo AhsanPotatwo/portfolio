@@ -1,0 +1,12 @@
+{
+  "folder": "Winter castle/On the floor",
+  "colour": "#5a3a3c",
+  "standing": false,
+  "solid": false,
+  "width": 5,
+  "shadow": "none",
+  "height": 1,
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/scrape.png"
+  }
+}

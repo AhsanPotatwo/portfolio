@@ -1,0 +1,27 @@
+{
+  "folder": "Winter castle/On the walls",
+  "colour": "#8c9cc4",
+  "standing": true,
+  "solid": false,
+  "width": 3,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "keep-candle",
+      "y": 12,
+      "height": 40,
+      "radius": 170
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/crypt-stairs.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/crypt-stairs-glow.png"
+  },
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/crypt-stairs-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

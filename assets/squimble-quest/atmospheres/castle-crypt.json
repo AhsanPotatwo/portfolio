@@ -1,0 +1,18 @@
+{
+  "lightSky": "frost-and-ember",
+  "lightShadows": 80,
+  "lightAmbient": "#2a3458",
+  "lightBounce": 55,
+  "lightBounceReach": 96,
+  "lightCorners": 60,
+  "lightCornerReach": 30,
+  "sound": "cave-drip",
+  "soundVolume": 20,
+  "particles": ["motes"],
+  "particleAmount": 20,
+  "mistAmount": 70,
+  "mistColour": "#a8c4ec",
+  "mistCover": 45,
+  "mistHeight": 20,
+  "mistSpeed": 5
+}

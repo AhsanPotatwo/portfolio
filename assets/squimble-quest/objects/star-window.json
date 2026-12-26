@@ -1,0 +1,16 @@
+{
+  "folder": "Winter castle/On the walls",
+  "colour": "#7fa8e0",
+  "standing": true,
+  "solid": false,
+  "width": 9,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "keep-star"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/star-window.png"
+  }
+}

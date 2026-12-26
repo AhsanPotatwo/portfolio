@@ -1,0 +1,23 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#a8323f",
+  "standing": true,
+  "solid": true,
+  "width": 5,
+  "hitbox": [112, 64],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/keep-throne.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/keep-throne-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 16,
+  "shadowDepth": 88,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/keep-throne-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

@@ -597,8 +597,9 @@ Object.assign(Lighting, {
 
   // Light > Indoors > Corners: how much less of the sky and of the light bouncing about gets into the
   // corners of a room and in round things, black see-through by how shut in each spot is, over the
-  // frame in light px (or null for none). solid tiles and objects shut it in, and they themselves are
-  // left as they are, so a wall's face isn't darkened
+  // frame in light px (or null for none). solid tiles and flat objects shut it in, and they themselves are
+  // left as they are, so a wall's face isn't darkened. a standing thing's real foot has its own shade
+  // (groundshade.js): its tiles left as they were showed as a pale box round it
   cornerShade(f, map) {
     const a = f.settings;
     const amount = a.lightCorners / 100;
@@ -626,7 +627,7 @@ Object.assign(Lighting, {
     }
     for (const obj of map.objects) {
       const type = OBJECT_TYPES[obj.type];
-      if (type?.solid && !type.lightMarker) sc.fillRect(obj.col * TILE, obj.row * TILE, type.width * TILE, type.height * TILE);
+      if (type?.solid && !type.standing && !type.lightMarker) sc.fillRect(obj.col * TILE, obj.row * TILE, type.width * TILE, type.height * TILE);
     }
     const oc = out.ctx;
     oc.filter = `blur(${Math.max(1, a.lightCornerReach / cell / 2)}px)`;

@@ -1,0 +1,19 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7fbfe0",
+  "standing": true,
+  "solid": true,
+  "width": 4,
+  "buried": true,
+  "hitbox": [108, 40],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/ice-spikes.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/ice-spikes-shadow.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "shadowEvery": 9,
+  "shadowDepth": 48
+}

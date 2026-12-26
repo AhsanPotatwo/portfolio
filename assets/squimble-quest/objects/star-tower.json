@@ -1,0 +1,38 @@
+{
+  "folder": "Winter castle/Buildings",
+  "colour": "#8c9cc4",
+  "standing": true,
+  "solid": true,
+  "width": 7,
+  "buried": true,
+  "posts": [
+    [0, 0, 84, 40],
+    [0, 28, 150, 96]
+  ],
+  "light": [
+    {
+      "light": "keep-lamp",
+      "shadows": false,
+      "y": 10,
+      "height": 84
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/star-tower.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/star-tower-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/star-tower-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 36,
+  "shadowDepth": 124,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/star-tower-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

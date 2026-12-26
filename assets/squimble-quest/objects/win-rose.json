@@ -1,0 +1,19 @@
+{
+  "folder": "Winter castle/On the walls",
+  "colour": "#7fa8e0",
+  "standing": true,
+  "solid": false,
+  "width": 5,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "keep-rose"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/win-rose.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/win-rose-glow.png"
+  }
+}

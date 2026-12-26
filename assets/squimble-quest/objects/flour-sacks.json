@@ -1,0 +1,23 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7a4a3a",
+  "standing": true,
+  "solid": true,
+  "width": 5,
+  "hitbox": [136, 48],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/flour-sacks.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/flour-sacks-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 8,
+  "shadowDepth": 48,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/flour-sacks-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

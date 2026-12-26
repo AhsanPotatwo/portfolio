@@ -1,0 +1,17 @@
+{
+  "colour": "#e8f0ff",
+  "radius": 260,
+  "strength": 1.1,
+  "cone": 70,
+  "glow": 0,
+  "glowSize": 0,
+  "window": true,
+  "glass": "assets/squimble-quest/lights/glass/win-lead.png",
+  "shaft": 0.3,
+  "dust": 16,
+  "horizon": 0,
+  "view": "glass",
+  "height": 140,
+  "sill": 32,
+  "length": 40
+}

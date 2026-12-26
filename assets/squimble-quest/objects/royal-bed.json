@@ -1,0 +1,23 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7a4a3a",
+  "standing": true,
+  "solid": true,
+  "width": 5,
+  "hitbox": [156, 92],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/royal-bed.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/royal-bed-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 10,
+  "shadowDepth": 100,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/royal-bed-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "folder": "Winter castle/Garden",
+  "colour": "#2f6a5c",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [36, 26],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/keep-topiary.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/keep-topiary-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 11,
+  "shadowDepth": 48,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/keep-topiary-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

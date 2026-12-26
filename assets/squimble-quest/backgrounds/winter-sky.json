@@ -1,0 +1,8 @@
+{
+  "image": "winter-sky.png",
+  "follow": 0.9,
+  "repeat": "across",
+  "top": "#141a44",
+  "bottom": "#c9d6f2",
+  "deep": "#2a3568"
+}

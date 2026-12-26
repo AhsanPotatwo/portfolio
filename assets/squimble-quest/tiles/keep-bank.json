@@ -1,0 +1,9 @@
+{
+  "folder": "Winter castle/Snow and ice",
+  "colour": "#b9cbef",
+  "texture": "keep-bank.png",
+  "blendsWith": [],
+  "solid": true,
+  "shadowHeight": 0,
+  "ledge": true
+}

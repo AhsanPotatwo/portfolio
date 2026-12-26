@@ -1,0 +1,22 @@
+{
+  "folder": "Winter castle/On the walls",
+  "colour": "#e0a93c",
+  "standing": true,
+  "solid": false,
+  "width": 1,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "keep-candle",
+      "height": 84,
+      "y": 6,
+      "radius": 130
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/wall-candle.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/wall-candle-glow.png"
+  }
+}

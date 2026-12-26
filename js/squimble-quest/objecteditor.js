@@ -69,6 +69,7 @@ const ObjectEditor = {
     const heightField = new Slider({ w: 180, labelWidth: 0, label: '', min: 1, max: 12, value: draft.height, unit: ' tiles' });
     const standingField = new Checkbox({ w: 180, value: draft.standing, label: 'stands up' });
     const solidField = new Checkbox({ w: 180, value: draft.solid, label: 'blocks the way' });
+    const overheadField = new Checkbox({ w: 180, value: draft.overhead, label: 'over everyone' });
     const shootOverField = new Checkbox({ w: 180, value: draft.shootOver, label: 'arrows fly over it' });
     const hitWidthField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 192, step: 2, unit: 'px', value: draft.hitbox?.[0] ?? 0, normal: 0 });
     const hitDepthField = new Slider({ w: 180, labelWidth: 0, label: '', min: 0, max: 192, step: 2, unit: 'px', value: draft.hitbox?.[1] ?? 0, normal: 0 });
@@ -92,6 +93,7 @@ const ObjectEditor = {
     // the Blocking tab: what it stops
     const blockingRows = [
       { label: 'Solid', field: solidField, tip: 'Blocks the player' },
+      { label: 'Overhead', field: overheadField, tip: 'For a standing thing up over people\'s heads, like a chandelier: it is drawn over them wherever they stand' },
       { label: 'Low', field: shootOverField, tip: 'For a low solid thing: arrows and shots go over it instead of stopping at it, through its fire if it burns one' },
       { label: 'Post width', field: hitWidthField, tip: 'For a solid post (a lamp post): how wide the foot is that you bump into, px, in the middle of its base, so you brush past it instead of its whole tile. 0 blocks its whole base' },
       { label: 'Post depth', field: hitDepthField, tip: 'How deep that foot is, px, back from the front of its base' },
@@ -227,6 +229,7 @@ const ObjectEditor = {
       draft.height = heightField.value;
       draft.standing = standingField.value;
       draft.solid = solidField.value;
+      draft.overhead = overheadField.value;
       draft.shootOver = shootOverField.value;
       draft.damagePerStep = damageField.value;
       draft.fuel = fuelField.value;

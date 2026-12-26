@@ -311,9 +311,10 @@ class Character {
       this.velocity.x = moved.x / dt;
       this.velocity.y = moved.y / dt;
     }
-    // walking for its animation (artState()): trying to go somewhere and getting there, or sliding on
-    // ice. a moving walkway or a current carrying it while it stands still isn't walking
-    this.walking = dx || dy ? Math.hypot(moved.x, moved.y) > 5 * dt : !push && Math.hypot(this.velocity.x, this.velocity.y) > 5;
+    // walking for its animation (artState()): trying to go somewhere and getting there, or running on
+    // out of a roll. sliding on ice, or a walkway or current carrying it, while it isn't trying to go
+    // anywhere is standing still
+    this.walking = dx || dy ? Math.hypot(moved.x, moved.y) > 5 * dt : this.gliding > 0 && !push && !tile?.slippery && Math.hypot(this.velocity.x, this.velocity.y) > 5;
     // steps go by how far walking really moved it, so walking into a wall is silent, and so are
     // sliding and being pushed while standing still
     if (dx || dy) this.footstep(map, Math.hypot(moved.x, moved.y));

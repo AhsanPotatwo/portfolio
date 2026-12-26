@@ -1,0 +1,23 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7a4a3a",
+  "standing": true,
+  "solid": true,
+  "width": 1,
+  "hitbox": [36, 20],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/feast-chair.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/feast-chair-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 7,
+  "shadowDepth": 48,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/feast-chair-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "folder": "Winter castle/Garden",
+  "colour": "#a8323f",
+  "standing": true,
+  "solid": true,
+  "width": 3,
+  "hitbox": [26, 18],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/keep-flag.png",
+    "frames": 8,
+    "fps": 8
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/keep-flag-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 10,
+  "shadowDepth": 16
+}

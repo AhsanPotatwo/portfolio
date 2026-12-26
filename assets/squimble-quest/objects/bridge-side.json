@@ -1,0 +1,19 @@
+{
+  "folder": "Winter castle/Buildings",
+  "colour": "#8c9cc4",
+  "standing": true,
+  "solid": true,
+  "width": 1,
+  "buried": true,
+  "hitbox": [48, 320],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/bridge-side.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/bridge-side-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 22,
+  "shadowDepth": 340
+}

@@ -1,0 +1,47 @@
+{
+  "folder": "Winter castle/Buildings",
+  "colour": "#bfe0e4",
+  "standing": true,
+  "solid": true,
+  "width": 15,
+  "buried": true,
+  "hitbox": [456, 112],
+  "light": [
+    {
+      "light": "keep-room",
+      "x": -130,
+      "y": 16,
+      "height": 80
+    },
+    {
+      "light": "keep-room",
+      "x": 0,
+      "y": 16,
+      "height": 80
+    },
+    {
+      "light": "keep-room",
+      "x": 130,
+      "y": 16,
+      "height": 80
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/winter-glasshouse.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/winter-glasshouse-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/winter-glasshouse-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 11,
+  "shadowDepth": 112,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/castle/winter-glasshouse-shade.png",
+    "frames": 6,
+    "fps": 0
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "folder": "Winter castle/Snow and ice",
+  "colour": "#e4ecfb",
+  "dualGrid": true,
+  "texture": "keep-snow_tileset.png",
+  "field": "keep-snow_field.png",
+  "stepSounds": ["step-sand-1", "step-sand-2", "step-sand-3", "step-sand-4"],
+  "stepPitch": 0.8,
+  "stepVolume": 0.7,
+  "prints": 1
+}

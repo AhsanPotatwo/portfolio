@@ -1,0 +1,17 @@
+{
+  "time": 16.6,
+  "dayLength": 20,
+  "sunFrom": 290,
+  "skyDay": "#bcd0ee",
+  "skyDusk": "#c79cc0",
+  "skyNight": "#141a3c",
+  "ground": "keep-snow",
+  "weather": ["snow"],
+  "weatherAmount": 30,
+  "weatherSound": "wind",
+  "weatherVolume": 10,
+  "outside": "castle-grounds",
+  "inside": "castle-indoors",
+  "underground": "castle-crypt",
+  "kind": "snow"
+}

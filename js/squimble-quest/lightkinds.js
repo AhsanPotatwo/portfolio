@@ -268,6 +268,29 @@ const LIGHT_SKIES = {
       { hour: 24, sky: [0.17, 0.18, 0.36], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.36, water: [0.36, 0.5, 0.66, 0.3] },
     ],
   },
+  // snow: blue shade, a low peach sun, and candles the only warm thing once it's gone
+  'frost-and-ember': {
+    say: 'frost and ember',
+    moon: [0.34, 0.44, 0.7],
+    lamps: [1.26, 0.92, 0.62],
+    lampReach: 1.15,
+    edgeColour: '#101440',
+    hours: [
+      { hour: 0, sky: [0.17, 0.2, 0.4], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.32, water: [0.4, 0.54, 0.78, 0.3] },
+      { hour: 4.6, sky: [0.2, 0.23, 0.44], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.28, water: [0.44, 0.56, 0.78, 0.3] },
+      { hour: 5.8, sky: [0.42, 0.46, 0.62], sun: [1.2, 0.8, 0.72], dark: 0.6, haze: [0.022, 0.024, 0.036], edge: 0.08, water: [0.86, 0.74, 0.86, 0.34] },
+      { hour: 7.2, sky: [0.5, 0.54, 0.65], sun: [1.14, 0.92, 0.78], dark: 0, haze: [0.014, 0.016, 0.02], edge: 0, water: [0.9, 0.88, 0.9, 0.12] },
+      { hour: 10, sky: [0.62, 0.66, 0.76], sun: [0.96, 0.92, 0.86], dark: 0, haze: [0, 0, 0], edge: 0, water: [0.86, 0.93, 1, 0] },
+      { hour: 14.5, sky: [0.61, 0.65, 0.76], sun: [0.98, 0.91, 0.82], dark: 0, haze: [0, 0, 0], edge: 0, water: [0.86, 0.92, 1, 0] },
+      { hour: 16.4, sky: [0.48, 0.51, 0.7], sun: [1.26, 0.94, 0.72], dark: 0, haze: [0.014, 0.012, 0.014], edge: 0, water: [0.96, 0.8, 0.74, 0.14] },
+      { hour: 17.4, sky: [0.38, 0.4, 0.62], sun: [1.7, 1.04, 0.74], dark: 0.35, haze: [0.03, 0.02, 0.024], edge: 0.05, water: [1, 0.7, 0.66, 0.3] },
+      { hour: 18, sky: [0.37, 0.37, 0.61], sun: [1.95, 0.98, 0.82], dark: 0.8, haze: [0.03, 0.016, 0.034], edge: 0.1, water: [0.92, 0.58, 0.72, 0.38] },
+      { hour: 18.8, sky: [0.33, 0.32, 0.57], sun: [1.6, 0.74, 0.78], dark: 1, haze: [0.02, 0.012, 0.036], edge: 0.18, water: [0.7, 0.5, 0.78, 0.4] },
+      { hour: 19.8, sky: [0.25, 0.26, 0.49], sun: [1, 0.6, 0.5], dark: 1, haze: [0.01, 0.008, 0.026], edge: 0.28, water: [0.5, 0.52, 0.78, 0.34] },
+      { hour: 21, sky: [0.17, 0.2, 0.4], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.32, water: [0.4, 0.54, 0.78, 0.3] },
+      { hour: 24, sky: [0.17, 0.2, 0.4], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.32, water: [0.4, 0.54, 0.78, 0.3] },
+    ],
+  },
   // a sun that never quite gets through the dust: olive shade, bone coloured light, and lamps left on in it
   'low-dust': {
     say: 'low dust',

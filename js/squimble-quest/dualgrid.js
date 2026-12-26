@@ -329,13 +329,13 @@ const LIP = { drop: 2, colour: 'rgba(62, 34, 18, 0.38)' };
 
 // draws something (`draw`) with its own shape in shade just under it, kept inside the box x, y, w, h so
 // none lands on the tiles round it. piece is how big a whole piece is on screen
-function drawWithLip(x, y, w, h, piece, draw) {
+function drawWithLip(x, y, w, h, piece, colour, draw) {
   const ctx = drawingContext;
   ctx.save();
   ctx.beginPath();
   ctx.rect(x, y, w, h);
   ctx.clip();
-  ctx.shadowColor = LIP.colour;
+  ctx.shadowColor = colour ?? LIP.colour;
   // a canvas shadow's offset ignores the canvas's scale, so it goes on here
   ctx.shadowOffsetY = (LIP.drop / 16) * piece * ctx.getTransform().d;
   draw();
@@ -427,7 +427,7 @@ function drawDualCorner(map, col, row, x, y, found = null, part = 'all') {
     const lip = !found && type !== lowest && (lowest.worn || lowest.field);
     const put = (x0, y0, w, h, ...from) => {
       const piece = from.shift();
-      if (lip) drawWithLip(x0, y0, w, h, ys[2] - ys[0], () => image(piece, x0, y0, w, h, ...from));
+      if (lip) drawWithLip(x0, y0, w, h, ys[2] - ys[0], lowest.lip, () => image(piece, x0, y0, w, h, ...from));
       else image(piece, x0, y0, w, h, ...from);
     };
     if (!cut) {

@@ -1,0 +1,9 @@
+{
+  "folder": "Winter castle/Floors",
+  "colour": "#8a5540",
+  "dualGrid": true,
+  "texture": "keep-parquet_tileset.png",
+  "field": "keep-parquet_field.png",
+  "lip": "rgba(38, 48, 110, 0.38)",
+  "stepSounds": ["step-wood-1", "step-wood-2", "step-wood-3", "step-wood-4"]
+}

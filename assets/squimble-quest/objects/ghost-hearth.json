@@ -1,0 +1,33 @@
+{
+  "folder": "Winter castle/Furniture",
+  "colour": "#7a4a3a",
+  "standing": true,
+  "solid": true,
+  "width": 7,
+  "light": [
+    {
+      "light": "keep-ghost",
+      "y": 14,
+      "height": 26,
+      "radius": 270,
+      "strength": 0.9
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/castle/ghost-hearth.png",
+    "frames": 4,
+    "fps": 8
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/castle/ghost-hearth-glow.png",
+    "frames": 4,
+    "fps": 8
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/castle/ghost-hearth-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 8,
+  "shadowDepth": 36
+}
