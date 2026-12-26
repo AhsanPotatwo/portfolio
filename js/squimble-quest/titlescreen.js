@@ -33,15 +33,15 @@ const TITLE = {
   // how far the mouse's torch reaches
   torch: 40,
   // the buttons, one under another down the middle. the last's on its own till the game's clicked
-  buttonHeight: 26,
+  buttonHeight: 24,
   buttons: [
-    { name: 'play', y: 112, w: 112, pick: () => TitleScreen.play() },
-    { name: 'settings', y: 145, w: 112, pick: () => PauseMenu.open() },
-    { name: 'exit', y: 178, w: 112, pick: () => document.exitFullscreen?.() },
+    { name: 'play', y: 112, w: 108, pick: () => TitleScreen.play() },
+    { name: 'settings', y: 142, w: 108, pick: () => PauseMenu.open() },
+    { name: 'exit', y: 172, w: 108, pick: () => document.exitFullscreen?.() },
   ],
-  click: { name: 'click-to-play', y: 128, w: 151 },
-  // the room round one in its picture, for its glow
-  buttonRoom: 6,
+  click: { name: 'click-to-play', y: 128, w: 145 },
+  // the room round one in its picture, for its shade
+  buttonRoom: 2,
   // leaving it (seconds): the screen shuts to a face, which looks at you, then shuts to black. after a moment
   // of that the game opens to the player's head, stays there, and opens the rest of the way
   shut: 0.8,
@@ -95,7 +95,7 @@ function drawTitleStar(name, x, y, lit) {
 // the ones with frames, by name, since getArt() looks those up by their setting
 const TITLE_ART = new Map();
 
-// one of the buttons, which lights up when it's picked
+// one of the buttons, which turns gold when it's picked
 class TitleButton extends Button {
   constructor({ name, y, w, pick }) {
     super({ x: Math.floor(GAME_W / ART_SCALE / 2 - w / 2) * ART_SCALE, y: y * ART_SCALE, w: w * ART_SCALE, h: TITLE.buttonHeight * ART_SCALE, onClick: pick });

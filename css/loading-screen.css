@@ -16,7 +16,8 @@
 .ls-squimble{
   /* one of the title pictures' px: they're for a screen 480 wide */
   --px:calc(2 * var(--u));
-  background:#10143e url("../assets/squimble-quest/title/back.png") 0 0 / 100% 100%;
+  background:#13174b url("../assets/squimble-quest/title/back.png") 0 0 / 100% 100%;
+  image-rendering:pixelated;
   color:#dfe5ff;
 }
 /* everything's where it is on the title screen, from the top left */
@@ -26,17 +27,19 @@
   top:calc(24 * var(--px));
   width:calc(345 * var(--px));
   height:auto;
+  image-rendering:auto;
 }
 /* seven stars, faded in the picture's top half and lit in its bottom half, which shows a star at a time */
 .ls-squimble .ls-stars{
-  left:calc(131.5 * var(--px));
-  top:calc(120 * var(--px));
-  width:calc(217 * var(--px));
-  height:calc(30 * var(--px));
+  left:calc(110.5 * var(--px));
+  top:calc(116 * var(--px));
+  width:calc(259 * var(--px));
+  height:calc(35 * var(--px));
 }
 .ls-squimble .ls-stars,
 .ls-squimble .ls-stars-lit{
-  background:url("../assets/squimble-quest/title/loading-stars.png") 0 0 / calc(217 * var(--px)) calc(60 * var(--px)) no-repeat;
+  image-rendering:auto;
+  background:url("../assets/squimble-quest/title/loading-stars.png") 0 0 / calc(259 * var(--px)) calc(70 * var(--px)) no-repeat;
 }
 .ls-squimble .ls-stars-lit{
   /* the plain width first for browsers without round(), and a touch over so the last one isn't rounded away */

@@ -15,9 +15,10 @@
 const LoadingScreen = {
   THEMES: {
     // squimble quest's title screen before its stars are up (js/squimble-quest/titlescreen.js): the same sky and
-    // logo in the same place, so one fades into the other, and a row of its stars lighting up one by one
+    // logo in the same place, so one fades into the other, and a row of its stars lighting up one by one.
+    // the logo and stars are pixel art drawn 4 times bigger, so they're shrunk to fit, which stays sharp
     squimble: `
-      <img class="ls-title" src="assets/squimble-quest/title/logo.png" alt="" width="345" height="60">
+      <img class="ls-title" src="assets/squimble-quest/title/loading-logo.png" alt="" width="1380" height="240">
       <div class="ls-stars"><div class="ls-stars-lit"></div></div>
       <p class="ls-text" data-ls-text></p>`,
   },
