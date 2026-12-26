@@ -14,6 +14,8 @@
 //
 //   width, height          its hitbox in px, what attacks hit. a sprite can be any size over it
 //   feetWidth, feetHeight  the bit at the bottom that bumps into walls
+//   printSize              how big its footprints are, times the squimble's, or null to go by feetWidth
+//                          (footprints.js)
 //   speed                  walking speed in px/s
 //   maxHealth              how much damage it takes to beat it
 //   weapon                 its weapon's settings, like the grunt's claws (weapons.js), or null if it
@@ -94,6 +96,7 @@ const ENEMY_DEFAULTS = {
   height: 56,
   feetWidth: 24,
   feetHeight: 14,
+  printSize: null,
   speed: 100,
   maxHealth: 50,
   weapon: null,

@@ -83,9 +83,13 @@ class Character {
     this.pushVelocity = { x: 0, y: 0 };
     // a shove that takes over walking is going (pushTowards(), pushedHard())
     this.pushLocked = false;
-    // which foot stepped last (1 or -1), px walked since then, and that step's sound (footstep())
+    // seconds into its walk animation (walkedFor()), and which time a foot's come down in it that was
+    this.walkTime = 0;
+    this.landed = 0;
+    // which foot stepped last (1 its right, -1 its left), px walked since then, and that step's sound
+    // (footstep())
     this.stepSide = 1;
-    this.stepDistance = FOOTSTEPS.stride * FOOTSTEPS.firstStep;
+    this.stepDistance = Infinity;
     this.lastStep = null;
 
     this.maxHealth = settings.maxHealth;
@@ -315,10 +319,18 @@ class Character {
     // out of a roll. sliding on ice, or a walkway or current carrying it, while it isn't trying to go
     // anywhere is standing still
     this.walking = dx || dy ? Math.hypot(moved.x, moved.y) > 5 * dt : this.gliding > 0 && !push && !tile?.slippery && Math.hypot(this.velocity.x, this.velocity.y) > 5;
-    // steps go by how far walking really moved it, so walking into a wall is silent, and so are
-    // sliding and being pushed while standing still
-    if (dx || dy) this.footstep(map, Math.hypot(moved.x, moved.y));
-    else this.stepDistance = FOOTSTEPS.stride * FOOTSTEPS.firstStep;
+    // its legs go as fast as the ground goes by, so they're slower on sand. they start on the second
+    // frame, a foot already up, so the first step comes quickly. walking into a wall is silent, and so
+    // are sliding and being pushed while standing still
+    if (this.walking) {
+      const walked = Math.hypot(moved.x, moved.y);
+      if (!this.walkTime) this.walkTime = 1 / this.walkArt().fps;
+      this.walkTime += Math.min(dt, walked / this.speed);
+      this.footstep(map, walked);
+    } else {
+      this.walkTime = this.landed = 0;
+      this.stepDistance = Infinity;
+    }
 
     // being shoved (pushTowards()) goes on top, slowing down, and bumping into something stops it
     // that way too
@@ -388,19 +400,28 @@ class Character {
     return 0;
   }
 
-  // counts up px walked, and every FOOTSTEPS.stride (config.js) plays a step from the tile it's on
-  // (stepSounds and the rest in tiles.js) at its feet. one of the tile's sounds at random, never the
+  // each time its walk animation puts a foot down, plays a step from the tile it's on (stepSounds and the
+  // rest in tiles.js) at its feet, unless it's hardly moved since the last (FOOTSTEPS, config.js).
+  // one of the tile's sounds at random, never the
   // last one again if there's a choice. other people's are quieter (othersVolume), and ones too far
   // away to hear don't play at all, so a crowd of enemies doesn't pile up sounds. doppler's off, or
   // your own steps would bend as you walk away from them. soft ground (prints) keeps a footprint too
   footstep(map, walked) {
     this.stepDistance += walked;
-    if (this.stepDistance < FOOTSTEPS.stride) return;
-    this.stepDistance %= FOOTSTEPS.stride;
+    // a sheet's frames are both feet down, one up, both down, the other up
+    const { fps, frames } = this.walkArt();
+    const landed = Math.floor((this.walkTime * fps) / (frames / 2));
+    if (landed === this.landed) return;
+    this.landed = landed;
+    // the first up is its left, but its right facing right, whichever's nearer you
+    const first = this.facing.x > 0 ? 1 : -1;
+    const side = landed % 2 ? first : -first;
+    if (this.stepDistance < (side === this.stepSide ? FOOTSTEPS.sameFoot : FOOTSTEPS.closest)) return;
+    this.stepDistance = 0;
     const tile = this.tile;
     // the editor's weapon preview walks too (weaponeditor.js)
     if (!tile || this.inPreview) return;
-    this.stepSide = -this.stepSide;
+    this.stepSide = side;
     if (tile.prints > 0) Footprints.step(this, map, this.stepSide); // footprints.js
     this.kickUp(tile.stepParticles);
     if (!tile.stepSounds?.length) return;
@@ -1073,20 +1094,23 @@ class Character {
   // animation: dead, rolling, hurt, attacking (swinging, or drawing a bow), walking or standing.
   // another swing starts the attack over. only for drawing, so it goes by the page's clock
   artState() {
-    // EXPERIMENT(attack-poses): take out walkedFrom and walkedFor(), and time is always now - this.shown.since
-    // how long it's walked for, whatever else it does on the way, so its legs don't miss a step
-    if (!this.walking || this.walkedFrom === undefined) this.walkedFrom = millis();
     const state = this.dead ? 'death' : this.rolling() ? 'roll' : this.hurtTimer > 0 ? 'hurt' : this.swing || this.charge !== null ? 'attack' : this.walking ? 'walk' : 'idle';
     const now = millis() / 1000;
     if (state !== this.shown?.state || (state === 'attack' && this.swing !== this.shown.swing)) this.shown = { state, swing: this.swing, since: now };
     // on the roll's own clock, so it's a ball for just as long as it's rolling
     if (state === 'roll') return { state, time: this.roll?.time ?? ROLL.time + ROLL.getUp - this.gettingUp };
-    return { state, time: ATTACK_POSES && state === 'walk' ? this.walkedFor() : now - this.shown.since };
+    return { state, time: state === 'walk' ? this.walkedFor() : now - this.shown.since };
   }
 
-  // seconds it's been walking
+  // seconds it's been walking, slower on slow ground (walk()). it carries on whatever else it does on the
+  // way, so its legs don't miss a step
   walkedFor() {
-    return (millis() - (this.walkedFrom ?? millis())) / 1000;
+    return this.walkTime;
+  }
+
+  // the picture its steps are timed by, or the player's without one
+  walkArt() {
+    return this.settings.walkImage?.fps ? this.settings.walkImage : PLAYER.walkImage;
   }
 
   // the health bar over its head, in healthBarColour, with the health it just lost as a light trail

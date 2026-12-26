@@ -28,6 +28,7 @@
   "voice": "little-voice",
   "width": 24,
   "height": 40,
+  "printSize": 0.65,
   "colour": "#fff8c8",
   "outline": "#4f1e03",
   "look": {

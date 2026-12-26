@@ -358,11 +358,14 @@ const PLAYER_ROLE = 'developer';
 // footsteps (Character.footstep()), for everyone. which sound each step makes is up to the tile it
 // lands on (its stepSounds, tiles.js, or the tile editor's Footsteps tab)
 const FOOTSTEPS = {
-  // px walked between steps. the player walks 170 px/s, so 44 is about 4 steps a second, and slow
-  // tiles (sand, dirt) give slower steps by themselves
+  // a step comes each time the walk animation puts a foot down: 4 a second for the player, about 42 px
+  // apart, and slower on slow tiles (sand). ones closer than this many px to the last are left out, so
+  // people with slow little steps don't patter. the same foot twice (turning round can do it) has to be
+  // further
+  closest: 25,
+  sameFoot: 40,
+  // px between the swells steps make in the wakes in water (wakes.js)
   stride: 44,
-  // how far into a stride you are when you start walking (0 to 1), so the first step comes quickly
-  firstStep: 0.6,
   // enemies' and npcs' steps, times as loud as yours. 0 turns them off
   othersVolume: 0.6,
   // and townsfolk's (passes, npcs.js). off, as there's enough of them that a busy square would never stop pattering
@@ -411,8 +414,8 @@ const PLAYER = {
   // rectangle. drawn at their own size with their bottom middle on the feet (drawCharacter() in
   // character.js), so they can be bigger than the hitbox. image is standing still, and the rest are
   // what it's doing, each falling back to image if it's null (characterArt()). standing is the walk's
-  // first frame (fps 0 holds it). walking at 8 fps puts a foot down about as often as the footsteps
-  // (FOOTSTEPS.stride)
+  // first frame (fps 0 holds it). a foot comes down every second frame, which is
+  // when it steps (Character.footstep())
   image: { image: 'assets/squimble-quest/npcs/squimble-final.png', frames: 4, fps: 0, directions: 4 },
   walkImage: { image: 'assets/squimble-quest/npcs/squimble-final.png', frames: 4, fps: 8, directions: 4 },
   // what it looks like, built from parts and recoloured (looks.js), drawn instead of the pictures above

@@ -1,5 +1,5 @@
 // checks footsteps (Character.footstep() in character.js, FOOTSTEPS in config.js, a tile's
-// stepSounds in tiles.js): one a stride, the first one quickly, from the tile's sounds without the
+// stepSounds in tiles.js): one each time a foot comes down in the walk animation, the first one quickly, from the tile's sounds without the
 // same one twice in a row, none walking into a wall, quieter for others, none out of earshot. run it
 // with node js/squimble-quest/tests/footstep-check.js
 // no output means it all passed
@@ -30,18 +30,37 @@ function walker(mine = true) {
 }
 const right = { move: { x: 1, y: 0 }, aim: null, attack: false };
 
-// a second of walking is speed / stride steps, give or take the first one coming early
+// a step for every other frame of the walk, on the frame a foot comes down and from that foot
 const you = walker();
 you.step(right, 1);
-const expected = (game.PLAYER.speed + FOOTSTEPS.stride * FOOTSTEPS.firstStep) / FOOTSTEPS.stride;
+const expected = game.PLAYER.walkImage.fps / 2;
 assert(Math.abs(played.length - expected) <= 1, `about ${expected.toFixed(1)} steps a second, got ${played.length}`);
 for (let i = 1; i < played.length; i++) assert(played[i].name !== played[i - 1].name, 'never the same sound twice in a row');
 assert(played.every((p) => p.volume >= FOOTSTEPS.softest && p.volume <= 1 && p.doppler === 0 && p.rate >= 0.9 && p.rate <= 1.1), 'full volume, no doppler, pitch within 10%');
 
-// the first step comes within (1 - firstStep) of a stride of starting again
+for (const [x, y, first] of [[0, 1, -1], [0, -1, -1], [-1, 0, -1], [1, 0, 1]]) {
+  const c = walker();
+  for (let i = 0; i < 120; i++) {
+    const heard = played.length;
+    c.step({ move: { x, y }, aim: null, attack: false }, 1 / 60);
+    if (played.length === heard) continue;
+    const frame = Math.floor(c.walkedFor() * game.PLAYER.walkImage.fps) % 4;
+    assert(frame % 2 === 0 && c.stepSide === (frame === 2 ? first : -first), `walking ${x}, ${y} steps with the foot that came down`);
+  }
+}
+
+// legs go as slow as the ground makes them, and steps with them
+played.length = 0;
+tile.speed = 0.5;
+const slow = walker();
+slow.step(right, 2);
+assert(Math.abs(slow.walkedFor() - 1) < 0.2 && Math.abs(played.length - expected) <= 1, 'half as fast on slow ground');
+tile.speed = 1;
+
+// the first step comes a frame of the walk after starting again
 played.length = 0;
 you.step(STAND_STILL, 0.5);
-you.step(right, (FOOTSTEPS.stride * (1 - FOOTSTEPS.firstStep)) / game.PLAYER.speed + 0.02);
+you.step(right, 1 / game.PLAYER.walkImage.fps + 0.02);
 assert.strictEqual(played.length, 1, 'first step comes quickly');
 
 // silent walking into a wall, with one sound, for others quieter, and out of earshot not at all
@@ -83,7 +102,7 @@ for (let i = 2; i < trail.length; i++) assert.strictEqual(trail[i].y, trail[i - 
 Footprints.update(PRINTS.life + 0.01);
 assert.strictEqual(Footprints.list.length, 0, 'they fill in');
 const edge = walkOn(200, right, 2);
-assert(edge.length > 0 && edge.every((p) => (p.x + 7) * 2 <= 320), 'none reach onto the grass');
+assert(edge.length > 0 && edge.every((p) => (p.x + 14) * 2 <= 320), 'none reach onto the grass');
 lying = [{ type: 'tree' }];
 assert(walkOn(-300, right, 1).length > 0, 'a standing thing does not stop them');
 lying = [{ type: 'rug' }];
@@ -91,9 +110,15 @@ assert.strictEqual(walkOn(-300, right, 1).length, 0, 'none on a rug');
 lying = [];
 // the light's always from up the screen: a print's top row is in shade whichever way it's turned
 for (const shape of ['across', 'down', 'slant']) for (const flip of [false, true]) {
-  const px = soft.printPx(shape, flip);
+  const px = soft.printPx(shape, flip, flip);
   assert(px.filter((p) => p.y === 0).every((p) => p.kind === 'd') && px.some((p) => p.kind === 'l'), `${shape} is lit from up the screen`);
 }
+// the broad toe end leads whichever way it's walking, and bigger feet leave bigger prints
+const across = (px, y) => px.filter((p) => p.y === y && p.kind !== 'l').length;
+const toesDown = soft.printPx('down', false, false);
+const toesUp = soft.printPx('down', false, true);
+assert(across(toesDown, 7) > across(toesDown, 0) && across(toesUp, 0) > across(toesUp, 7), 'toes lead');
+assert.strictEqual(Math.max(...soft.printPx('across', false, false, 1.5).map((p) => p.x)) + 1, 21, 'bigger feet, bigger prints');
 
 // ---------- dust (stepParticles in tiles.js) ----------
 const puffs = [];

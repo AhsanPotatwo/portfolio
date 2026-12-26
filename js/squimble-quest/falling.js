@@ -206,7 +206,7 @@ const Falling = {
     // the walk's two steps, one after the other
     const frame = Math.floor(f.at * FALL.kick) % 2 ? 3 : 1;
     const art = characterArt(settings, 'walk');
-    drawCharacter(settings, x, y, { state: 'walk', time: (frame + 0.5) / (art?.fps || 1), facing: { x: faceX, y: faceY }, worn, posed: fallingPose(player, row, frame, f.at) });
+    drawCharacter(settings, x, y, { state: 'walk', time: (frame + 0.5) / (art?.fps || 1), facing: { x: faceX, y: faceY }, worn, posed: fallingPose(player, row, frame) });
   },
 };
 
@@ -248,25 +248,22 @@ function drawDropped({ item, x, y, age, turn, way }) {
   pop();
 }
 
-// c falling: its arms thrown up by the air and flapping about in it. null for one that can't be posed (poses.js),
+// c falling: its arms held up and out by the air. null for one that can't be posed (poses.js),
 // which is drawn walking on nothing
-function fallingPose(c, row, frame, time) {
+function fallingPose(c, row, frame) {
   const sheet = armlessSheet(c);
   if (!sheet) return null;
   const { part } = sheet;
   const bob = part.bob[frame] ?? 0;
   const sideOn = row === 1 || row === 2;
-  // 12 times a second, and each arm on its own
-  const beat = Math.floor(time * 12);
-  const flap = (i, way) => Math.round((noise(beat * 0.6, i * 10 + way * 5) - 0.5) * 7);
   const arms = part.shoulders[row].map((across, i) => {
     const out = Math.sign(across);
     const shoulder = { x: across, y: -(part.shoulderHeight + bob) };
     // side on, one out in front and the other out behind, or its head would hide them
     const ahead = (row === 1 ? -1 : 1) * (i ? -1 : 1);
-    const hand = { x: across + (sideOn ? ahead * 11 : out * 6) + flap(i, 0) * (sideOn ? 0.5 : 1), y: shoulder.y - (sideOn ? 0 : 6.5) + flap(i, 1) };
+    const hand = { x: across + (sideOn ? ahead * 13 : out * 6), y: shoulder.y - (sideOn ? 2 : 6.5) };
     return { shoulder, hand, behind: sideOn && i === 1, dark: sideOn && i === 1, elbow: { x: sideOn ? ahead : out, y: 1 }, joint: null, inward: sideOn ? (row === 2 ? 1 : -1) : -out, hanging: false, pawTo: sideOn ? null : { x: 0, y: -1 } };
   });
-  const key = `falling ${row} ${frame} ${arms.map((a) => [a.hand.x, a.hand.y])}`;
+  const key = `falling ${row} ${frame}`;
   return cached(sheet.poses, key, () => makePose(sheet, row, frame, squashedBody(sheet, row, frame, 0, 0), { x: 0, y: 0 }, bob, arms), 200).body;
 }

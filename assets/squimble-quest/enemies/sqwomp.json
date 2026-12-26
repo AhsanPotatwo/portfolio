@@ -3,6 +3,7 @@
   "height": 36,
   "feetWidth": 32,
   "feetHeight": 16,
+  "printSize": 0.7,
   "speed": 125,
   "maxHealth": 20,
   "weapon": {
