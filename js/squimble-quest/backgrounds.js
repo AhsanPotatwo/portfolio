@@ -79,7 +79,7 @@ function backgroundOf(map) {
 }
 
 const Backgrounds = {
-  // what's on the map now: { map, edits, rock [{ x, y, frame }], rising [{ x, y, col, row, type, down, speed }] }
+  // what's on the map now: { map, stamp, rock [{ x, y, frame }], rising [{ x, y, col, row, type, down, speed }] }
   here: null,
   time: 0,
   // the rising tile they're on, and when one last made a sound
@@ -89,12 +89,12 @@ const Backgrounds = {
   // the ground's edges and the tiles that rise, found again when the map's changed
   look(map) {
     const { here } = this;
-    if (here?.map === map && !Editor.active && here.edits === (map.edits ?? 0)) return here;
+    if (here?.map === map && here.stamp === map.stamp) return here;
     const ground = (col, row) => {
       const type = map.get(col, row);
       return Boolean(type) && !type.rises;
     };
-    const now = { map, edits: map.edits ?? 0, rock: [], rising: [] };
+    const now = { map, stamp: map.stamp, rock: [], rising: [] };
     for (let row = map.top; row < map.top + map.rows; row++) {
       let from = null;
       for (let col = map.left; col <= map.left + map.cols; col++) {

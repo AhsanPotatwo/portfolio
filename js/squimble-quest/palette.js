@@ -37,6 +37,9 @@ class PaletteGrid extends UIElement {
     // the name of the square the mouse is over, or null, and the folder
     this.hoveredName = null;
     this.hoveredFolder = null;
+    // what names() and rows() last worked out, as it's a lot to put in order every frame
+    this.keptNames = new Map();
+    this.keptRows = null;
     // the open folders, each like "object/Market/Stalls"
     this.open = new Set();
     try {
@@ -46,12 +49,23 @@ class PaletteGrid extends UIElement {
   }
 
   saveOpen() {
+    this.keptRows = null;
     try { localStorage.setItem(PALETTE_FOLDERS_KEY, JSON.stringify([...this.open])); } catch (e) {}
   }
 
   // everything on a tab that matches the search box, if it has anything in it, a folder at a time. the Weapons tab
-  // also has the enemies' own weapons at the end (weaponeditor.js). lights on their own are only on the Lights tab
+  // also has the enemies' own weapons at the end (weaponeditor.js). lights on their own are only on the Lights tab.
+  // kept till the search or what there is changes, so don't change the list
   names(tab = Editor.tab) {
+    const { text } = Editor.search;
+    const kept = this.keptNames.get(tab);
+    if (kept?.text === text && kept.changes === Editor.changes) return kept.list;
+    const list = this.findNames(tab);
+    this.keptNames.set(tab, { text, changes: Editor.changes, list });
+    return list;
+  }
+
+  findNames(tab) {
     const names = Object.keys(EDITOR_CATALOGUES[tab]).filter((name) => tab !== 'object' || !OBJECT_TYPES[name].lightMarker);
     const all = tab === 'weapon' ? [...names, ...enemyWeaponNames()] : names;
     const found = all.filter((name) => Editor.search.matches(name, EDITOR_CATALOGUES[tab][name]?.label, folderOf(tab, name)));
@@ -103,11 +117,16 @@ class PaletteGrid extends UIElement {
   }
 
   // what's in the palette from the top down, px from its top before scrolling: folders as { folder (its path), label,
-  // depth, open, names, top, h, end (where what's in it stops) } and squares as { name, x (across), top }
+  // depth, open, names, top, h, end (where what's in it stops) } and squares as { name, x (across), top }. kept like names()
   rows() {
+    const names = this.names();
+    if (this.keptRows?.names !== names) this.keptRows = { names, list: this.layRows(names) };
+    return this.keptRows.list;
+  }
+
+  layRows(names) {
     const L = EDITOR_LAYOUT;
     const F = PALETTE_FOLDER;
-    const names = this.names();
     const columns = Math.floor((this.w - L.padding * 2 - L.scrollbarWidth) / L.cellSize);
     const gap = (L.cellSize - L.swatchSize) / 2;
     const left = (this.w - L.scrollbarWidth - columns * L.cellSize) / 2 + gap;

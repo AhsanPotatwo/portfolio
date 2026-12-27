@@ -164,8 +164,7 @@ const Surface = {
     // the box round the liquid tiles on screen, and a tile more all round for the ground whose edges
     // hang over them
     let col0 = Infinity, col1 = -Infinity, row0 = Infinity, row1 = -Infinity;
-    const playing = typeof Editor !== 'undefined' && !Editor.active;
-    if (playing) {
+    if (typeof Editor !== 'undefined') {
       this.freshChunks(map);
       this.warmShore(map, firstCol, lastCol, firstRow, lastRow);
     }
@@ -188,7 +187,7 @@ const Surface = {
     const now = millis() / 1000;
     // on lower levels it's only worked out again every few frames, and what's mirrored in it on one between, so no
     // frame has both (waterEvery in graphics.js)
-    const every = playing ? Graphics.now.waterEvery : 1;
+    const every = typeof Editor !== 'undefined' ? Graphics.now.waterEvery : 1;
     const box = [col0, row0, cw, ch].join();
     const kept = this.keptMap === map && this.keptBox === box && this.keptCanvas === this.canvas && this.shoreKey?.length > 0;
     this.keptMap = map;
@@ -270,11 +269,11 @@ const Surface = {
   // liquid in each quarter tile (its own on a liquid tile, or what shows under the ground's edges,
   // dualUnder() in dualgrid.js), and this.water, 1 for every picture px where the liquid shows, which
   // is those quarters less the dual grid pieces' pixels, so it's the art's real edge.
-  // kept while the tiles stay the same. walking along a shore makes it again at every tile, so while playing it's put
+  // kept while the tiles stay the same. walking along a shore makes it again at every tile, so in the game it's put
   // together from chunks already worked out (shoreChunk()), and it mustn't read anything back off the graphics card:
   // that stalled the game for 16 ms or more
   shore(map, col0, row0, cw, ch) {
-    if (typeof Editor !== 'undefined' && !Editor.active) return this.joinShore(map, col0, row0, cw, ch);
+    if (typeof Editor !== 'undefined') return this.joinShore(map, col0, row0, cw, ch);
     const key = [col0, row0, cw, ch];
     for (let row = row0 - 1; row <= row0 + ch; row++) {
       for (let col = col0 - 1; col <= col0 + cw; col++) {
@@ -290,13 +289,31 @@ const Surface = {
     this.shallowCanvas = canvas;
   },
 
-  // the chunks of the map's shore worked out so far, forgotten once a tile's changed, or how a kind of tile looks
-  // has. every frame, as it's what sees that
+  // the chunks of the map's shore worked out so far, forgotten once a tile near them's changed, or all of them once
+  // how a kind of tile looks has. every frame, as it's what sees that
   freshChunks(map) {
     const kinds = Object.values(TILE_TYPES).flatMap((type) => [type, type.dualTiles]);
     const c = this.chunks;
-    if (c?.map === map && c.edits === map.edits && this.shoreKey && kinds.length === c.kinds.length && kinds.every((k, i) => k === c.kinds[i])) return;
-    this.chunks = { map, edits: map.edits, kinds, done: new Map() };
+    const { left, top, cols, rows } = map;
+    const size = [left, top, cols, rows].join();
+    if (c?.map === map && c.size === size && this.shoreKey && kinds.length === c.kinds.length && kinds.every((k, i) => k === c.kinds[i])) {
+      if (c.edits === map.edits) return;
+      // painting in the editor: a chunk reads a tile past its own edges, and those tiles' neighbours
+      const n = SURFACE.chunk;
+      const reach = 2;
+      map.tiles.forEach((name, i) => {
+        if (name === c.tiles[i]) return;
+        const col = left + (i % cols);
+        const row = top + Math.floor(i / cols);
+        for (let cy = Math.floor((row - reach) / n); cy <= Math.floor((row + reach) / n); cy++) {
+          for (let cx = Math.floor((col - reach) / n); cx <= Math.floor((col + reach) / n); cx++) c.done.delete(cy * 65536 + cx);
+        }
+      });
+      Object.assign(c, { edits: map.edits, tiles: map.tiles.slice() });
+      this.shoreKey = [];
+      return;
+    }
+    this.chunks = { map, edits: map.edits, size, tiles: map.tiles.slice(), kinds, done: new Map() };
     this.shoreKey = [];
   },
 

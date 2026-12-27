@@ -17,10 +17,16 @@
 //
 // multiplayer: only for this computer's player, and the world stops while it's up
 
+// how many pictures the editor has coming in at once (Regions.loadAll())
+const EDITOR_PICTURES = 6;
+
 const Regions = {
   // the regions asked for, by name, each a promise that finishes once its pictures are in, and the ones that have
   asked: {},
   loaded: new Set(),
+  // what the editor's still to load, a list of want()s (loadAll()), and whether it's at it
+  left: null,
+  loadingAll: false,
 
   of(name) {
     const map = getMap(name); // maps.js
@@ -57,9 +63,17 @@ const Regions = {
     for (const name of objects) if (OBJECT_TYPES[name]) loadArtOf(OBJECT_TYPES[name], 'object'); // utils.js
   },
 
-  // every picture there is, for the editor (Editor.open())
-  loadAll() {
-    this.want(Object.keys(TILE_TYPES), Object.keys(OBJECT_TYPES));
+  // every picture there is, for the editor (Editor.open()), a few a frame while it's open: all at once stopped it for
+  // seconds. ones the palette shows before their turn load straight away (drawPaletteArt() in editor.js, getArt() in art.js)
+  async loadAll() {
+    this.left ??= [...Object.keys(TILE_TYPES).map((name) => [[name], []]), ...Object.keys(OBJECT_TYPES).map((name) => [[], [name]])];
+    if (this.loadingAll) return;
+    this.loadingAll = true;
+    while (Editor.active && this.left.length) {
+      if (PICTURES.asked - PICTURES.done < EDITOR_PICTURES) this.want(...this.left.shift());
+      else await new Promise((done) => setTimeout(done, 16));
+    }
+    this.loadingAll = false;
   },
 };
 

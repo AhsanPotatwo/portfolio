@@ -382,6 +382,7 @@ function fillLightsTab() {
   if (Object.keys(tab.types).join() === names.join()) return;
   for (const name of Object.keys(tab.types)) delete tab.types[name];
   for (const [name, type] of lit) tab.types[name] = type;
+  Editor.changes++;
 }
 
 // a placed light's own settings over its kind's, as a kind of its own. own is a map object's "light"

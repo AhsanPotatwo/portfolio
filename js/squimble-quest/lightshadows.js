@@ -134,13 +134,12 @@ function shadowBoxes(map, area) {
   return boxes;
 }
 
-// the walls of shadowBoxes(). they're the same till the area's over other tiles or a tile's changed, but
-// worked out every time in the editor, so its changes show straight away
+// the walls of shadowBoxes(). they're the same till the area's over other tiles or a tile's changed
 const WALL_BOXES = { map: null, key: '', boxes: [] };
 
 function wallBoxes(map, area) {
-  const key = [area.left, area.right, area.top, area.bottom].map((v) => Math.floor(v / TILE)).join() + ` ${map.edits}`;
-  if (Editor.active || WALL_BOXES.map !== map || WALL_BOXES.key !== key) Object.assign(WALL_BOXES, { map, key: Editor.active ? '' : key, boxes: findWallBoxes(map, area) });
+  const key = [area.left, area.right, area.top, area.bottom].map((v) => Math.floor(v / TILE)).join() + ` ${map.stamp}`;
+  if (WALL_BOXES.map !== map || WALL_BOXES.key !== key) Object.assign(WALL_BOXES, { map, key, boxes: findWallBoxes(map, area) });
   return WALL_BOXES.boxes;
 }
 

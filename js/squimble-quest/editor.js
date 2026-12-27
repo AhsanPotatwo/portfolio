@@ -225,6 +225,9 @@ const EDITOR_RECENT_KEY = 'sq-editor-recent';
 
 const Editor = {
   active: false,
+  // goes up whenever kinds of tile, object or anything else in the palette might have changed, as only
+  // boxes change them (boxMayChange()). what's kept from frame to frame goes by it (TileMap.stamp in tilemap.js)
+  changes: 0,
   // what's picked in the palette, { kind, name } (kind is from EDITOR_TABS), which Paint, Fill and
   // Rectangle use. it starts on a tile that doesn't exist so checkSelected() picks the first real one
   // once the tiles load
@@ -487,6 +490,7 @@ const Editor = {
     // every way in comes through here, so this is the one check (ROLES in config.js)
     if (!player.can('build')) return;
     this.active = true;
+    this.changes++;
     // for the palette (falling.js)
     Regions.loadAll();
     // the editor has its own bars, so the dev menu would only be in the way (View > Dev menu opens it)
@@ -525,6 +529,7 @@ const Editor = {
 
   close(player, camera) {
     this.active = false;
+    this.changes++;
     // where townsfolk can walk might have changed (townsfolk.js)
     Townsfolk.forget();
     // nothing half done carries over to next time
@@ -669,6 +674,8 @@ const Editor = {
     // the sound editor covers everything and takes over until it closes (soundeditor.js), and so does
     // the world map (the warp graph without a box under it)
     const boxOpen = SoundEditor.active || FormBox.active || WarpGraph.active;
+    // (a box's button can close it before this)
+    if (this.boxMayChange(boxOpen)) this.changes++;
     if (boxOpen) {
       this.uiAlpha = 1;
       this.stillFor = EDITOR_UI_FADE.showDelay;
@@ -680,6 +687,7 @@ const Editor = {
       if (SoundEditor.active) SoundEditor.update();
       else if (WarpGraph.active) WarpGraph.update();
       else FormBox.update();
+      if (this.boxMayChange(boxOpen)) this.changes++;
       return;
     }
 
@@ -755,6 +763,15 @@ const Editor = {
       this.boxWasOpen = false;
       EditHistory.update(map, dt, nudged);
     }
+  },
+
+  // could a box have changed a kind of something this frame (changes)? it's open and something's pressed, or it's just
+  // shut. and a few times a second whatever happens, for what isn't a click or a key (a picture coming in)
+  boxMayChange(open) {
+    if (!open) return this.boxWasOpen;
+    if (!FormBox.active && !SoundEditor.active && !WarpGraph.active) return true;
+    const { buttonsHeld, buttonsPressed, buttonsReleased, keysPressed, typed } = Input;
+    return buttonsHeld.size + buttonsPressed.size + buttonsReleased.size + keysPressed.size + typed.length > 0 || frameCount % 10 === 0;
   },
 
   // any object, enemy, npc, item, warp or sound block on this tile?
@@ -2317,6 +2334,7 @@ function drawTip(words, middleX, y, left, right) {
 // 'erase'), size px square at x, y. tiles fill the whole square, and everything else sits on a dark one
 function drawPaletteArt(kind, name, x, y, size) {
   if (kind === 'tile') {
+    if (TILE_TYPES[name]?.waiting) loadTilePictures(TILE_TYPES[name]); // tiles.js
     drawTypeArt(TILE_TYPES[name], x, y, size, size);
     return;
   }

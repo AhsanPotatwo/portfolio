@@ -662,7 +662,7 @@ function sortTiles() {
 // every map that's been built uses `to` (a tile name or null) where it used `from` (maps.js). the
 // editor's undo and copy and paste swap old names when they're used (resolveTileName())
 function swapTileInMaps(from, to) {
-  for (const map of Object.values(VISITED_MAPS)) map.tiles = map.tiles.map((name) => (name === from ? to : name));
+  for (const map of Object.values(VISITED_MAPS)) Object.assign(map, { tiles: map.tiles.map((name) => (name === from ? to : name)), edits: (map.edits ?? 0) + 1 });
 }
 
 // the names of the maps that use a tile. it builds every map to look (maps.js)

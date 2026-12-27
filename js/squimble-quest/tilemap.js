@@ -116,22 +116,23 @@ class TileMap {
   // ('light', 'particles'...), a row at a time. there are few of them among everything on screen, and lots of
   // things look for them every frame, so where they are is kept till a tile's changed
   eachTileWith(key, firstCol, lastCol, firstRow, lastRow, fn) {
-    // the editor changes tiles, and what kinds of tile are, any time, so nothing's kept from one call to the next
-    // (NaN isn't anything's edits)
-    const live = Editor.active;
-    if (live || !this.tilesWith || this.tilesWith.edits !== (this.edits ?? 0)) this.tilesWith = { edits: live ? NaN : this.edits ?? 0 };
-    const from = live ? Math.max(this.left, firstCol) : this.left;
-    const to = live ? Math.min(this.left + this.cols - 1, lastCol) : this.left + this.cols - 1;
+    if (this.tilesWith?.stamp !== this.stamp) this.tilesWith = { stamp: this.stamp };
     const rows = (this.tilesWith[key] ??= new Map());
     for (let row = Math.max(this.top, firstRow); row <= Math.min(this.top + this.rows - 1, lastRow); row++) {
       let cols = rows.get(row);
       if (!cols) {
         cols = [];
-        for (let col = from; col <= to; col++) if (this.get(col, row)?.[key]) cols.push(col);
+        for (let col = this.left; col < this.left + this.cols; col++) if (this.get(col, row)?.[key]) cols.push(col);
         rows.set(row, cols);
       }
       for (const col of cols) if (col >= firstCol && col <= lastCol) fn(col, row, this.get(col, row));
     }
+  }
+
+  // a number that goes up when a tile's changed (edits) or a kind of tile or object might have (Editor.changes), for
+  // keeping what's worked out from them. anything that changes tiles without set() has to add to edits
+  get stamp() {
+    return (this.edits ?? 0) + ((typeof Editor !== 'undefined' && Editor.changes) || 0);
   }
 
   // name: a TILE_TYPES name, or null to make it empty
@@ -140,7 +141,9 @@ class TileMap {
       console.warn(`There's no tile called "${name}". Make it with New in the map editor's inspector (Tiles tab)`);
       return;
     }
-    if (this.inside(col, row)) this.tiles[this.index(col, row)] = name;
+    // holding the mouse still paints the same tile every frame
+    if (!this.inside(col, row) || this.tiles[this.index(col, row)] === name) return;
+    this.tiles[this.index(col, row)] = name;
     this.edits = (this.edits ?? 0) + 1;
   }
 
@@ -180,7 +183,7 @@ class TileMap {
         if (this.inside(left + c, top + r)) tiles[r * cols + c] = this.tiles[this.index(left + c, top + r)];
       }
     }
-    Object.assign(this, { left, top, cols, rows, tiles });
+    Object.assign(this, { left, top, cols, rows, tiles, edits: (this.edits ?? 0) + 1 });
 
     // now it's the new size
     this.objects = this.objects.filter((obj) => this.inside(obj.col, obj.row));
@@ -791,9 +794,8 @@ class TileMap {
     const kept = this.builtKept;
     const frame = globalThis.frameCount;
     if (frame !== undefined && kept?.frame === frame && kept.objects === this.objects && kept.length === this.objects.length) return kept.list;
-    // the same list as last frame while they're all the same, which is quicker to check. not in the editor, which
-    // changes what a kind of object is
-    if (frame !== undefined && !Editor.active && kept?.objects === this.objects && kept.length === this.objects.length && this.objects.every((obj, i) => obj === kept.each[i] && obj.type === kept.types[i])) {
+    // the same list as last frame while they're all the same, which is quicker to check
+    if (frame !== undefined && kept?.stamp === this.stamp && kept.objects === this.objects && kept.length === this.objects.length && this.objects.every((obj, i) => obj === kept.each[i] && obj.type === kept.types[i])) {
       kept.frame = frame;
       return kept.list;
     }
@@ -801,7 +803,7 @@ class TileMap {
       const type = OBJECT_TYPES[obj.type];
       return !type?.plant || type.light || type.particles || type.fire || type.solid;
     });
-    this.builtKept = { frame, objects: this.objects, length: this.objects.length, each: this.objects.slice(), types: this.objects.map((obj) => obj.type), list };
+    this.builtKept = { frame, stamp: this.stamp, objects: this.objects, length: this.objects.length, each: this.objects.slice(), types: this.objects.map((obj) => obj.type), list };
     return list;
   }
 
@@ -981,11 +983,10 @@ class TileMap {
     return behind && behind.top === row + 1 ? Math.min(row + behind.up, behind.foot - 1) : row;
   }
 
-  // a Map by tile index (index()) kept as this[name] for what's worked out about tiles: till a tile
-  // changes, or only the next frame (p5's frameCount) in the editor, which can change tile kinds too
+  // a Map by tile index (index()) kept as this[name] for what's worked out about tiles: till a tile or
+  // a kind of tile changes (stamp), or only the next frame (p5's frameCount) without the editor (tests)
   forFrame(name) {
-    const playing = typeof Editor !== 'undefined' && !Editor.active;
-    const frame = playing ? -1 - (this.edits ?? 0) : globalThis.frameCount;
+    const frame = typeof Editor !== 'undefined' ? -1 - this.stamp : globalThis.frameCount;
     if (frame === undefined || this.frames?.[name] !== frame) {
       this[name] = new Map();
       (this.frames ??= {})[name] = frame;
@@ -1156,8 +1157,8 @@ const TileCache = {
   res: 0,
   chunks: new Map(),
   map: null,
-  // the tile kinds' looks as last seen (looks()), and a number that goes up when they change
-  seen: [],
+  // the looks of the tile kinds on the map as last seen (looks()), by name, and a number that goes up when one changes
+  seen: new Map(),
   version: 0,
   frame: 0,
   painter: null,
@@ -1176,17 +1177,30 @@ const TileCache = {
   },
 
   // everything about the tile kinds that changes how they're drawn. objects by identity: setTile()
-  // makes new ones
-  looks() {
-    const now = [];
-    for (const type of Object.values(TILE_TYPES)) {
-      now.push(type.name, type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.worn, type.fieldArt, type.variantImgs, type.frameImgs, type.cliffImg, type.rises);
+  // makes new ones. only the ones on the map and what those are drawn with, as the editor loads
+  // hundreds more (Regions.loadAll() in falling.js) and each would paint it all again
+  looks(map) {
+    const kinds = map.forFrame('kinds');
+    if (!kinds.size) {
+      for (const name of new Set(map.tiles)) {
+        const type = TILE_TYPES[name];
+        for (const other of [name, type?.worn, type?.cliffGround]) if (TILE_TYPES[other]) kinds.set(other, true);
+      }
     }
-    if (now.length !== this.seen.length || now.some((v, i) => v !== this.seen[i])) {
-      this.seen = now;
-      this.version++;
-      this.res = this.artRes();
+    let fresh = !this.res;
+    let changed = false;
+    for (const name of kinds.keys()) {
+      const type = TILE_TYPES[name];
+      if (!type) continue;
+      const now = [type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.worn, type.fieldArt, type.variantImgs, type.frameImgs, type.cliffImg, type.rises];
+      const was = this.seen.get(name);
+      if (was && now.every((v, i) => v === was[i])) continue;
+      this.seen.set(name, now);
+      fresh = true;
+      if (was) changed = true;
     }
+    if (changed) this.version++;
+    if (fresh) this.res = this.artRes();
   },
 
   // the tiles chunk c reads, in order, as a list of names (null off the map), and how its cliffs look
@@ -1209,7 +1223,7 @@ const TileCache = {
       this.map = map;
     }
     this.frame++;
-    this.looks();
+    this.looks(map);
     const n = this.size;
     const list = [];
     // a tile further each way, for dual grid pieces hanging half a tile past the map's edges
@@ -1224,7 +1238,7 @@ const TileCache = {
       }
     }
     // one of those just off the screen a frame, so walking on doesn't paint a row of them at once
-    if (!painted && !Editor.active) this.paintAhead(map, left, lastCol + 1, top, lastRow + 1);
+    if (!painted) this.paintAhead(map, left, lastCol + 1, top, lastRow + 1);
     // forget the ones off screen longest, never one on screen (a big map zoomed right out shows more
     // than most, and they'd be painted again every frame)
     if (this.chunks.size > this.most) {
@@ -1248,18 +1262,36 @@ const TileCache = {
 
   // paints chunk c again if it's out of date, and says whether it was
   refresh(map, c) {
-    // outside the editor only set() changes tiles, and counts each one
-    const asWas = !Editor.active && c.edits === (map.edits ?? 0) && c.version === this.version && c.res === this.res;
+    const asWas = c.stamp === map.stamp && c.version === this.version && c.res === this.res;
     const now = asWas ? c.names : this.readNames(map, c, c.check);
     const old = !asWas && (c.version !== this.version || c.res !== this.res || now.some((name, i) => name !== c.names[i]));
     if (old) {
+      const box = c.version === this.version && c.res === this.res ? this.changedBox(c, now) : null;
       c.check = c.names;
       c.names = now;
-      this.paint(map, c);
+      this.paint(map, c, box);
     }
-    // (the editor's tools can change tiles without set())
-    c.edits = Editor.active ? -1 : map.edits ?? 0;
+    c.stamp = map.stamp;
     return old;
+  },
+
+  // the tiles of chunk c that look different now it reads `now` (readNames()), as { left, right, top, bottom }: the
+  // changed ones and two round them. null for all of it, when its cliffs have changed
+  changedBox(c, now) {
+    const wide = this.size + 4;
+    if (now[wide * wide] !== c.names[wide * wide]) return null;
+    let [left, right, top, bottom] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let i = 0; i < wide * wide; i++) {
+      if (now[i] === c.names[i]) continue;
+      const col = c.col - 2 + (i % wide);
+      const row = c.row - 2 + Math.floor(i / wide);
+      left = Math.min(left, col - 2);
+      right = Math.max(right, col + 2);
+      top = Math.min(top, row - 2);
+      bottom = Math.max(bottom, row + 2);
+    }
+    const last = this.size - 1;
+    return { left: Math.max(c.col, left), right: Math.min(c.col + last, right), top: Math.max(c.row, top), bottom: Math.min(c.row + last, bottom) };
   },
 
   // brings one chunk of the ring round the ones on screen (first to last tiles) up to date, if any's on the map
@@ -1274,8 +1306,9 @@ const TileCache = {
     }
   },
 
-  // paints chunk c's two layers
-  paint(map, c) {
+  // paints chunk c's two layers, or only the tiles in box (changedBox()), so painting in the editor doesn't do 256
+  // tiles for each one
+  paint(map, c, box = null) {
     const n = this.size;
     const res = this.res;
     const px = n * res;
@@ -1292,7 +1325,8 @@ const TileCache = {
     }
     c.version = this.version;
     c.res = res;
-    c.animated = [];
+    const inBox = ([col, row]) => !box || (col >= box.left && col <= box.right && row >= box.top && row <= box.bottom);
+    const animated = [];
     c.blown = [];
     // only the corners this chunk has to itself, or ones along its edges would be drawn twice
     for (let row = c.row; row < c.row + n; row++) {
@@ -1305,27 +1339,34 @@ const TileCache = {
     const x = (half) => (half / 2 - c.col) * res;
     const y = (half) => (half / 2 - c.row) * res;
     const g = this.painter;
-    const firstCol = Math.max(map.left, c.col);
-    const lastCol = Math.min(map.left + map.cols - 1, c.col + n - 1);
-    const firstRow = Math.max(map.top, c.row);
-    const lastRow = Math.min(map.top + map.rows - 1, c.row + n - 1);
+    // a tile past the box all round, for what hangs over its edges, but only the box is kept
+    const left = Math.max(c.col, (box?.left ?? -Infinity) - 1);
+    const right = Math.min(c.col + n - 1, (box?.right ?? Infinity) + 1);
+    const top = Math.max(c.row, (box?.top ?? -Infinity) - 1);
+    const bottom = Math.min(c.row + n - 1, (box?.bottom ?? Infinity) + 1);
+    const firstCol = Math.max(map.left, left);
+    const lastCol = Math.min(map.left + map.cols - 1, right);
+    const firstRow = Math.max(map.top, top);
+    const lastRow = Math.min(map.top + map.rows - 1, bottom);
+    const part = box ? [(box.left - c.col) * res, (box.top - c.row) * res, (box.right - box.left + 1) * res, (box.bottom - box.top + 1) * res] : [0, 0, px, px];
     for (const layer of ['base', 'pieces']) {
       g.clear();
       drawingInto(g, () => {
         push();
         resetMatrix();
         noStroke();
-        if (layer === 'base' && firstCol <= lastCol && firstRow <= lastRow) map.paintTiles(firstCol, lastCol, firstRow, lastRow, x, y, c.animated);
-        for (let row = c.row; row <= c.row + n; row++) {
-          for (let col = c.col; col <= c.col + n; col++) drawDualCorner(map, col, row, x, y, null, layer === 'base' ? 'under' : 'pieces');
+        if (layer === 'base' && firstCol <= lastCol && firstRow <= lastRow) map.paintTiles(firstCol, lastCol, firstRow, lastRow, x, y, animated);
+        for (let row = top; row <= bottom + 1; row++) {
+          for (let col = left; col <= right + 1; col++) drawDualCorner(map, col, row, x, y, null, layer === 'base' ? 'under' : 'pieces');
         }
         if (layer === 'pieces') Cliffs.draw(map, firstCol, lastCol, firstRow, lastRow, x, y); // cliffs.js
         pop();
       }); // lighting.js
       const ctx = c[layer].getContext('2d');
-      ctx.clearRect(0, 0, px, px);
-      ctx.drawImage(g.canvas, 0, 0);
+      ctx.clearRect(...part);
+      ctx.drawImage(g.canvas, ...part, ...part);
     }
+    c.animated = box ? [...c.animated.filter((tile) => !inBox(tile)), ...animated.filter(inBox)] : animated;
   },
 
   // one layer of the chunks onto the screen, each where its edges land (sx(half), sy(half), whole

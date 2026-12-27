@@ -62,7 +62,7 @@ const GroundShade = {
   area: null,
   loose: [],
 
-  // what the canvas was last made from ({ objects, edits, at (its area), frame }), and how many frames till it looks
+  // what the canvas was last made from ({ objects, stamp, at (its area), frame }), and how many frames till it looks
   // again anyway, for a picture that's only just loaded
   from: null,
   every: 30,
@@ -102,8 +102,8 @@ const GroundShade = {
     const objects = map.builtObjects();
     const at = `${area.col},${area.row},${w},${h}`;
     const { from } = this;
-    if (this.key && from && !Editor.active && !moving.length && !this.loose.length && from.objects === objects && from.edits === map.edits && from.at === at && frameCount - from.frame < this.every && frameCount >= from.frame) return;
-    this.from = { objects, edits: map.edits, at, frame: frameCount };
+    if (this.key && from && !moving.length && !this.loose.length && from.objects === objects && from.stamp === map.stamp && from.at === at && frameCount - from.frame < this.every && frameCount >= from.frame) return;
+    this.from = { objects, stamp: map.stamp, at, frame: frameCount };
     this.loose = [];
     if (w * h > GROUND_SHADE.largest) {
       this.canvas = null;

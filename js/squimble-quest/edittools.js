@@ -185,7 +185,7 @@ const EditTools = {
     while (todo.length > 0) {
       const [c, r] = todo.pop();
       if (!map.inside(c, r) || map.tiles[map.index(c, r)] !== from) continue;
-      map.tiles[map.index(c, r)] = name;
+      map.set(c, r, name);
       todo.push([c + 1, r], [c - 1, r], [c, r + 1], [c, r - 1]);
     }
   },

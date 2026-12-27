@@ -226,7 +226,7 @@ function designKey(design) {
 function restoreDesign(map, design) {
   const copy = designOf(design);
   copy.tiles = copy.tiles.map(resolveTileName); // a tile renamed since (tiles.js)
-  Object.assign(map, copy);
+  Object.assign(map, copy, { edits: (map.edits ?? 0) + 1 }); // (TileMap.stamp)
   map.updateSolidCells();
   gameCamera.bounds = map.bounds(); // sketch.js
   Editor.view.x = constrain(Editor.view.x, map.bounds().left, map.bounds().right);

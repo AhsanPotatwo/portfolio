@@ -14,7 +14,7 @@ const game = load(['falling.js'], {
   MAPS, getMap: (name) => MAPS[name] ?? null, WORLDS: {}, LIGHT_TYPES: {}, TILE_TYPES: things('floor'), OBJECT_TYPES: { ...things('chair'), ...things('car') },
   loadTilePictures: (type) => { type.waiting = false; asked.push(type.name); }, loadArtOf: (type) => asked.push(type.name),
   picturesLoaded: () => new Promise((resolve) => { arrive = resolve; }), breathe: () => Promise.resolve(),
-  GAME_W: 960, GAME_H: 540, ART_SCALE: 2, constrain: (v, low, high) => Math.min(high, Math.max(low, v)), randomBetween: (a, b) => (a + b) / 2, random: (list) => list[0],
+  Editor: { active: false }, PICTURES: { asked: 0, done: 0 }, GAME_W: 960, GAME_H: 540, ART_SCALE: 2, constrain: (v, low, high) => Math.min(high, Math.max(low, v)), randomBetween: (a, b) => (a + b) / 2, random: (list) => list[0],
   ITEM_TYPES: { sword: { image: 'sword.png' } }, Sound: { stopAll: nothing, stop: nothing, update: nothing }, playSound: () => ({ volume: 0 }), Music: { update: nothing },
   player: { x: 0, y: 0 }, worldMap: null, background: nothing, TITLE: { dark: '#000', black: 1, blink: 1, stare: 1 },
   TitleScreen: { opening: null, shut: (then) => then() },
@@ -74,7 +74,8 @@ const settle = () => new Promise(setImmediate);
   assert(landed === 4 && game.TitleScreen.opening === null, 'and leaves the opening to what called it');
 
   asked = [];
-  Regions.loadAll();
+  game.Editor.active = true;
+  await Regions.loadAll();
   assert(Object.values(game.TILE_TYPES).every((type) => !type.waiting), 'the editor has every tile');
 })().catch((e) => {
   console.log(e.message);

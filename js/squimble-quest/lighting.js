@@ -844,7 +844,10 @@ const Lighting = {
   update(dt, map) {
     this.time += dt;
     // new and renamed light kinds show up in the Lights tab
-    if (Editor.active) fillLightsTab();
+    if (Editor.active && this.tabFilled !== Editor.changes) {
+      fillLightsTab();
+      this.tabFilled = Editor.changes;
+    }
   },
 
   // the hour it is on map now, its world's (worlds.js). dev mode's clock (devHour) holds it, on any
@@ -913,7 +916,7 @@ const Lighting = {
     if (!this.canvases || this.onGpu !== (LIGHTING.gpu && GLCanvas.on())) return false;
     // nor if they've been wiped by it growing for the rain's
     if (this.onGpu && f?.grown !== GLCanvas.grown) return false;
-    if (!f || (++f.age >= level.lightEvery && !level.lightParts) || f.map !== map || f.built !== this.built || Editor.active || Atmosphere.flash > 0) return false;
+    if (!f || (++f.age >= level.lightEvery && !level.lightParts) || f.map !== map || f.built !== this.built || f.stamp !== map.stamp || Atmosphere.flash > 0) return false;
     // someone walking with a light swings every shadow round them, which jumps along if it's only now and then
     if (!level.lightParts && f.age >= level.lightCarried && f.carried.some((c) => c.owner.x !== c.x || c.owner.y !== c.y || c.owner.lightGone)) return false;
     const v = camera.view();
@@ -1031,11 +1034,11 @@ const Lighting = {
       elevation: out.sun ? out.elevation : 55,
     };
     // the rooms stay worked out while the tiles they're found in are the same: the same map and tile
-    // box round the view, outside the editor (which changes tiles)
-    const roomsKey = [Math.floor(reach.left / TILE), Math.floor(reach.right / TILE), Math.floor(reach.top / TILE), Math.floor(reach.bottom / TILE)].join();
-    if (Editor.active || scene || this.roomsOn?.map !== map || this.roomsOn?.key !== roomsKey) {
+    // box round the view, and none of them changed
+    const roomsKey = [Math.floor(reach.left / TILE), Math.floor(reach.right / TILE), Math.floor(reach.top / TILE), Math.floor(reach.bottom / TILE), map.stamp].join();
+    if (scene || this.roomsOn?.map !== map || this.roomsOn?.key !== roomsKey) {
       this.rooms.clear();
-      this.roomsOn = { map, area: reach, key: Editor.active || scene ? null : roomsKey };
+      this.roomsOn = { map, area: reach, key: scene ? null : roomsKey };
     }
     const sources = scene ? [LIGHT_SOURCES.objects] : Object.values(LIGHT_SOURCES);
     const sourced = [...sources.flatMap((source) => source(map, view)), ...(scene?.lights ?? [])];
@@ -1071,7 +1074,7 @@ const Lighting = {
     const oy = Math.floor(span.top / cell) * cell - cell;
     const cols = Math.ceil((span.right - ox) / cell) + 2;
     const rows = Math.ceil((span.bottom - oy) / cell) + 2;
-    const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map, sharp: this.sharpness(cell), age: 0, built: 0, plain: level.plain };
+    const f = { settings: a, cell, ox, oy, cols, rows, view, sun: null, map, stamp: map.stamp, sharp: this.sharpness(cell), age: 0, built: 0, plain: level.plain };
     // things off the light map (most of them, often: the rest are only about for their shadows) get no
     // light of their own worked out, since none of it would show (sample(), drawThings())
     const right = ox + cols * cell;

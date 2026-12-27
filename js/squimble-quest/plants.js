@@ -398,7 +398,7 @@ const Plants = {
   // are side by side matters (makeBed()), so a patch that's been added to is made again
   find(map, view) {
     const list = map.objects;
-    if (Editor.active || this.index?.map !== map || this.index.objects !== list || this.index.length !== list.length) {
+    if (this.index?.map !== map || this.index.objects !== list || this.index.length !== list.length || this.index.changes !== Editor.changes) {
       const plants = list.filter((obj) => OBJECT_TYPES[obj.type].plant).sort((a, b) => a.row - b.row || a.col - b.col);
       const kinds = new Map();
       for (const obj of plants) {
@@ -406,8 +406,9 @@ const Plants = {
         kinds.get(obj.type).add(obj.row * 4096 + obj.col);
       }
       const beside = plants.map(({ type, col, row }) => [[0, -1], [1, 0], [0, 1], [-1, 0]].reduce((sides, [dx, dy], i) => sides | (kinds.get(type).has((row + dy) * 4096 + col + dx) ? 1 << i : 0), 0));
-      if (this.index?.map !== map) this.drawnAt = -1;
-      this.index = { map, objects: list, length: list.length, plants, beside };
+      // what you've just planted shows straight away
+      if (this.index?.map !== map || Editor.active) this.drawnAt = -1;
+      this.index = { map, changes: Editor.changes, objects: list, length: list.length, plants, beside };
     }
     this.shown = [];
     const { plants } = this.index;
@@ -1204,7 +1205,7 @@ const Plants = {
     const since = this.clock - this.drawnAt;
     // the picture goes a tile past the screen (find()), so walking along the next one's always soon enough
     const was = this.drawnFor;
-    const still = !Editor.active && this.drawnAt >= 0 && this.bands.length &&
+    const still = this.drawnAt >= 0 && this.bands.length &&
       ['left', 'right', 'top', 'bottom'].every((side) => Math.abs(view[side] - was[side]) < TILE * 0.75);
     if (!still || !this.shown.length) {
       this.drawnAt = this.clock;
