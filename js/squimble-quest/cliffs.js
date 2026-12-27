@@ -35,6 +35,8 @@ const CLIFF_TALLEST = 4;
 const CLIFF_CORNER = { near: 0, far: 2, top: 4, end: 6, next: 8 };
 // how far the rock beside steps keeps feet off it, px (keepOff())
 const CLIFF_ARMS = 8;
+// how far down the screen one step goes, px
+const STEP_DEEP = TILE / 2;
 const CLIFF_LIGHT = {
   // how much of a shadow's darkness a face has with the sun right behind it, 0 to 1
   face: 0.4,
@@ -43,6 +45,10 @@ const CLIFF_LIGHT = {
   // how far shadows on the ground run on under the edge of the rock, art px, so softening them leaves no
   // light line along it
   under: 2,
+  // how much lower each step is than the last as far as shadows on them go, px, and how much further one's stretched
+  // going down them at most, times. (they're really steeper than the sun, so it'd miss them and land past the foot)
+  step: 5,
+  stretch: 1.6,
   // a lamp fades out over this many px as it's carried down below the ground it's lighting
   fade: 20,
   // the shade round the foot of the rock (groundshade.js): how far it goes, art px, for one 1 tile tall
@@ -80,15 +86,11 @@ const Cliffs = {
     return { top, foot };
   },
 
-  // the dual grid tile that's under a cliff's see-through bits: its cliffGround, or for steps whatever's at
-  // the end of them it's nearer (a path)
+  // the dual grid tile that's under a cliff's see-through bits, its cliffGround. steps haven't any, so they count as
+  // themselves, and with no blendsWith (tiles.js) the ground runs straight up to them like it does to a wall. a path
+  // carried on under them had its edges sticking out down their sides
   groundUnder(map, col, row, type) {
-    if (type.cliff === 'steps') {
-      const { top, foot } = this.run(map, col, row);
-      const next = map.get(col, row === top ? top - 1 : foot + 1);
-      if (next?.dualTiles) return next;
-    }
-    return TILE_TYPES[type.cliffGround] ?? null;
+    return type.cliff === 'steps' ? type : TILE_TYPES[type.cliffGround] ?? null;
   },
 
   // ---------- how high the ground is ----------
@@ -373,6 +375,7 @@ const Cliffs = {
   //   rock, upper             canvases, solid where there's rock and where there's ground on top of a cliff
   //   exceptLow, exceptHigh   canvases of the cliffs' tiles, solid but for the ground under them (or on top),
   //                           running on CLIFF_LIGHT.under px beneath the rock
+  //   exceptSteps             the same but for steps
   // shortcut: all of the map's cliffs in one. a huge map with hills all over wants it in chunks
   surface(map) {
     const kept = map.forFrame('cliffSurface');
@@ -508,8 +511,9 @@ const Cliffs = {
       left: col0 * n, top: row0 * n, w, h, what, contact,
       rock: canvas((i) => what[i] === 1),
       upper: canvas((i, { high: up }) => !what[i] && tall[i] === up),
-      exceptLow: canvas((i, { low }) => what[i] !== 2 && !ground(i, low)),
-      exceptHigh: canvas((i, { high: up }) => what[i] !== 2 && !ground(i, up)),
+      exceptLow: canvas((i, { low }) => !ground(i, low)),
+      exceptHigh: canvas((i, { high: up }) => !ground(i, up)),
+      exceptSteps: canvas((i) => what[i] !== 2),
     };
   },
 
@@ -534,10 +538,28 @@ const Cliffs = {
     }
   },
 
+  // each flight of steps, worked out once till a tile changes: { x0, y0, x1, y1 (world px), low, high (px), count (how
+  // many steps, two to a tile) }
+  flights(map) {
+    const kept = map.forFrame('cliffFlights');
+    if (kept.has('all')) return kept.get('all');
+    const all = [];
+    for (const { kind, x0, y0, x1, y1, low, high } of this.shapes(map).cliffs) {
+      if (kind !== 'steps') continue;
+      const above = all.find((f) => f.x0 === x0 && f.x1 === x1 && f.y1 === y0 && f.low === low && f.high === high);
+      if (above) above.y1 = y1;
+      else all.push({ x0, y0, x1, y1, low, high });
+    }
+    for (const f of all) f.count = (f.y1 - f.y0) / STEP_DEEP;
+    kept.set('all', all);
+    return all;
+  },
+
   // the sun's shadows on a map with cliffs, all of them but buildings', added to ctx (a mask in the light's
   // own px, size { w, h }). one height of ground at a time, on scratch: what's on top of a hill comes down on
   // the ground below as far down the screen as the hill's high, and further along by as much more height as
-  // that's below it. then what isn't that ground is taken off again
+  // that's below it. then what isn't that ground is taken off again. one that gets to some steps comes down
+  // them instead, a step at a time, and carries on over the ground from the bottom of them
   //   away    how far along the ground a px of height's shadow goes
   //   within  world box, the only part that's used
   //   things  [{ x, y (its foot), reach (how far its shadow goes at most, px), lay(ctx, clip) }]
@@ -549,21 +571,67 @@ const Cliffs = {
     if (!surface) return false;
     const near = (b, by = 0) => b.x0 < within.x1 + by && b.x1 > within.x0 - by && b.y0 < within.y1 + by && b.y1 > within.y0 - by;
     const seen = cliffs.filter((c) => near(c));
-    const all = things.map((t) => ({ ...t, h: this.level(map, t.x, t.y - 1), climbs: this.kind(map, map.colAt(t.x), map.rowAt(t.y - 1)) === 'steps' }));
+    const flights = this.flights(map).filter((f) => near(f, LIGHTING.longestShadow));
+    const all = things.map((t) => {
+      const on = flights.find((f) => t.x >= f.x0 && t.x < f.x1 && t.y - 1 >= f.y0 && t.y - 1 < f.y1);
+      return { ...t, h: this.level(map, t.x, t.y - 1), on };
+    });
+    // how far down flight f thing t is, in steps, or null if it's nowhere its shadow could be on them
+    const stepOf = (t, f) => (t.on ? (t.on === f ? (t.y - 1 - f.y0) / STEP_DEEP : null) : t.h >= f.high ? 0 : t.h === f.low ? f.count : null);
+    const each = Math.min(CLIFF_LIGHT.step, (STEP_DEEP * (1 - 1 / CLIFF_LIGHT.stretch)) / Math.max(0.01, 1 + away.y));
     const c = scratch.ctx;
     const inset = CLIFF_LIGHT.inset * ART_SCALE;
     const add = (alpha) => {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = alpha;
     };
-    for (const g of levels) {
-      const here = ground.filter((b) => b.h === g && near(b));
-      if (!here.length && !seen.some((b) => b.low === g || b.high === g)) continue;
+    // does t's shadow get to any of boxes, dropped this far?
+    const lands = (t, by, boxes) => {
+      const [x, y] = [t.x + away.x * by, t.y + away.y * by + by];
+      return boxes.some((b) => b.x0 < x + t.reach && b.x1 > x - t.reach && b.y0 < y + t.reach && b.y1 > y - t.reach);
+    };
+    // lays t's shadow as it is on ground this far below it, if that gets to any of boxes. only the parts of it that go
+    // over the tops of flights, or all but those
+    const drop = (t, by, boxes, over = null, but = false) => {
+      if (!lands(t, by, boxes)) return;
+      const [dx, dy] = [away.x * by, away.y * by + by];
+      c.save();
+      c.translate(dx, dy);
+      if (over?.length) {
+        // (every px of a thing goes the same way from where it stands, so what goes over between two spots is between
+        // two lines)
+        const far = 2 * LIGHTING.longestShadow;
+        const lean = away.x / away.y;
+        c.beginPath();
+        if (but) c.rect(t.x - 2 * far, t.y - 2 * far, 4 * far, 4 * far);
+        for (const f of over) {
+          c.moveTo(f.x0 - lean * far, f.y0 - far);
+          c.lineTo(f.x1 - lean * far, f.y0 - far);
+          c.lineTo(f.x1 + lean * far, f.y0 + far);
+          c.lineTo(f.x0 + lean * far, f.y0 + far);
+          c.closePath();
+        }
+        c.clip(but ? 'evenodd' : 'nonzero');
+      }
+      t.lay(c, { x0: within.x0 - dx, y0: within.y0 - dy, x1: within.x1 - dx, y1: within.y1 - dy });
+      c.restore();
+    };
+    const start = () => {
       c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalCompositeOperation = 'source-over';
       c.globalAlpha = 1;
       c.clearRect(0, 0, size.w, size.h);
       world(c);
+    };
+    const finish = () => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      add(1);
+      ctx.drawImage(scratch.canvas, 0, 0, size.w, size.h, 0, 0, size.w, size.h);
+    };
+    for (const g of levels) {
+      const here = ground.filter((b) => b.h === g && near(b));
+      if (!here.length && !seen.some((b) => b.low === g || b.high === g)) continue;
+      start();
       // the cliffs' own
       c.fillStyle = '#000';
       c.beginPath();
@@ -578,19 +646,20 @@ const Cliffs = {
       c.fill();
       // things' that come down here from higher up, if they get past the brink
       for (const t of all) {
-        const drop = t.h - g;
-        if (drop <= 0 || t.climbs) continue;
-        const [dx, dy] = [away.x * drop, away.y * drop + drop];
-        const lands = { x0: t.x + dx - t.reach, x1: t.x + dx + t.reach, y0: t.y + dy - t.reach, y1: t.y + dy + t.reach };
-        if (!here.some((b) => b.x0 < lands.x1 && b.x1 > lands.x0 && b.y0 < lands.y1 && b.y1 > lands.y0)) continue;
-        c.save();
-        c.translate(dx, dy);
-        t.lay(c, { x0: within.x0 - dx, y0: within.y0 - dy, x1: within.x1 - dx, y1: within.y1 - dy });
-        c.restore();
+        if (t.on) {
+          const { low, high, count } = t.on;
+          const step = stepOf(t, t.on);
+          if (g === high) drop(t, -step * each, here);
+          else if (g <= low) drop(t, (count - step) * each + low - g, here);
+          continue;
+        }
+        if (t.h === g) t.lay(c, within);
+        if (t.h <= g) continue;
+        // what goes over the brink where there are steps comes down those
+        const by = flights.filter((f) => f.high === t.h && f.low >= g && away.y > 0.01 && t.y <= f.y0 + 1 && lands(t, 0, [f]));
+        drop(t, t.h - g, here, by, true);
+        for (const f of by) drop(t, f.count * each + f.low - g, here, [f]);
       }
-      // steps are only shadowed by what's on them or beside them
-      for (const b of seen) if (b.kind === 'steps') c.clearRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
-      for (const t of all) if (t.h === g || t.climbs) t.lay(c, within);
       flat(c);
       // all but this ground
       const gone = (b) => c.clearRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
@@ -602,9 +671,35 @@ const Cliffs = {
         else if (b.high === g) this.put(c, surface, 'exceptHigh', b);
         else gone(b);
       }
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      add(1);
-      ctx.drawImage(scratch.canvas, 0, 0, size.w, size.h, 0, 0, size.w, size.h);
+      finish();
+    }
+    // steps are only shadowed by what's on them or at either end of them, a step at a time
+    for (const f of flights) {
+      if (!near(f)) continue;
+      start();
+      for (const t of all) {
+        const step = stepOf(t, f);
+        if (step === null || !lands(t, 0, [f])) continue;
+        for (let n = 0; n < f.count; n++) {
+          const box = { x0: f.x0, y0: f.y0 + n * STEP_DEEP, x1: f.x1, y1: f.y0 + (n + 1) * STEP_DEEP };
+          c.save();
+          c.beginPath();
+          c.rect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0);
+          c.clip();
+          drop(t, (n - step) * each, [box]);
+          c.restore();
+        }
+      }
+      c.save();
+      c.beginPath();
+      c.rect(f.x0, f.y0, f.x1 - f.x0, f.y1 - f.y0);
+      c.clip();
+      flat(c);
+      c.restore();
+      c.globalAlpha = 1;
+      c.globalCompositeOperation = 'destination-out';
+      for (const b of seen) if (b.kind === 'steps' && b.x0 === f.x0 && b.y0 >= f.y0 && b.y1 <= f.y1) this.put(c, surface, 'exceptSteps', b);
+      finish();
     }
     // and the faces turned away from the sun
     world(ctx);

@@ -5,6 +5,7 @@
   "speed": 0.75,
   "cliff": "steps",
   "cliffSheet": "cliff_steps.png",
+  "blendsWith": [],
   "stepSounds": [
     "step-rock-1",
     "step-rock-2",

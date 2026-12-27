@@ -1,12 +1,14 @@
 // checks hills (cliffs.js): how high the ground is worked out to be from the tiles painted, up fronts and
-// steps, which way sides face, which pieces of the sheets go where, what gets past a cliff from below and
-// from on top, and that the hub's hill adds up and can be climbed. run it with
+// steps, which way sides face, which pieces of the sheets go where, that shadows come down steps in one go, what
+// gets past a cliff from below and from on top, and that the hub's hill adds up and can be climbed. run it with
 // node js/squimble-quest/tests/cliffs-check.js
 // no output means it all passed
 const assert = require('assert');
 const { load, assetFolder, asset, readPng } = require('./load');
 
-const game = load(['utils.js', 'cliffs.js'], { TILE: 32, lerp: (a, b, t) => a + (b - a) * t });
+const game = load(['utils.js', 'cliffs.js'], { TILE: 32, ART_SCALE: 2, lerp: (a, b, t) => a + (b - a) * t });
+game.LIGHTING = { longestShadow: 360 };
+game.boxShadow = () => [];
 const { Cliffs, TILE_TYPES } = Object.assign(game, { TILE_TYPES: Object.fromEntries(assetFolder('tiles')) });
 
 // a map of rows of words, top left at left, top
@@ -80,6 +82,40 @@ const size = (name) => [sheet(name).w / CLIFF_PX, sheet(name).h / CLIFF_PX];
 assert.deepStrictEqual(size(TILE_TYPES.cliff.cliffSheet), [13 * CLIFF_ACROSS + 1, (CLIFF_TALLEST * (CLIFF_TALLEST + 1)) / 2]);
 assert.deepStrictEqual(size(TILE_TYPES['cliff-side'].cliffSheet), [4, 5]);
 assert.deepStrictEqual(size(TILE_TYPES['cliff-steps'].cliffSheet), [4, 3]);
+
+// they're solid from edge to edge, and the ground stops in a straight line at them
+{
+  const { w, h: tall, alpha } = sheet(TILE_TYPES['cliff-steps'].cliffSheet);
+  for (let i = 0; i < w * tall; i++) assert.strictEqual(alpha(i % w, Math.floor(i / w)), 255, 'no ground shows through steps');
+  assert.deepStrictEqual(TILE_TYPES['cliff-steps'].blendsWith, []);
+}
+
+// a shadow going down steps doesn't jump as what casts it steps onto them: how far it's moved on each step and on the
+// ground at the bottom is the same a px either side of the top, and nothing's dropped the whole cliff there too
+{
+  const [flight] = Cliffs.flights(hill);
+  assert.deepStrictEqual([flight.x0, flight.y0, flight.x1, flight.y1, flight.low, flight.high, flight.count], [96, 96, 160, 192, 0, 64, 6]);
+  Object.assign(Cliffs, { surface: () => ({}), put: () => {} });
+  const moved = (y) => {
+    const got = [];
+    let at = [0, 0, 'all'];
+    const stack = [];
+    const own = {
+      save: () => stack.push([...at]), restore: () => { at = stack.pop(); },
+      translate: (x, dy) => { at = [at[0] + x, at[1] + dy, at[2]]; },
+      clip: (rule) => { at[2] = rule ?? 'step'; },
+    };
+    const ctx = new Proxy(own, { get: (o, k) => o[k] ?? (() => {}), set: () => true });
+    const thing = { x: 128, y, reach: 90, lay: () => got.push([Math.round(at[0]), Math.round(at[1]), at[2]]) };
+    const all = { x0: -999, y0: -999, x1: 999, y1: 999 };
+    Cliffs.sunShade(ctx, { ctx, canvas: {} }, hill, { w: 9, h: 9 }, () => {}, { x: -0.5, y: 0.9 }, all, [thing], () => {});
+    return got;
+  };
+  const spots = (list) => [...new Set(list.filter(([, , rule]) => rule !== 'evenodd').map(([x, y]) => `${x},${y}`))].sort();
+  const [above, on] = [moved(flight.y0), moved(flight.y0 + 1)];
+  assert.deepStrictEqual(spots(above), spots(on), 'the same shadow before and after the first step');
+  assert.strictEqual(above.filter(([, , rule]) => rule === 'step').length, flight.count, 'on every step once');
+}
 
 // the hub's hill
 const file = asset('maps/example.json');
