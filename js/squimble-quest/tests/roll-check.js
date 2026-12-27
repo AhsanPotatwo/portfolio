@@ -273,3 +273,13 @@ dodger.step(rollRight);
 const arrow = new game.Arrow(shooter, shooter.currentWeapon(), Math.PI);
 for (let i = 0; i < 12; i++) arrow.update(1 / 60, shooter.world);
 assert(dodger.roll.clean && dodger.health === PLAYER.maxHealth && arrow.x < dodger.x, 'the arrow goes through');
+
+// going through a warp doesn't give it its breath back or end its fight, coming back from the dead does
+const spawn = { x: 50, y: 60 };
+const { Player } = loadFighting({ UIElement: class {}, Button: class {}, worldMap: { spawn }, Warps: { arrived() {} } }, ['inventory.js', 'player.js']);
+const traveller = new Player(0, 0);
+Object.assign(traveller, { breath: 0.5, fighting: 2 });
+traveller.placeAt(spawn.x, spawn.y);
+assert(traveller.x === spawn.x && traveller.breath === 0.5 && traveller.fighting === 2, 'as out of breath as before the warp');
+traveller.respawn();
+assert(traveller.breath === ROLL.breaths && traveller.fighting === 0, 'a fresh start after dying');

@@ -202,6 +202,9 @@ class Player extends Character {
     this.rollCooldown = 0;
     this.counter = 0;
     this.comboStep = 0;
+    // here and not in placeAt(), or every warp would give you your rolls back
+    this.breath = ROLL.breaths;
+    this.fighting = 0;
     // worldMap is the game's (sketch.js)
     // multiplayer: that's this computer's map, not necessarily the one this player died on. it'd want
     // the player's own room's spawn (and respawning on another map moves just them, see loadMap())
@@ -250,8 +253,7 @@ class Player extends Character {
     this.stagger = this.dazed = this.dazeRest = 0;
     this.roll = null;
     this.gliding = 0;
-    this.breath = ROLL.breaths;
-    this.fighting = this.winded = 0;
+    this.winded = 0;
     this.gettingUp = 0;
     this.squash = 0;
     // forget the tile from the last map, so this one counts as just stepped on
