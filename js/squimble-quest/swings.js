@@ -125,7 +125,7 @@ const SLASH = { thick: 0.28, thickHeavy: 2.5, thrust: 6, life: 1.3, linger: 0.09
 // 0 to 1.5, how hard a hit is by its knockback
 function heavy(weapon) {
   // it's its weight that does it, not how far it knocks things
-  if (weapon.attack === 'slam') return 1.5;
+  if (weapon.attack === 'slam' || weapon.attack === 'leap') return 1.5;
   return Math.min(weapon.knockback / 500, 1.5);
 }
 
@@ -178,7 +178,7 @@ function swingFrom(s, last) {
 // (sketch.js), so you see it go through whoever it hits. no further than what stops it, which is in front
 function swingDepth(s) {
   if (s instanceof Jab) return Math.max(0, Math.sin(s.angle)) * Math.min(s.weapon.reach, roomAt(s, s.angle));
-  if (s instanceof Slam) return Math.max(0, Math.sin(toFloor(s.angle))) * (slamOut(s) + TILE / 4) * SWING.flat;
+  if (s instanceof Slam) return Math.max(0, Math.sin(toFloor(s.angle))) * (s.outTo() + TILE / 4) * SWING.flat;
   const room = swingRoom(s);
   const down = room ? Math.max(...room.map((r, i) => r * Math.sin((i / ROOM.turns) * TWO_PI))) : s.weapon.reach;
   return down * SWING.flat;
@@ -500,6 +500,77 @@ function slamDebris(s, map) {
     if (turn < 2) Particles.burst(SLAM.bits, ...at, { angle: a, rgb });
     round = randomBetween(-0.4, 0.4);
   }
+}
+
+// the marks a slam's shockwave (shock) pushes out along the ground from x, y: broken bits all the way round, since it
+// comes at you whichever side you're on, but uneven, so it's churned up ground and not a drawn circle. each is { a (its
+// middle), long (radians), lag (px behind the front of it), thick (art px), stop (px out there's a wall) }
+function shockStrokes(x, y, map) {
+  const strokes = [];
+  for (let a = randomBetween(0, 0.4); a < TWO_PI; ) {
+    const long = randomBetween(0.14, 0.42);
+    const middle = a + long / 2;
+    let stop = 0;
+    while (stop < 400 && !map.isSolid(map.colAt(x + Math.cos(middle) * stop), map.rowAt(y + Math.sin(middle) * stop * SWING.flat))) stop += 8;
+    strokes.push({ a: middle, long, lag: randomBetween(0, SHOCK.width * 0.7), thick: randomBetween(2.4, 4.6), stop });
+    a += long + randomBetween(0.14, 0.5);
+  }
+  return strokes;
+}
+
+// dirt jumping up where slam s's shockwave has got to since it was `from` px out
+function shockDebris(s, map, from) {
+  const { owner, landed } = s;
+  // every so many px, so it's the same at any frame rate
+  if (owner.inPreview || Math.floor(from / 20) === Math.floor(landed.out / 20)) return;
+  const wet = typeof Rain !== 'undefined' && Rain.damp > 0.5;
+  const turn = randomBetween(0, TWO_PI);
+  for (let i = 0; i < 7; i++) {
+    const a = turn + (i / 7) * TWO_PI + randomBetween(-0.3, 0.3);
+    const [x, y] = [landed.x + Math.cos(a) * landed.out, landed.y + Math.sin(a) * landed.out * SWING.flat];
+    const tile = map.get(map.colAt(x), map.rowAt(y));
+    if (!tile || tile.sink || tile.solid || !map.clearLine(landed.x, landed.y, x, y)) continue;
+    if (i % 2 || wet) Particles.burst(SLAM.bits, x, y, { angle: a, rgb: hexToRgb(tile.colour).map((v) => v * 0.66) });
+    else Particles.burst(SLAM.dust, x, y, { angle: a });
+  }
+}
+
+// slam s on the floor, under everyone: its shockwave, and the shadow under one that's leapt. world positions
+function drawShock(s) {
+  const { owner, landed, weapon } = s;
+  if (s.air > 0) {
+    // smaller the higher it is
+    const wide = (owner.w * (0.95 - 0.35 * (s.air / LEAP.height))) / 2;
+    const at = snapBox(Math.round(owner.x), Math.round(owner.y + feetBelowCentre(owner.settings)), 0, 0); // art.js
+    drawingContext.fillStyle = 'rgba(0, 0, 0, 0.34)';
+    const rows = Math.round((wide * 0.42) / ART_SCALE);
+    for (let y = -rows; y <= rows; y++) {
+      const half = Math.round((wide * Math.sqrt(1 - (y / (rows + 0.5)) ** 2)) / ART_SCALE) * ART_SCALE;
+      drawingContext.fillRect(at.x - half, at.y + y * ART_SCALE, half * 2, ART_SCALE);
+    }
+  }
+  if (!landed?.wave.length || landed.out >= weapon.shock) return;
+  const gone = (landed.out - weapon.impact) / (weapon.shock - weapon.impact);
+  const r = weapon.shock / ART_SCALE + 2;
+  const at = snapBox(Math.round(landed.x), Math.round(landed.y), 0, 0);
+  push();
+  translate(at.x, at.y);
+  stampStroke([-r, -r, r, r], weapon.colour, (put) => {
+    for (const { a, long, lag, thick, stop } of landed.wave) {
+      const out = landed.out - lag;
+      if (out > stop) continue;
+      const far = out / ART_SCALE;
+      const steps = Math.ceil(long * far * 2);
+      for (let i = 0; i <= steps; i++) {
+        const u = i / steps;
+        const here = thick * (1 - 0.6 * gone) * Math.sin(Math.PI * u);
+        const angle = a + (u - 0.5) * long;
+        const wobble = far * (1 + 0.03 * Math.sin(u * 9 + a * 7));
+        for (let deep = 0; deep <= here; deep += 0.5) put(Math.cos(angle) * (wobble - deep), Math.sin(angle) * (wobble - deep) * SWING.flat, deep < 1 ? 1 : 2);
+      }
+    }
+  });
+  pop();
 }
 
 // the smear of slam s coming down, over what its weapon's end has just been through, then the strokes along

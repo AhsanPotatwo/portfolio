@@ -247,7 +247,7 @@ class Character {
     }
 
     if (this.swing) {
-      this.swing.update(dt, this.targets(world), world.map);
+      this.swing.update(dt, this.targets(world), world.map, world);
       this.follow = null;
       if (this.swing.finished) {
         this.follow = this.swing;
@@ -554,6 +554,11 @@ class Character {
     this.freeze(ROLL.dodgeStop);
   }
 
+  // how high off the ground it is, px (Leap in weapons.js)
+  get air() {
+    return this.swing?.air ?? 0;
+  }
+
   // is it in the bit of a roll where attacks go through it?
   dodging() {
     return !this.dead && this.roll !== null && this.roll.time < ROLL.invincible;
@@ -607,9 +612,9 @@ class Character {
   }
 
   // can attacks hit it? not once it's dead, in the invincible start of a roll (ROLL.invincible), or
-  // just after a hit (its hitInvincible) or a respawn (safe). swings and arrows check this (weapons.js)
+  // just after a hit (its hitInvincible) or a respawn (safe), or up in the air. swings and arrows check this (weapons.js)
   hittable() {
-    return !this.dead && this.invincible === 0 && this.safe === 0 && !this.dodging();
+    return !this.dead && this.air <= LEAP.over && this.invincible === 0 && this.safe === 0 && !this.dodging();
   }
 
   // cuts down amount (movement along 'x' or 'y') so the feet stop right up against any living
@@ -644,8 +649,8 @@ class Character {
         ? theirs[axis] - (feet[axis] + feet[size])
         : (theirs[axis] + theirs[size]) - feet[axis];
     };
-    // nobody bumps into townsfolk (passes, npcs.js), and a roll goes through whoever it's fighting
-    const through = this.roll ? this.targets(world) : [];
+    // nobody bumps into townsfolk (passes, npcs.js), and a roll goes through whoever it's fighting, and a leap over them
+    const through = this.roll || this.air > 0 ? this.targets(world) : [];
     for (const other of this.passes() ? [] : world.characters) {
       if (other !== this && !other.dead && !other.passes() && !through.includes(other)) stopAt(other.feetBox());
     }
@@ -1097,11 +1102,15 @@ class Character {
   // animation: dead, rolling, hurt, attacking (swinging, or drawing a bow), walking or standing.
   // another swing starts the attack over. only for drawing, so it goes by the page's clock
   artState() {
-    const state = this.dead ? 'death' : this.rolling() ? 'roll' : this.hurtTimer > 0 ? 'hurt' : this.swing || this.charge !== null ? 'attack' : this.walking ? 'walk' : 'idle';
+    // one with its own picture for the attack it's doing doesn't drop its arms for being hit
+    const blow = this.swing instanceof Leap ? 'leap' : this.swing instanceof Slam ? 'slam' : 'attack';
+    const own = this.swing && blowFrames(this.settings, blow) > 0;
+    const state = this.dead ? 'death' : this.rolling() ? 'roll' : this.hurtTimer > 0 && !own ? 'hurt' : own ? blow : this.swing || this.charge !== null ? 'attack' : this.walking ? 'walk' : 'idle';
     const now = millis() / 1000;
     if (state !== this.shown?.state || (state === 'attack' && this.swing !== this.shown.swing)) this.shown = { state, swing: this.swing, since: now };
     // on the roll's own clock, so it's a ball for just as long as it's rolling
     if (state === 'roll') return { state, time: this.roll?.time ?? ROLL.time + ROLL.getUp - this.gettingUp };
+    if (own && state === blow) return { state, time: blowTime(this.swing, characterArt(this.settings, blow)) };
     return { state, time: state === 'walk' ? this.walkedFor() : now - this.shown.since };
   }
 
@@ -1122,7 +1131,7 @@ class Character {
   drawHealthBar() {
     const w = this.w + 8;
     const x = Math.round(this.x - w / 2);
-    const y = Math.round(this.y - this.h / 2 + this.sink * this.h) - 10;
+    const y = Math.round(this.y - this.h / 2 + this.sink * this.h - this.air) - 10;
     noStroke();
     if (!drawArtBox(uiArt('healthBar'), x - 1, y - 1, w + 2, 7)) { // art.js
       fill(0, 0, 0, 160);
@@ -1218,7 +1227,7 @@ class Character {
     // an even number of columns, half each side
     const cols = 2 * Math.round((this.w * by) / ART_SCALE / 2);
     const rows = Math.round((this.h - tall * (1 - by)) / ART_SCALE);
-    return { w: this.w + cols * ART_SCALE, h: this.h - rows * ART_SCALE, bottom: body.y + body.h, squash: { cols, rows } };
+    return { w: this.w + cols * ART_SCALE, h: this.h - rows * ART_SCALE, bottom: body.y + body.h - this.air, squash: { cols, rows } };
   }
 
   // how squashed an enemy with a tell (enemies.js) is, crouching down over its windup and springing up out of
@@ -1226,7 +1235,9 @@ class Character {
   coiled() {
     const s = this.settings.tell ? this.swing : null;
     if (!s) return 0;
-    return s.windingUp ? COMBAT.coil * easeOut(1 + s.time / s.weapon.windup) : -COMBAT.coil * 0.6 * (1 - s.time / s.weapon.swingTime); // swings.js
+    // one whose picture crouches by itself (blowFrames()) only needs a bit more
+    const by = ['attack', 'slam', 'leap'].includes(this.shown?.state) && blowFrames(this.settings, this.shown.state) ? 0.3 : 1;
+    return by * (s.windingUp ? COMBAT.coil * easeOut(1 + s.time / s.weapon.windup) : -COMBAT.coil * 0.6 * (1 - s.time / s.weapon.swingTime)); // swings.js
   }
 
   // see-through every other moment while it can't be hit. inside a push()
@@ -1274,6 +1285,8 @@ const CHARACTER_STATES = {
   idle: 'image',
   walk: 'walkImage',
   attack: 'attackImage',
+  slam: 'slamImage',
+  leap: 'leapImage',
   hurt: 'hurtImage',
   roll: 'rollImage',
   death: 'deathImage',
@@ -1285,6 +1298,26 @@ function characterArt(settings, state) {
   const setting = settings[CHARACTER_STATES[state]] ?? (state === 'death' ? null : settings.image);
   if (settings.hasLook) return state === 'death' ? null : (state === 'roll' && lookRollArt(settings.look)) || lookArt(settings.look, setting);
   return getArt(setting, 'character', settings.name);
+}
+
+// an attack's sheet (attackImage, slamImage, leapImage) with 8 frames goes by the attack instead of the clock, so it always
+// lands on the right one: 4 winding up, 2 coming down (or in the air) and 2 on the ground, or 4 winding up and 4 for a
+// swing's sweep. with 16, the second 8 are its backhand. how many it has, or 0 if it isn't one of those
+function blowFrames(settings, state) {
+  if (settings.hasLook || !settings[CHARACTER_STATES[state]]) return 0;
+  const frames = characterArt(settings, state)?.frames;
+  return frames === 8 || frames === 16 ? frames : 0;
+}
+
+// how many seconds into sheet `art` swing s is
+function blowTime(s, art) {
+  const { windup, swingTime } = s.weapon;
+  const drop = s instanceof Slam ? s.drop : swingTime;
+  const part = (from, over, frames) => Math.min(frames - 1, Math.floor(((s.time - from) / over) * frames));
+  let frame = s.windingUp ? part(-windup, windup, 4) : 4 + part(0, drop, s instanceof Slam ? 2 : 4);
+  if (s.landed) frame = 6 + part(s.landed.time, (swingTime - drop) * 1.4, 2);
+  if (art.frames === 16 && s.backhand) frame += 8;
+  return (frame + 0.5) / art.fps;
 }
 
 // its picture's size standing still in game px ({ w, h }), or null for none or not loaded yet

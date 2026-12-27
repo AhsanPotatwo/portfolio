@@ -88,9 +88,11 @@ const pick = ([least, most]) => randomBetween(least, most); // utils.js
 //             dodging again
 //   roll      { x, y, strike } the way it's rolling, and whether to come out of it swinging
 //   way       the last way it walked (steer())
+//   move      which of its moves (enemies.js) it's doing this turn, null for its weapon. last is the one before, and
+//             done the ones it's ever done (pickMove())
 //   look, gaze, stroll, search   for whereNext()
 function mindOf(enemy) {
-  return enemy.mind ??= { style: null, side: Math.random() < 0.5 ? 1 : -1, sideFor: 0, turn: false, turnLeft: 0, blows: 0, rest: randomBetween(0, 0.4), back: 0, lead: 1, fooled: 0, wait: 0, away: 0, judged: null, wary: 0, roll: null, way: null, cooldown: 0, wasHurt: false, look: 0, gaze: enemy.aimAngle, stroll: null, search: null, friend: null };
+  return enemy.mind ??= { style: null, side: Math.random() < 0.5 ? 1 : -1, sideFor: 0, turn: false, turnLeft: 0, blows: 0, rest: randomBetween(0, 0.4), back: 0, lead: 1, fooled: 0, wait: 0, away: 0, judged: null, wary: 0, roll: null, way: null, move: null, last: undefined, done: new Set(), cooldown: 0, wasHurt: false, look: 0, gaze: enemy.aimAngle, stroll: null, search: null, friend: null };
 }
 
 // the style that suits a weapon (weapons.js), a STYLES name
@@ -132,7 +134,7 @@ function fight(enemy, world, dt, player, style) {
     mind.roll = dodge;
     return { move: dodge, aim: { x: player.x, y: player.y }, attack: false, roll: true };
   }
-  return ranged ? shootOut(enemy, world, dt, player, weapon, s, near) : scrap(enemy, world, dt, player, weapon, s, near);
+  return ranged ? shootOut(enemy, world, dt, player, weapon, s, near) : scrap(enemy, world, dt, player, enemy.currentWeapon(), s, near);
 }
 
 // the timers, whose turn it is, and which way round to go
@@ -145,6 +147,10 @@ function thinkAhead(enemy, world, dt, player, s, near) {
     mind.lead = randomBetween(skill * 0.5, Math.min(1.15, skill * 1.5));
     mind.wait = mind.fooled > 0 ? randomBetween(0.1, 0.4) : 0;
     mind.away = 0;
+    // a long combo gets to finish
+    if (enemy.type.moves) mind.turnLeft = TURNS.time;
+    mind.last = mind.move;
+    mind.done.add(mind.move);
   }
   mind.cooldown = enemy.attackCooldown;
   for (const timer of ['back', 'wary', 'sideFor']) mind[timer] = Math.max(0, mind[timer] - dt);
@@ -156,7 +162,7 @@ function thinkAhead(enemy, world, dt, player, s, near) {
     mind.turnLeft -= dt;
     if (!enemy.swing && enemy.charge === null && (mind.blows <= 0 || mind.turnLeft <= 0)) endTurn(enemy, s, mind.blows <= 0);
   } else if (mind.rest <= 0 && turnFree(enemy, world, player, s, near.distance)) {
-    takeTurn(enemy, s);
+    takeTurn(enemy, s, near.distance);
   }
   if (mind.sideFor === 0) {
     mind.side = freeSide(enemy, world, player) ?? (Math.random() < 0.6 ? mind.side : -mind.side);
@@ -164,19 +170,36 @@ function thinkAhead(enemy, world, dt, player, s, near) {
   }
 }
 
-function takeTurn(enemy, s) {
+function takeTurn(enemy, s, distance) {
   const mind = enemy.mind;
   mind.turn = true;
   mind.turnLeft = TURNS.time;
   // rolled through last time, so it follows this one up
   mind.blows = Math.round(pick(s.blows)) + (mind.fooled > 0 ? 1 : 0);
   mind.back = 0;
+  pickMove(enemy, distance);
+}
+
+// what one with moves (enemies.js) does this turn: any that suits how far off you are, or its weapon if you're near,
+// but never the same twice running, so there's no one rhythm to learn. one it's only now hurt enough for comes first,
+// so you see it change. a turn's all of that one's combo
+function pickMove(enemy, distance) {
+  const mind = enemy.mind;
+  const { moves, weapon } = enemy.type;
+  if (!moves || enemy.holds !== undefined) return;
+  const ready = moves.filter((m) => m !== mind.last && distance >= m.from && distance <= m.to && enemy.health <= m.below * enemy.maxHealth);
+  const fresh = ready.find((m) => m.below < 1 && !mind.done.has(m));
+  if (mind.last !== null && distance < weapon.reach + 40) ready.push(null);
+  mind.move = fresh ?? ready[Math.floor(Math.random() * ready.length)] ?? null;
+  mind.blows = (mind.move?.weapon ?? weapon).combo?.length ?? 1;
 }
 
 function endTurn(enemy, s, landed) {
   const mind = enemy.mind;
   mind.turn = false;
-  mind.rest = landed ? pick(s.rest) : 0.3;
+  // one that's down to its last moves doesn't hang about
+  const angry = enemy.type.moves?.some((m) => m.below < 1 && enemy.health <= m.below * enemy.maxHealth);
+  mind.rest = landed ? pick(s.rest) * (angry ? 0.5 : 1) : 0.3;
   mind.back = landed && s.back ? pick(s.back) : 0;
   mind.fooled = Math.max(0, mind.fooled - 1);
 }
@@ -222,16 +245,18 @@ function scrap(enemy, world, dt, player, weapon, s, near) {
   const next = nextBlow(enemy, weapon);
   const target = ahead(player, next.landsIn * mind.lead);
   const gap = bodyGap(enemy, target, weapon.attack !== 'jab' && next.hit.attack !== 'jab');
-  const reach = next.hit.reach * 0.92 + (next.hit.lunge / COMBAT.pushFade) * 0.6;
+  // most of the way out its shockwave gets, too
+  const furthest = Math.max(next.hit.reach, (next.hit.reach - next.hit.impact + next.hit.shock) * 0.85);
+  const reach = furthest * 0.92 + (next.hit.lunge / COMBAT.pushFade) * 0.6;
   // as far as it'll have come by the time it lands
   const inReach = gap < reach + enemy.speed * s.stalk * next.hit.windup * 0.8;
   const theirs = player.currentWeapon();
   const theirReach = theirs && !isRanged(theirs) ? theirs.reach : 0;
 
   // you're coming at it, so it doesn't stand there waiting for its turn. a spear's always ready for you
-  if (!mind.turn && !s.flees && enemy.attackCooldown === 0 && inReach && closing(player, near) > 60 && (s.keep || mind.rest < 0.6)) takeTurn(enemy, s);
+  if (!mind.turn && !s.flees && enemy.attackCooldown === 0 && inReach && closing(player, near) > 60 && (s.keep || mind.rest < 0.6)) takeTurn(enemy, s, distance);
   // or it's cornered
-  if (s.flees && distance < 60 && !mind.turn && mind.rest < 0.5) takeTurn(enemy, s);
+  if (s.flees && distance < 60 && !mind.turn && mind.rest < 0.5) takeTurn(enemy, s, distance);
 
   // the way it's going, at what pace: towards (out from you is below 0) and round
   let towards = 0;
@@ -241,12 +266,15 @@ function scrap(enemy, world, dt, player, weapon, s, near) {
   if (enemy.swing) {
     // coming in as it winds up, but not on top of you
     towards = gap > reach * 0.5 ? 1 : 0;
-    pace = enemy.swing.windingUp ? s.stalk : 0;
+    // (crouched to jump, it stays put)
+    pace = enemy.swing.windingUp && !(enemy.swing instanceof Leap) ? s.stalk : 0;
     attack = mind.turn && mind.blows > 0 && inReach && enemy.attackCooldown < 0.1;
   } else if (mind.turn) {
     if (inReach) mind.wait -= dt;
     else mind.away += dt;
     attack = inReach && mind.wait <= 0 && enemy.attackCooldown === 0;
+    // you've got out of the way of what it was going to do, so it does something about that instead
+    if (!inReach && mind.away > 0.3 && enemy.attackCooldown === 0) pickMove(enemy, distance);
     towards = gap > reach * 0.75 ? 1 : s.keep && gap < reach * s.keep ? -1 : 0;
     round = inReach ? 0.5 : s.strafe * 0.5;
     pace = s.charge && mind.away > s.charge ? CHARGE_PACE : s.rush;
@@ -310,7 +338,7 @@ function shootOut(enemy, world, dt, player, weapon, s, near) {
 function nextBlow(enemy, weapon) {
   const step = enemy.comboLeft > 0 && enemy.comboWeapon === weapon ? enemy.comboStep : 0;
   const hit = wieldedHit(comboHit(weapon, step), enemy.settings, step > 0); // weapons.js
-  return { hit, landsIn: hit.windup + hit.swingTime * ({ jab: JAB.extend * 0.6, slam: SLAM.drop }[hit.attack] ?? 0.4) };
+  return { hit, landsIn: hit.windup + hit.swingTime * ({ jab: JAB.extend * 0.6, slam: SLAM.drop, leap: SLAM.drop }[hit.attack] ?? 0.4) };
 }
 
 // a copy of player where they'll be in `seconds` if they keep walking
@@ -448,7 +476,7 @@ function safeStep(enemy, map, way) {
 function safeBlow(enemy, map, target, stalk = 0) {
   const { hit } = nextBlow(enemy, enemy.currentWeapon());
   const angle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
-  const lunge = hit.lunge / COMBAT.pushFade + enemy.speed * stalk * hit.windup;
+  const lunge = hit.attack === 'leap' ? Math.hypot(target.x - enemy.x, target.y - enemy.y) : hit.lunge / COMBAT.pushFade + enemy.speed * stalk * hit.windup;
   return !harmAhead(enemy, map, angle, lunge) && !(hit.recoil && harmAhead(enemy, map, angle + Math.PI, hit.recoil / COMBAT.pushFade));
 }
 

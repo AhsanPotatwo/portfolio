@@ -39,6 +39,7 @@ const HIT_SETTINGS = [
   { key: 'reach', tab: 'Hit', label: 'Reach', min: 8, max: 600, unit: 'px', tip: "How far a swing reaches from your middle, or how far an arrow flies. A tile's 32" },
   { key: 'arc', tab: 'Hit', label: 'Arc', min: 5, max: 360, unit: '°', tip: 'How wide a swing is, 360 all the way round. Swings only, a jab is a straight line and a slam goes by its impact' },
   { key: 'impact', tab: 'Hit', label: 'Impact', min: 8, max: 160, unit: 'px', tip: 'Slams only. How far round where it lands gets hit' },
+  { key: 'shock', tab: 'Hit', label: 'Shockwave', min: 0, max: 300, step: 2, unit: 'px', tip: "Slams only. How far along the ground its shockwave runs, for half the damage. It needs a long enough swing time to get there" },
   { key: 'windup', tab: 'Hit', label: 'Windup', min: 0, max: 1, step: 0.01, unit: 's', tip: 'A pause with the weapon raised before it swings. Heavy, and shows it coming. Getting hit stops it' },
   { key: 'swingTime', tab: 'Hit', label: 'Swing time', min: 0.02, max: 1, step: 0.01, unit: 's', tip: 'How long a swing takes to sweep across, or a jab is out for (its point gets there in the first half)' },
   { key: 'cooldown', tab: 'Hit', label: 'Cooldown', min: 0.02, max: 3, step: 0.01, unit: 's', tip: 'From this attack to the next. Longer on a big last hit' },

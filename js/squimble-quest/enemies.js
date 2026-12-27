@@ -21,6 +21,9 @@
 //   weapon                 its weapon's settings, like the grunt's claws (weapons.js), or null if it
 //                          doesn't attack. each spawn can hold an item instead (a sword, a bow...),
 //                          and what it wears, both picked by right clicking it in the editor
+//   moves                  other attacks it picks from as well as its weapon, for a boss (pickMove() in tactics.js), each
+//                          { "from": 120, "to": 230, "below": 0.5, "weapon": { ... } }: how far off you are for it, px,
+//                          the health it has to be under, in parts of its most (1, any), and a whole weapon of its own
 //   colour, outline        placeholder colours
 //   hurtColour             the flash when it gets hit
 //   healthBarColour        the bar over its head, shown once it's hurt
@@ -29,6 +32,8 @@
 //                          directions), instead of the placeholder. drawn at its own size on its feet
 //   walkImage, attackImage, hurtImage, rollImage  what it shows while doing that, each falling back
 //                          to image (characterArt() in character.js)
+//   slamImage, leapImage   the same for its slams and leaps, if they're not its attackImage. 8 frames goes by the
+//                          attack (blowFrames() in character.js)
 //   deathImage             plays where it fell when it dies for good, then fades (Remains,
 //                          character.js). null leaves nothing but its deathParticles
 //   ai                     how it behaves: an ENEMY_AIS name, like "smart" (see below). null just
@@ -100,6 +105,7 @@ const ENEMY_DEFAULTS = {
   speed: 100,
   maxHealth: 50,
   weapon: null,
+  moves: null,
   colour: '#c0392b',
   outline: '#5e1c1c',
   hurtColour: '#ffffff',
@@ -109,6 +115,8 @@ const ENEMY_DEFAULTS = {
   image: null,
   walkImage: null,
   attackImage: null,
+  slamImage: null,
+  leapImage: null,
   hurtImage: null,
   rollImage: null,
   deathImage: null,
@@ -135,6 +143,9 @@ const ENEMY_DEFAULTS = {
   hitParticles: 'blood',
   deathParticles: 'blood-burst',
 };
+
+// one of an enemy's moves
+const MOVE_DEFAULTS = { from: 0, to: 200, below: 1, weapon: null };
 
 // filled in from the enemy files (bottom of this file)
 const ENEMY_TYPES = {};
@@ -170,6 +181,10 @@ function defineEnemy(name, settings) {
     type.onDeath = null;
   }
   type.weapon = makeWeapon(type.weapon, `the enemy "${name}"`); // weapons.js
+  type.moves = type.moves?.map((move) => {
+    const { name: owner, ...settings } = withDefaults(MOVE_DEFAULTS, 'move', `one of ${name}'s`, move); // utils.js
+    return { ...settings, weapon: makeWeapon(settings.weapon, owner) };
+  }).filter((move) => move.weapon) ?? null;
 }
 
 // an ai name from a file if it's in ENEMY_AIS, otherwise null (with a warning). npcs use it too
@@ -489,6 +504,7 @@ DataFiles.register('enemy', {
     const type = ENEMY_TYPES[name];
     const data = typeToData(type, ENEMY_DEFAULTS);
     if (data.weapon) data.weapon = typeToData(type.weapon, WEAPON_DEFAULTS);
+    if (data.moves) data.moves = type.moves.map((move) => ({ ...typeToData(move, MOVE_DEFAULTS), weapon: typeToData(move.weapon, WEAPON_DEFAULTS) }));
     return data;
   },
 });

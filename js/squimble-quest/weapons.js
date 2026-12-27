@@ -24,10 +24,13 @@
 // a club is "attack": "slam": heaved up and brought down on the ground in front (Slam), hitting everything
 // round where it lands at once:
 //   "weapon": { "attack": "slam", "damage": 24, "tipDamage": 2.5, "reach": 82, "impact": 38, "windup": 0.36, "daze": 2.5 }
+// "attack": "leap" is one that jumps at whoever it's aimed at and comes down on them (Leap). either can have a shock,
+// a wave along the ground from where it lands:
+//   "weapon": { "attack": "leap", "damage": 36, "reach": 250, "impact": 56, "shock": 140, "windup": 0.5, "swingTime": 1.25 }
 //
 // settings (any that are missing come from WEAPON_DEFAULTS):
 //   attack      how it attacks, a WEAPON_ATTACKS name: "swing" (a MeleeSwing), "jab" (a Jab),
-//               "slam" (a Slam) or "shoot" (an Arrow)
+//               "slam" (a Slam), "leap" (a Leap) or "shoot" (an Arrow)
 //   damage      damage to each thing it hits
 //   tipDamage   damage is multiplied by this when a jab's point lands in the outer JAB.tip of its reach, so a
 //               spear hits hardest kept at arm's length, and for the one thing a slam lands square on
@@ -38,6 +41,9 @@
 //   arc         how wide the swing is in degrees on the floor, 360 is all the way round (swings only)
 //   impact      slams only: how many px round where it lands gets hit. it lands this far short of its reach,
 //               so reach is still the furthest it hits
+//   shock       slams only: how many px from where it lands its shockwave runs out to, hitting whoever it gets to for
+//               SHOCK.hurts of its damage unless they roll through it. it only runs while the slam lasts, so give it the
+//               swingTime. 0 has none
 //   swingTime   how many seconds the swing lasts. anything in the arc gets hit once, as the blade reaches
 //               it. a jab's point gets all the way out in the first JAB.extend of it and is held there
 //               for the rest. a slam lands SLAM.drop of the way through it and rests on the ground after
@@ -136,6 +142,7 @@
 //                         out and where its tip starts
 //   Slam                  a MeleeSwing that hits once, as it lands: impact, landSound, tipDamage for what it lands
 //                         square on, daze for the closest thing it hits, and SLAM for how fast it comes down and what it does to the ground
+//   Leap                  a Slam that jumps to where it lands, and LEAP for how high
 //   Arrow                 arrowSpeed, reach (how far it flies, dropping at the end), pierce
 //   hitWith()             everything that happens to what's hit: knockback (times its knockbackTaken),
 //                         stagger (times its staggerTaken, or none for a windup's poise), daze, hit stop,
@@ -154,6 +161,7 @@ const WEAPON_DEFAULTS = {
   reach: 56,
   arc: 120,
   impact: 34,
+  shock: 0,
   swingTime: 0.15,
   cooldown: 0.3,
   arrowSpeed: 500,
@@ -226,6 +234,12 @@ const WEAPON_ATTACKS = {
     label: 'slam the ground',
     start: (owner, hit) => {
       owner.swing = new Slam(owner, hit, owner.aimAngle);
+    },
+  },
+  leap: {
+    label: 'leap and slam',
+    start: (owner, hit) => {
+      owner.swing = new Leap(owner, hit, owner.aimAngle);
     },
   },
   shoot: {
@@ -793,6 +807,10 @@ class MeleeSwing {
 // it, for tipDamage. squareStop: times the hit stop for that one
 const SLAM = { drop: 0.36, shake: 0.55, stop: 0.6, square: 10, squareStop: 1.6, dust: 'slam-dust', bits: 'slam-bits' };
 
+// its shockwave (shock): px/s it runs out at, how many px of ground it's shaking at once, how much of the slam's damage
+// and knockback it does, and how many px away you still feel an enemy's slam land
+const SHOCK = { speed: 330, width: 18, hurts: 0.5, felt: 420 };
+
 // one slam from a "slam" weapon, like the wooden club: heaved up over the shoulder and dropped on the ground in
 // front, where everything within its impact is hit in the same moment and knocked away from it. nothing's
 // hit before it lands, so it's dodged by not being there. windup, lunge and a stagger cancelling it
@@ -801,8 +819,8 @@ class Slam extends MeleeSwing {
   constructor(owner, weapon, angle) {
     // the picture's flipped aiming left, so it's lit from above both ways
     super(owner, weapon, angle, Math.cos(angle) < 0);
-    // where and when it hit the ground, { x, y (world px), time, strokes (slamStrokes() in swings.js) }, or null
-    // while it's still up
+    // where and when it hit the ground, { x, y (world px), time, strokes (slamStrokes() in swings.js), out (px its
+    // shockwave's got to), wave (shockStrokes()) }, or null while it's still up
     this.landed = null;
   }
 
@@ -812,8 +830,9 @@ class Slam extends MeleeSwing {
   }
 
   hitTargets(targets, map) {
-    if (this.landed || this.time < this.drop) return;
-    this.land(map);
+    if (this.landed) return this.shockwave(targets, map);
+    if (this.time < this.drop) return;
+    this.land(targets, map);
     const { weapon } = this;
     const lands = (target) => this.reaches(target) && this.clearTo(target, map);
     // the closest gets the worst of it: dazed, and hit harder if it came down right on top of them
@@ -829,16 +848,39 @@ class Slam extends MeleeSwing {
     }
   }
 
+  // on along the ground from there, hitting whoever it gets to. rolling through it dodges it, like anything else
+  shockwave(targets, map) {
+    const { weapon, landed } = this;
+    const from = landed.out;
+    if (from >= weapon.shock) return;
+    landed.out = Math.min(weapon.shock, weapon.impact + (this.time - landed.time) * SHOCK.speed);
+    shockDebris(this, map, from); // swings.js
+    for (const target of targets) {
+      if (this.hit.has(target) || !(target.dodging() || target.hittable())) continue;
+      const off = this.offBy(target);
+      if (off > landed.out || off < from - SHOCK.width || !this.clearTo(target, map)) continue;
+      if (target.dodging()) this.missed(target);
+      else this.strike(target, this.awayFrom(target), { ...weapon, damage: weapon.damage * SHOCK.hurts, knockback: weapon.knockback * SHOCK.hurts, daze: 0 });
+    }
+  }
+
+  // px along the floor from its owner that it comes down
+  outTo() {
+    return slamOut(this); // swings.js
+  }
+
   // hitting the ground, whoever's there or not
-  land(map) {
+  land(targets, map) {
     const { owner, weapon } = this;
-    const out = slamOut(this); // swings.js
+    const out = this.outTo();
     const angle = toFloor(this.angle);
     const x = owner.x + Math.cos(angle) * out;
     const y = owner.y + feetBelowCentre(owner.settings) + Math.sin(angle) * out * SWING.flat; // character.js
-    this.landed = { x, y, time: this.time, strokes: slamStrokes(angle, weapon.impact) };
+    this.landed = { x, y, time: this.time, strokes: slamStrokes(angle, weapon.impact), out: weapon.impact, wave: weapon.shock > 0 ? shockStrokes(x, y, map) : [] };
     owner.freeze(weapon.hitStop * SLAM.stop);
     owner.camera?.shake(weapon.shake * SLAM.shake, weapon.shakeTime);
+    // you feel a big one land near you
+    if (weapon.shock > 0) for (const t of targets) t.camera?.shake(weapon.shake * SLAM.shake * Math.max(0, 1 - Math.hypot(t.x - x, t.y - y) / SHOCK.felt), weapon.shakeTime);
     if (owner.settings.squashes !== false) owner.squash = COMBAT.squashTime;
     weaponSound(owner, weapon.landSound, weapon, heaviness(weapon));
     slamDebris(this, map); // swings.js
@@ -867,6 +909,57 @@ class Slam extends MeleeSwing {
   // is a spot on the floor in it? fire and plants go by this too
   inArc(x, y) {
     return this.landed !== null && Math.hypot(x - this.landed.x, (y - this.landed.y) / SWING.flat) <= this.weapon.impact;
+  }
+
+  // what's on the ground under everyone, in world positions (swings.js)
+  drawFloor() {
+    drawShock(this);
+  }
+}
+
+// how high a leap goes, px, and how far up nothing on the ground can hit it
+const LEAP = { height: 74, over: 14 };
+
+// a slam that jumps: it crouches for its windup, then flies to whoever's nearest where it's aimed (as they were when it
+// took off, so keep moving) and comes down on them. it's up for the drop part of its swingTime
+class Leap extends Slam {
+  constructor(owner, weapon, angle) {
+    super(owner, weapon, angle);
+    // px it's jumping, { x, y }, once it's off the ground
+    this.jump = null;
+  }
+
+  // how high up it is now, px (Character.air)
+  get air() {
+    const t = this.time / this.drop;
+    return t > 0 && t < 1 ? LEAP.height * 4 * t * (1 - t) : 0;
+  }
+
+  update(dt, targets, map, world) {
+    const now = this.time + dt;
+    if (now > 0 && !this.landed) {
+      this.jump ??= this.jumpTo(targets);
+      const part = Math.min(dt, now, this.drop - this.time) / this.drop;
+      this.owner.moveBy(world, this.jump.x * part, this.jump.y * part);
+    }
+    super.update(dt, targets, map, world);
+  }
+
+  jumpTo(targets) {
+    const { owner, weapon } = this;
+    const most = weapon.reach - weapon.impact;
+    const feet = (c) => c.y + feetBelowCentre(c.settings); // character.js
+    const spots = targets.filter((t) => !t.dead && Math.abs(this.round(t.x, t.y)) < 1).map((t) => ({ x: t.x - owner.x, y: feet(t) - feet(owner) }));
+    const far = ({ x, y }) => Math.hypot(x, y / SWING.flat);
+    const [spot] = spots.sort((a, b) => far(a) - far(b));
+    if (!spot) return { x: Math.cos(toFloor(this.angle)) * most, y: Math.sin(toFloor(this.angle)) * most * SWING.flat };
+    const part = Math.min(1, most / (far(spot) || 1));
+    return { x: spot.x * part, y: spot.y * part };
+  }
+
+  // on its own feet
+  outTo() {
+    return 0;
   }
 }
 

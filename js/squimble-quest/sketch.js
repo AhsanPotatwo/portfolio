@@ -615,6 +615,8 @@ function drawScene() {
   Fires.drawScorch(view, worldMap);
   Rain.draw(worldMap, view); // rain.js
   Footprints.draw(view); // footprints.js
+  // shockwaves, and shadows under who's leaping (weapons.js)
+  for (const c of [player, ...enemies]) if (!c.dead) c.swing?.drawFloor?.();
   GroundShade.draw(worldMap, view); // groundshade.js
   Lighting.peopleShadows([player, ...enemies, ...npcs].filter((c) => !c.dead && c.x > view.left - TILE && c.x < view.right + TILE && c.y > view.top - TILE && c.y < view.bottom + TILE)); // lighting.js
   // the shade under plants, which also draws them ready for their bands to be sorted in below (plants.js)

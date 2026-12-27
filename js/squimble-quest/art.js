@@ -47,7 +47,7 @@ const PICTURE_DEFAULTS = { image: null, frames: 1, fps: 8, loop: true, direction
 // prepareArt() (utils.js) starts loading these when a kind loads, and catalogue-check.js checks them
 const PICTURE_SETTINGS = [
   // characters (PLAYER, enemies, npcs): standing still, then what it's doing (characterArt(), character.js)
-  'image', 'walkImage', 'attackImage', 'hurtImage', 'rollImage', 'deathImage',
+  'image', 'walkImage', 'attackImage', 'slamImage', 'leapImage', 'hurtImage', 'rollImage', 'deathImage',
   // npcs' face in the talking box (dialogue.js)
   'portrait',
   // an object with storage while it's open (objects.js), an item worn on a character (items.js)

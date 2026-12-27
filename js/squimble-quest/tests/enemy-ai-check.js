@@ -12,7 +12,7 @@ Object.defineProperty(seeded, 'random', { value: random });
 const nothing = () => {};
 const said = [];
 const game = loadFighting({
-  Math: seeded, DataFiles: { register: nothing }, Drops: { spill: nothing }, Particles: { burst: nothing }, Sound: { stop: nothing }, ITEM_TYPES: {}, TILE_TYPES: {},
+  Math: seeded, TWO_PI: Math.PI * 2, lerp: (a, b, t) => a + (b - a) * t, hexToRgb: () => [0, 0, 0], DataFiles: { register: nothing }, Drops: { spill: nothing }, Particles: { burst: nothing }, Sound: { stop: nothing }, ITEM_TYPES: {}, TILE_TYPES: {},
   feetTile: (c, map) => [map.colAt(c.x), map.rowAt(c.y + game.feetBelowCentre(c.settings))],
 }, ['pathfinding.js', 'tactics.js', 'enemies.js', 'enemy.js']);
 const { Character, Enemy, PLAYER, TILE, SENSES, STAND_STILL } = game;

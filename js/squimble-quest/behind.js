@@ -45,7 +45,7 @@ function behindBox(c) {
   const size = characterDrawnSize(c.settings); // character.js
   const corner = c.pictureCorner() ?? { x: Math.round(c.x), y: Math.round(c.y) };
   const w = Math.max(size?.w ?? 0, c.w) + TILE;
-  const h = Math.max(size?.h ?? 0, c.h) + TILE;
+  const h = Math.max(size?.h ?? 0, c.h) + TILE + c.air;
   const on = (v, grid) => grid + Math.floor((v - grid) / ART_SCALE) * ART_SCALE;
   const x0 = on(c.x - w / 2, corner.x);
   const y0 = on(c.y + c.h / 2 + TILE / 2 - h, corner.y);

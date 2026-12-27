@@ -67,10 +67,10 @@ class Enemy extends Character {
     return Object.values(this.wears).map((name) => ITEM_TYPES[name]).filter(Boolean);
   }
 
-  // the held item's weapon, or its kind's own if it isn't holding anything picked. an item that's
-  // missing or isn't a weapon means it can't attack
+  // the held item's weapon, or its kind's own if it isn't holding anything picked, or the move it's picked to do
+  // instead (pickMove() in tactics.js). an item that's missing or isn't a weapon means it can't attack
   currentWeapon() {
-    if (this.holds === undefined) return this.type.weapon;
+    if (this.holds === undefined) return (this.mind?.turn && this.mind.move?.weapon) || this.type.weapon;
     return ITEM_TYPES[this.holds]?.weapon ?? null;
   }
 
@@ -140,7 +140,7 @@ class Enemy extends Character {
     strokeWeight(3);
     fill(255);
     setText(METER.size); // utils.js
-    text(this.type.title, this.x, this.y - this.h / 2 + this.sink * this.h - 20);
+    text(this.type.title, this.x, this.y - this.h / 2 + this.sink * this.h - this.air - 20);
     noStroke();
   }
 
