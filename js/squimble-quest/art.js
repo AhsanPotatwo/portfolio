@@ -159,7 +159,7 @@ function remakePictures() {
   for (const art of ART_CACHE.values()) if (art) art.still = null;
   squashedPictures = new WeakMap();
   for (const made of [
-    LOOK_IMAGES, SPOILT_ART, HELD_PICTURES, GUN_SPRITES, ARROW_SPRITES, HeldLights.hung, folkFaces, critterPictures,
+    LOOK_IMAGES, SPOILT_ART, HELD_PICTURES, GUN_SPRITES, ARROW_SPRITES, JUNK_PICTURES, HeldLights.hung, folkFaces, critterPictures,
     AtmosphereTextures, AtmosphereEdges, AtmosphereMasks, LIGHT_GOBOS, TileCache.chunks,
   ]) made.clear();
   LOOKS_FOUND = new WeakMap();

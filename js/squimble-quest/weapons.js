@@ -33,7 +33,7 @@
 //
 // settings (any that are missing come from WEAPON_DEFAULTS):
 //   attack      how it attacks, a WEAPON_ATTACKS name: "swing" (a MeleeSwing), "jab" (a Jab),
-//               "slam" (a Slam), "leap" (a Leap) or "shoot" (an Arrow)
+//               "slam" (a Slam), "leap" (a Leap), "shoot" (an Arrow) or "throw" (a Thrown, junk.js)
 //   damage      damage to each thing it hits
 //   tipDamage   damage is multiplied by this when a jab's point lands in the outer JAB.tip of its reach, so a
 //               spear hits hardest kept at arm's length, and for the one thing a slam lands square on
@@ -51,7 +51,8 @@
 //               it. a jab's point gets all the way out in the first JAB.extend of it and is held there
 //               for the rest. a slam lands SLAM.drop of the way through it and rests on the ground after
 //   cooldown    seconds from the start of one attack to the next
-//   arrowSpeed  how fast its arrows fly in px/s (shooting only)
+//   nearest     throws only: px, the shortest it can throw. it goes over the head of anyone much nearer
+//   arrowSpeed  how fast its arrows fly in px/s (shooting and throwing only)
 //   colour      colour of the slash, or an arrow's head (its feathers are ARROW.fletch)
 //   windup      seconds a swing is held back before it sweeps, the weapon raised and glowing, so heavy
 //               hits feel heavy and you can see them coming (swings and jabs)
@@ -172,6 +173,7 @@ const WEAPON_DEFAULTS = {
   shock: 0,
   swingTime: 0.15,
   cooldown: 0.3,
+  nearest: 0,
   arrowSpeed: 500,
   colour: '#ffffff',
   windup: 0,
@@ -264,6 +266,11 @@ const WEAPON_ATTACKS = {
       owner.shotAt = millis();
       owner.shotFrom = owner.charge ?? 0;
     },
+  },
+  throw: {
+    label: 'throw junk',
+    ranged: true,
+    start: (owner, hit, world) => throwJunk(owner, hit, world), // junk.js
   },
   // guns (GUNS in guns.js): a click fires one shot, off the aim by up to its spread, that leaves a mark
   // on what stops it. note is a line on the item card

@@ -18,7 +18,7 @@ const game = loadFighting({
 const { Character, Enemy, PLAYER, TILE, SENSES, STAND_STILL } = game;
 game.Remains.add = nothing;
 game.DamageNumbers.say = (who, words) => said.push(words);
-for (const name of ['grunt', 'brute', 'sqwomp', 'freaky-four-fingers']) game.defineEnemy(name, asset(`enemies/${name}.json`));
+for (const name of ['grunt', 'brute', 'sqwomp', 'sqwomp-lobber', 'freaky-four-fingers']) game.defineEnemy(name, asset(`enemies/${name}.json`));
 for (const name of ['sword', 'axe', 'spear', 'bow']) game.ITEM_TYPES[name] = { weapon: game.makeWeapon(asset(`items/${name}.json`).weapon, name) };
 
 const FLOOR = { solid: false, speed: 1, damagePerStep: 0, damagePerSecond: 0 };
@@ -301,4 +301,41 @@ for (const holds of [undefined, 'sword', 'spear', 'axe', 'bow']) {
   let furthest = 0;
   run(12, ([e]) => { furthest = Math.max(furthest, Math.abs(e.x - 20.5 * TILE)); }, () => ({ ...STAND_STILL, move: { x: player.x > 3 * TILE ? -1 : 0, y: 0 } }));
   assert(guard.chasing === player && furthest < 8 * TILE, `stays near its post (${furthest / TILE} tiles)`);
+}
+
+// ---------- throwing junk (junk.js) ----------
+// a lobber that's noticed you, and how many times it throws and hits over 15 s, with your controls from move(lobber, player)
+function pelted(from, at, move = () => STAND_STILL) {
+  const { player, enemies: [lobber], world, run } = scene(room(26, 20), from, [['sqwomp-lobber', ...at]]);
+  const out = { player, lobber, world, run, thrown: new Set(), hits: 0, nearest: Infinity };
+  game.spotted(lobber, player);
+  player.hurt = () => out.hits++;
+  run(15, () => {
+    world.arrows.forEach((junk) => out.thrown.add(junk));
+    out.nearest = Math.min(out.nearest, between(lobber, player));
+  }, () => move(lobber, player));
+  return out;
+}
+{
+  // stood still across the room you get hit, and it keeps well back
+  const { player, lobber, world, run, thrown, hits, nearest } = pelted([6, 10], [16, 10]);
+  assert(thrown.size >= 4 && hits >= thrown.size - 2, `its junk lands on you if you stand there (${hits} of ${thrown.size})`);
+  assert(nearest > 5 * TILE, `and it doesn't come any closer than it has to (${Math.round(nearest)} px)`);
+  // hit with something held up, it drops it and doesn't throw it
+  for (let i = 0; i < 600 && !game.heldJunk(lobber); i++) run(1 / 60);
+  assert(game.heldJunk(lobber), 'it heaves something over its head');
+  world.arrows = [];
+  game.hitWith(player, lobber, { ...poke, stagger: 0.2 }, 0);
+  run(0.1);
+  assert(lobber.charge === null && world.arrows.length === 1 && world.arrows[0].loose, 'a hit makes it drop it');
+}
+for (const at of [[9, 10], [6, 13], [14, 6]]) {
+  // stay right up against it and it still throws, but it all goes over your head
+  const { thrown, hits } = pelted([6, 10], at, (lobber, player) => {
+    const [x, y] = [lobber.x - player.x, lobber.y - player.y];
+    const way = (d) => (Math.hypot(x, y) > 60 && Math.abs(d) > 8 ? Math.sign(d) : 0);
+    return { ...STAND_STILL, move: { x: way(x), y: way(y) } };
+  });
+  assert(thrown.size > 3, `it still throws with you on top of it (${thrown.size})`);
+  assert.strictEqual(hits, 0, 'but never hits you there');
 }

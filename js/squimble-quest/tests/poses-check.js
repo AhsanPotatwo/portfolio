@@ -34,7 +34,7 @@ for (const [name, part] of assetFolder('parts')) {
 }
 
 const part = asset('parts/squimble-final-body.json').armless;
-const game = load(['config.js', 'utils.js', 'art.js', 'weapons.js', 'swings.js', 'batting.js', 'poses.js', 'guns.js', 'character.js'], {
+const game = load(['config.js', 'utils.js', 'art.js', 'weapons.js', 'swings.js', 'batting.js', 'poses.js', 'guns.js', 'character.js', 'junk.js'], {
   constrain: (v, low, high) => Math.min(high, Math.max(low, v)), radians: (deg) => (deg * Math.PI) / 180, lerp: (a, b, t) => a + (b - a) * t,
   TWO_PI: Math.PI * 2, PUSH_DIRECTIONS: {}, SLIPPERY_GRIP: 10, playSound: () => null, worldMap: null, millis: () => game?.now * 1000,
   lookSheet: () => ({ frames: part.frames, part }), Particles: { burst: () => {} }, Fires: {}, OBJECT_TYPES: {},

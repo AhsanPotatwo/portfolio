@@ -17,6 +17,8 @@
 //   swarmer   the sqwomp: comes in for a bite and scatters, braver the more of them there are
 //   archer    a bow: keeps its distance, leads its shots, moves after each one, and rolls off if you get close
 //   gunner    a gun: the same from nearer, in bursts, always on the move
+//   lobber    throws things (junk.js): slow, stays well back and stands still to throw. close up it can only back away,
+//             still throwing over your head
 //   coward    runs to fetch the nearest friends that haven't noticed you, and only fights when it's cornered
 //
 // ---------- turns ----------
@@ -55,6 +57,7 @@ const STYLES = {
   swarmer: { engage: 7, ring: 60, strafe: 1, pace: 1, rush: 1.3, stalk: 1.3, blows: [1, 1], rest: [0.3, 1.1], back: [0.35, 0.7], dodge: 0.15, cost: 0.5 },
   archer: { near: 0.4, far: 0.8, strafe: 0.8, pace: 0.8, blows: [1, 2], rest: [0.2, 0.6], dodge: 0.6, cost: 1 },
   gunner: { near: 0.35, far: 0.75, strafe: 1, pace: 0.9, blows: [2, 4], rest: [0.5, 1.1], dodge: 0.5, cost: 1 },
+  lobber: { near: 0.5, far: 0.8, strafe: 0.35, pace: 0.7, blows: [1, 1], rest: [0.6, 1.5], dodge: 0, cost: 1 },
   coward: { engage: 7, ring: 170, strafe: 0.4, pace: 1, rush: 1, stalk: 0.8, blows: [1, 1], rest: [1, 2], back: [0.5, 1], dodge: 0.4, cost: 1, flees: true },
 };
 
@@ -97,7 +100,7 @@ function mindOf(enemy) {
 
 // the style that suits a weapon (weapons.js), a STYLES name
 function styleFor(weapon) {
-  if (isRanged(weapon)) return weapon.attack === 'shoot' ? 'archer' : 'gunner';
+  if (isRanged(weapon)) return { shoot: 'archer', throw: 'lobber' }[weapon.attack] ?? 'gunner';
   if (weapon?.attack === 'jab') return 'lancer';
   if (weapon?.poise > 0) return 'crusher';
   return weapon?.combo ? 'duelist' : 'brawler';

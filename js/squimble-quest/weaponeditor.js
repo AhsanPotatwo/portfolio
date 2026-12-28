@@ -43,7 +43,7 @@ const HIT_SETTINGS = [
   { key: 'windup', tab: 'Hit', label: 'Windup', min: 0, max: 1, step: 0.01, unit: 's', tip: 'A pause with the weapon raised before it swings. Heavy, and shows it coming. Getting hit stops it' },
   { key: 'swingTime', tab: 'Hit', label: 'Swing time', min: 0.02, max: 1, step: 0.01, unit: 's', tip: 'How long a swing takes to sweep across, or a jab is out for (its point gets there in the first half)' },
   { key: 'cooldown', tab: 'Hit', label: 'Cooldown', min: 0.02, max: 3, step: 0.01, unit: 's', tip: 'From this attack to the next. Longer on a big last hit' },
-  { key: 'arrowSpeed', tab: 'Hit', label: 'Arrow speed', min: 50, max: 1500, step: 10, unit: 'px/s', tip: 'How fast its arrows fly. Shooting only' },
+  { key: 'arrowSpeed', tab: 'Hit', label: 'Arrow speed', min: 50, max: 1500, step: 10, unit: 'px/s', tip: 'How fast its arrows fly. Shooting and throwing only' },
   { key: 'knockback', tab: 'Feel', label: 'Knockback', min: 0, max: 1500, step: 10, unit: 'px/s', tip: 'How hard it shoves what it hits. They slide about an eighth of this in px' },
   { key: 'stagger', tab: 'Feel', label: 'Stagger', min: 0, max: 2, step: 0.05, unit: 's', tip: "How long what it hits can't walk or attack" },
   { key: 'daze', tab: 'Feel', label: 'Daze', min: 0, max: 5, step: 0.1, unit: 's', tip: "How long what it hits is dazed: it can't walk or attack, and every hit hurts it more. A slam only dazes the closest thing it hits" },
@@ -60,6 +60,7 @@ const HIT_SETTINGS = [
 const WEAPON_WIDE_SETTINGS = [
   { key: 'comboWindow', label: 'Combo time', min: 0, max: 1.5, step: 0.05, unit: 's', tip: 'Seconds after the cooldown that attacking still carries on the combo' },
   { key: 'chargeTime', label: 'Charge time', min: 0, max: 3, step: 0.05, unit: 's', tip: "Seconds holding attack to fully draw a shot, then let go. On a swing, seconds held back to get to its charged hit. 0 goes on click" },
+  { key: 'nearest', label: 'Min throw', min: 0, max: 400, step: 5, unit: 'px', tip: "Throwing only. It can't throw any shorter than this, so it goes over the head of anyone nearer. A tile's 32" },
   { key: 'minPower', label: 'Tap power', min: 0.05, max: 1, step: 0.05, unit: '×', tip: 'How strong a shot let go straight away is. Damage, range, speed and knockback grow to full' },
   { key: 'chargeSlow', label: 'Draw walk', min: 0.1, max: 1, step: 0.05, unit: '×', tip: 'How fast you walk while drawing or charging. 1 is normal speed' },
   { key: 'spread', label: 'Spread', min: 0, max: 30, step: 0.5, unit: '°', tip: 'Guns only. Each shot goes up to this far either side of the aim, at random' },
@@ -331,8 +332,8 @@ class WeaponPreview extends UIElement {
     }
     this.attacker.x = 0;
     // a jab starts near the end of its reach, to show it off, and bows and guns further off
-    const gap = isRanged(this.weapon) ? WEAPON_PREVIEW.shootGap : this.weapon.attack === 'jab' ? this.weapon.reach * 0.8 : WEAPON_PREVIEW.gap;
-    this.target.x = gap + this.target.w / 2;
+    this.gap = isRanged(this.weapon) ? Math.max(WEAPON_PREVIEW.shootGap, this.weapon.nearest) : this.weapon.attack === 'jab' ? this.weapon.reach * 0.8 : WEAPON_PREVIEW.gap;
+    this.target.x = this.gap + this.target.w / 2;
     this.world.arrows = [];
     // seconds it's been waiting since the combo finished
     this.waited = 0;
@@ -353,7 +354,7 @@ class WeaponPreview extends UIElement {
     // walks up when the next hit wouldn't reach, like an enemy would
     const reach = comboHit(weapon, attacker.comboStep).reach;
     const far = !isRanged(weapon) && target.x - target.w / 2 - attacker.x > reach * 0.9;
-    attacker.update({ move: { x: attacking && far ? 1 : 0, y: 0 }, aim: { x: target.x, y: target.y }, attack: attacking && !far, charge: this.charged && ((attacking && !far) || attacker.swing?.power < 1) }, dt, this.world);
+    attacker.update({ move: { x: attacking && far ? 1 : 0, y: 0 }, aim: { x: target.x, y: target.y }, attack: attacking && !far, charge: this.charged ? (attacking && !far) || attacker.swing?.power < 1 : undefined }, dt, this.world);
     target.update(STAND_STILL, dt, this.world);
     this.world.arrows = this.world.arrows.filter((arrow) => arrow.update(dt, this.world));
     this.camera.updateShake(dt);
@@ -371,13 +372,15 @@ class WeaponPreview extends UIElement {
     drawingContext.clip();
     // the shake is in screen px, like the real one
     translate(Math.round(x + w * 0.25 + this.camera.shakeX), Math.round(y + h * 0.5 + this.camera.shakeY));
-    scale(WEAPON_PREVIEW.zoom);
+    // further off for a long throw, to fit in who it's thrown at
+    const zoom = Math.min(WEAPON_PREVIEW.zoom, (w * 0.75) / (this.gap + this.target.w + TILE));
+    scale(zoom);
     // a faint tile grid fixed to the floor, so you can see how far things move
-    const left = -w * 0.25 / WEAPON_PREVIEW.zoom;
-    const right = w * 0.75 / WEAPON_PREVIEW.zoom;
-    const half = h / 2 / WEAPON_PREVIEW.zoom;
+    const left = -w * 0.25 / zoom;
+    const right = w * 0.75 / zoom;
+    const half = h / 2 / zoom;
     stroke(255, 255, 255, 18);
-    strokeWeight(1 / WEAPON_PREVIEW.zoom);
+    strokeWeight(1 / zoom);
     for (let gx = Math.ceil(left / TILE) * TILE; gx < right; gx += TILE) line(gx, -half, gx, half);
     for (let gy = Math.ceil(-half / TILE) * TILE; gy < half; gy += TILE) line(left, gy, right, gy);
     this.target.draw();

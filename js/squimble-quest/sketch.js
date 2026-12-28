@@ -39,6 +39,7 @@
 //   ducks.js      ducks and ducklings on the water round a duck house (after critters.js)
 //   spacewindow.js  the view out of the training deck's big window: a planet, sun, moon and stars
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
+//   junk.js       throwing junk: old boots, cans and tyres, lobbed by the sqwomp lobber
 //   heldlights.js flashlights, torches and lanterns in the hand, where their light shines from
 //   items.js      item kinds and their weapons, from items/
 //   tilemap.js    a tile map: storing, drawing, resizing, collision

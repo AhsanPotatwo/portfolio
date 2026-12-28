@@ -806,6 +806,8 @@ class Character {
 
     const dx = point.x - this.x;
     const dy = point.y - this.y;
+    // how far off, for a throw (junk.js)
+    this.aimDistance = Math.hypot(dx, dy);
 
     // too close, the angle would flick all over the place
     if (Math.hypot(dx, dy) < AIM.deadzone) return;
@@ -876,6 +878,7 @@ class Character {
   // drawSound plays from the start of the draw until it shoots or loses it
   updateCharge(controls, weapon, staggered, dt, world) {
     if (staggered || (this.charge !== null && this.chargeWeapon !== weapon)) {
+      if (throwsJunk(this.chargeWeapon)) fumble(this, world); // junk.js
       this.stopDrawing();
       return;
     }
@@ -1031,6 +1034,7 @@ class Character {
     if (gun && !gunBehind(this)) this.drawGunHeld(gun);
     const light = this.heldLight();
     if (light && !light.behind) this.drawLightHeld(light);
+    this.drawJunkHeld();
     this.drawPawsOver();
   }
 
@@ -1050,19 +1054,30 @@ class Character {
     if (bow) this.drawBowHeld(bow);
     if (gun && !gunBehind(this)) this.drawGunHeld(gun);
     if (light && !light.behind) this.drawLightHeld(light);
+    this.drawJunkHeld();
+  }
+
+  // the junk it's holding over its head to throw (junk.js)
+  drawJunkHeld() {
+    if (this.charge === null || !throwsJunk(this.chargeWeapon)) return;
+    push();
+    translate(0, this.sunkBy(this.h));
+    drawHeldJunk(this);
+    pop();
   }
 
   // how far from its middle that can reach, px, or 0 with nothing out
   weaponReach() {
     if (this.dead) return 0;
     const out = this.swinging()?.weapon.reach ?? 0;
-    return out || this.bowHeld() || this.heldGun() || this.heldLight() ? out + TILE * 2 : 0;
+    return out || (this.charge !== null && throwsJunk(this.chargeWeapon)) || this.bowHeld() || this.heldGun() || this.heldLight() ? out + TILE * 2 : 0;
   }
 
   // the bow in its hands (bowOut() in poses.js), or null, and the same only when it's aimed up the screen,
   // behind them like a gun is
   // EXPERIMENT(attack-poses): take out the bowOut() line, and bowBehind() and what uses it
   bowHeld() {
+    if (throwsJunk(this.charge === null ? this.currentWeapon() : this.chargeWeapon)) return null; // junk.js
     if (typeof bowOut !== 'undefined') return bowOut(this);
     return this.charge === null ? null : { weapon: this.chargeWeapon, seconds: this.charge, since: null };
   }
@@ -1138,12 +1153,17 @@ class Character {
     // one with its own picture for the attack it's doing doesn't drop its arms for being hit
     const blow = this.swing instanceof Leap ? 'leap' : this.swing instanceof Slam ? 'slam' : 'attack';
     const own = this.swing && blowFrames(this.settings, blow) > 0;
-    const state = this.dead ? 'death' : this.rolling() ? 'roll' : this.hurtTimer > 0 && !own ? 'hurt' : own ? blow : this.swing || this.charge !== null ? 'attack' : this.walking ? 'walk' : 'idle';
+    const throwing = throwFrame(this); // junk.js
+    const state = this.dead ? 'death' : this.rolling() ? 'roll' : this.hurtTimer > 0 && !own ? 'hurt' : own ? blow : this.swing || this.charge !== null || throwing !== null ? 'attack' : this.walking ? 'walk' : 'idle';
     const now = millis() / 1000;
     if (state !== this.shown?.state || (state === 'attack' && this.swing !== this.shown.swing)) this.shown = { state, swing: this.swing, since: now };
     // on the roll's own clock, so it's a ball for just as long as it's rolling
     if (state === 'roll') return { state, time: this.roll?.time ?? ROLL.time + ROLL.getUp - this.gettingUp };
     if (own && state === blow) return { state, time: blowTime(this.swing, characterArt(this.settings, blow)) };
+    if (throwing !== null && state === 'attack') {
+      const art = characterArt(this.settings, state);
+      if (art?.frames === THROW_POSE.frames) return { state, time: (throwing + 0.5) / art.fps };
+    }
     return { state, time: state === 'walk' ? this.walkedFor() : now - this.shown.since };
   }
 

@@ -1,0 +1,15 @@
+{
+  "wave": "metal",
+  "pitch": 430,
+  "drop": 6,
+  "dropTime": 14,
+  "attack": 0,
+  "sustain": 8,
+  "punch": 60,
+  "decay": 130,
+  "lowPass": 70,
+  "highPass": 20,
+  "volume": 81,
+  "range": 11,
+  "doppler": 0
+}
