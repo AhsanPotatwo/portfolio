@@ -810,7 +810,9 @@ Object.assign(Lighting, {
 
   // the shadows of shots in the air (arrows, bullets, the water gun's stream) on ctx in world positions: each a
   // line { from, to ({ x, y (its spot on the floor), h (px up) }), thick (px), owner }, each end going as far
-  // from its spot as anything that high does. alongOf(h): what layShadow() takes, for something h tall.
+  // from its spot as anything that high does. alongOf(h): what layShadow() takes, for something h tall. one
+  // with a turn is a disc stood on its edge instead (a coin), from its bottom to its top: turn's from its middle
+  // to its rim along the floor, { x, y }, and thick is through it.
   // shortcut: only on the floor, not up walls
   layShots(ctx, shots, alongOf, cell, clip, owner = null) {
     if (!shots.length) return false;
@@ -819,6 +821,11 @@ Object.assign(Lighting, {
       fitCanvas(this.solid, 4, 4);
       this.solid.ctx.fillRect(0, 0, 4, 4);
       this.solid.canvas.stamp = 0;
+      this.disc = lightCanvas();
+      fitCanvas(this.disc, 32, 32);
+      this.disc.ctx.arc(16, 16, 15.5, 0, Math.PI * 2);
+      this.disc.ctx.fill();
+      this.disc.canvas.stamp = 0;
     }
     const lands = ({ x, y, h }) => {
       const along = alongOf(h);
@@ -835,6 +842,25 @@ Object.assign(Lighting, {
       const q = lands(s.to);
       const pad = s.thick + 8 * cell;
       if (Math.max(p.x, q.x) + pad < clip.x0 || Math.min(p.x, q.x) - pad > clip.x1 || Math.max(p.y, q.y) + pad < clip.y0 || Math.min(p.y, q.y) - pad > clip.y1) continue;
+      if (s.turn) {
+        // light squashes a disc into an ellipse: the one its two radii (along the floor, and up it once that's
+        // laid on the floor) and half its thickness make together, so it's never thinner than its edge
+        const { x: ax, y: ay } = s.turn;
+        const [bx, by] = [(q.x - p.x) / 2, (q.y - p.y) / 2];
+        const edge = s.thick / 2 / Math.hypot(ax, ay);
+        const xx = ax * ax + bx * bx + (ay * edge) ** 2;
+        const yy = ay * ay + by * by + (ax * edge) ** 2;
+        const xy = ax * ay + bx * by - ax * ay * edge * edge;
+        // the square root of that matrix takes a round disc to it
+        const det = Math.sqrt(Math.max(0, xx * yy - xy * xy));
+        const k = 1 / Math.sqrt(xx + yy + 2 * det);
+        ctx.save();
+        ctx.transform((xx + det) * k, xy * k, xy * k, (yy + det) * k, (p.x + q.x) / 2, (p.y + q.y) / 2);
+        ctx.drawImage(this.disc.canvas, 0, 0, 32, 32, -1, -1, 2, 2);
+        ctx.restore();
+        any = true;
+        continue;
+      }
       const long = Math.hypot(q.x - p.x, q.y - p.y);
       const [ux, uy] = long > 0.01 ? [(q.x - p.x) / long, (q.y - p.y) / long] : [1, 0];
       // no shorter than it's thick, round its middle

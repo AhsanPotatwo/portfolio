@@ -100,8 +100,8 @@ assert(warm.warmFor > 0 && warm.warmth >= game.FLING.warms, 'warmed up');
 for (let i = 0; i < 8; i++) warm.step(true, i === 0);
 assert(warm.swing.power > warm.warmth && warm.swing.power < 1 && warm.warmFor === 0, 'a head start');
 
-// with nobody about they go where it's aimed. someone a bit off that way, they bend round to, even if they've moved, but
-// not to one well off it or behind a wall
+// with nobody about they go where it's aimed. nearly at someone is near enough, but not well off them or through a wall,
+// and nobody steers in the air: they don't go after one who's moved, or on to the next by themselves
 const sent = (others, on = map, walk = 0) => {
   const first = someone(50, 0);
   const c = fighter([first, ...others], on);
@@ -117,12 +117,12 @@ const sent = (others, on = map, walk = 0) => {
 };
 const alone = sent([]);
 assert(alone.x - 50 > bat.charged.knockback * game.FLING.far && Math.abs(alone.y) < 1, `straight on, ${alone.x}`);
-assert(sent([someone(230, 70)]).hurt[0] > 0, 'bends round to them');
-assert(sent([someone(230, 50)], map, 60).hurt[0] > 0, 'and after them');
-assert.strictEqual(sent([someone(120, 220)]).hurt[0], 0);
-assert.strictEqual(sent([someone(230, 50)], walled).hurt[0], 0);
-// a scattered lot, not in a line
-assert(sent([someone(170, 50), someone(250, -20), someone(330, 60)]).hurt.filter((h) => h > 0).length > 1, 'more than the one of them');
+assert(sent([someone(230, 38)]).hurt[0] > 0, 'near enough');
+assert.strictEqual(sent([someone(230, 80)]).hurt[0], 0, 'has to be aimed');
+assert.strictEqual(sent([someone(230, 38)], map, 200).hurt[0], 0, 'not after them');
+assert.strictEqual(sent([someone(230, 38)], walled).hurt[0], 0);
+const [one, next] = sent([someone(170, 0), someone(250, -110)]).hurt;
+assert(one > 0 && next === 0, 'only the one it was aimed at');
 
 // a normal swing into the same line does none of that
 const calm = [someone(50, 0), someone(100, 0)];

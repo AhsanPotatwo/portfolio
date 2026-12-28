@@ -576,10 +576,9 @@ function hitWith(attacker, target, weapon, angle) {
 // close to where a `big` one comes down. passes: how much of the force who they hit goes on with, and keeps: how much
 // speed they've got left. grows: how much more each one after the first hurts. heavy: a knockbackTaken they bounce
 // off instead. bounce: how much of their speed they come off that or a wall with. warms: how charged up everyone
-// they hit leaves the next swing, to warmest at most, for `warm` seconds. seeks: how far off the way they're going
-// someone can be for them to go for (seek()), radians, seeksOn: that once they've hit somebody, and curls: how fast they
-// curve after them, radians a second. lead: how many px ahead the view looks while one's charged up, and leadTime:
-// seconds it does after.
+// they hit leaves the next swing, to warmest at most, for `warm` seconds. nudge: the most a swing's aim is put right
+// by, radians, to send them into someone up to `nearly` radians off it (nudged()). lead: how many px ahead the view
+// looks while one's charged up, and leadTime: seconds it does after.
 // then how it looks. spin: the force that turns them head over heels once by the time they're down. squeeze: how much
 // thinner a knock squashes them along the way they're going, and they wobble back out of it, `wobble` radians a second,
 // `settle` how fast that dies down. trail: seconds between puffs of dust off them. thud: the sound, pitch and volume of
@@ -588,7 +587,7 @@ function hitWith(attacker, target, weapon, angle) {
 const FLING = {
   least: 300, far: 0.4, lift: 0.47, gravity: 1400, hop: 0.15, skids: 0.45, wall: 160, lands: 90,
   near: 11, splash: 60, big: 900, passes: 0.75, keeps: 0.7, grows: 0.2, heavy: 0.5, bounce: 0.22, stagger: 0.5, hitStop: 0.07,
-  warms: 0.25, warmest: 0.75, warm: 4, seeks: 0.6, seeksOn: 1.4, curls: 4, lead: 120, leadTime: 0.8,
+  warms: 0.25, warmest: 0.75, warm: 4, nudge: 0.1, nearly: 0.3, lead: 120, leadTime: 0.8,
   spin: 450, squeeze: 0.3, wobble: 26, settle: 6, trail: 0.035, thud: ['club-slam', 1.6, 0.35], shake: [3, 0.15], kick: 9, rises: 0.12,
 };
 
@@ -626,13 +625,29 @@ function fling(target, attacker, weapon, angle, hit) {
 
 // which way swing s sends target: where it's aimed. one that's off to the side curls in, to land where it would have
 // from straight ahead
-function lobAngle(s, target) {
+function lobAngle(s, target, targets, map) {
   const { owner, weapon, angle } = s;
   const x = target.x - owner.x;
   const y = target.y - owner.y;
   if (!(weapon.crash > 0)) return Math.atan2(y, x);
   const out = Math.hypot(x, y) + weapon.knockback * FLING.far;
-  return Math.atan2(Math.sin(angle) * out - y, Math.cos(angle) * out - x);
+  return nudged(Math.atan2(Math.sin(angle) * out - y, Math.cos(angle) * out - x), s, target, targets, map);
+}
+
+// angle, put right by a little if that sends target closer to someone it could hit: whoever's most in the way. only as
+// it's batted: in the air nobody steers, so where they go is down to the aim
+function nudged(angle, s, target, targets, map) {
+  const down = target.y + feetBelowCentre(target.settings); // character.js
+  const far = s.weapon.knockback * FLING.far;
+  let off = FLING.nearly;
+  for (const t of targets) {
+    if (t === target || s.hit.has(t) || !t.hittable()) continue;
+    const feet = t.y + feetBelowCentre(t.settings);
+    const turn = Math.atan2(feet - down, t.x - target.x) - angle;
+    const by = Math.atan2(Math.sin(turn), Math.cos(turn));
+    if (Math.abs(by) < Math.abs(off) && Math.hypot(t.x - target.x, feet - down) < far && map.clearLine(target.x, down, t.x, feet)) off = by;
+  }
+  return off === FLING.nearly ? angle : angle + constrain(off, -FLING.nudge, FLING.nudge);
 }
 
 // a feetBox() with the room FLING.near gives it
@@ -677,7 +692,6 @@ function flyOn(who, dt, world) {
     // off the back of them, and a bit further up the screen so it's behind them
     if (!who.inPreview) Particles.burst('fling-trail', who.x - Math.cos(f.angle) * who.w / 2, who.y + who.h / 2 - 4, { height: who.h / 2 + f.up });
   }
-  if (!f.down) seek(who, dt, world);
   const reach = roundFeet(who.feetBox());
   for (const other of f.attacker.targets(world)) {
     if (Math.hypot(who.pushVelocity.x, who.pushVelocity.y) < FLING.wall) break;
@@ -687,31 +701,6 @@ function flyOn(who, dt, world) {
   who.flung = null;
   who.rollDust(f.angle);
   if (who.health <= 0) who.die();
-}
-
-// bends them towards someone they could hit, so a launch that's nearly right is right: straight away as they're knocked,
-// then curving after them if they move. whoever's closest and most in the way
-function seek(who, dt, world) {
-  const f = who.flung;
-  const push = who.pushVelocity;
-  const speed = Math.hypot(push.x, push.y);
-  if (speed < FLING.wall) return;
-  const going = Math.atan2(push.y, push.x);
-  const down = who.y + feetBelowCentre(who.settings); // character.js
-  const offTo = (t) => {
-    const turn = Math.atan2(t.y + feetBelowCentre(t.settings) - down, t.x - who.x) - going;
-    return Math.atan2(Math.sin(turn), Math.cos(turn));
-  };
-  const widest = f.hit.size > 1 ? FLING.seeksOn : FLING.seeks;
-  const cost = (t) => Math.hypot(t.x - who.x, t.y - who.y) * (1 + 2 * Math.abs(offTo(t)));
-  const [mark] = f.attacker.targets(world)
-    .filter((t) => t !== who && !f.hit.has(t) && t.hittable() && Math.abs(offTo(t)) < widest && Math.hypot(t.x - who.x, t.y - who.y) < f.force * FLING.far + FLING.splash && world.map.clearLine(who.x, down, t.x, t.y + feetBelowCentre(t.settings)))
-    .sort((a, b) => cost(a) - cost(b));
-  if (!mark) return;
-  // the first frame since the last knock
-  const most = f.since <= dt ? Math.PI : FLING.curls * dt;
-  f.angle = going + constrain(offTo(mark), -most, most);
-  who.pushVelocity = { x: Math.cos(f.angle) * speed, y: Math.sin(f.angle) * speed };
 }
 
 // back on the floor, knocking over whoever it comes down on, then it bounces and slides on a bit
@@ -1034,7 +1023,7 @@ class MeleeSwing {
       if (!lands(target) && !(dodging && lands(Object.assign(Object.create(target), target.roll.from)))) continue;
       if (dodging) this.missed(target);
       // knocked away from whoever hit it, or where they're aiming if that sends it flying
-      else this.strike(target, lobAngle(this, target));
+      else this.strike(target, lobAngle(this, target, targets, map));
     }
   }
 

@@ -38,10 +38,11 @@ const spots = (...xs) => () => ({ x: xs.shift() ?? 5, y: 0 });
 assert.strictEqual(Drops.clearest({ drops: [{ x: 0, y: 0 }] }, 22, spots(3, 30, 60)).x, 30, 'the first clear one');
 assert.strictEqual(Drops.clearest({ drops: [{ x: 0, y: 0 }] }, 22, spots(3, 15, 8)).x, 15, 'or the clearest');
 
-// each casts a shadow (two lines) from the spot under it, higher up in the air, and none once it's in a liquid
+// each casts a round shadow from the spot under it, higher up in the air, and none once it's in a liquid
 const shadows = Drops.shadowLines(map);
-assert.strictEqual(shadows.length, 10, 'a shadow each');
-assert(shadows.every(({ from, to }, i) => from.h >= 20 && to.h > from.h && from.x === Math.round(Drops.where(map.drops[i >> 1]).x)), 'up the coin');
+assert.strictEqual(shadows.length, 5, 'a shadow each');
+assert(shadows.every(({ from, to }, i) => from.h >= 20 && to.h > from.h && from.x === Math.round(Drops.where(map.drops[i]).x)), 'up the coin');
+assert(shadows.every(({ from, to, turn }) => Math.abs(Math.hypot(turn.x, turn.y) * 2 - (to.h - from.h)) < 0.001), 'as wide as it is tall');
 assert.strictEqual(Drops.shadowLines({ drops: [{ ...first, liquid: {} }, { ...first, item: { type: ITEM_TYPES.sword } }] }).length, 0, 'only dry money');
 run(2);
 assert.strictEqual(map.drops.length, 5, 'stay put with nobody near');

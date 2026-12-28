@@ -1344,14 +1344,14 @@ const Drops = {
     return { x: Math.round(x), y: Math.round(y), up: Math.round(DUBLOONS.hover + height + bob), size: dropSize(drop.item), time: millis() / 1000 + drop.turn, art };
   },
 
-  // money's shadows, as Lighting.layShots() takes them: two lines up each coin, as wide as it's
-  // turned: a tall thin one and a short wide one, which make it round
+  // money's shadows, as Lighting.layShots() takes them: each coin a disc stood on its edge, turned as far
+  // round as its picture is
   shadowLines(map) {
-    return map.drops.filter((drop) => drop.item.type.money && !drop.liquid).flatMap((drop) => {
+    return map.drops.filter((drop) => drop.item.type.money && !drop.liquid).map((drop) => {
       const { x, y, up, size, time, art } = this.coin(drop);
-      const turned = artLoaded(art) ? Math.abs(Math.cos((artFrame(art, time) / art.frames) * Math.PI)) : 1;
-      const thick = Math.max(size / 3, size * turned);
-      return [[0, 0.6], [0.2, 1]].map(([cut, wide]) => ({ from: { x, y, h: up + size * cut }, to: { x, y, h: up + size * (1 - cut) }, thick: thick * wide, owner: drop }));
+      const angle = artLoaded(art) ? (artFrame(art, time) / art.frames) * Math.PI : 0;
+      const turn = { x: (Math.cos(angle) * size) / 2, y: (Math.sin(angle) * size) / 2 };
+      return { from: { x, y, h: up }, to: { x, y, h: up + size }, thick: size / 3, turn, owner: drop };
     });
   },
 
