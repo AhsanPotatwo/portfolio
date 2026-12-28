@@ -58,6 +58,7 @@
 //                          it's hit
 //   skill                  0 to 1, how well it fights: aiming ahead of you, dodging and how quickly it
 //                          comes back for more (tactics.js)
+//   rolls                  whether it dodge rolls (canDodge() in tactics.js). one that doesn't only ever walks
 //   attackRange            how close it has to be to swing (or its weapon's reach, if that's further).
 //                          a bow shoots from further away by itself (canAttack() below)
 // each spawn can change any of the ENEMY_SPAWN_STATS ones (right click it in the editor, Stats and
@@ -66,6 +67,9 @@
 //                          in range, like a buzzing wasp or a rumbling machine. it gets the doppler
 //                          effect as it moves (sound.js). each spawn can pick its own (right click it
 //                          in the editor). null is silent
+//   cries                  the noises it makes itself, { hurt, launch, angry, idle }, each a list of sounds' names it
+//                          picks from: being hit, being batted through the air, now and then while it's after you
+//                          and now and then when it isn't (Enemy.cry() and CRIES in enemy.js). null is silent
 //   followsThroughWarps    whether it follows you through warps that let enemies through (a warp's
 //                          enemies box). each spawn can change it (right click it in the editor)
 //   doorOpenTime           seconds it takes to open an E warp (a door) when following you through
@@ -134,7 +138,9 @@ const ENEMY_DEFAULTS = {
   alertRange: 8 * TILE,
   attackRange: 44,
   skill: 0.6,
+  rolls: true,
   sound: null,
+  cries: null,
   followsThroughWarps: true,
   doorOpenTime: 1,
   onDeath: null,

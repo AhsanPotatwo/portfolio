@@ -10,6 +10,7 @@
   "crackleDepth": 65,
   "lowPassSweep": -40,
   "highPass": 35,
+  "volume": 46,
   "range": 10,
   "doppler": 0
 }

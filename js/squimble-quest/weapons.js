@@ -109,7 +109,7 @@
 //   killSound   the sound when it kills something, or null for its hitSound
 //   soundVolume how loud all its sounds are, 1 is as loud as the sound files
 //   soundPitch  how high all its sounds are, 1 is the sound files' own pitch, 2 an octave up
-//   soundWobble how much higher or lower each play is at random, 0.06 is up to 6% either way, so the
+//   soundWobble how much higher or lower each play is at random, 0.09 is up to 9% either way, so the
 //               same sound over and over doesn't get samey. 0 is exactly the same every time
 //   soundWeight how much deeper heavier hits sound (more knockback, like a combo's big last hit), 0 for
 //               all the same. a weak bow shot twangs higher by this much too (heaviness())
@@ -204,7 +204,7 @@ const WEAPON_DEFAULTS = {
   killSound: 'kill',
   soundVolume: 1,
   soundPitch: 1,
-  soundWobble: 0.06,
+  soundWobble: 0.09,
   soundWeight: 1,
   hitHeard: 0.5,
   swingImage: null,
@@ -620,6 +620,7 @@ function fling(target, attacker, weapon, angle, hit) {
   const turns = Math.round(turned) + Math.max(1, Math.round(lob.force / FLING.spin)) * (Math.cos(angle) < 0 ? -1 : 1);
   target.flung = { attacker, weapon, angle, hit, force: lob.force, up, rise: lob.rise, smacked: false, hurt: false, down: false, turned, turns, since: 0, puff: 0 };
   target.rollDust(angle + Math.PI);
+  target.cry?.('launch'); // enemy.js
   return { ...weapon, lobbed: true };
 }
 
@@ -837,6 +838,9 @@ function heaviness(weapon, power = 1) {
   return Math.max(0.1, 1 + weapon.soundWeight * (0.1 - Math.min(weapon.knockback / 1000, 0.4) + 0.3 * (1 - power)));
 }
 
+// the same sound again within `together` ms gets quieter each time, or a swing through a crowd adds up to one huge hit
+const SAME_SOUND = { together: 60, name: null, at: 0, count: 0 };
+
 // plays the sound called `name` (a sound file, or null for none) from where `who` is, with the weapon's
 // soundVolume, soundPitch and soundWobble (weapon null for none of them), at `rate` times its speed
 // (heaviness()), and never quieter than minVolume (0 to 1) however far away. the weapon editor's
@@ -845,12 +849,15 @@ function heaviness(weapon, power = 1) {
 function weaponSound(who, name, weapon = null, rate = 1, minVolume = 0) {
   if (!name || (who.inPreview && !who.audible)) return null;
   const wobble = weapon?.soundWobble ?? 0;
+  const again = SAME_SOUND.name === name && millis() - SAME_SOUND.at < SAME_SOUND.together;
+  if (!again) Object.assign(SAME_SOUND, { name, at: millis(), count: 0 });
+  SAME_SOUND.count++;
   // worldMap is the game's (sketch.js)
   // multiplayer: assumes whoever made the sound is on this computer's map. with rooms, characters would
   // need to know their own map (who.map) for this
   return playSound(name, who.inPreview ? null : { x: who.x, y: who.y, map: worldMap }, null, { // sound.js
     rate: rate * (weapon?.soundPitch ?? 1) * randomBetween(1 - wobble, 1 + wobble),
-    volume: weapon?.soundVolume ?? 1,
+    volume: (weapon?.soundVolume ?? 1) / SAME_SOUND.count ** 2,
     minVolume,
   });
 }

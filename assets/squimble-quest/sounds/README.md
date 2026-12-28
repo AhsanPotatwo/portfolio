@@ -27,6 +27,10 @@ Renaming or deleting is by hand (the file and `index.json`). Sound blocks using 
 
 The `step-*` sounds are real footsteps, a few takes per surface, picked for each tile on the tile editor's Footsteps tab. They're cut, softened and mixed from recordings released into the public domain (CC0): Fantozzi's Footsteps (qubodup), Sound Effects Pack (OwlishMedia), Different steps on wood, stone, leaves, gravel and mud (TinyWorlds), Water Splash and sand footsteps (Peludo), 100 CC0 SFX #2 and 25 CC0 mud sfx (rubberduck), all on OpenGameArt, and Impact Sounds (Kenney).
 
+## Enemy cries
+
+The `sqwomp-*` sounds are the noises sqwomps make: `yelp` when hit, `wail` when batted through the air, `growl` when they're after you and `mutter` when they're not. They were made for this game. An enemy's file lists its takes under `cries` (`enemies.js`), and `CRIES` in `enemy.js` sets how often they're heard.
+
 ## Things to know
 
 - Browsers block sound until the page is clicked.

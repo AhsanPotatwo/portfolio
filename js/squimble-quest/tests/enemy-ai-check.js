@@ -12,7 +12,7 @@ Object.defineProperty(seeded, 'random', { value: random });
 const nothing = () => {};
 const said = [];
 const game = loadFighting({
-  Math: seeded, TWO_PI: Math.PI * 2, lerp: (a, b, t) => a + (b - a) * t, hexToRgb: () => [0, 0, 0], DataFiles: { register: nothing }, Drops: { spill: nothing }, Particles: { burst: nothing }, Sound: { stop: nothing }, ITEM_TYPES: {}, TILE_TYPES: {},
+  Math: seeded, TWO_PI: Math.PI * 2, lerp: (a, b, t) => a + (b - a) * t, hexToRgb: () => [0, 0, 0], DataFiles: { register: nothing }, Drops: { spill: nothing }, Particles: { burst: nothing }, Sound: { stop: nothing, volumeAt: () => 0 }, SOUNDS: {}, ITEM_TYPES: {}, TILE_TYPES: {},
   feetTile: (c, map) => [map.colAt(c.x), map.rowAt(c.y + game.feetBelowCentre(c.settings))],
 }, ['pathfinding.js', 'tactics.js', 'enemies.js', 'enemy.js']);
 const { Character, Enemy, PLAYER, TILE, SENSES, STAND_STILL } = game;
@@ -215,6 +215,26 @@ for (const [holds, style] of Object.entries(styles)) {
 assert(bouts.bow.apart > 150, `an archer keeps away (${bouts.bow.apart})`);
 assert(bouts.spear.apart > bouts.claws.apart, `a spear fights from further off (${bouts.spear.apart}, ${bouts.claws.apart})`);
 assert(bout('brute', {}).style === 'crusher' && bout('sqwomp', {}).style === 'swarmer');
+// a sqwomp only ever walks: no rolling or lunging, even with you swinging at it, and it still gets its bites in
+{
+  const { player, enemies, run } = scene(room(26, 20), [12, 10], [['sqwomp', 4, 4], ['sqwomp', 20, 4], ['sqwomp', 4, 15]]);
+  player.comboWeapon = null;
+  player.currentWeapon = () => game.ITEM_TYPES.sword.weapon;
+  let bites = 0;
+  const hurt = player.hurt;
+  player.hurt = function (amount) { bites++; hurt.call(this, amount); };
+  const was = new Map();
+  run(30, (all) => all.forEach((e) => {
+    e.health = e.maxHealth;
+    assert(!e.roll, 'no rolling');
+    const last = was.get(e);
+    // being knocked back doesn't count
+    if (last && Math.hypot(e.pushVelocity.x, e.pushVelocity.y) < 1) assert(between(e, last) * 60 <= e.type.speed * 1.31, `walking pace (${between(e, last) * 60})`);
+    if (e.swing) assert(e.swing.weapon.lunge === 0);
+    was.set(e, { x: e.x, y: e.y });
+  }), (t) => ({ ...STAND_STILL, aim: { x: enemies[0].x, y: enemies[0].y }, attack: t % 1 < 0.05 }));
+  assert(bites >= 8, `still bites (${bites})`);
+}
 // the boss walks you down and lands its slams
 const boss = bout('freaky-four-fingers', {});
 assert(boss.style === 'crusher' && boss.hits >= 3, `the boss fights (${boss.style}, ${boss.hits} hits)`);

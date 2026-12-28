@@ -59,6 +59,16 @@ sounds.length = 0;
 hitWith(body(PLAYER), body(PLAYER, 30), game.makeWeapon({ hitSound: null }, 'quiet'), 0);
 assert.strictEqual(sounds.length, 0);
 
+// one swing through five of them isn't five times as loud
+{
+  const swing = new MeleeSwing(body(PLAYER), weapon, 0, false);
+  sounds.length = 0;
+  game.weaponSound(body(PLAYER), 'swing');
+  for (let i = 0; i < 5; i++) swing.strike(body(PLAYER, 30), 0);
+  const [first, ...rest] = sounds.filter((s) => s.name === 'thwack').map((s) => s.volume);
+  assert(first === 1 && rest.length === 4 && rest.reduce((a, b) => a + b) < 0.7, `${first}, ${rest}`);
+}
+
 // a killing blow holds the swinger longer, and sounds like a kill
 const swinger = body(PLAYER);
 const victim = body({ ...PLAYER, maxHealth: 5 }, 30);

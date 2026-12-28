@@ -1,0 +1,9 @@
+{
+  "wave": "file",
+  "file": "sqwomp-wail-2.mp3",
+  "attack": 0,
+  "sustain": 1000,
+  "decay": 0,
+  "volume": 100,
+  "range": 16
+}

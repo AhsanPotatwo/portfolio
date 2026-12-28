@@ -6,5 +6,6 @@
   "sustain": 140,
   "decay": 20,
   "repeats": 4,
-  "gap": 90
+  "gap": 90,
+  "volume": 30
 }

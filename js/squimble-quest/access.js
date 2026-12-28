@@ -8,7 +8,7 @@
 // tell footsteps are coming from behind you. the same words again (every footstep) keep one caption
 // up and follow the newest, rather than stacking. which words:
 //   SOUND_CAPTIONS by the sound's name, or else its name ("lava-bubbling" says "Lava bubbling"), so a
-//   new sound is captioned without doing anything. '' there leaves a sound out
+//   new sound is captioned without doing anything (a take's number is left off). '' there leaves a sound out
 // left out: npcs talking (the dialogue box already shows the words), menu sounds (uiSound()), the editors' previews, sounds too
 // far away to hear, and your own (right where you are: your steps and swings), which would always be up
 //
@@ -67,7 +67,7 @@ const Captions = {
   heard(sound, voice) {
     if (!GAME_SETTINGS.captions || Editor.active || !sound.name) return;
     if ((voice.channel !== 'world' && voice.channel !== 'effects') || voice.key === 'ui') return;
-    const words = SOUND_CAPTIONS[sound.name] ?? (sound.name.startsWith('step-') ? 'Footsteps' : sayName(sound.name));
+    const words = SOUND_CAPTIONS[sound.name] ?? (sound.name.startsWith('step-') ? 'Footsteps' : sayName(sound.name.replace(/-\d+$/, '')));
     if (!words) return;
     const at = voice.at;
     const you = Sound.listener;

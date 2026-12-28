@@ -15,7 +15,7 @@
     "colour": "#f1e6d5",
     "knockback": 120,
     "stagger": 0.1,
-    "lunge": 140,
+    "lunge": 0,
     "shake": 2,
     "shakeTime": 0.15,
     "hitStop": 0.02
@@ -25,6 +25,13 @@
   "image": { "image": "assets/squimble-quest/enemies/sqwomp.png", "directions": 4 },
   "walkImage": { "image": "assets/squimble-quest/enemies/sqwomp-walk.png", "frames": 4, "fps": 8, "directions": 4 },
   "ai": "swarmer",
+  "rolls": false,
+  "cries": {
+    "hurt": ["sqwomp-yelp-1", "sqwomp-yelp-2", "sqwomp-yelp-3", "sqwomp-yelp-4", "sqwomp-yelp-5", "sqwomp-yelp-6", "sqwomp-yelp-7", "sqwomp-yelp-8", "sqwomp-yelp-9"],
+    "launch": ["sqwomp-wail-1", "sqwomp-wail-2", "sqwomp-wail-3", "sqwomp-wail-4", "sqwomp-wail-5", "sqwomp-wail-6", "sqwomp-wail-7"],
+    "angry": ["sqwomp-growl-1", "sqwomp-growl-2", "sqwomp-growl-3", "sqwomp-growl-4", "sqwomp-growl-5", "sqwomp-growl-6"],
+    "idle": ["sqwomp-mutter-1", "sqwomp-mutter-2", "sqwomp-mutter-3", "sqwomp-mutter-4"]
+  },
   "tell": 0.22,
   "attackRange": 36
 }

@@ -6,6 +6,15 @@
 // needs at least METER.least seconds of it to mean anything
 const METER = { quiet: 2, least: 0.3, size: 15, colour: '#8ff0f7' };
 
+// its cries (enemies.js). most: how many of each are heard at once, however many of them there are. rest: seconds
+// before one that's been hit yelps again. mutter: seconds between one's angry or idle noises, which pass `riled`
+// times as fast while it's after you, and gap: how long it and its friends keep quiet after one. pitch: how much higher
+// or lower each one's voice is than the next one's, and wobble the same for every cry. wail: how
+// loud one flying off stays at least, 0 to 1, or it'd fade away as it went
+const CRIES = { most: { hurt: 2, launch: 2, angry: 1, idle: 1 }, rest: [0.7, 1.4], mutter: [8, 18], riled: 1.6, gap: [5, 11], pitch: [0.9, 1.14], wobble: 0.05, wail: 0.75 };
+// the takes that have just been used, a list of them => the last half as many as it has
+const lastCries = new Map();
+
 class Enemy extends Character {
   // type: an ENEMY_TYPES name. col, row: its tile. ai: the ENEMY_AIS name its spawn picked
   // (enemies.js), or undefined to use its kind's own. follows: whether its spawn picked to follow you
@@ -61,6 +70,13 @@ class Enemy extends Character {
     // what its meter's counted this go: { damage, hits, first (the first hit's damage), time (seconds
     // since that hit), last (when the latest landed) }, or null
     this.tally = null;
+    // the cry it's making ({ kind, voice (Sound.play()'s) }) or null, seconds till it can yelp or mutter again, how
+    // long it's keeping quiet as a friend's just muttered, and how high its voice is, picked the first time it's heard (cry())
+    this.crying = null;
+    this.yelpIn = 0;
+    this.mutterIn = this.type.cries ? randomBetween(0, CRIES.mutter[1]) : 0;
+    this.hush = 0;
+    this.throat = null;
   }
 
   worn() {
@@ -83,6 +99,42 @@ class Enemy extends Character {
     // the ai decides what to do, unless it's following someone through a warp
     const controls = this.following ? this.followThroughWarp(dt) : this.think(world, dt);
     super.update(controls, dt, world);
+    if (this.type.cries) this.updateCries(dt, world);
+  }
+
+  // makes one of its cries, over whatever it was saying. gives back whether it did: not if it's too far away to
+  // hear, or enough of them are at it already
+  cry(kind) {
+    const takes = this.type.cries?.[kind];
+    if (!takes?.length || this.inPreview) return false;
+    const enemy = this;
+    const at = { get x() { return enemy.x; }, get y() { return enemy.y; }, map: worldMap };
+    const key = `cry ${kind}`;
+    if (Sound.volumeAt(at, SOUNDS[takes[0]]?.range ?? 0) === 0 || Sound.voices.filter((v) => v.key === key && !v.ended).length >= CRIES.most[kind]) return false;
+    const last = lastCries.get(takes) ?? [];
+    const fresh = takes.filter((name) => !last.includes(name));
+    const take = fresh[Math.floor(Math.random() * fresh.length)];
+    lastCries.set(takes, [...last, take].slice(-Math.floor(takes.length / 2) || takes.length));
+    this.throat ??= randomBetween(...CRIES.pitch);
+    if (this.crying) Sound.stop(this.crying.voice);
+    const voice = playSound(take, at, key, { rate: this.throat * randomBetween(1 - CRIES.wobble, 1 + CRIES.wobble), minVolume: kind === 'launch' ? CRIES.wail : 0 }); // sound.js
+    this.crying = voice && { kind, voice };
+    return true;
+  }
+
+  // the landing cuts off its wail, and it mutters to itself
+  updateCries(dt, world) {
+    this.yelpIn -= dt;
+    this.hush -= dt;
+    if (this.crying?.kind === 'launch' && (!this.flung || this.flung.down)) {
+      Sound.stop(this.crying.voice);
+      this.crying = null;
+    }
+    this.mutterIn -= dt * (this.chasing ? CRIES.riled : 1);
+    if (this.mutterIn > 0 || this.hush > 0 || this.dead || this.flung || this.stagger > 0) return;
+    this.mutterIn = randomBetween(...CRIES.mutter);
+    if (!this.cry(this.chasing ? 'angry' : 'idle')) return;
+    for (const ally of world.enemies) ally.hush = randomBetween(...CRIES.gap);
   }
 
   // walks to the warp and comes out when the time's up (Warps.comeOut() in warps.js). the time is how
@@ -102,10 +154,14 @@ class Enemy extends Character {
   // hit by attacker (hitWith() in weapons.js). it always notices (sensePlayer() in enemies.js)
   struck(attacker) {
     this.struckBy = attacker;
+    // still wailing through the air, unless that was a wall
+    if (this.flung ? !this.flung.smacked : this.yelpIn > 0) return;
+    if (this.cry('hurt')) this.yelpIn = randomBetween(...CRIES.rest);
   }
 
   // a mark popping up over its head: ! when it's noticed you, ? when it's curious or it's lost you
   exclaim(mark) {
+    if (mark === '!' && this.type.cries) this.mutterIn = Math.min(this.mutterIn, randomBetween(0.1, 0.4));
     if (!this.inPreview) DamageNumbers.say(this, mark, 20, mark === '!' ? '#ffcf3f' : '#ffffff'); // weapons.js
   }
 

@@ -68,6 +68,7 @@ for (const [name, type] of Object.entries(ENEMY_TYPES)) {
   const enemy = `the enemy "${name}"`;
   weaponNames(enemy, type.weapon);
   named(enemy, type.sound, sounds, 'sounds');
+  for (const cry of Object.values(type.cries ?? {}).flat()) named(enemy, cry, sounds, 'sounds');
   named(enemy, type.hitParticles, particles, 'particles');
   named(enemy, type.deathParticles, particles, 'particles');
   pictures(enemy, type);

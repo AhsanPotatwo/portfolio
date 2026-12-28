@@ -4,6 +4,7 @@
   "attack": 0,
   "sustain": 20,
   "decay": 220,
+  "volume": 39,
   "range": 12,
   "doppler": 0
 }

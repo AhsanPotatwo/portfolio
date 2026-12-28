@@ -7,7 +7,7 @@
   "decay": 140,
   "pulseWidth": 30,
   "lowPass": 70,
-  "volume": 45,
+  "volume": 35,
   "range": 10,
   "doppler": 0
 }
