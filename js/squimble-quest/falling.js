@@ -118,7 +118,8 @@ const Falling = {
   through(name, then, dark = false) {
     if (Regions.ready(name)) return then();
     const fall = { then, dark, loaded: false, at: 0, out: null, gone: 0, stars: fallStars(), passing: [], next: { islands: 0.3, dropped: 0.8 }, turn: 0, turnAt: 0, wind: null };
-    Regions.load(name).then(() => { fall.loaded = true; });
+    // even if some of it couldn't load, or you'd fall for ever
+    Regions.load(name).finally(() => { fall.loaded = true; });
     const start = () => {
       Sound.stopAll();
       this.now = fall;
@@ -143,7 +144,14 @@ const Falling = {
     f.gone += speed * step;
     this.blow(f, pace);
     this.passBy(f, pace, step);
-    this.draw(f, speed);
+    // it's only for show, and p5 stops for good at an error, so if it can't be drawn it's dark till you land
+    if (f.broken) return background(TITLE.dark);
+    try {
+      this.draw(f, speed);
+    } catch (e) {
+      f.broken = true;
+      console.error("The fall couldn't be drawn:", e);
+    }
   },
 
   // there. it's dark till what's next opens up
@@ -279,5 +287,5 @@ function fallingPose(c, row, frame) {
     return { shoulder, hand, behind: sideOn && i === 1, dark: sideOn && i === 1, elbow: { x: sideOn ? ahead : out, y: 1 }, joint: null, inward: sideOn ? (row === 2 ? 1 : -1) : -out, hanging: false, pawTo: sideOn ? null : { x: 0, y: -1 } };
   });
   const key = `falling ${row} ${frame}`;
-  return cached(sheet.poses, key, () => makePose(sheet, row, frame, squashedBody(sheet, row, frame, 0, 0), { x: 0, y: 0 }, bob, arms), 200).body;
+  return cached(sheet.poses, key, () => makePose(sheet, row, row, frame, squashedBody(sheet, row, frame, 0, 0), { x: 0, y: 0 }, bob, arms), 200).body;
 }

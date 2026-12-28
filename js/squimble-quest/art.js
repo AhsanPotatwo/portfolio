@@ -102,20 +102,27 @@ function loadPicture(path, onLoad, onFail) {
     startPictures();
     if (PICTURES.done === PICTURES.asked) PICTURES.waiting.splice(0).forEach((resolve) => resolve());
   };
+  // it's done even if what's made from it goes wrong, or picturesLoaded() would wait for ever
   file.onload = () => {
-    img.width = img.canvas.width = file.width;
-    img.height = img.canvas.height = file.height;
-    img.drawingContext.drawImage(file, 0, 0);
-    img.setModified(true);
-    // to paint it again from (mapcolours.js)
-    img.file = file;
-    repaintIfWiped(img);
-    onLoad?.(img);
-    done();
+    try {
+      img.width = img.canvas.width = file.width;
+      img.height = img.canvas.height = file.height;
+      img.drawingContext.drawImage(file, 0, 0);
+      img.setModified(true);
+      // to paint it again from (mapcolours.js)
+      img.file = file;
+      repaintIfWiped(img);
+      onLoad?.(img);
+    } finally {
+      done();
+    }
   };
   file.onerror = () => {
-    onFail?.();
-    done();
+    try {
+      onFail?.();
+    } finally {
+      done();
+    }
   };
   PICTURES.queue.push(() => (file.src = path));
   startPictures();

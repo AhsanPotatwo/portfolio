@@ -1,6 +1,6 @@
 // checks falling somewhere new (falling.js): which maps are loaded together, that only a region's own pictures are
 // asked for, that there's no fall to somewhere loaded, and that otherwise you fall till it is, for at least a
-// moment, and land once. run it with
+// moment, and land once, even if it can't load or be drawn. and that it's posed every way it turns. run it with
 // node js/squimble-quest/tests/falling-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -72,6 +72,33 @@ const settle = () => new Promise(setImmediate);
   assert(Falling.now && Falling.now.out === null, 'it falls for a moment however quick it loads');
   fall(FALL.out + 0.2);
   assert(landed === 4 && game.TitleScreen.opening === null, 'and leaves the opening to what called it');
+
+  // whatever goes wrong, it lands
+  const { console: real } = game;
+  let told = 0;
+  game.console = { ...console, error: () => told++ };
+  Falling.draw = () => { throw new Error('broken'); };
+  Falling.through('wasteland', () => landed++);
+  arrive();
+  await settle();
+  fall(60);
+  assert(landed === 5 && !Falling.now && told === 1, "it lands if the fall can't be drawn, and says so once");
+  game.console = real;
+  Falling.draw = nothing;
+  Regions.load = () => ({ finally: (then) => then() });
+  Falling.through('gulistan', () => landed++);
+  fall(60);
+  assert(landed === 6 && !Falling.now, "it lands if the region can't load");
+
+  // the real poses, on a sheet that's one block of skin
+  const part = asset('parts/squimble-final-body.json').armless;
+  const [fw, fh] = [32, 48];
+  const posing = load(['config.js', 'utils.js', 'art.js', 'poses.js', 'falling.js'], {
+    constrain: (v, low, high) => Math.min(high, Math.max(low, v)), lerp: (a, b, t) => a + (b - a) * t, cached: (kept, key, make) => make(),
+  });
+  posing.armlessSheet = () => ({ part, fw, fh, img: { width: fw * part.frames }, px: new Uint32Array(fw * part.frames * fh * 4).fill(1), colours: { skin: 1, shading: 2, outline: 3, belly: 4 }, poses: new Map() });
+  posing.poseCanvas = (px) => px;
+  for (const [row] of posing.FALL_TURNS) for (const frame of [1, 3]) assert(posing.fallingPose({}, row, frame).some(Boolean), `it's drawn falling, row ${row} frame ${frame}`);
 
   asked = [];
   game.Editor.active = true;
