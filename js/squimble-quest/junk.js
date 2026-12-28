@@ -155,7 +155,7 @@ function randomJunk() {
 
 function drawHeldJunk(c) {
   const held = heldJunk(c);
-  if (held) drawJunk(held.name, 0, held.x, held.y);
+  if (held) drawJunk(junkPicture(held.name, 0), held.x, held.y);
 }
 
 // ---------- throwing it ----------
@@ -303,23 +303,24 @@ class Thrown extends Arrow {
   draw() {
     if (this.loose?.sunk) return;
     const ctx = drawingContext;
-    const px = (v) => Math.round(v / ART_SCALE) * ART_SCALE;
-    // on the floor under it, wherever the light is. it gets wider and darker as it comes down, so you can see where to
-    // get out of
+    const turns = Math.floor(this.turned / this.turning);
+    // on the floor under it, wherever the light is, so you can see where to get out of. it gets darker and sharper as
+    // it comes down
     if (!this.over) {
       const near = 1 - Math.min(1, this.height / 140);
-      const w = px((this.wide * (0.45 + near * 0.45)) / 2);
       const gone = this.loose ? Math.max(0, (this.loose.still - THROW.lies + THROW.fade) / THROW.fade) : 0;
-      ctx.fillStyle = `rgba(0, 0, 0, ${(0.14 + near * 0.16) * (1 - gone)})`;
-      for (const [row, inset] of [[-2, 0.45], [-1, 0.15], [0, 0], [1, 0.15], [2, 0.45]]) {
-        const half = px(w * (1 - inset));
-        ctx.fillRect(px(this.x) - half, px(this.y) + row * ART_SCALE - ART_SCALE, half * 2, ART_SCALE);
-      }
+      ctx.save();
+      ctx.globalAlpha *= (0.3 + near * 0.12) * (1 - gone);
+      const shadow = junkShadow(this.junk, turns, this.height < 16 ? 0 : this.height < 60 ? 1 : 2);
+      // tucked in under it once it's down, with 2 art px showing
+      const tuck = Math.max(0, (shadow.height / 2 - 2) * ART_SCALE - this.height);
+      drawJunk(shadow, this.x, this.y - tuck);
+      ctx.restore();
     }
     const left = this.loose ? THROW.lies - this.loose.still : Infinity;
     // blinking out like a dropped thing about to go
     if (left < THROW.fade && Math.floor(left * 16) % 2) return;
-    drawJunk(this.junk, Math.floor(this.turned / this.turning), this.x, this.y - this.height - this.half);
+    drawJunk(junkPicture(this.junk, turns), this.x, this.y - this.height - this.half);
   }
 }
 
@@ -328,8 +329,8 @@ class Thrown extends Arrow {
 // one for each way up, kept
 const JUNK_PICTURES = new Map();
 
-// a piece of junk with its middle at world x, y, turned by whole quarter turns so it stays clean pixel art
-function drawJunk(name, turns, x, y) {
+// a piece of junk, turned by whole quarter turns so it stays clean pixel art. 1 px to an art px
+function junkPicture(name, turns) {
   const quarter = ((turns % 4) + 4) % 4;
   const key = name + quarter;
   let canvas = JUNK_PICTURES.get(key);
@@ -348,6 +349,38 @@ function drawJunk(name, turns, x, y) {
     }));
     JUNK_PICTURES.set(key, canvas);
   }
+  return canvas;
+}
+
+// its shadow on the floor: its shape as it's turned, laid flat (half as deep as it's tall), its edge soft art px wide
+function junkShadow(name, turns, soft) {
+  const key = `${name}${((turns % 4) + 4) % 4} shadow ${soft}`;
+  let canvas = JUNK_PICTURES.get(key);
+  if (!canvas) {
+    const picture = junkPicture(name, turns);
+    const { width: w, height: h } = picture;
+    canvas = document.createElement('canvas');
+    canvas.width = w + soft * 2;
+    canvas.height = Math.ceil(h / 2) + soft * 2;
+    const ctx = canvas.getContext('2d');
+    // the same shape over and over, a little to each side
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 1 / (soft * 2 + 1) ** 2;
+    const flat = document.createElement('canvas');
+    flat.width = w;
+    flat.height = Math.ceil(h / 2);
+    const fc = flat.getContext('2d');
+    for (let y = 0; y < h; y++) fc.drawImage(picture, 0, y, w, 1, 0, Math.floor(y / 2), w, 1);
+    fc.globalCompositeOperation = 'source-in';
+    fc.fillRect(0, 0, w, h);
+    for (let dy = 0; dy <= soft * 2; dy++) for (let dx = 0; dx <= soft * 2; dx++) ctx.drawImage(flat, dx, dy);
+    JUNK_PICTURES.set(key, canvas);
+  }
+  return canvas;
+}
+
+// one of those with its middle at world x, y
+function drawJunk(canvas, x, y) {
   const ctx = drawingContext;
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
