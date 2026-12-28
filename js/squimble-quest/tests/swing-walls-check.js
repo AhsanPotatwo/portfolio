@@ -23,7 +23,7 @@ const solid = (x, y) => map.get(map.colAt(x), map.rowAt(y))?.solid !== undefined
 // with the middle of its feet at x, y
 const at = (x, y) => Object.assign(new Character(x, y - down, PLAYER), { map });
 
-const LENGTHS = { sword: 40, axe: 48, spear: 84, 'wooden-club': 54 };
+const LENGTHS = { sword: 40, axe: 48, spear: 84, 'wooden-club': 54, 'wooden-bat': 54 };
 const spots = [[8 * TILE - 12, 200], [8 * TILE - 30, 200], [8 * TILE - 55, 100], [4 * TILE - 12, 144], [5 * TILE + 12, 144], [144, 4 * TILE - 7], [144, 5 * TILE + 7], [5 * TILE + 13, 5 * TILE + 8]];
 for (const [name, length] of Object.entries(LENGTHS)) {
   const weapon = game.makeWeapon(asset(`items/${name}.json`).weapon, name);

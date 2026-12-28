@@ -23,6 +23,7 @@
 //   npcs.js       npc kinds and what they say
 //   weapons.js    weapons, their swings and arrows
 //   swings.js     how swings and jabs look: the weapon in the hand and its slash
+//   batting.js    how a baseball bat's swung, from the stance to over the shoulder
 //   poses.js      how a character holds what's in its hands: its arms, and its body behind a blow (EXPERIMENT(attack-poses))
 //   particles.js  particle effects: bits that fly up, fall and fade (blood when something's hit)
 //   wakes.js      the V behind whoever wades through a liquid
@@ -557,15 +558,15 @@ function updatePlaying(dt, aim) {
 
     // mousePressed() ignores clicks on the ui. with the inventory open you stand still and the mouse
     // moves items. while talking you can't attack, but walking away ends the conversation
-    // (dialogue.js). both put a drawn bow down instead of shooting it, since not holding charge would
+    // (dialogue.js). both put a drawn bow or a raised bat down instead of using it, since not holding charge would
     // let it go (Character.updateCharge())
-    if (InventoryScreen.active || Dialogue.active) player.stopDrawing();
+    if (InventoryScreen.active || Dialogue.active) player.loseCharge();
     player.update(InventoryScreen.active || stuck ? STAND_STILL : {
       move: Input.direction(),
       aim,
       // a gun keeps firing while it's held (Player.firesHeld())
       attack: !Dialogue.active && (Input.mousePressed('left') || (Input.mouseHeld('left') && player.firesHeld())),
-      // held, for drawing a bow. pressed counts too, so a click that's let go within a frame still
+      // held, for drawing a bow or charging a bat. pressed counts too, so a click that's let go within a frame still
       // shoots
       charge: !Dialogue.active && (Input.mouseHeld('left') || Input.mousePressed('left')),
       roll: !Dialogue.active && Input.wasPressed('roll'),
@@ -627,8 +628,12 @@ function drawScene() {
   Fires.drawScorch(view, worldMap);
   Rain.draw(worldMap, view); // rain.js
   Footprints.draw(view); // footprints.js
-  // shockwaves, and shadows under who's leaping (weapons.js)
-  for (const c of [player, ...enemies]) if (!c.dead) c.swing?.drawFloor?.();
+  // shockwaves, and shadows under who's leaping or knocked flying (weapons.js)
+  for (const c of [player, ...enemies]) {
+    if (c.dead) continue;
+    c.swing?.drawFloor?.();
+    if (c.flung?.up > 0) drawAirShadow(c, c.flung.up); // swings.js
+  }
   GroundShade.draw(worldMap, view); // groundshade.js
   Lighting.peopleShadows([player, ...enemies, ...npcs].filter((c) => !c.dead && c.x > view.left - TILE && c.x < view.right + TILE && c.y > view.top - TILE && c.y < view.bottom + TILE)); // lighting.js
   // the shade under plants, which also draws them ready for their bands to be sorted in below (plants.js)

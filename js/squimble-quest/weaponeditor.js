@@ -48,6 +48,7 @@ const HIT_SETTINGS = [
   { key: 'stagger', tab: 'Feel', label: 'Stagger', min: 0, max: 2, step: 0.05, unit: 's', tip: "How long what it hits can't walk or attack" },
   { key: 'daze', tab: 'Feel', label: 'Daze', min: 0, max: 5, step: 0.1, unit: 's', tip: "How long what it hits is dazed: it can't walk or attack, and every hit hurts it more. A slam only dazes the closest thing it hits" },
   { key: 'poise', tab: 'Feel', label: 'Poise', min: 0, max: 1, step: 0.05, unit: 's', tip: "While winding up, hits that stagger for this long or less don't stop you, so a heavy swing goes through a crowd's little hits" },
+  { key: 'crash', tab: 'Feel', label: 'Crash', min: 0, max: 100, step: 1, tip: "Above 0, hard enough knockback sends what it hits flying, and anyone they fly into takes this much, or they do off a wall. 0 only shoves" },
   { key: 'lunge', tab: 'Feel', label: 'Lunge', min: 0, max: 800, step: 10, unit: 'px/s', tip: 'Steps the attacker forwards with each attack, hit or miss' },
   { key: 'recoil', tab: 'Feel', label: 'Recoil', min: 0, max: 800, step: 10, unit: 'px/s', tip: 'Shoves the attacker back when a swing or jab lands, or a gun goes off' },
   { key: 'shake', tab: 'Feel', label: 'Shake', min: 0, max: 30, step: 0.5, unit: 'px', tip: 'How hard the screen shakes when the player lands it, or gets hit by it' },
@@ -58,9 +59,9 @@ const HIT_SETTINGS = [
 // the sliders on the Weapon tab, for settings that are the whole weapon's rather than one hit's
 const WEAPON_WIDE_SETTINGS = [
   { key: 'comboWindow', label: 'Combo time', min: 0, max: 1.5, step: 0.05, unit: 's', tip: 'Seconds after the cooldown that attacking still carries on the combo' },
-  { key: 'chargeTime', label: 'Charge time', min: 0, max: 3, step: 0.05, unit: 's', tip: 'Shooting only. Seconds holding attack to fully draw, then let go to shoot. 0 shoots on click' },
+  { key: 'chargeTime', label: 'Charge time', min: 0, max: 3, step: 0.05, unit: 's', tip: "Seconds holding attack to fully draw a shot, then let go. On a swing, seconds held back to get to its charged hit. 0 goes on click" },
   { key: 'minPower', label: 'Tap power', min: 0.05, max: 1, step: 0.05, unit: '×', tip: 'How strong a shot let go straight away is. Damage, range, speed and knockback grow to full' },
-  { key: 'chargeSlow', label: 'Draw walk', min: 0.1, max: 1, step: 0.05, unit: '×', tip: 'How fast you walk while drawing. 1 is normal speed' },
+  { key: 'chargeSlow', label: 'Draw walk', min: 0.1, max: 1, step: 0.05, unit: '×', tip: 'How fast you walk while drawing or charging. 1 is normal speed' },
   { key: 'spread', label: 'Spread', min: 0, max: 30, step: 0.5, unit: '°', tip: 'Guns only. Each shot goes up to this far either side of the aim, at random' },
   { key: 'pierce', label: 'Pierce', min: 0, max: 5, step: 1, tip: 'Shooting only. How many more things a fully drawn arrow flies on through after the first' },
   { key: 'holdTime', label: 'Steady hold', min: 0, max: 3, step: 0.05, unit: 's', tip: 'Shooting only. How long a full draw stays steady before the arm tires and the bow shakes' },
@@ -77,7 +78,7 @@ const WEAPON_WIDE_SETTINGS = [
 // the sound pickers at the top of the Sound tab, each a sound file's name or null for none
 const WEAPON_SOUNDS = [
   { key: 'attackSound', label: 'Attack', tip: 'When it swings, jabs or shoots. Picking one plays it' },
-  { key: 'drawSound', label: 'Draw', tip: 'While a bow with a charge time is drawn back. Cut off when it shoots' },
+  { key: 'drawSound', label: 'Draw', tip: "While a bow with a charge time is drawn back, cut off when it shoots. For a swing, once it's fully charged" },
   { key: 'hitSound', label: 'Hit', tip: 'When it hits something' },
   { key: 'landSound', label: 'Land', tip: 'Slams only. When it hits the ground, whoever it hits' },
   { key: 'killSound', label: 'Kill', tip: 'When it kills something. None uses the hit sound' },
@@ -106,6 +107,11 @@ function weaponForm(weapon, { item = null, attacker, target }) {
   // every hit's settings in full (comboHit() in weapons.js), and which one the sliders show
   const hits = Array.from({ length: weapon.combo?.length ?? 1 }, (_, i) => onlyHitSettings(comboHit(weapon, i)));
   let shown = 0;
+  // a swing that can be held back has one more to pick, what it's like fully charged
+  const charged = holdsBack(weapon) ? onlyHitSettings({ ...weapon, ...weapon.charged }) : null;
+  const chargedOpened = { ...charged };
+  const choices = () => [...hits.keys(), ...(charged ? ['charged'] : [])];
+  const settingsOf = (hit) => (hit === 'charged' ? charged : hits[hit]);
   // how each hit was when the box opened, which the sliders mark and right click goes back to (a hit
   // added since copies the last one's)
   const opened = hits.map((hit) => ({ ...hit }));
@@ -127,7 +133,7 @@ function weaponForm(weapon, { item = null, attacker, target }) {
   }));
   const wideRow = (line) => ({ label: line.label, field: wideSliders[line.key], tip: line.tip });
   // the Hit and Feel tabs have one each, kept on the same hit
-  const hitPickers = [0, 1].map(() => new Picker({ w: 180, choices: [...hits.keys()], value: 0, label: (i) => `${i + 1} of ${hits.length}` }));
+  const hitPickers = [0, 1].map(() => new Picker({ w: 180, choices: choices(), value: 0, label: (i) => (i === 'charged' ? 'fully charged' : `${i + 1} of ${hits.length}`) }));
   const sliders = Object.fromEntries(HIT_SETTINGS.map((line) => [line.key, rowSlider(line, hits[0][line.key])]));
 
   const tabs = [
@@ -158,19 +164,25 @@ function weaponForm(weapon, { item = null, attacker, target }) {
 
   // every frame: the sliders go into the hit they show, then the hits into the draft
   const update = () => {
-    for (const { key } of HIT_SETTINGS) hits[shown][key] = sliders[key].value;
+    for (const { key } of HIT_SETTINGS) settingsOf(shown)[key] = sliders[key].value;
     while (hits.length < comboPicker.value) hits.push({ ...hits[hits.length - 1] });
     hits.length = comboPicker.value;
     // a hit picked on either tab, or the one shown was just taken away
     const picked = hitPickers.find((picker) => picker.value !== shown)?.value ?? shown;
     if (picked !== shown || shown >= hits.length) {
-      shown = Math.min(picked, hits.length - 1);
-      for (const { key } of HIT_SETTINGS) Object.assign(sliders[key], { value: hits[shown][key], normal: (opened[shown] ?? opened[opened.length - 1])[key] });
+      shown = picked === 'charged' ? picked : Math.min(picked, hits.length - 1);
+      const was = shown === 'charged' ? chargedOpened : opened[shown] ?? opened[opened.length - 1];
+      for (const { key } of HIT_SETTINGS) Object.assign(sliders[key], { value: settingsOf(shown)[key], normal: was[key] });
     }
     for (const picker of hitPickers) {
-      if (picker.choices.length !== hits.length || picker.value !== shown) picker.setChoices([...hits.keys()], shown);
+      if (picker.choices.length !== choices().length || picker.value !== shown) picker.setChoices(choices(), shown);
     }
     Object.assign(draft, hitsToSettings(hits), { attack: attackPicker.value });
+    // what isn't on a slider (its own hit sound) stays
+    if (charged) {
+      const rest = Object.fromEntries(Object.entries(weapon.charged ?? {}).filter(([key]) => !(key in charged)));
+      draft.charged = { ...hitDifferences(charged, hits[0]), ...rest };
+    }
     for (const { key } of WEAPON_WIDE_SETTINGS) draft[key] = wideSliders[key].value;
     for (const { key } of WEAPON_SOUNDS) draft[key] = soundPickers[key].value;
     // a colour that's halfway through being typed waits until it's finished
@@ -200,8 +212,12 @@ function onlyHitSettings(settings) {
 // different about each hit (the first is always {}), or no combo for one hit
 function hitsToSettings(hits) {
   const first = hits[0];
-  const differences = (hit) => Object.fromEntries(HIT_SETTINGS.filter(({ key }) => hit[key] !== first[key]).map(({ key }) => [key, hit[key]]));
-  return { ...first, combo: hits.length > 1 ? hits.map(differences) : null };
+  return { ...first, combo: hits.length > 1 ? hits.map((hit) => hitDifferences(hit, first)) : null };
+}
+
+// the settings of hit that aren't the same as first's
+function hitDifferences(hit, first) {
+  return Object.fromEntries(HIT_SETTINGS.filter(({ key }) => hit[key] !== first[key]).map(({ key }) => [key, hit[key]]));
 }
 
 // ---------- enemies' own weapons ----------
@@ -307,7 +323,7 @@ class WeaponPreview extends UIElement {
   start() {
     for (const c of [this.attacker, this.target]) {
       Object.assign(c, {
-        y: 0, health: c.maxHealth, pushVelocity: { x: 0, y: 0 }, pushLocked: false, stagger: 0, dazed: 0, dazeRest: 0, frozen: 0, swing: null, follow: null,
+        y: 0, health: c.maxHealth, pushVelocity: { x: 0, y: 0 }, pushLocked: false, stagger: 0, dazed: 0, dazeRest: 0, frozen: 0, swing: null, follow: null, flung: null,
         attackCooldown: 0, attackBuffer: 0, comboStep: 0, comboLeft: 0, backhand: false, roll: null, breath: ROLL.breaths, fighting: 0, winded: 0, gliding: 0, gettingUp: 0, fromRoll: 0, counter: 0,
         invincible: 0, squash: 0,
       });
@@ -320,6 +336,8 @@ class WeaponPreview extends UIElement {
     this.world.arrows = [];
     // seconds it's been waiting since the combo finished
     this.waited = 0;
+    // every other go of a swing that can be held back is a charged one
+    this.charged = holdsBack(this.weapon) && !this.charged;
   }
 
   update(hovered) {
@@ -327,7 +345,7 @@ class WeaponPreview extends UIElement {
     const dt = Math.min(deltaTime / 1000, MAX_DT); // config.js
     const { attacker, target, weapon } = this;
     attacker.audible = target.audible = this.audible();
-    const attacking = attacker.comboStep < (weapon.combo?.length ?? 1);
+    const attacking = attacker.comboStep < (this.charged ? 1 : weapon.combo?.length ?? 1);
     // once the combo's finished and settled, a pause and then another go
     if (!attacking && attacker.attackCooldown === 0 && !attacker.swing) this.waited += dt;
     if (this.waited >= WEAPON_PREVIEW.pause || (hovered && Input.buttonsPressed.has('left'))) this.start();
@@ -335,7 +353,7 @@ class WeaponPreview extends UIElement {
     // walks up when the next hit wouldn't reach, like an enemy would
     const reach = comboHit(weapon, attacker.comboStep).reach;
     const far = !isRanged(weapon) && target.x - target.w / 2 - attacker.x > reach * 0.9;
-    attacker.update({ move: { x: attacking && far ? 1 : 0, y: 0 }, aim: { x: target.x, y: target.y }, attack: attacking && !far }, dt, this.world);
+    attacker.update({ move: { x: attacking && far ? 1 : 0, y: 0 }, aim: { x: target.x, y: target.y }, attack: attacking && !far, charge: this.charged && ((attacking && !far) || attacker.swing?.power < 1) }, dt, this.world);
     target.update(STAND_STILL, dt, this.world);
     this.world.arrows = this.world.arrows.filter((arrow) => arrow.update(dt, this.world));
     this.camera.updateShake(dt);

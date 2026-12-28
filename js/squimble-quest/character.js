@@ -171,6 +171,10 @@ class Character {
     // stagger: seconds it can't walk or attack
     this.frozen = 0;
     this.stagger = 0;
+    // knocked flying, and not down again yet (fling() in weapons.js), or null
+    this.flung = null;
+    // is its attack button down (controls.charge)? keeps a swing held back (MeleeSwing.holdBack())
+    this.holding = false;
     // seconds it's dazed for, and till it can be again (daze() in weapons.js)
     this.dazed = 0;
     this.dazeRest = 0;
@@ -216,6 +220,7 @@ class Character {
     this.map = world.map;
     // remembered first, so a click during a hit stop or just before the weapon's ready still counts
     if (controls.attack) this.attackBuffer = COMBAT.attackBuffer;
+    this.holding = Boolean(controls.charge);
     if (controls.roll) {
       this.rollBuffer = ROLL.buffer;
       if (this.breath < 1) this.outOfBreath();
@@ -226,7 +231,7 @@ class Character {
       return;
     }
 
-    const staggered = this.stagger > 0;
+    const staggered = this.stagger > 0 || this.flung !== null;
     // getting hit while winding up a heavy swing stops it (MeleeSwing in weapons.js), and getting hit
     // once a roll's invincible bit is over stops the roll
     if (staggered && this.swing?.windingUp) this.swing = null;
@@ -236,6 +241,9 @@ class Character {
     const walkFor = this.roll ? this.rollOn(controls.move, dt, world) : dt;
     const move = staggered || this.roll || this.pushedHard() ? STAND_STILL.move : controls.move;
     this.walk(move, walkFor, world);
+    if (this.flung) flyOn(this, dt, world); // weapons.js
+    // it died landing
+    if (this.dead) return;
     this.aimAt(controls.aim);
     this.turn(move);
     const weapon = this.currentWeapon();
@@ -243,7 +251,11 @@ class Character {
       this.updateCharge(controls, weapon, staggered || this.roll !== null, dt, world);
     } else {
       this.stopDrawing();
-      if (!staggered && !this.roll && this.attackBuffer > 0) this.attack(world);
+      // changing weapon puts down a swing that's being held back
+      if (this.swing?.charging && weapon !== this.comboWeapon) this.swing = null;
+      // holding attack counts till it's ready, for one that can be held back
+      const wants = this.attackBuffer > 0 || (holdsBack(weapon) && this.holding);
+      if (!staggered && !this.roll && !this.swing?.charging && wants) this.attack(world);
     }
 
     if (this.swing) {
@@ -301,7 +313,7 @@ class Character {
     // and slower while drawing a shot (chargeSlow, weapons.js)
     const tile = this.tile;
     const carry = this.currentWeapon()?.carrySpeed ?? 1;
-    const speed = this.speed * (tile ? tile.speed : 1) * carry * (this.charge !== null ? this.chargeWeapon.chargeSlow : 1);
+    const speed = this.speed * (tile ? tile.speed : 1) * carry * (this.charge !== null ? this.chargeWeapon.chargeSlow : this.swing?.charging ? this.swing.weapon.chargeSlow : 1);
 
     // the velocity it wants plus any push from the tile (pushSpeed is in tiles)
     const push = PUSH_DIRECTIONS[tile?.pushDirection];
@@ -341,9 +353,13 @@ class Character {
     if (shove.x || shove.y) {
       const want = { x: shove.x * dt, y: shove.y * dt };
       const pushed = this.moveBy(world, want.x, want.y);
+      const fade = this.flung?.up > 0 ? FLING.drag : COMBAT.pushFade;
+      let stopped = 0;
       for (const axis of ['x', 'y']) {
-        shove[axis] = pushed[axis] === want[axis] ? approach(shove[axis], 0, COMBAT.pushFade, dt) : 0;
+        if (pushed[axis] !== want[axis]) stopped = Math.max(stopped, Math.abs(shove[axis]));
+        shove[axis] = pushed[axis] === want[axis] ? approach(shove[axis], 0, fade, dt) : 0;
       }
+      if (this.flung && stopped) smackWall(this, stopped); // weapons.js
       if (Math.hypot(shove.x, shove.y) < 5) shove.x = shove.y = 0;
     }
 
@@ -554,9 +570,9 @@ class Character {
     this.freeze(ROLL.dodgeStop);
   }
 
-  // how high off the ground it is, px (Leap in weapons.js)
+  // how high off the ground it is, px (Leap and fling() in weapons.js)
   get air() {
-    return this.swing?.air ?? 0;
+    return this.flung?.up ?? this.swing?.air ?? 0;
   }
 
   // is it in the bit of a roll where attacks go through it?
@@ -614,7 +630,7 @@ class Character {
   // can attacks hit it? not once it's dead, in the invincible start of a roll (ROLL.invincible), or
   // just after a hit (its hitInvincible) or a respawn (safe), or up in the air. swings and arrows check this (weapons.js)
   hittable() {
-    return !this.dead && this.air <= LEAP.over && this.invincible === 0 && this.safe === 0 && !this.dodging();
+    return !this.dead && (this.flung !== null || this.air <= LEAP.over) && this.invincible === 0 && this.safe === 0 && !this.dodging();
   }
 
   // cuts down amount (movement along 'x' or 'y') so the feet stop right up against any living
@@ -649,8 +665,9 @@ class Character {
         ? theirs[axis] - (feet[axis] + feet[size])
         : (theirs[axis] + theirs[size]) - feet[axis];
     };
-    // nobody bumps into townsfolk (passes, npcs.js), and a roll goes through whoever it's fighting, and a leap over them
-    const through = this.roll || this.air > 0 ? this.targets(world) : [];
+    // nobody bumps into townsfolk (passes, npcs.js), and a roll goes through whoever it's fighting, and a leap over them.
+    // someone flying knocks into people instead (flyOn() in weapons.js)
+    const through = this.flung ? world.characters : this.roll || this.air > 0 ? this.targets(world) : [];
     for (const other of this.passes() ? [] : world.characters) {
       if (other !== this && !other.dead && !other.passes() && !through.includes(other)) stopAt(other.feetBox());
     }
@@ -840,6 +857,8 @@ class Character {
     this.attackCooldown = hit.cooldown;
     this.attackBuffer = 0;
     WEAPON_ATTACKS[hit.attack].start(this, hit, world, power, stray);
+    // half charged already out of a roll, like a bow
+    if (rolled && this.swing?.charging) this.swing.charge = weapon.chargeTime * ROLL.drawn;
   }
 
   // drawing a weapon that charges up (chargesUp() in weapons.js): it starts drawing once it's ready
@@ -890,6 +909,12 @@ class Character {
     this.drawVoice = null;
   }
 
+  // puts down whatever it's drawing or holding back, without shooting or swinging it
+  loseCharge() {
+    this.stopDrawing();
+    if (this.swing?.charging) this.swing = null;
+  }
+
   // the item types it's wearing (their wear setting, items.js), drawn on its body. the player and
   // enemies replace this with their own
   worn() {
@@ -917,7 +942,8 @@ class Character {
     this.hurtTimer = this.settings.hurtFlashTime;
     if (this.health <= 0) {
       this.health = 0;
-      this.die();
+      // still flying, it dies when it lands (flyOn() in weapons.js)
+      if (!this.flung) this.die();
     }
   }
 

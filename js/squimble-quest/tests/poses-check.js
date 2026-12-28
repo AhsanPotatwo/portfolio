@@ -34,7 +34,7 @@ for (const [name, part] of assetFolder('parts')) {
 }
 
 const part = asset('parts/squimble-final-body.json').armless;
-const game = load(['config.js', 'utils.js', 'art.js', 'weapons.js', 'swings.js', 'poses.js', 'guns.js', 'character.js'], {
+const game = load(['config.js', 'utils.js', 'art.js', 'weapons.js', 'swings.js', 'batting.js', 'poses.js', 'guns.js', 'character.js'], {
   constrain: (v, low, high) => Math.min(high, Math.max(low, v)), radians: (deg) => (deg * Math.PI) / 180, lerp: (a, b, t) => a + (b - a) * t,
   TWO_PI: Math.PI * 2, PUSH_DIRECTIONS: {}, SLIPPERY_GRIP: 10, playSound: () => null, worldMap: null, millis: () => game?.now * 1000,
   lookSheet: () => ({ frames: part.frames, part }), Particles: { burst: () => {} }, Fires: {}, OBJECT_TYPES: {},
@@ -44,7 +44,7 @@ game.now = 0;
 if (!game.ATTACK_POSES) return;
 const { Character, PLAYER, POSE, STAND_STILL, bodyPose, weaponAt } = game;
 // as long as the real ones, art px
-const LONG = { sword: 21, axe: 26, spear: 42 };
+const LONG = { sword: 21, axe: 26, spear: 42, 'wooden-bat': 27 };
 game.heldPicture = (type) => ({ length: LONG[type.name] * 2 });
 const settings = { ...PLAYER, hasLook: true };
 const dt = 1 / 60;
@@ -91,6 +91,37 @@ for (const name of ['sword', 'axe', 'spear']) {
     }
     assert(leant >= 1, `${name} aimed at ${deg} never moves its body`);
     assert.strictEqual(bodyPose(c), null, `${name} aimed at ${deg} is put away after`);
+  }
+}
+
+// a bat, clicked and held back: both paws on the handle, arms never longer than their own, always swung the same way
+// round, and back in the stance by the next one (batting.js)
+for (let deg = 0; deg < 360; deg += 15) {
+  for (const held of [3, 70]) {
+    const angle = (deg * Math.PI) / 180;
+    const c = holder('wooden-bat');
+    let round = -Infinity;
+    for (let f = 0; f < held + 90; f++) {
+      c.step(angle, { attack: f === 0, charge: f < held });
+      const pose = bodyPose(c);
+      const s = c.swinging();
+      if (!pose || pose.out < 1) continue;
+      const where = `bat aimed at ${deg}, held ${held}, frame ${f}`;
+      assert.strictEqual(s.backhand, c.facing.x >= 0, `${where} is swung the wrong way round`);
+      if (c.swing && !s.windingUp) {
+        const off = game.swingWay(s) * game.swingPose(s).off;
+        assert(off >= round, `${where} goes back on itself`);
+        round = off;
+      }
+      // out of sight in front of them
+      if (pose.chest === 3) continue;
+      for (const [i, paw] of pose.paws.entries()) {
+        const reach = Math.hypot(paw.x - part.shoulders[pose.chest][i] - pose.lean.x, paw.y + part.shoulderHeight - 14 - game.BATTING.shoulder - pose.lean.y);
+        assert(reach < game.BATTING.arm + 1, `${where}, paw ${i} is ${reach.toFixed(1)} px from its shoulder`);
+      }
+    }
+    assert(round > 1, `bat aimed at ${deg} never gets round`);
+    assert.strictEqual(bodyPose(c), null, `bat aimed at ${deg} is put away after`);
   }
 }
 

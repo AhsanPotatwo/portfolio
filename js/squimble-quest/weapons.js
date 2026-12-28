@@ -24,6 +24,9 @@
 // a club is "attack": "slam": heaved up and brought down on the ground in front (Slam), hitting everything
 // round where it lands at once:
 //   "weapon": { "attack": "slam", "damage": 24, "tipDamage": 2.5, "reach": 82, "impact": 38, "windup": 0.36, "daze": 2.5 }
+// a swing with a chargeTime can be held back (holdsBack()): a click swings like any other, and holding attack keeps it
+// raised, working its way up to its `charged` settings. the baseball bat's knock whoever they hit flying into others (crash):
+//   "weapon": { "damage": 16, "windup": 0.08, "chargeTime": 0.9, "charged": { "damage": 44, "knockback": 900, "crash": 26 } }
 // "attack": "leap" is one that jumps at whoever it's aimed at and comes down on them (Leap). either can have a shock,
 // a wave along the ground from where it lands:
 //   "weapon": { "attack": "leap", "damage": 36, "reach": 250, "impact": 56, "shock": 140, "windup": 0.5, "swingTime": 1.25 }
@@ -61,6 +64,9 @@
 //   poise       while its windup's going, hits that stagger for this many seconds or less don't stagger
 //               the wielder at all, so the windup isn't lost (hitWith()). a heavy axe swings through a
 //               crowd's little hits; something that staggers for longer still stops it
+//   crash       more than 0 and its knockback sends them flying (fling()): anyone they fly into takes this much and is
+//               knocked flying a bit too, and they take it themselves if a wall stops them. too heavy to be moved
+//               much (knockbackTaken) and they only get shoved
 //   lunge       px/s the attacker steps forwards with each attack, so swings carry you in
 //   recoil      px/s the attacker is shoved back when a swing lands (once per swing, however many it
 //               hits), like the sword's last stab bouncing you off, or each time a gun goes off. it
@@ -78,12 +84,14 @@
 //               config.js), like a combo's hit, or null for its normal first hit. the combo carries on after:
 //                 "rollHit": { "damage": 22, "lunge": 240 }
 //   comboWindow seconds after an attack's cooldown that attacking still carries on the combo
-//   chargeTime  shooting only: seconds of holding attack to fully draw it, then letting go shoots
+//   chargeTime  seconds of holding attack to fully draw a shot, then letting go shoots
 //               (Character.updateCharge()). 0 shoots straight away on click. getting staggered while
-//               drawing loses the shot
+//               drawing loses the shot. for a swing, how long it's held back to be fully charged, once its windup's over
+//   charged     swings with a chargeTime only: the settings that are different fully charged, like a combo's hit.
+//               numbers go from the normal hit's up to these as it charges, anything else changes half way (chargedHit())
 //   minPower    how strong a shot let go straight away is, from 0 to 1 of a full draw. damage, reach
 //               (how far it flies), arrowSpeed and knockback all scale with it (chargePower())
-//   chargeSlow  how fast you walk while drawing, 1 is normal speed
+//   chargeSlow  how fast you walk while drawing or holding a swing back, 1 is normal speed
 //   pierce      shooting only: how many things a fully drawn arrow flies on through after the first (a
 //               weaker one stops at the first)
 //   spread      guns only: degrees either side of the aim each shot can go at random
@@ -95,7 +103,7 @@
 //   attackSound the sound (a sound file's name, sounds/) when it swings, jabs or shoots, or null for none
 //   drawSound   shooting with a chargeTime only: the sound while it's drawn back, or null. it's cut off
 //               when it shoots or the shot's lost (Character.stopDrawing()), so a long hold that
-//               outlasts the sound just goes quiet
+//               outlasts the sound just goes quiet. a swing held back plays it once, when it's fully charged
 //   hitSound    the sound when it hits something, or null
 //   landSound   slams only: the sound when it hits the ground, or null
 //   killSound   the sound when it kills something, or null for its hitSound
@@ -135,7 +143,7 @@
 //                         cooldown, comboWindow, and lunge for shots
 //   Character.updateCharge()  chargeTime, minPower, and holdTime and tiredAim (aimStray()).
 //                         Character.walk(): carrySpeed and chargeSlow
-//   MeleeSwing            windup, swingTime, arc and reach (not through walls, clearTo()), lunge when
+//   MeleeSwing            chargeTime and charged (holdBack()), windup, swingTime, arc and reach (not through walls, clearTo()), lunge when
 //                         the sweep starts, recoil on the first thing it hits, the swinger's hit stop
 //   Jab                   a MeleeSwing whose reach is a straight line that stops at the first hit
 //                         (hitTargets()), tipDamage, and JAB for its point's width, how fast it goes
@@ -171,6 +179,7 @@ const WEAPON_DEFAULTS = {
   stagger: 0.1,
   daze: 0,
   poise: 0,
+  crash: 0,
   lunge: 0,
   recoil: 0,
   shake: 3,
@@ -180,6 +189,7 @@ const WEAPON_DEFAULTS = {
   rollHit: null,
   comboWindow: 0.3,
   chargeTime: 0,
+  charged: null,
   minPower: 0.3,
   chargeSlow: 0.5,
   pierce: 0,
@@ -289,8 +299,8 @@ function makeWeapon(settings, owner) {
   }
   // warns about typos in each hit (utils.js), and an attack that doesn't exist, which would leave that
   // hit with nothing to do
-  [...(weapon.combo ?? []), weapon.rollHit ?? {}].forEach((hit) => {
-    withDefaults(WEAPON_DEFAULTS, 'weapon', `${owner}'s combo or rollHit`, hit);
+  [...(weapon.combo ?? []), weapon.rollHit ?? {}, weapon.charged ?? {}].forEach((hit) => {
+    withDefaults(WEAPON_DEFAULTS, 'weapon', `${owner}'s combo, rollHit or charged`, hit);
     if (hit.attack !== undefined && !WEAPON_ATTACKS[hit.attack]) {
       console.warn(`A hit in the combo or rollHit of the weapon on ${owner} has an attack "${hit.attack}" that isn't in WEAPON_ATTACKS (weapons.js), so it attacks like the rest`);
       delete hit.attack;
@@ -318,7 +328,9 @@ function weaponFacts(weapon) {
   const notes = [];
 
   const damage = hits.map((hit) => hit.damage);
+  const held = holdsBack(weapon) ? chargedHit(weapon, 1) : null;
   if (chargesUp(weapon)) rows.push(['Damage', `${Math.round(weapon.damage * weapon.minPower)} to ${weapon.damage}`]);
+  else if (held) rows.push(['Damage', `${weapon.damage}, ${held.damage} charged`]);
   else if (weapon.attack === 'jab' && weapon.tipDamage > 1) rows.push(['Damage', `${weapon.damage}, ${Math.round(weapon.damage * weapon.tipDamage)} at the tip`]);
   else if (weapon.attack === 'slam' && weapon.tipDamage > 1) rows.push(['Damage', `${weapon.damage}, ${Math.round(weapon.damage * weapon.tipDamage)} square on`]);
   else rows.push(['Damage', damage.join(' / ')]);
@@ -329,6 +341,9 @@ function weaponFacts(weapon) {
   rows.push([ranged ? 'Range' : 'Reach', near === far ? `${far} tiles` : `${near} to ${far} tiles`]);
 
   if (hits.length > 1) notes.push(damage.at(-1) > damage[0] ? `${hits.length} hit combo, last hit hardest` : `${hits.length} hit combo`);
+  if (held) notes.push(`Hold for ${weapon.chargeTime}s to charge it up`);
+  if (held?.crash > 0) notes.push('Charged, it knocks them flying', `${held.crash} more to who they fly into, or to them off a wall`);
+  if (held && weapon.chargeSlow < 1) notes.push(`Walk ${slower(weapon.chargeSlow)} while charging`);
   if (weapon.attack === 'jab') notes.push('Hits one thing at a time');
   if (weapon.attack === 'slam') notes.push('Hits everything round where it lands');
   if (weapon.daze > 0) notes.push(weapon.attack === 'slam' ? 'Dazes the closest thing it hits' : 'Dazes what it hits', `Dazed enemies take ${Math.round((DAZE.hurt - 1) * 100)}% more from any weapon`);
@@ -349,6 +364,22 @@ function weaponFacts(weapon) {
 // does it draw before shooting (a bow with a chargeTime)?
 function chargesUp(weapon) {
   return isRanged(weapon) && weapon.chargeTime > 0;
+}
+
+// is it a swing that can be held back and charged (a bat with a chargeTime)?
+function holdsBack(weapon) {
+  return weapon?.attack === 'swing' && weapon.chargeTime > 0;
+}
+
+// a swing's settings held back to `power`, 0 (not at all) to 1 (fully charged). a counter's (ROLL in config.js) harder
+// however long it's held
+function chargedHit(hit, power) {
+  const now = { ...hit };
+  for (const [key, full] of Object.entries(hit.charged ?? {})) {
+    if (typeof full !== 'number') now[key] = power >= 0.5 ? full : hit[key];
+    else now[key] += ((key === 'damage' && hit.counter ? full * ROLL.counter : full) - hit[key]) * power;
+  }
+  return { ...now, damage: Math.round(now.damage), crash: Math.round(now.crash) };
 }
 
 // how strong a shot drawn for `seconds` is: its minPower straight away, up to 1 at its chargeTime
@@ -522,18 +553,92 @@ function hitWith(attacker, target, weapon, angle) {
   target.struck?.(attacker);
   const health = target.health;
   target.hurt(damage);
+  // the dummy refills instead of dying (ENEMY_DEATHS in enemies.js), so it's never a kill. one that's flying dies
+  // when it lands (fling())
+  const kill = target.dead || target.health <= 0;
   // hurting things gets breath back for rolling (ROLL in config.js). a car's no character, so it has none
-  attacker.gainBreath?.(Math.min(health, damage) / ROLL.breathDamage + (target.dead ? ROLL.killBreath : 0));
+  attacker.gainBreath?.(Math.min(health, damage) / ROLL.breathDamage + (kill ? ROLL.killBreath : 0));
   if (target.settings.squashes !== false) target.squash = COMBAT.squashTime;
   target.invincible = target.settings.hitInvincible ?? 0;
-  // the dummy refills instead of dying (ENEMY_DEATHS in enemies.js), so it's never a kill
-  const kill = target.dead;
   (attacker.camera ?? target.camera)?.shake(weapon.shake + (kill ? COMBAT.killShake : 0), weapon.shakeTime);
   // heard across the map if this computer's player landed it (hitHeard)
   const heard = attacker.camera ? weapon.hitHeard : 0;
   weaponSound(target, (kill && weapon.killSound) || weapon.hitSound, weapon, heaviness(weapon), heard);
   // the player's own ouch (PLAYER in config.js)
   if (target.camera) weaponSound(target, target.settings.hurtSound);
+}
+
+// being knocked flying (crash in WEAPON_DEFAULTS), px, px/s and seconds. least: how fast a hit has to send them, or they're
+// only shoved, and wall: how fast they have to be going to be hurt by one. lift: how much of that speed goes up, to
+// highest at most. drag: what COMBAT.pushFade is up in the air. lands: they're back in control once they're down and this
+// slow. near: how close they have to come to someone to hit them. passes: how much of their speed, and of the crash, who
+// they hit goes on with, and keeps: how much speed they've got left. heavy: a knockbackTaken they bounce off instead.
+// bounce: how much of their speed they come off that or a wall with
+const FLING = {
+  least: 260, wall: 200, lift: 0.36, highest: 320, gravity: 1650, drag: 3.6, lands: 90,
+  near: 7, passes: 0.65, keeps: 0.6, heavy: 0.5, bounce: 0.22, stagger: 0.5, hitStop: 0.05,
+};
+
+// target's about to be knocked flying towards angle by weapon (hitWith() does the knocking). hit is the Set of everyone this
+// blow's hurt so far, and nobody's hurt by the same one twice, however they all bounce about. it doesn't die till it's
+// landed (Character.hurt()), so one that's been killed still flies into its friends
+function fling(target, attacker, weapon, angle, hit) {
+  const speed = weapon.knockback * (target.settings.knockbackTaken ?? 1);
+  if (!(weapon.crash > 0) || target.settings.speed === 0 || speed < FLING.least) return;
+  // whatever it was doing doesn't bend the way it goes
+  target.pushVelocity = { x: 0, y: 0 };
+  target.flung = { attacker, weapon, angle, hit, up: 0, rise: Math.min(FLING.highest, speed * FLING.lift), smacked: false };
+  target.rollDust(angle + Math.PI);
+}
+
+// moves someone flying up and down, into whoever's in the way, and lands them. walk() moves them along (character.js)
+function flyOn(who, dt, world) {
+  const f = who.flung;
+  f.rise -= FLING.gravity * dt;
+  f.up = Math.max(0, f.up + f.rise * dt);
+  const feet = who.feetBox();
+  const reach = { x: feet.x - FLING.near, y: feet.y - FLING.near, w: feet.w + FLING.near * 2, h: feet.h + FLING.near * 2 };
+  for (const other of f.attacker.targets(world)) {
+    if (Math.hypot(who.pushVelocity.x, who.pushVelocity.y) < FLING.wall) break;
+    if (other !== who && !f.hit.has(other) && other.hittable() && boxesOverlap(reach, other.feetBox())) crashInto(who, other);
+  }
+  if (f.up > 0 || Math.hypot(who.pushVelocity.x, who.pushVelocity.y) > FLING.lands) return;
+  who.flung = null;
+  who.rollDust(f.angle);
+  if (who.health <= 0) who.die();
+}
+
+// what flying into something does: the crash, and nothing else the swing had
+function crashHit(weapon, knockback) {
+  return { ...weapon, damage: weapon.crash, crash: Math.round(weapon.crash * FLING.passes), knockback, stagger: FLING.stagger, daze: 0, hitStop: FLING.hitStop, shake: weapon.shake / 2, hitSound: WEAPON_DEFAULTS.hitSound };
+}
+
+function crashInto(who, other) {
+  const f = who.flung;
+  const push = who.pushVelocity;
+  const speed = Math.hypot(push.x, push.y);
+  // half the way it was going, half the way it caught them, like a ball
+  const apart = Math.hypot(other.x - who.x, other.y - who.y) || 1;
+  const angle = Math.atan2(push.y / speed + (other.y - who.y) / apart, push.x / speed + (other.x - who.x) / apart);
+  const hit = crashHit(f.weapon, speed * FLING.passes);
+  f.hit.add(other);
+  fling(other, f.attacker, hit, angle, f.hit);
+  hitWith(f.attacker, other, hit, angle);
+  who.freeze(FLING.hitStop);
+  const left = other.settings.speed === 0 || (other.settings.knockbackTaken ?? 1) < FLING.heavy ? -FLING.bounce : FLING.keeps;
+  push.x *= left;
+  push.y *= left;
+}
+
+// a wall stopped them going at speed px/s
+function smackWall(who, speed) {
+  const f = who.flung;
+  if (f.smacked || speed < FLING.wall) return;
+  f.smacked = true;
+  f.rise = Math.min(f.rise, 0);
+  who.pushVelocity = { x: 0, y: 0 };
+  // hitWith() takes its knockbackTaken off this
+  hitWith(f.attacker, who, crashHit(f.weapon, speed * FLING.bounce), f.angle + Math.PI);
 }
 
 // being dazed, by a heavy hit (daze in WEAPON_DEFAULTS). `least`: seconds it lasts at the shortest, however little
@@ -693,6 +798,41 @@ class MeleeSwing {
     // round from angle the last attack left the weapon, or null if it wasn't out
     this.item = owner.heldItem();
     this.from = swingFrom(this, owner.follow);
+    // is attack still held, keeping it back (holdBack()), and seconds it has been since its windup
+    this.charging = holdsBack(weapon) && owner.holding;
+    this.charge = 0;
+    if (batted(this)) this.backhand = battedBackhand(owner); // batting.js
+  }
+
+  // 0 to 1, how charged up it is, or was when it was let go
+  get power() {
+    return Math.min(1, this.charge / (this.weapon.chargeTime || 1));
+  }
+
+  // held at the top of its windup for as long as attack is, still following the aim. a quick click's let go before
+  // it gets there, so that's just a normal swing. gives back false once it's let go
+  holdBack(dt) {
+    const { owner, weapon } = this;
+    if (owner.holding) {
+      this.angle = owner.aimAngle;
+      this.time += dt;
+      if (this.time < 0) return true;
+      this.time = -1e-6;
+      if (batted(this)) this.backhand = battedBackhand(owner);
+      const before = this.charge;
+      this.charge += dt;
+      if (before < weapon.chargeTime && this.charge >= weapon.chargeTime) weaponSound(owner, weapon.drawSound, weapon);
+      return true;
+    }
+    this.charging = false;
+    if (this.charge === 0) return false;
+    this.weapon = chargedHit(weapon, this.power);
+    // worked out again for its new reach (swingRoom() in swings.js)
+    this.room = null;
+    // from now, not from when it was raised
+    owner.attackCooldown = this.weapon.cooldown;
+    owner.comboLeft = this.weapon.cooldown + this.weapon.comboWindow;
+    return false;
   }
 
   get finished() {
@@ -707,6 +847,7 @@ class MeleeSwing {
   // targets: who it's allowed to hurt (enemies for the player's swing, the player for an enemy's).
   // map: whose walls it can't hit through (tilemap.js)
   update(dt, targets, map) {
+    if (this.charging && this.holdBack(dt)) return;
     const before = this.time;
     this.time += dt;
     if (this.windingUp) return;
@@ -749,8 +890,9 @@ class MeleeSwing {
   // Character.freeze() (character.js) for why it's awkward with lag
   strike(target, angle, weapon = this.weapon) {
     this.hit.add(target);
+    fling(target, this.owner, weapon, angle, this.hit);
     hitWith(this.owner, target, weapon, angle);
-    this.owner.freeze(target.dead ? Math.max(weapon.hitStop, COMBAT.killHitStop) : weapon.hitStop);
+    this.owner.freeze(target.dead || target.health <= 0 ? Math.max(weapon.hitStop, COMBAT.killHitStop) : weapon.hitStop);
     if (this.hit.size === 1) this.owner.pushTowards(angle + Math.PI, this.weapon.recoil, true);
   }
 

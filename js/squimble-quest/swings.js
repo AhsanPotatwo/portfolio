@@ -48,6 +48,8 @@ const SWING = {
   arm: 26,
   // degrees past the start of the arc a windup draws back, and a swing without one starts from
   raise: 30,
+  // seconds one that's held back flashes for once it's fully charged
+  flash: 0.1,
   cock: 14,
   // how much of the blade's turn the hands do
   wrist: 0.65,
@@ -268,6 +270,15 @@ function handsUp(flat) {
 // lie along the wall, then tipped up. flat is how much of its length is still along the floor, 1 not
 // tipped at all, and behind whether it goes behind the body
 function heldPose(s, length) {
+  const pose = keptOutOfWalls(s, length);
+  if (batted(s)) {
+    pose.bat = battingAt(s, length, pose); // batting.js
+    pose.behind = pose.bat.behind;
+  }
+  return pose;
+}
+
+function keptOutOfWalls(s, length) {
   const pose = swingPose(s, length);
   if (s instanceof Slam) return pose;
   pose.flat = 1;
@@ -354,6 +365,7 @@ function swingWay(s) {
 }
 
 function sweepPose(s, length) {
+  if (batted(s)) return batSweep(s, length); // batting.js
   const { weapon, time } = s;
   const aim = toFloor(s.angle);
   const way = swingWay(s);
@@ -535,20 +547,22 @@ function shockDebris(s, map, from) {
   }
 }
 
+// the shadow under someone air px up, smaller the higher they are. world positions
+function drawAirShadow(who, air) {
+  const wide = (who.w * (0.95 - 0.35 * (air / LEAP.height))) / 2;
+  const at = snapBox(Math.round(who.x), Math.round(who.y + feetBelowCentre(who.settings)), 0, 0); // art.js
+  drawingContext.fillStyle = 'rgba(0, 0, 0, 0.34)';
+  const rows = Math.round((wide * 0.42) / ART_SCALE);
+  for (let y = -rows; y <= rows; y++) {
+    const half = Math.round((wide * Math.sqrt(1 - (y / (rows + 0.5)) ** 2)) / ART_SCALE) * ART_SCALE;
+    drawingContext.fillRect(at.x - half, at.y + y * ART_SCALE, half * 2, ART_SCALE);
+  }
+}
+
 // slam s on the floor, under everyone: its shockwave, and the shadow under one that's leapt. world positions
 function drawShock(s) {
   const { owner, landed, weapon } = s;
-  if (s.air > 0) {
-    // smaller the higher it is
-    const wide = (owner.w * (0.95 - 0.35 * (s.air / LEAP.height))) / 2;
-    const at = snapBox(Math.round(owner.x), Math.round(owner.y + feetBelowCentre(owner.settings)), 0, 0); // art.js
-    drawingContext.fillStyle = 'rgba(0, 0, 0, 0.34)';
-    const rows = Math.round((wide * 0.42) / ART_SCALE);
-    for (let y = -rows; y <= rows; y++) {
-      const half = Math.round((wide * Math.sqrt(1 - (y / (rows + 0.5)) ** 2)) / ART_SCALE) * ART_SCALE;
-      drawingContext.fillRect(at.x - half, at.y + y * ART_SCALE, half * 2, ART_SCALE);
-    }
-  }
+  if (s.air > 0) drawAirShadow(owner, s.air);
   if (!landed?.wave.length || landed.out >= weapon.shock) return;
   const gone = (landed.out - weapon.impact) / (weapon.shock - weapon.impact);
   const r = weapon.shock / ART_SCALE + 2;
@@ -670,6 +684,7 @@ function followThrough(s, dt) {
   if (owner.dead || owner.roll || owner.charge !== null || owner.currentWeapon() !== owner.comboWeapon) return false;
   s.time += dt;
   s.angle += angleDifference(owner.aimAngle, s.angle) * (1 - Math.exp(-SWING.turn * dt));
+  if (batted(s)) s.backhand = battedBackhand(owner);
   if (owner.comboLeft <= 0 && s.time > weapon.swingTime * SWING.settle) s.away = (s.away ?? 0) + dt;
   return (s.away ?? 0) < SWING.away;
 }
@@ -718,7 +733,14 @@ function drawSwing(s, behind = false) {
 function putWeapon(s, picture, pose) {
   const { hand, along } = weaponAt(s, picture, pose);
   drawingContext.globalAlpha *= pose.alpha;
+  if (s.charging && s.charge >= s.weapon.chargeTime && s.charge < s.weapon.chargeTime + SWING.flash) picture = whitePicture(picture);
   drawGunSprite(turnedPicture(picture, Math.atan2(along.y, along.x), s.backhand, Math.hypot(along.x, along.y)), hand.x, hand.y); // guns.js
+}
+
+// a heldPicture() all in white, for the flash when a swing's fully charged
+function whitePicture(picture) {
+  picture.white ??= { ...picture, px: picture.px.map((px) => (px ? 0xffffffff : 0)), turned: new Map() };
+  return picture.white;
 }
 
 // only that, in world positions, for its shadow (Character.drawWeapon())
@@ -734,6 +756,11 @@ function drawSwungWeapon(s) {
 // along, which way it points on the screen and how long it looks (1 is its whole length), and grips, how far
 // along it each paw is, art px. the paws holding it go by this too (poses.js)
 function weaponAt(s, picture, pose = heldPose(s, picture.length)) {
+  if (pose.bat) {
+    const { bat } = pose;
+    const at = hasPaws(s.owner) ? battingInReach(bat, armlessSheet(s.owner).part) : bat.hand; // batting.js
+    return { pose, along: bat.along, grips: bat.grips, hand: { x: Math.round(at.x), y: Math.round(at.y) } };
+  }
   const hand = seen(s, pose.hand);
   const points = seen(s, pose.angle);
   const slam = s instanceof Slam;

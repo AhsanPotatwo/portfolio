@@ -235,7 +235,7 @@ function freeSide(enemy, world, player) {
 // has player left themselves open to it?
 function isOpen(player, enemy, near) {
   const facing = Math.cos(player.aimAngle) * -near.to.x + Math.sin(player.aimAngle) * -near.to.y;
-  return player.stagger > 0 || player.winded > 0 || player.charge !== null || (player.attackCooldown > 0.25 && !isRanged(player.currentWeapon())) || facing < -0.35;
+  return player.stagger > 0 || player.winded > 0 || player.charge !== null || player.swing?.charging || (player.attackCooldown > 0.25 && !isRanged(player.currentWeapon())) || facing < -0.35;
 }
 
 // close up with a melee weapon: circling, coming in, attacking and getting out again

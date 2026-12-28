@@ -1,0 +1,50 @@
+{
+  "label": "Wooden Bat",
+  "category": "weapon",
+  "weapon": {
+    "damage": 16,
+    "reach": 66,
+    "arc": 110,
+    "swingTime": 0.16,
+    "cooldown": 0.42,
+    "colour": "#f6e2b8",
+    "windup": 0.08,
+    "knockback": 170,
+    "stagger": 0.3,
+    "shake": 5,
+    "hitStop": 0.04,
+    "rollHit": {
+      "damage": 22,
+      "arc": 140,
+      "cooldown": 0.45,
+      "knockback": 300,
+      "stagger": 0.45,
+      "lunge": 220,
+      "hitStop": 0.06
+    },
+    "comboWindow": 0.35,
+    "chargeTime": 0.9,
+    "charged": {
+      "damage": 44,
+      "reach": 72,
+      "cooldown": 0.7,
+      "knockback": 900,
+      "stagger": 0.7,
+      "crash": 30,
+      "lunge": 160,
+      "shake": 10,
+      "shakeTime": 0.5,
+      "hitStop": 0.14,
+      "hitSound": "bat-crack"
+    },
+    "chargeSlow": 0.55,
+    "carrySpeed": 0.95,
+    "drawSound": "bat-ready",
+    "soundPitch": 1.05
+  },
+  "rarity": "common",
+  "colour": "#bf9057",
+  "image": "assets/squimble-quest/items/wooden-bat.png",
+  "heldImage": "assets/squimble-quest/items/wooden-bat-held.png",
+  "hands": 2
+}

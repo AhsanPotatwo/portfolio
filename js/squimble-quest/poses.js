@@ -136,6 +136,12 @@ function swingBody(c, s) {
   const { weapon, time } = s;
   const jab = s instanceof Jab;
   const { hand, along, pose, grips } = weaponAt(s, picture);
+  const paws = grips.map((d) => ({ x: hand.x + along.x * d, y: hand.y + along.y * d }));
+  if (pose.bat) {
+    // batting.js
+    const { lean, chest } = pose.bat;
+    return { lean, paws, wide: true, out: pose.alpha, chest: pose.alpha < 0.4 ? undefined : chest, bat: true };
+  }
   const aim = { x: Math.cos(s.angle), y: Math.sin(s.angle) * SWING.flat };
   const far = POSE.lean + POSE.leanHeavy * heavy(weapon);
   // -1 leant right back to 1 thrown right forward
@@ -158,8 +164,6 @@ function swingBody(c, s) {
   if (facingYou(c)) lean.y = Math.min(lean.y, 1.4);
   lean.x *= out;
   lean.y *= out;
-  // along the handle, art px from its end
-  const paws = grips.map((d) => ({ x: hand.x + along.x * d, y: hand.y + along.y * d }));
   return { lean, turn: push * out, paws: [paws[0], paws[1] ?? null], wide: !s.windingUp, out, pawTo: pawPoints(c, s, along) };
 }
 
@@ -336,9 +340,11 @@ function lightBody(c) {
 function posedPicture(c, { cols, rows } = { cols: 0, rows: 0 }) {
   const pose = bodyPose(c);
   if (!pose) return null;
-  const { sheet, row, frame, paws, turn } = pose;
+  const { sheet, row: head, frame, paws, turn } = pose;
+  // a batter's chest isn't the way they're looking (batting.js)
+  const row = pose.chest ?? head;
   const { part, fw, fh } = sheet;
-  const lines = squashedBody(sheet, row, frame, cols, rows);
+  const lines = squashedBody(sheet, head, frame, cols, rows);
   const lean = { x: Math.round(pose.lean.x), y: constrain(Math.round(pose.lean.y), -2, 3) };
   const bob = part.bob[frame] ?? 0;
   const middle = c.h / 2 / ART_SCALE;
@@ -353,7 +359,7 @@ function posedPicture(c, { cols, rows } = { cols: 0, rows: 0 }) {
     const up = lines.ys.length - movedTo(lines.ys, fh - part.shoulderHeight - bob) - bob;
     // the main shoulder comes round into a blow, and the other goes back
     const round = sideOn ? swivel.x * turn * (i ? -1 : 2.5) : 0;
-    const shoulder = { x: x + at.x + round, y: -up - bob + at.y };
+    const shoulder = { x: x + at.x + round, y: -up - bob + at.y + (pose.bat ? BATTING.shoulder : 0) };
     // hanging by its side, out of the way behind it side on, swung back a bit by the blow
     const hang = { x: shoulder.x + (sideOn ? -swivel.x * (i ? 0 : 2.5) : Math.sign(x)) - swivel.x * turn * 2, y: shoulder.y + 6.5 - Math.abs(turn) };
     let hand = hang;
@@ -387,11 +393,11 @@ function posedPicture(c, { cols, rows } = { cols: 0, rows: 0 }) {
     }
     // the side of it that's in shade, as the sheet's own arms are: the one by its body, or its front side on
     const inward = sideOn ? (row === 2 ? 1 : -1) : -Math.sign(x);
-    return { shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging, level: row === 0 && !pose.bow && !raised, pawTo: raised ? { x: 0, y: -1 } : facingUp ? null : pose.pawTo, stub: facingUp && behind && !hanging && !pose.bow && !pose.aside, pawOver: pose.bow || raised, under: pose.bow && row === 0 && i === 1 };
+    return { bat: pose.bat, shoulder, hand, behind, dark: sideOn && behind, apart: pose.bow && sideOn && (pose.bow.aim.y > -0.2 || pose.bow.tense > 0.4), elbow, joint, inward, hanging, level: row === 0 && !pose.bow && !pose.bat && !raised, pawTo: raised ? { x: 0, y: -1 } : facingUp ? null : pose.pawTo, stub: facingUp && behind && !hanging && !pose.bow && !pose.aside, pawOver: pose.bow || raised, under: pose.bow && row === 0 && i === 1 };
   });
   const whole = (v) => Math.round(v * 2) / 2;
-  const key = [!!pose.sat, row, frame, cols, rows, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : []), ...(a.pawTo ? [Math.abs(a.pawTo.x) > Math.abs(a.pawTo.y), a.pawTo.x > 0, a.pawTo.y > 0] : [])])].join();
-  return cached(sheet.poses, key, () => makePose(sheet, row, frame, lines, lean, bob, arms, pose.sat), c.folk ? 80 : 200); // looks.js. fewer for a crowd, as they add up
+  const key = [!!pose.sat, head, row, frame, cols, rows, lean.x, lean.y, ...arms.flatMap((a) => [whole(a.shoulder.x), whole(a.shoulder.y), whole(a.hand.x), whole(a.hand.y), a.behind, a.hanging, a.stub, ...(a.joint ? [whole(a.joint.x), whole(a.joint.y), whole(a.joint.t * 4)] : []), ...(a.pawTo ? [Math.abs(a.pawTo.x) > Math.abs(a.pawTo.y), a.pawTo.x > 0, a.pawTo.y > 0] : [])])].join();
+  return cached(sheet.poses, key, () => makePose(sheet, head, row, frame, lines, lean, bob, arms, pose.sat), c.folk ? 80 : 200); // looks.js. fewer for a crowd, as they add up
 }
 
 // how far a leaning body's moved `up` art px above its feet: nothing up to its hips, all of it by its head
@@ -411,7 +417,8 @@ function movedTo(lines, at) {
   return lines.filter((line) => line < at).length + at - Math.ceil(at);
 }
 
-function makePose(sheet, row, frame, { xs, ys }, lean, bob, arms, sat = false) {
+// head and row are the sheet's rows for its head and everything under it
+function makePose(sheet, head, row, frame, { xs, ys }, lean, bob, arms, sat = false) {
   const { w, h, feet } = POSE;
   const { px, fw, fh, colours } = sheet;
   const body = new Uint32Array(w * h);
@@ -425,6 +432,7 @@ function makePose(sheet, row, frame, { xs, ys }, lean, bob, arms, sat = false) {
   // the legs stay put and the rest moves over them. going down, the rows at its hips go under the ones
   // above, and going up they're drawn again to fill the gap
   const alone = new Uint32Array(w * h);
+  const neck = fh - (head === 0 || head === 3 ? POSE.chin : POSE.jaw) - bob;
   for (let y = feet - ys.length - 3; y < feet; y++) {
     const up = feet - 1 - y;
     const hips = high(POSE.hips + bob);
@@ -432,10 +440,14 @@ function makePose(sheet, row, frame, { xs, ys }, lean, bob, arms, sat = false) {
     if (from >= ys.length) continue;
     const line = ys[ys.length - 1 - from];
     const dx = leant({ x: lean.x, y: 0 }, fh - 1 - line + up - from - bob).x;
-    const across = (row * fh + line) * sheet.img.width + frame * fw;
+    const across = ((line < neck ? head : row) * fh + line) * sheet.img.width + frame * fw;
+    // a side on body's jaw would show under a head that isn't
+    const jaw = head !== row && (head === 0 || head === 3) && line >= neck && line < fh - POSE.jaw + 2 - bob;
+    const edge = (x) => !px[across + x - 1] || !px[across + x + 1];
     for (let x = 0; x < xs.length; x++) {
       const at = line * fw + xs[x];
-      const colour = (own[0] && own[0][at]) || (own[1] && own[1][at]) || px[across + xs[x]];
+      let colour = (own[0] && own[0][at]) || (own[1] && own[1][at]) || px[across + xs[x]];
+      if (jaw && colour && !edge(xs[x])) colour = colours.skin;
       if (colour) body[y * w + left + x + dx] = alone[y * w + left + x + dx] = colour;
       // sat side on, the near arm's in front of its legs (townsfolk.js)
       if (sat && own[0]?.[at]) over[y * w + left + x + dx] = own[0][at];
@@ -447,16 +459,21 @@ function makePose(sheet, row, frame, { xs, ys }, lean, bob, arms, sat = false) {
     // a bow pointed at you is in front of the paw that's round it
     if (!a.under) draw(a, over, alone, a.pawOver);
   }
+  const chin = feet - Math.round(high((head === 0 ? POSE.chin : POSE.jaw) + bob)) + lean.y;
+  // a batter's arms leave only slivers of their belly showing
+  const waist = w * (feet - POSE.hips);
+  if (arms[0].bat && body.subarray(0, waist).filter((colour, i) => colour === colours.belly && i > w * chin).length < 20) {
+    for (let i = w * chin; i < waist; i++) if (body[i] === colours.belly) body[i] = colours.skin;
+  }
   // an arm across their belly leaves nothing of it showing underneath but a speck, so there's none
   if (row === 0) {
     for (let i = w; i < w * h; i++) if (body[i] === colours.belly && body[i - w] !== colours.belly && alone[i - w] === colours.belly) body[i] = colours.skin;
   }
   // the head's over any arm in front of the chest, so none's ever drawn across the face, but not over a paw
   // held up by the chin. one held higher is reaching out past the head, behind it
-  const chin = feet - Math.round(high((row === 0 ? POSE.chin : POSE.jaw) + bob)) + lean.y;
   const paws = arms.filter((a) => !a.behind && a.hand.y > 2 - high(POSE.chin + bob));
   const nearPaw = (x, y) => paws.some((a) => Math.hypot(x + 0.5 - a.hand.x - w / 2, y + 0.5 - a.hand.y - feet) < 3.5);
-  for (let i = 0; row !== 3 && i < chin * w; i++) {
+  for (let i = 0; head !== 3 && i < chin * w; i++) {
     if (!alone[i] || (paws.length && nearPaw(i % w, Math.floor(i / w)))) continue;
     body[i] = alone[i];
     over[i] = 0;

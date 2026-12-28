@@ -5,7 +5,7 @@
 const assert = require('assert');
 const { load, asset, assetFolder } = require('./load');
 
-const game = load(['config.js', 'utils.js', 'art.js', 'swings.js', 'guns.js', 'heldlights.js'], {
+const game = load(['config.js', 'utils.js', 'art.js', 'swings.js', 'batting.js', 'guns.js', 'heldlights.js'], {
   Arrow: class {}, constrain: (v, low, high) => Math.min(high, Math.max(low, v)), radians: (deg) => (deg * Math.PI) / 180, TWO_PI: Math.PI * 2,
   millis: () => game?.now * 1000, player: null, enemies: [], npcs: [],
 });
