@@ -185,7 +185,7 @@ const HUD = {
     y: 66,
     // the widest and how tall a tag is, and the gap between them
     w: 240,
-    h: 40,
+    h: 48,
     gap: 6,
     // the most at once. another takes the oldest's place
     most: 5,

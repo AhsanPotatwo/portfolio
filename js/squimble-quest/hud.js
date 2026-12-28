@@ -247,34 +247,37 @@ function pickupOut({ since }) {
   return constrain(Math.min(since, stay + slide - since) / slide, 0, 1);
 }
 
-// what you've just picked up (Player.noticePickup()): a leather tag each, with its picture, its name and how
-// many if it's more than one. they slide in from the right
+// what you've just picked up (Player.noticePickup()): a leather tag each, with its name, how many if it's more
+// than one, and its picture in a slot on the right end, so the pictures line up however long the names are.
+// they slide in from the right
 function drawPickupsPiece({ x, y, w, h }, piece, p) {
   const c = uiLook(); // uilook.js
   const u = UI_PX;
-  // the medium size of GAME_FONT, and how tall its capitals are
-  const size = 20;
-  const cap = 14;
+  const { size, cap } = ITEM_CARD; // inventory.js
   const icon = 16 * ART_SCALE;
+  const pad = u * 6;
+  // the slot, and the leather showing all the way round it
+  const slot = icon + u * 2;
+  const rim = (h - slot) / 2;
   for (const tag of p.pickups) {
     setText(size, NORMAL, LEFT, BASELINE, GAME_FONT);
     const count = tag.count > 1 ? `x${tag.count}` : '';
     const countW = count ? textWidth(count) + u * 4 : 0;
-    const name = fitText(tag.type.label, w - icon - u * 10 - countW); // utils.js
-    const nameW = textWidth(name);
-    const wide = Math.ceil((icon + u * 10 + nameW + countW) / u) * u;
+    const name = fitText(tag.type.label, w - slot - rim - pad * 2 - countW); // utils.js
+    const wide = Math.ceil((slot + rim + pad * 2 + textWidth(name) + countW) / u) * u;
     // quick at first and easing into place, whole ui px so it stays sharp
     const left = x + w - wide + Math.round(((1 - pickupOut(tag)) ** 2 * (wide + piece.x)) / u) * u;
     const top = y + tag.row * (h + piece.gap);
     drawLookBox(left, top, wide, h, false);
-    const words = left + icon + u * 6;
+    const slotX = left + wide - rim - slot;
+    drawWell(slotX, top + rim, slot, slot);
     const baseline = top + Math.round((h + cap) / 2 / u) * u;
     fill(c.text);
-    text(name, words, baseline);
+    text(name, left + pad, baseline);
     // lit up for a moment each time it goes up
     fill(tag.lit < 0.3 ? c.accentLight : c.accent);
-    if (count) text(count, words + Math.ceil(nameW / u) * u + u * 4, baseline);
-    drawItemIcon({ type: tag.type }, left + u * 3, top + (h - icon) / 2, icon);
+    if (count) text(count, slotX - pad - textWidth(count), baseline);
+    drawItemIcon({ type: tag.type }, slotX + u, top + rim + u, icon);
   }
 }
 
