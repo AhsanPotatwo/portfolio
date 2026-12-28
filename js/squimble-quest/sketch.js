@@ -130,6 +130,18 @@ let mapsReady = false;
 // true for the frames loadGame() draws behind the loading screen, which are paused
 let warmingUp = false;
 
+// p5's text(), with words in the game's own font started on a whole game px. centring an odd width puts
+// them on a half, which blurs their pixels on some screens. words wrapped in a box are left alone
+const p5Text = p5.prototype.text;
+p5.prototype.text = function (words, x, y, ...box) {
+  if (!box.length && this.textFont() === GAME_FONT) {
+    const half = this.drawingContext.textAlign === 'center' ? this.textWidth(words) / 2 : 0;
+    x = Math.round(x - half) + half;
+    y = Math.round(y);
+  }
+  return p5Text.call(this, words, x, y, ...box);
+};
+
 function setup() {
   // phones and tablets get a message instead (squimble-quest.css), so none of the game's loaded
   if (onPhone) {
@@ -303,9 +315,9 @@ async function loadGame() {
     }
   }
 
-  // the pictures, and the fonts the game draws with, though it doesn't wait long for those
-  const fonts = [GAME_FONT, ITEM_CARD.font].map((font) => document.fonts.load(`20px "${font}"`).catch(() => {}));
-  await Promise.all([picturesLoaded(), Promise.race([Promise.all(fonts), new Promise((done) => setTimeout(done, 3000))])]);
+  // the pictures, and the font the game draws with, though it doesn't wait long for that
+  const font = document.fonts.load(`20px "${GAME_FONT}"`).catch(() => {});
+  await Promise.all([picturesLoaded(), Promise.race([font, new Promise((done) => setTimeout(done, 3000))])]);
   // and for pictures the wrong size (mapcheck.js)
   checkArtSizes();
 

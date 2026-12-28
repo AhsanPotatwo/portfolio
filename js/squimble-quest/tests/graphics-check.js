@@ -62,7 +62,7 @@ Graphics.found = 'lowest';
 assert.strictEqual(names.auto, 'Automatic (Lowest)');
 
 // every screen plays at 60 frames a second or the next rate up that it can keep evenly (sketch.js)
-const { evenRate } = load(['sketch.js']);
+const { evenRate } = load(['sketch.js'], { p5: { prototype: {} } });
 for (const [hz, rate] of [[59.94, 60], [60, 60], [75, 75], [90, 90], [100, 100], [120, 60], [144, 72], [165, 82.5], [179, 59.7], [240, 60]]) {
   assert.ok(Math.abs(evenRate(1000 / hz) - rate) < 0.1, `${hz} Hz plays at ${rate}`);
 }

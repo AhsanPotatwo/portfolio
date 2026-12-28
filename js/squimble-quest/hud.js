@@ -252,10 +252,10 @@ function pickupOut({ since }) {
 function drawPickupsPiece({ x, y, w, h }, piece, p) {
   const c = uiLook(); // uilook.js
   const u = UI_PX;
-  const { font, size, cap } = ITEM_CARD; // inventory.js
+  const { size, cap } = ITEM_CARD; // inventory.js
   const icon = 16 * ART_SCALE;
   for (const tag of p.pickups) {
-    setText(size, NORMAL, LEFT, BASELINE, font);
+    setText(size, NORMAL, LEFT, BASELINE, GAME_FONT);
     const count = tag.count > 1 ? `x${tag.count}` : '';
     const countW = count ? textWidth(count) + u * 4 : 0;
     const name = fitText(tag.type.label, w - icon - u * 10 - countW); // utils.js

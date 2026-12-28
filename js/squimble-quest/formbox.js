@@ -17,7 +17,7 @@
 // all in screen px: the box's width, the space between rows, field height, title bar height, footer
 // height (where the buttons go), extra width when there's a side column (open()'s side), and tab
 // height and gap. tipDelay is the seconds the mouse rests on a row before its tip shows
-const FORM_BOX = { width: 300, rowHeight: 30, fieldHeight: 24, titleHeight: 28, footerHeight: 40, sideWidth: 180, tabHeight: 22, tabGap: 2, tipDelay: 0.4 };
+const FORM_BOX = { width: 300, labelWidth: 84, lookLabelWidth: 108, rowHeight: 30, fieldHeight: 24, titleHeight: 28, footerHeight: 40, sideWidth: 180, tabHeight: 22, tabGap: 2, tipDelay: 0.4 };
 
 const FormBox = {
   active: false,
@@ -170,7 +170,7 @@ const FormBox = {
     this.confirmButton = add(this.look
       ? new LookButton({ ...confirm, x: x + w - 112, y: y + h - 40, w: 96, h: 30, kind: 'primary', textSize: 14 })
       : new Button({ ...confirm, style: 'editorPrimary' }));
-    if (options.extra) add(new LookButton({ x: x + w - 216, y: y + h - 40, w: 96, h: 30, textSize: 14, ...options.extra }));
+    if (options.extra) add(new LookButton({ x: x + w - 216, y: y + h - 40, w: 96, h: 30 - UI_PX * 2, textSize: 14, ...options.extra })); // as tall as the confirm key's face, so their words line up
     // last, so it's on top of the fields
     add(new FormBoxTip());
 
@@ -205,7 +205,7 @@ const FormBox = {
     for (const row of there.slice(this.scroll)) {
       if (i + (row.tall ?? 1) > this.mostRows) break;
       row.field.visible = true;
-      const at = { x: x + (row.wide ? 16 : 100), y: y + this.rowsTop + i * FORM_BOX.rowHeight };
+      const at = { x: x + 16 + (row.wide ? 0 : this.look ? FORM_BOX.lookLabelWidth : FORM_BOX.labelWidth), y: y + this.rowsTop + i * FORM_BOX.rowHeight };
       Object.assign(row.field, { ...at, h: ((row.tall ?? 1) - 1) * FORM_BOX.rowHeight + FORM_BOX.fieldHeight });
       i += row.tall ?? 1;
     }
@@ -492,7 +492,9 @@ class FormBoxBackdrop extends UIElement {
     if (hint) {
       fill(c.dimText);
       setText(11, BOLD, LEFT, CENTER);
-      text(fitText(hint, w - (extra ? 244 : 140)), x + 16, y + h - 26);
+      // a long one goes onto a second line
+      const lines = wrapText(hint, w - (extra ? 244 : 140)).slice(0, 2); // utils.js
+      lines.forEach((line, i) => text(line, x + 16, y + h - 26 + (i - (lines.length - 1) / 2) * LOOK_LINE));
     }
   }
 }

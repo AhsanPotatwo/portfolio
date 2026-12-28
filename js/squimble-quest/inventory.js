@@ -395,7 +395,7 @@ function drawWearIcon(wear, x, y, size) {
 // a turnable preview's ways to face, in the order its forward arrow turns it: front, then its right
 // side towards you... and px at its bottom for the arrows (and the gap under them)
 const PREVIEW_TURNS = [{ x: 0, y: 1 }, { x: 1, y: 0 }, { x: 0, y: -1 }, { x: -1, y: 0 }];
-const PREVIEW_TURN_ROW = 24;
+const PREVIEW_TURN_ROW = 28;
 // px a caption line takes
 const PREVIEW_LINE = 14;
 
@@ -459,7 +459,7 @@ class CharacterPreview extends UIElement {
     fill(this.background ? uiLook().dimText : EDITOR_COLOURS.dimText);
     setText(11, BOLD, CENTER, CENTER);
     // lower with arrows, to fit them in without a smaller picture
-    const captionTop = y + h - textH - (this.turn === null ? 6 : 3);
+    const captionTop = y + h - textH - 6;
     caption.forEach((words, i) => text(fitText(words, w - 8), cx, captionTop + (i + 0.5) * lineHeight));
   }
 }
@@ -475,7 +475,7 @@ const INVENTORY_LAYOUT = {
   titleHeight: 40,
   labelHeight: 24,
   hintHeight: 40,
-  previewWidth: 112,
+  previewWidth: 136,
   previewGap: 8,
   sectionGap: 33,
   storageGap: 10,
@@ -730,8 +730,8 @@ const InventoryScreen = {
       const hour = Lighting.hourOn(worldMap);
       return `${dayPart(hour).name}, ${formatHour(hour)}`; // worlds.js
     }
-    if (this.storage) return 'Drag or Shift click items between the boxes, or drag outside to drop them';
-    return 'Drag or Shift click to move items or put things on, or drag outside to drop';
+    if (this.storage) return 'Drag or Shift click items between the boxes, drag outside to drop';
+    return 'Drag or Shift click to move or wear things, drag outside to drop';
   },
 
   // the slot under the mouse, yours or the chest's, or null
@@ -929,11 +929,9 @@ const InventoryScreen = {
   },
 };
 
-// the item card (drawItemCard()), all in game px. Ark Pixel 10 (css/squimble-quest.css) is 10 font
-// pixels to an em, so at size 20 each is one ui pixel (UI_PX) and the letters stay sharp: its capitals
-// are cap tall, small letters xHeight, and every letter's width is even. everything else is spaced on
-// that grid. the item's name is in title, the game's own font, which is also sharp at 20 with capitals
-// as tall:
+// the item card (drawItemCard()), all in game px. GAME_FONT (config.js) at size 20 has a font pixel to
+// each ui pixel (UI_PX): its capitals are cap tall, small letters xHeight, and every letter's width is
+// even. everything else is spaced on that grid:
 //   line     baseline to baseline inside a part
 //   pad      the box's edge to the words, all the way round (to the top of the capitals and the last
 //            baseline)
@@ -943,7 +941,7 @@ const InventoryScreen = {
 //   minW, maxW  how narrow and wide the card gets. it fits its words, and notes wrap past maxW
 //   gap      how far it sits from the mouse
 const ITEM_CARD = {
-  font: 'Ark Pixel 10', title: 'Pixelify Sans', size: 20, cap: 14, xHeight: 10,
+  size: 20, cap: 14, xHeight: 10,
   line: 20, pad: 10, section: 8, mark: 10, indent: 16,
   minW: 200, maxW: 340, gap: 16,
 };
@@ -955,11 +953,10 @@ const ITEM_CARD = {
 // one. parts with nothing in them are left out. it flips to the mouse's left near the edge of the
 // screen
 function drawItemCard({ title, kind = null, colour = null, rows = [], notes = [], ammo = null }, mx, my) {
-  const { font, title: titleFont, size, cap, xHeight, line, pad, section, mark, indent, minW, maxW, gap } = ITEM_CARD;
+  const { size, cap, xHeight, line, pad, section, mark, indent, minW, maxW, gap } = ITEM_CARD;
   const c = uiLook(); // uilook.js
-  setText(size, NORMAL, LEFT, BASELINE, titleFont);
+  setText(size, NORMAL, LEFT, BASELINE, GAME_FONT);
   const titleW = textWidth(title);
-  setText(size, NORMAL, LEFT, BASELINE, font);
   const slot = HOTBAR_LAYOUT.slotSize;
   const ammoName = ammo?.type.label.toLowerCase();
   const ammoWords = !ammo ? [] : ammo.item ? [`${ammo.item.count} ${ammoName}`, 'Right click to take out'] : ['Empty', `Drop ${ammoName} on it to load`];
@@ -1009,9 +1006,7 @@ function drawItemCard({ title, kind = null, colour = null, rows = [], notes = []
 
   drawLookBox(left, top, w, h, false);
   noStroke();
-  textFont(titleFont);
   say(title, c.text, left + pad, name);
-  textFont(font);
   if (kind) {
     pxBox(left + pad, top + kindLine - xHeight, mark, xHeight, c.outline, colour);
     say(kind, c.dimText, left + pad + indent, kindLine);
@@ -1042,7 +1037,7 @@ function drawItemCard({ title, kind = null, colour = null, rows = [], notes = []
   drawItemIcon(shown, sx + (slot - icon) / 2, sy + (slot - icon) / 2, icon);
   pop();
   if (ammo.item) drawCount(ammo.item.count, sx + slot - UI_PX * 2, sy + slot - UI_PX * 3);
-  setText(size, NORMAL, LEFT, BASELINE, font);
+  setText(size, NORMAL, LEFT, BASELINE, GAME_FONT);
   noStroke();
   say(ammoWords[0], c.text, sx + slot + pad, ammoLine);
   say(ammoWords[1], c.dimText, sx + slot + pad, ammoLine + line);

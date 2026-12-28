@@ -115,12 +115,12 @@ function drawKeyPrompt(x, bottom, label = '') {
   if (label) {
     setText(13);
     const pad = 4;
-    const w = Math.ceil(textWidth(label)) + size + pad * 3;
+    const w = Math.ceil(textWidth(label)) + size + pad * 5;
     left = Math.round(x - w / 2) + pad;
     drawLookBox(left - pad, top - pad, w, size + UI_PX * 2 + pad * 2, false); // uilook.js
     fill(uiLook().text);
     setText(13, NORMAL, LEFT, CENTER);
-    text(label, left + size + pad, top + size / 2 + 1);
+    text(label, left + size + pad * 2, top + size / 2 + 1);
   }
   if (drawArtBox(uiArt('keyPrompt'), left, top, size, size)) {
     noStroke();

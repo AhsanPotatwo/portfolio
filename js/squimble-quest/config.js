@@ -27,10 +27,10 @@ const ATTACK_POSES = true;
 const ART_SCALE = 2;
 
 // the fonts for the game's words (setText() in utils.js, buttons): GAME_FONT for everything the player
-// sees (hud, inventory, talking, menus), EDITOR_FONT while the map editor's open. a font file of your
-// own: add an @font-face for it in css/squimble-quest.css and put its family name here. the page loads
-// these from google fonts (squimble-quest.html)
-const GAME_FONT = 'Pixelify Sans';
+// sees (hud, inventory, talking, menus), EDITOR_FONT (from google fonts, squimble-quest.html) while the
+// map editor's open. GAME_FONT is the game's own, drawn in assets/squimble-quest/fonts (make-font.js
+// there says how to change a letter) and loaded in css/squimble-quest.css
+const GAME_FONT = 'Squimble';
 const EDITOR_FONT = 'Quicksand';
 
 // pictures for the game's ui, each a picture setting (art.js) or null for the drawn shapes it has now.

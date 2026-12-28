@@ -649,9 +649,9 @@ const DamageNumbers = {
   draw() {
     for (const n of this.list) {
       const t = n.age / DAMAGE_NUMBER.time;
-      const pop = 1 + 0.5 * Math.max(0, 1 - t * 8);
+      const bigger = 1 + 0.5 * Math.max(0, 1 - t * 8);
       const alpha = 255 * Math.min(1, 3 * (1 - t));
-      setText(n.size * pop); // utils.js
+      setText(n.size); // utils.js
       const outline = color(DAMAGE_NUMBER.outline);
       const c = color(n.colour);
       outline.setAlpha(alpha);
@@ -659,7 +659,12 @@ const DamageNumbers = {
       stroke(outline);
       strokeWeight(3);
       fill(c);
-      text(n.text, n.x, n.y);
+      // scaled rather than a bigger text size, since those only go in steps
+      push();
+      translate(n.x, n.y);
+      scale(bigger);
+      text(n.text, 0, 0);
+      pop();
     }
   },
 

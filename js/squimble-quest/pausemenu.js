@@ -56,8 +56,8 @@ const SETTING_ROWS = {
 const DEFAULT_SETTINGS = { ...GAME_SETTINGS };
 
 // px across the menu's rows, and each field in them (after its label)
-const PAUSE_WIDTH = 460;
-const PAUSE_FIELD_WIDTH = 300;
+const PAUSE_WIDTH = 520;
+const PAUSE_FIELD_WIDTH = 380;
 // the least ms between a slider's ticks while it's dragged (slid())
 const PAUSE_SLIDER_TICK = 60;
 

@@ -140,7 +140,7 @@ class Enemy extends Character {
     strokeWeight(3);
     fill(255);
     setText(METER.size); // utils.js
-    text(this.type.title, this.x, this.y - this.h / 2 + this.sink * this.h - this.air - 20);
+    text(this.type.title, this.x, this.y - this.h / 2 + this.sink * this.h - this.air - 24);
     noStroke();
   }
 
@@ -161,7 +161,7 @@ class Enemy extends Character {
     strokeWeight(3);
     fill(METER.colour);
     setText(METER.size); // utils.js
-    if (rate !== null) text(`${Math.round(rate)}/s`, this.x, top - 16);
+    if (rate !== null) text(`${Math.round(rate)}/s`, this.x, top - 20);
     setText(METER.size - 3);
     text(`${Math.round(damage)} in ${hits}`, this.x, top);
   }

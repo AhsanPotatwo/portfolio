@@ -187,14 +187,14 @@ class DialogueBox extends UIElement {
     const onTab = !art && uiStyle() === 'folder';
     noStroke();
     if (onTab) {
-      setText(15);
+      setText(FOLDER_TAB_TEXT);
       drawFolderTab(textX - 12, this.y, Math.round(textWidth(npc.label) / UI_PX) * UI_PX + 28, npc.label, true);
     } else {
       fill(c.accent);
       setText(17, BOLD, LEFT, TOP);
       text(npc.label, textX, this.y + pad);
     }
-    const lineTop = this.y + pad + (onTab ? 4 : 30);
+    const lineTop = this.y + pad + (onTab ? 0 : 28);
     fill(c.text);
     setText(16, NORMAL, LEFT, TOP);
     text(line.slice(0, Math.floor(Dialogue.shown)), textX, lineTop, textW, this.y + this.h - pad - lineTop);

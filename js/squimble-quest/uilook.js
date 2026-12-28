@@ -23,6 +23,8 @@ const UI_PX = 2;
 // how tall an open folder tab is, in game px, and its words' size
 const FOLDER_TAB = 22;
 const FOLDER_TAB_TEXT = 13;
+// px from one line of small words to the next
+const LOOK_LINE = 18;
 
 // the style and colours in use now, falling back to the first if the setting's an old name
 function uiStyle() {
@@ -261,7 +263,7 @@ function drawFolderTab(x, panelTop, w, words, open, hovered = false) {
   }
   fill(open || hovered ? c.text : c.dimText);
   setText(FOLDER_TAB_TEXT);
-  text(words, x + w / 2, top + h / 2 + (open ? 2 : 1));
+  text(words, x + w / 2, top + h / 2 + (open ? 3 : 1));
 }
 
 // a line cut into a panel, w px along from x, y: dark with the panel's light under it
@@ -401,7 +403,7 @@ class LookButton extends Button {
       const top = drawRaisedKey(x, y, w, h, face, c.accentEdge, c.accentLight, held);
       fill(c.accentText);
       setText(this.textSize);
-      text(this.label, x + w / 2, top + (h - p * 2) / 2 + 2);
+      text(this.label, x + w / 2, top + (h - p * 2) / 2 + 1);
     } else if (this.kind === 'arrow') {
       // a little key with an arrow on, this.bits ('back' or 'forward' in UI_BITS)
       const top = drawRaisedKey(x, y, w, h, this.hovered ? c.key : c.keyEdge, c.outline, this.hovered ? c.key : c.dimText, held);
@@ -540,10 +542,10 @@ function drawLookChoiceList(list) {
 // a row's tip, lines of words in a small box with its top left at x, y
 function drawLookTip(lines, x, y, w) {
   const c = uiLook();
-  drawLookBox(x, y, w, 8 + lines.length * 14, false);
+  drawLookBox(x, y, w, 8 + lines.length * LOOK_LINE, false);
   fill(c.text);
   setText(11, BOLD, LEFT, CENTER);
-  lines.forEach((line, i) => text(line, x + 8, y + 11 + i * 14));
+  lines.forEach((line, i) => text(line, x + 8, y + 4 + (i + 0.5) * LOOK_LINE));
 }
 
 // a little sample of a UI_COLOURS set, for the Colours picker: its face, outline and accent

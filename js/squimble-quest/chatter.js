@@ -37,8 +37,8 @@ const CHATTER = {
   long: 64,
   // the words: text size, px between rows, the widest a row gets, and the first and second one's colours
   size: 14,
-  row: 16,
-  width: 190,
+  row: 19,
+  width: 220,
   colours: ['#fff8ec', '#ffe0a0'],
   outline: '#2b1d1a',
 };

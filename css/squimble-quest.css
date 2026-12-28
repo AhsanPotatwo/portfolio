@@ -1,8 +1,7 @@
-/* the game's small print (the item card, ITEM_CARD in inventory.js): Ark Pixel by TakWolf, under the
-   SIL Open Font License (assets/squimble-quest/fonts/ark-pixel-OFL.txt) */
+/* the game's own font, GAME_FONT in js/squimble-quest/config.js (made by make-font.js in its folder) */
 @font-face{
-  font-family:"Ark Pixel 10";
-  src:url("../assets/squimble-quest/fonts/ark-pixel-10px.woff2") format("woff2");
+  font-family:"Squimble";
+  src:url("../assets/squimble-quest/fonts/squimble.ttf") format("truetype");
   font-display:block;
 }
 
