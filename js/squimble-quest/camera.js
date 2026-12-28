@@ -16,6 +16,8 @@ class Camera {
     this.targetZoom = 1;
     // how far above the target it looks, world px (a look's lookUp, atmosphere.js)
     this.lookUp = 0;
+    // world px it looks ahead of the target (Character.lead)
+    this.lead = { x: 0, y: 0 };
     // how much further up it climbs once the target's stood still a moment (a look's gaze), 0 to 1 of
     // the way there, and the seconds it's stood where it is
     this.gaze = 0;
@@ -153,8 +155,8 @@ class Camera {
       this.zoom = approach(this.zoom, this.targetZoom, this.zoomSpeed, dt);
       if (this.target) {
         this.updateGaze(dt);
-        this.x = approach(this.x, this.target.x, this.followSpeed, dt);
-        this.y = approach(this.y, this.target.y - this.lookUp - easeInOut(this.gazed) * this.gaze, this.followSpeed, dt);
+        this.x = approach(this.x, this.target.x + this.lead.x, this.followSpeed, dt);
+        this.y = approach(this.y, this.target.y + this.lead.y - this.lookUp - easeInOut(this.gazed) * this.gaze, this.followSpeed, dt);
       }
     }
     this.keepInBounds();

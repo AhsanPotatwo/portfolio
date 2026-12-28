@@ -40,6 +40,9 @@ function fighter(targets, on = map) {
   return c;
 }
 
+const walled = new TileMap(-30, -30, 60, 60, 'floor');
+for (let row = -30; row < 30; row++) walled.set(4, row, 'wall');
+
 // a click, and one held for longer and longer
 const hurtBy = (seconds) => {
   const target = someone(50, 0);
@@ -81,12 +84,45 @@ assert(eager.swing?.charging, 'starts once it can');
 const line = [someone(50, 0), someone(130, 0), someone(200, 4), someone(130, 90)];
 fighter(line).hit(1.1);
 const hurts = line.map((t) => 1000 - t.health);
-assert.strictEqual(hurts[0], bat.charged.damage);
-assert.strictEqual(hurts[1], bat.charged.crash);
-assert(hurts[2] > 0 && hurts[2] <= bat.charged.crash, `the third too, ${hurts}`);
+const { damage: batted, crash } = bat.charged;
+assert.strictEqual(hurts[0], batted + crash, 'the crash hurts who was batted too');
+assert(hurts[2] > crash, 'more the further along');
+assert.strictEqual(hurts[1], crash + hurts[2], 'and the second flew into the third');
 assert.strictEqual(hurts[3], 0, 'not one off to the side');
 assert(line[1].x > 140, 'they fly a bit too');
 assert(line.every((t) => t.flung === null && t.air === 0), 'everyone lands');
+
+// and the next swing starts part charged for it, once
+const pals = [someone(50, 0), someone(130, 0)];
+const warm = fighter(pals);
+warm.hit(1.1);
+assert(warm.warmFor > 0 && warm.warmth >= game.FLING.warms, 'warmed up');
+for (let i = 0; i < 8; i++) warm.step(true, i === 0);
+assert(warm.swing.power > warm.warmth && warm.swing.power < 1 && warm.warmFor === 0, 'a head start');
+
+// with nobody about they go where it's aimed. someone a bit off that way, they bend round to, even if they've moved, but
+// not to one well off it or behind a wall
+const sent = (others, on = map, walk = 0) => {
+  const first = someone(50, 0);
+  const c = fighter([first, ...others], on);
+  c.step(true, true);
+  for (let t = 0; t < 1.1; t += dt) c.step(true);
+  let furthest = first.x;
+  for (let i = 0; i < 90; i++) {
+    c.step();
+    for (const o of others) if (!o.flung) o.y += walk * dt;
+    furthest = Math.max(furthest, first.x);
+  }
+  return { x: furthest, y: first.y, hurt: others.map((o) => 1000 - o.health) };
+};
+const alone = sent([]);
+assert(alone.x - 50 > bat.charged.knockback * game.FLING.far && Math.abs(alone.y) < 1, `straight on, ${alone.x}`);
+assert(sent([someone(230, 70)]).hurt[0] > 0, 'bends round to them');
+assert(sent([someone(230, 50)], map, 60).hurt[0] > 0, 'and after them');
+assert.strictEqual(sent([someone(120, 220)]).hurt[0], 0);
+assert.strictEqual(sent([someone(230, 50)], walled).hurt[0], 0);
+// a scattered lot, not in a line
+assert(sent([someone(170, 50), someone(250, -20), someone(330, 60)]).hurt.filter((h) => h > 0).length > 1, 'more than the one of them');
 
 // a normal swing into the same line does none of that
 const calm = [someone(50, 0), someone(100, 0)];
@@ -94,8 +130,6 @@ fighter(calm).hit(dt * 3);
 assert.strictEqual(calm[1].health, 1000);
 
 // into a wall it's hurt again, once, and stays out of it
-const walled = new TileMap(-30, -30, 60, 60, 'floor');
-for (let row = -30; row < 30; row++) walled.set(4, row, 'wall');
 const splat = someone(50, 0);
 fighter([splat], walled).hit(1.1);
 assert.strictEqual(1000 - splat.health, bat.charged.damage + bat.charged.crash);

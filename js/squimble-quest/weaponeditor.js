@@ -48,7 +48,7 @@ const HIT_SETTINGS = [
   { key: 'stagger', tab: 'Feel', label: 'Stagger', min: 0, max: 2, step: 0.05, unit: 's', tip: "How long what it hits can't walk or attack" },
   { key: 'daze', tab: 'Feel', label: 'Daze', min: 0, max: 5, step: 0.1, unit: 's', tip: "How long what it hits is dazed: it can't walk or attack, and every hit hurts it more. A slam only dazes the closest thing it hits" },
   { key: 'poise', tab: 'Feel', label: 'Poise', min: 0, max: 1, step: 0.05, unit: 's', tip: "While winding up, hits that stagger for this long or less don't stop you, so a heavy swing goes through a crowd's little hits" },
-  { key: 'crash', tab: 'Feel', label: 'Crash', min: 0, max: 100, step: 1, tip: "Above 0, hard enough knockback sends what it hits flying, and anyone they fly into takes this much, or they do off a wall. 0 only shoves" },
+  { key: 'crash', tab: 'Feel', label: 'Crash', min: 0, max: 100, step: 1, tip: "Above 0, hard enough knockback sends what it hits flying where you aim. They and anyone they fly into take this much, or they do off a wall. 0 only shoves" },
   { key: 'lunge', tab: 'Feel', label: 'Lunge', min: 0, max: 800, step: 10, unit: 'px/s', tip: 'Steps the attacker forwards with each attack, hit or miss' },
   { key: 'recoil', tab: 'Feel', label: 'Recoil', min: 0, max: 800, step: 10, unit: 'px/s', tip: 'Shoves the attacker back when a swing or jab lands, or a gun goes off' },
   { key: 'shake', tab: 'Feel', label: 'Shake', min: 0, max: 30, step: 0.5, unit: 'px', tip: 'How hard the screen shakes when the player lands it, or gets hit by it' },
@@ -325,7 +325,7 @@ class WeaponPreview extends UIElement {
       Object.assign(c, {
         y: 0, health: c.maxHealth, pushVelocity: { x: 0, y: 0 }, pushLocked: false, stagger: 0, dazed: 0, dazeRest: 0, frozen: 0, swing: null, follow: null, flung: null,
         attackCooldown: 0, attackBuffer: 0, comboStep: 0, comboLeft: 0, backhand: false, roll: null, breath: ROLL.breaths, fighting: 0, winded: 0, gliding: 0, gettingUp: 0, fromRoll: 0, counter: 0,
-        invincible: 0, squash: 0,
+        invincible: 0, squash: 0, warmFor: 0, leadFor: 0,
       });
       c.stopDrawing();
     }

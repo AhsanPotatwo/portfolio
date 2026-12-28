@@ -811,6 +811,7 @@ function draw() {
   }
   gameCamera.lookUp = Editor.active ? 0 : Atmosphere.lookUp(worldMap);
   gameCamera.gaze = Editor.active ? 0 : Atmosphere.lookUp(worldMap, 'gaze');
+  gameCamera.lead = player.leadFor > 0 && !player.dead ? player.lead : { x: 0, y: 0 };
   gameCamera.update(dt);
   Graphics.watch(deltaTime, !paused && !Editor.active); // graphics.js
   // the colours its art's in, before anything grows or is drawn in them (mapcolours.js)

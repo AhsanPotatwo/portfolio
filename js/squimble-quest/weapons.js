@@ -64,8 +64,8 @@
 //   poise       while its windup's going, hits that stagger for this many seconds or less don't stagger
 //               the wielder at all, so the windup isn't lost (hitWith()). a heavy axe swings through a
 //               crowd's little hits; something that staggers for longer still stops it
-//   crash       more than 0 and its knockback sends them flying (fling()): anyone they fly into takes this much and is
-//               knocked flying a bit too, and they take it themselves if a wall stops them. too heavy to be moved
+//   crash       more than 0 and its knockback sends them flying where it's aimed (fling()): they and anyone they fly into
+//               both take this much, and that one's knocked flying a bit too, or they take it off a wall. too heavy to be moved
 //               much (knockbackTaken) and they only get shoved
 //   lunge       px/s the attacker steps forwards with each attack, so swings carry you in
 //   recoil      px/s the attacker is shoved back when a swing lands (once per swing, however many it
@@ -342,7 +342,7 @@ function weaponFacts(weapon) {
 
   if (hits.length > 1) notes.push(damage.at(-1) > damage[0] ? `${hits.length} hit combo, last hit hardest` : `${hits.length} hit combo`);
   if (held) notes.push(`Hold for ${weapon.chargeTime}s to charge it up`);
-  if (held?.crash > 0) notes.push('Charged, it knocks them flying', `${held.crash} more to who they fly into, or to them off a wall`);
+  if (held?.crash > 0) notes.push('Charged, it knocks them flying where you aim', `${held.crash} more to both if they hit someone, or to them off a wall`, 'Each one they hit readies your next charge');
   if (held && weapon.chargeSlow < 1) notes.push(`Walk ${slower(weapon.chargeSlow)} while charging`);
   if (weapon.attack === 'jab') notes.push('Hits one thing at a time');
   if (weapon.attack === 'slam') notes.push('Hits everything round where it lands');
@@ -538,7 +538,7 @@ function hitWith(attacker, target, weapon, angle) {
   if (weapon.bleeds !== false) target.burstParticles(target.hitParticles, angle); // particles.js
   // an enemy can take more or less of these (knockbackTaken and staggerTaken, enemies.js). the dummy
   // takes no knockback
-  target.pushTowards(angle, weapon.knockback * (target.settings.knockbackTaken ?? 1), true);
+  if (!weapon.lobbed) target.pushTowards(angle, weapon.knockback * (target.settings.knockbackTaken ?? 1), true);
   // a windup with poise shrugs off hits that stagger for no longer than it (the axe through a crowd)
   const stagger = weapon.stagger * (target.settings.staggerTaken ?? 1);
   if (!(target.swing?.windingUp && stagger <= target.swing.weapon.poise)) target.stagger = Math.max(target.stagger, stagger);
@@ -568,37 +568,87 @@ function hitWith(attacker, target, weapon, angle) {
   if (target.camera) weaponSound(target, target.settings.hurtSound);
 }
 
-// being knocked flying (crash in WEAPON_DEFAULTS), px, px/s and seconds. least: how fast a hit has to send them, or they're
-// only shoved, and wall: how fast they have to be going to be hurt by one. lift: how much of that speed goes up, to
-// highest at most. drag: what COMBAT.pushFade is up in the air. lands: they're back in control once they're down and this
-// slow. near: how close they have to come to someone to hit them. passes: how much of their speed, and of the crash, who
-// they hit goes on with, and keeps: how much speed they've got left. heavy: a knockbackTaken they bounce off instead.
-// bounce: how much of their speed they come off that or a wall with.
-// then how it looks. spin: the px/s that turns them head over heels once by the time they're down. squeeze: how much
+// being knocked flying (crash in WEAPON_DEFAULTS), px, px/s and seconds. it's a lob: up and over at one speed, then a
+// bounce and a slide. force is the knockback that sent them. least: the force it takes, or they're only shoved. far: how
+// many px they go for each of it, and lift: how fast it sends them up. hop and skids: how much of the force and the speed
+// is left in the bounce. wall: how fast they have to be going to be hurt by one, or to hurt someone. lands: they're back in
+// control once they're down and this slow. near: how close they have to come to someone to hit them, and splash: how
+// close to where a `big` one comes down. passes: how much of the force who they hit goes on with, and keeps: how much
+// speed they've got left. grows: how much more each one after the first hurts. heavy: a knockbackTaken they bounce
+// off instead. bounce: how much of their speed they come off that or a wall with. warms: how charged up everyone
+// they hit leaves the next swing, to warmest at most, for `warm` seconds. seeks: how far off the way they're going
+// someone can be for them to go for (seek()), radians, seeksOn: that once they've hit somebody, and curls: how fast they
+// curve after them, radians a second. lead: how many px ahead the view looks while one's charged up, and leadTime:
+// seconds it does after.
+// then how it looks. spin: the force that turns them head over heels once by the time they're down. squeeze: how much
 // thinner a knock squashes them along the way they're going, and they wobble back out of it, `wobble` radians a second,
 // `settle` how fast that dies down. trail: seconds between puffs of dust off them. thud: the sound, pitch and volume of
-// landing, and shake its px and seconds
+// landing, and shake its px and seconds. kick: how far the view's knocked the way they went. rises: how much higher the
+// sound of each one they hit is than the last
 const FLING = {
-  least: 260, wall: 200, lift: 0.36, highest: 340, gravity: 1300, drag: 3.6, lands: 90,
-  near: 7, passes: 0.65, keeps: 0.6, heavy: 0.5, bounce: 0.22, stagger: 0.5, hitStop: 0.05,
-  spin: 450, squeeze: 0.3, wobble: 26, settle: 6, trail: 0.035, thud: ['club-slam', 1.6, 0.35], shake: [3, 0.15],
+  least: 300, far: 0.4, lift: 0.47, gravity: 1400, hop: 0.15, skids: 0.45, wall: 160, lands: 90,
+  near: 11, splash: 60, big: 900, passes: 0.75, keeps: 0.7, grows: 0.2, heavy: 0.5, bounce: 0.22, stagger: 0.5, hitStop: 0.07,
+  warms: 0.25, warmest: 0.75, warm: 4, seeks: 0.6, seeksOn: 1.4, curls: 4, lead: 120, leadTime: 0.8,
+  spin: 450, squeeze: 0.3, wobble: 26, settle: 6, trail: 0.035, thud: ['club-slam', 1.6, 0.35], shake: [3, 0.15], kick: 9, rises: 0.12,
 };
 
-// target's about to be knocked flying towards angle by weapon (hitWith() does the knocking). hit is the Set of everyone this
-// blow's hurt so far, and nobody's hurt by the same one twice, however they all bounce about. it doesn't die till it's
-// landed (Character.hurt()), so one that's been killed still flies into its friends
+// how weapon would lob target: { force, rise, time, far, speed }, or null if it'd only shove them
+function lobOf(target, weapon) {
+  const force = weapon.knockback * (target.settings.knockbackTaken ?? 1);
+  if (!(weapon.crash > 0) || target.settings.speed === 0 || force < FLING.least) return null;
+  const rise = force * FLING.lift;
+  const time = (2 * rise) / FLING.gravity;
+  const far = force * FLING.far;
+  return { force, rise, time, far, speed: far / time };
+}
+
+// target's about to be knocked flying towards angle by weapon. gives back the weapon for hitWith(), `lobbed` if it's
+// taken care of the knocking. hit is the Set of everyone this blow's hurt so far, and nobody's hurt by the same one
+// twice, however they all bounce about. it doesn't die till it's landed (Character.hurt()), so one that's been killed
+// still flies into its friends
 function fling(target, attacker, weapon, angle, hit) {
-  const speed = weapon.knockback * (target.settings.knockbackTaken ?? 1);
-  if (!(weapon.crash > 0) || target.settings.speed === 0 || speed < FLING.least) return;
+  const lob = lobOf(target, weapon);
+  if (!lob) return weapon;
   // whatever it was doing doesn't bend the way it goes
-  target.pushVelocity = { x: 0, y: 0 };
+  target.pushVelocity = { x: Math.cos(angle) * lob.speed, y: Math.sin(angle) * lob.speed };
+  target.pushLocked = true;
   target.swing = target.follow = null;
   // turned: how many times it's gone round so far, and turns how many it'll have been when it lands, clockwise going
-  // right. since: seconds since the last knock, and puff till the next bit of dust. one hit again in the air carries on
+  // right. since: seconds since the last knock, and puff till the next bit of dust. hurt: has it had its own crash.
+  // one hit again in the air carries on
   const { up = 0, turned = 0 } = target.flung ?? {};
-  const turns = Math.round(turned) + Math.max(1, Math.round(speed / FLING.spin)) * (Math.cos(angle) < 0 ? -1 : 1);
-  target.flung = { attacker, weapon, angle, hit, up, rise: Math.min(FLING.highest, speed * FLING.lift), smacked: false, down: false, turned, turns, since: 0, puff: 0 };
+  const turns = Math.round(turned) + Math.max(1, Math.round(lob.force / FLING.spin)) * (Math.cos(angle) < 0 ? -1 : 1);
+  target.flung = { attacker, weapon, angle, hit, force: lob.force, up, rise: lob.rise, smacked: false, hurt: false, down: false, turned, turns, since: 0, puff: 0 };
   target.rollDust(angle + Math.PI);
+  return { ...weapon, lobbed: true };
+}
+
+// which way swing s sends target: where it's aimed. one that's off to the side curls in, to land where it would have
+// from straight ahead
+function lobAngle(s, target) {
+  const { owner, weapon, angle } = s;
+  const x = target.x - owner.x;
+  const y = target.y - owner.y;
+  if (!(weapon.crash > 0)) return Math.atan2(y, x);
+  const out = Math.hypot(x, y) + weapon.knockback * FLING.far;
+  return Math.atan2(Math.sin(angle) * out - y, Math.cos(angle) * out - x);
+}
+
+// a feetBox() with the room FLING.near gives it
+function roundFeet({ x, y, w, h }) {
+  return { x: x - FLING.near, y: y - FLING.near, w: w + FLING.near * 2, h: h + FLING.near * 2 };
+}
+
+// how far round them someone sent flying that hard hits when they come down, px, and is t's feet in that?
+function splashSize(force) {
+  return FLING.splash * Math.min(1, force / FLING.big);
+}
+
+function inSplash(t, x, y, size) {
+  const feet = t.feetBox();
+  const offX = Math.max(feet.x - x, 0, x - feet.x - feet.w);
+  const offY = Math.max(feet.y - y, 0, y - feet.y - feet.h);
+  return Math.hypot(offX, offY / SWING.flat) <= size;
 }
 
 // how squashed someone flying is, like COMBAT.squash: thin going sideways and short going up or down the screen
@@ -615,15 +665,19 @@ function flyOn(who, dt, world) {
   f.since += dt;
   f.rise -= FLING.gravity * dt;
   f.up = Math.max(0, f.up + f.rise * dt);
-  if (f.up === 0 && !f.down) touchDown(who);
+  if (f.up === 0 && !f.down) touchDown(who, world);
+  else if (f.up === 0 && f.hopping) {
+    f.hopping = false;
+    who.rollDust(f.angle);
+  }
   f.puff -= dt;
   if (!f.down && f.puff <= 0) {
     f.puff = FLING.trail;
     // off the back of them, and a bit further up the screen so it's behind them
     if (!who.inPreview) Particles.burst('fling-trail', who.x - Math.cos(f.angle) * who.w / 2, who.y + who.h / 2 - 4, { height: who.h / 2 + f.up });
   }
-  const feet = who.feetBox();
-  const reach = { x: feet.x - FLING.near, y: feet.y - FLING.near, w: feet.w + FLING.near * 2, h: feet.h + FLING.near * 2 };
+  if (!f.down) seek(who, dt, world);
+  const reach = roundFeet(who.feetBox());
   for (const other of f.attacker.targets(world)) {
     if (Math.hypot(who.pushVelocity.x, who.pushVelocity.y) < FLING.wall) break;
     if (other !== who && !f.hit.has(other) && other.hittable() && boxesOverlap(reach, other.feetBox())) crashInto(who, other);
@@ -634,8 +688,33 @@ function flyOn(who, dt, world) {
   if (who.health <= 0) who.die();
 }
 
-// back on the floor, though it may slide on a bit
-function touchDown(who) {
+// bends them towards someone they could hit, so a launch that's nearly right is right: straight away as they're knocked,
+// then curving after them if they move. whoever's closest and most in the way
+function seek(who, dt, world) {
+  const f = who.flung;
+  const push = who.pushVelocity;
+  const speed = Math.hypot(push.x, push.y);
+  if (speed < FLING.wall) return;
+  const going = Math.atan2(push.y, push.x);
+  const down = who.y + feetBelowCentre(who.settings); // character.js
+  const offTo = (t) => {
+    const turn = Math.atan2(t.y + feetBelowCentre(t.settings) - down, t.x - who.x) - going;
+    return Math.atan2(Math.sin(turn), Math.cos(turn));
+  };
+  const widest = f.hit.size > 1 ? FLING.seeksOn : FLING.seeks;
+  const cost = (t) => Math.hypot(t.x - who.x, t.y - who.y) * (1 + 2 * Math.abs(offTo(t)));
+  const [mark] = f.attacker.targets(world)
+    .filter((t) => t !== who && !f.hit.has(t) && t.hittable() && Math.abs(offTo(t)) < widest && Math.hypot(t.x - who.x, t.y - who.y) < f.force * FLING.far + FLING.splash && world.map.clearLine(who.x, down, t.x, t.y + feetBelowCentre(t.settings)))
+    .sort((a, b) => cost(a) - cost(b));
+  if (!mark) return;
+  // the first frame since the last knock
+  const most = f.since <= dt ? Math.PI : FLING.curls * dt;
+  f.angle = going + constrain(offTo(mark), -most, most);
+  who.pushVelocity = { x: Math.cos(f.angle) * speed, y: Math.sin(f.angle) * speed };
+}
+
+// back on the floor, knocking over whoever it comes down on, then it bounces and slides on a bit
+function touchDown(who, world) {
   const f = who.flung;
   f.down = true;
   f.turned = f.turns;
@@ -643,26 +722,49 @@ function touchDown(who) {
   who.rollDust(undefined, 'slam-dust');
   who.rollSound(FLING.thud);
   f.attacker.camera?.shake(...FLING.shake);
+  const feet = who.feetBox();
+  const size = splashSize(f.force);
+  for (const other of f.smacked ? [] : f.attacker.targets(world)) {
+    if (other !== who && !f.hit.has(other) && other.hittable() && inSplash(other, feet.x + feet.w / 2, feet.y + feet.h / 2, size)) crashInto(who, other);
+  }
+  f.hopping = !f.smacked;
+  if (f.hopping) f.rise = f.force * FLING.hop;
+  who.pushVelocity.x *= FLING.skids;
+  who.pushVelocity.y *= FLING.skids;
 }
 
 // what flying into something does: the crash, and nothing else the swing had
 function crashHit(weapon, knockback) {
-  return { ...weapon, damage: weapon.crash, crash: Math.round(weapon.crash * FLING.passes), knockback, stagger: FLING.stagger, daze: 0, hitStop: FLING.hitStop, shake: weapon.shake / 2, hitSound: WEAPON_DEFAULTS.hitSound };
+  return { ...weapon, lobbed: false, damage: weapon.crash, knockback, stagger: FLING.stagger, daze: 0, hitStop: FLING.hitStop, shake: weapon.shake / 2, hitSound: WEAPON_DEFAULTS.hitSound };
 }
 
+// it hurts them both, and more the more there've been. that's what the bat's for: it warms up the next swing too
+// (MeleeSwing.holdBack())
 function crashInto(who, other) {
   const f = who.flung;
   const push = who.pushVelocity;
-  const speed = Math.hypot(push.x, push.y);
+  const speed = Math.hypot(push.x, push.y) || 1;
   // half the way it was going, half the way it caught them, like a ball
   const apart = Math.hypot(other.x - who.x, other.y - who.y) || 1;
   const angle = Math.atan2(push.y / speed + (other.y - who.y) / apart, push.x / speed + (other.x - who.x) / apart);
-  const hit = crashHit(f.weapon, speed * FLING.passes);
+  const hit = crashHit(f.weapon, f.force * FLING.passes);
   f.hit.add(other);
-  fling(other, f.attacker, hit, angle, f.hit);
-  hitWith(f.attacker, other, hit, angle);
+  // everyone in it so far, who was batted too
+  const count = f.hit.size;
+  hit.damage = Math.round(hit.damage * (1 + FLING.grows * Math.max(0, count - 2)));
+  hit.soundPitch *= 1 + FLING.rises * (count - 2);
+  hitWith(f.attacker, other, fling(other, f.attacker, hit, angle, f.hit), angle);
+  if (!f.hurt) {
+    f.hurt = true;
+    hitWith(f.attacker, who, { ...hit, knockback: 0, hitSound: null, killSound: null }, angle + Math.PI);
+  }
   who.freeze(FLING.hitStop);
   f.since = 0;
+  f.force *= FLING.keeps;
+  const { attacker } = f;
+  attacker.warmth = Math.min(FLING.warmest, FLING.warms * (count - 1));
+  attacker.warmFor = FLING.warm;
+  if (attacker.camera && !who.inPreview) DamageNumbers.say({ x: other.x, y: other.y - 32, h: other.h }, count > 3 ? 'Home run!' : `x${count}`, DAMAGE_NUMBER.bigSize, DAZE.colour);
   const left = other.settings.speed === 0 || (other.settings.knockbackTaken ?? 1) < FLING.heavy ? -FLING.bounce : FLING.keeps;
   push.x *= left;
   push.y *= left;
@@ -679,8 +781,12 @@ function smackWall(who, speed) {
   f.since = 0;
   who.rollDust(f.angle + Math.PI);
   who.pushVelocity = { x: 0, y: 0 };
+  const hit = crashHit(f.weapon, speed * FLING.bounce);
+  // it's only hurt the once, by this or by someone
+  if (f.hurt) hit.damage = 0;
+  f.hurt = true;
   // hitWith() takes its knockbackTaken off this
-  hitWith(f.attacker, who, crashHit(f.weapon, speed * FLING.bounce), f.angle + Math.PI);
+  hitWith(f.attacker, who, hit, f.angle + Math.PI);
 }
 
 // being dazed, by a heavy hit (daze in WEAPON_DEFAULTS). `least`: seconds it lasts at the shortest, however little
@@ -862,7 +968,15 @@ class MeleeSwing {
       this.time = -1e-6;
       if (batted(this)) this.backhand = battedBackhand(owner);
       const before = this.charge;
+      // whoever the last one sent flying into others (crashInto())
+      if (owner.warmFor > 0) this.charge = Math.max(before, owner.warmth * weapon.chargeTime);
+      owner.warmFor = 0;
       this.charge += dt;
+      // looks where it's going to send them (Camera.lead)
+      if (weapon.charged?.crash > 0) {
+        owner.lead = { x: Math.cos(this.angle) * this.power * FLING.lead, y: Math.sin(this.angle) * this.power * FLING.lead };
+        owner.leadFor = FLING.leadTime;
+      }
       if (before < weapon.chargeTime && this.charge >= weapon.chargeTime) weaponSound(owner, weapon.drawSound, weapon);
       return true;
     }
@@ -912,8 +1026,8 @@ class MeleeSwing {
       // them, stood where they started rolling
       if (!lands(target) && !(dodging && lands(Object.assign(Object.create(target), target.roll.from)))) continue;
       if (dodging) this.missed(target);
-      // knocked away from whoever hit it
-      else this.strike(target, Math.atan2(target.y - this.owner.y, target.x - this.owner.x));
+      // knocked away from whoever hit it, or where they're aiming if that sends it flying
+      else this.strike(target, lobAngle(this, target));
     }
   }
 
@@ -932,8 +1046,9 @@ class MeleeSwing {
   // Character.freeze() (character.js) for why it's awkward with lag
   strike(target, angle, weapon = this.weapon) {
     this.hit.add(target);
-    fling(target, this.owner, weapon, angle, this.hit);
-    hitWith(this.owner, target, weapon, angle);
+    const hit = fling(target, this.owner, weapon, angle, this.hit);
+    hitWith(this.owner, target, hit, angle);
+    if (hit.lobbed) this.owner.camera?.kick(angle, FLING.kick * this.power);
     this.owner.freeze(target.dead || target.health <= 0 ? Math.max(weapon.hitStop, COMBAT.killHitStop) : weapon.hitStop);
     if (this.hit.size === 1) this.owner.pushTowards(angle + Math.PI, this.weapon.recoil, true);
   }

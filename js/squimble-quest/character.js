@@ -182,6 +182,12 @@ class Character {
     // squashed (COMBAT.squashTime)
     this.invincible = 0;
     this.squash = 0;
+    // how charged up its next held back swing starts, 0 to 1, for sending people flying into each other, and seconds
+    // that lasts (crashInto() in weapons.js)
+    this.warmth = this.warmFor = 0;
+    // world px its camera looks ahead while it's lining one up, and seconds till it stops (MeleeSwing.holdBack())
+    this.lead = { x: 0, y: 0 };
+    this.leadFor = 0;
     // seconds it can't be hit for some other reason than a hit, blinking but without the red glow
     // round the screen that a hit gives (drawHurtFlash() in hud.js goes by invincible). just
     // respawned, for now (Player.respawn())
@@ -275,7 +281,7 @@ class Character {
     // the trail waits for the hurt flash, then drains down. healing tops it straight up
     if (this.hurtTimer === 0) this.trailHealth = Math.max(this.health, this.trailHealth - this.maxHealth * COMBAT.healthDrain * dt);
     this.trailHealth = Math.max(this.trailHealth, this.health);
-    for (const timer of ['hurtTimer', 'attackCooldown', 'attackBuffer', 'comboLeft', 'stagger', 'dazed', 'dazeRest', 'rollCooldown', 'rollBuffer', 'gliding', 'gettingUp', 'fromRoll', 'counter', 'fighting', 'winded', 'invincible', 'safe', 'squash']) {
+    for (const timer of ['hurtTimer', 'attackCooldown', 'attackBuffer', 'comboLeft', 'stagger', 'dazed', 'dazeRest', 'rollCooldown', 'rollBuffer', 'gliding', 'gettingUp', 'fromRoll', 'counter', 'fighting', 'winded', 'invincible', 'safe', 'squash', 'warmFor', 'leadFor']) {
       // a roll asked for mid-swing waits for the end of it
       if (this.swing && timer === 'rollBuffer') continue;
       this[timer] = Math.max(0, this[timer] - dt);
@@ -353,7 +359,8 @@ class Character {
     if (shove.x || shove.y) {
       const want = { x: shove.x * dt, y: shove.y * dt };
       const pushed = this.moveBy(world, want.x, want.y);
-      const fade = this.flung?.up > 0 ? FLING.drag : COMBAT.pushFade;
+      // nothing slows it in the air
+      const fade = this.flung && (this.flung.up > 0 || !this.flung.down) ? 0 : COMBAT.pushFade;
       let stopped = 0;
       for (const axis of ['x', 'y']) {
         if (pushed[axis] !== want[axis]) stopped = Math.max(stopped, Math.abs(shove[axis]));
@@ -1192,21 +1199,27 @@ class Character {
   }
 
   // how far it's wound up a swing that's held back (MeleeSwing.holdBack()), under its feet: white filling up, then a
-  // flash and your accent colour once waiting any longer does nothing. a click doesn't show it
+  // flash and your accent colour once waiting any longer does nothing. a click doesn't show it. before that, the head
+  // start it's got (warmth), going faint as it runs out
   drawWindup() {
     const s = this.swing;
-    if (!s?.charging || s.charge < 0.05) return;
-    const full = s.charge - s.weapon.chargeTime;
+    const charging = s?.charging && s.charge >= 0.05;
+    if (!charging && !(this.warmFor > 0 && holdsBack(this.currentWeapon()))) return;
+    const power = charging ? s.power : this.warmth;
+    const full = charging ? s.charge - s.weapon.chargeTime : -1;
     const flash = full >= 0 && full < SWING.flash;
     const [w, h] = [40, 4];
-    const pop = flash ? 2 : 0;
+    const grown = flash ? 2 : 0;
     const x = Math.round(this.x) - w / 2;
     const y = Math.round(this.y + this.h / 2) + 10;
+    push();
+    if (!charging) drawingContext.globalAlpha *= Math.min(1, this.warmFor);
     noStroke();
     fill(0, 0, 0, 160);
-    rect(x - 1 - pop, y - 1 - pop, w + 2 + pop * 2, h + 2 + pop * 2);
+    rect(x - 1 - grown, y - 1 - grown, w + 2 + grown * 2, h + 2 + grown * 2);
     fill(flash ? 255 : full >= 0 ? uiLook().accent : 'rgba(255, 255, 255, 0.55)');
-    rect(x - pop, y - pop, Math.round(w * s.power) + pop * 2, h + pop * 2);
+    rect(x - grown, y - grown, Math.round(w * power) + grown * 2, h + grown * 2);
+    pop();
   }
 
   // the body, what it's wearing and which way it's facing, in world positions (inside camera.begin/end).
