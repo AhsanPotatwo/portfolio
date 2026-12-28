@@ -144,7 +144,7 @@ Object.assign(Lighting, {
       // townsfolk a long way off the screen (townsfolk.js)
       if (c.folk && !Townsfolk.seen(c)) continue;
       const size = characterDrawnSize(c.settings); // character.js
-      const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24);
+      const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24) + (c.flung ? TILE : 0);
       const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24) + c.air;
       const shift = offGrid(c, cell, step);
       add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, top: 0, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });

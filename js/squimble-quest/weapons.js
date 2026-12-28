@@ -573,10 +573,15 @@ function hitWith(attacker, target, weapon, angle) {
 // highest at most. drag: what COMBAT.pushFade is up in the air. lands: they're back in control once they're down and this
 // slow. near: how close they have to come to someone to hit them. passes: how much of their speed, and of the crash, who
 // they hit goes on with, and keeps: how much speed they've got left. heavy: a knockbackTaken they bounce off instead.
-// bounce: how much of their speed they come off that or a wall with
+// bounce: how much of their speed they come off that or a wall with.
+// then how it looks. spin: the px/s that turns them head over heels once by the time they're down. squeeze: how much
+// thinner a knock squashes them along the way they're going, and they wobble back out of it, `wobble` radians a second,
+// `settle` how fast that dies down. trail: seconds between puffs of dust off them. thud: the sound, pitch and volume of
+// landing, and shake its px and seconds
 const FLING = {
-  least: 260, wall: 200, lift: 0.36, highest: 320, gravity: 1650, drag: 3.6, lands: 90,
+  least: 260, wall: 200, lift: 0.36, highest: 340, gravity: 1300, drag: 3.6, lands: 90,
   near: 7, passes: 0.65, keeps: 0.6, heavy: 0.5, bounce: 0.22, stagger: 0.5, hitStop: 0.05,
+  spin: 450, squeeze: 0.3, wobble: 26, settle: 6, trail: 0.035, thud: ['club-slam', 1.6, 0.35], shake: [3, 0.15],
 };
 
 // target's about to be knocked flying towards angle by weapon (hitWith() does the knocking). hit is the Set of everyone this
@@ -587,15 +592,36 @@ function fling(target, attacker, weapon, angle, hit) {
   if (!(weapon.crash > 0) || target.settings.speed === 0 || speed < FLING.least) return;
   // whatever it was doing doesn't bend the way it goes
   target.pushVelocity = { x: 0, y: 0 };
-  target.flung = { attacker, weapon, angle, hit, up: 0, rise: Math.min(FLING.highest, speed * FLING.lift), smacked: false };
+  target.swing = target.follow = null;
+  // turned: how many times it's gone round so far, and turns how many it'll have been when it lands, clockwise going
+  // right. since: seconds since the last knock, and puff till the next bit of dust. one hit again in the air carries on
+  const { up = 0, turned = 0 } = target.flung ?? {};
+  const turns = Math.round(turned) + Math.max(1, Math.round(speed / FLING.spin)) * (Math.cos(angle) < 0 ? -1 : 1);
+  target.flung = { attacker, weapon, angle, hit, up, rise: Math.min(FLING.highest, speed * FLING.lift), smacked: false, down: false, turned, turns, since: 0, puff: 0 };
   target.rollDust(angle + Math.PI);
+}
+
+// how squashed someone flying is, like COMBAT.squash: thin going sideways and short going up or down the screen
+function flungSquash({ angle, since }) {
+  return (Math.abs(Math.cos(angle)) > 0.7 ? -1 : 1) * FLING.squeeze * Math.cos(since * FLING.wobble) * Math.exp(-since * FLING.settle);
 }
 
 // moves someone flying up and down, into whoever's in the way, and lands them. walk() moves them along (character.js)
 function flyOn(who, dt, world) {
   const f = who.flung;
+  // round by however much gets it upright again just as it lands
+  const falling = (f.rise + Math.sqrt(f.rise ** 2 + 2 * FLING.gravity * f.up)) / FLING.gravity;
+  f.turned += (f.turns - f.turned) * (f.down ? 1 : Math.min(1, dt / Math.max(falling, dt)));
+  f.since += dt;
   f.rise -= FLING.gravity * dt;
   f.up = Math.max(0, f.up + f.rise * dt);
+  if (f.up === 0 && !f.down) touchDown(who);
+  f.puff -= dt;
+  if (!f.down && f.puff <= 0) {
+    f.puff = FLING.trail;
+    // off the back of them, and a bit further up the screen so it's behind them
+    if (!who.inPreview) Particles.burst('fling-trail', who.x - Math.cos(f.angle) * who.w / 2, who.y + who.h / 2 - 4, { height: who.h / 2 + f.up });
+  }
   const feet = who.feetBox();
   const reach = { x: feet.x - FLING.near, y: feet.y - FLING.near, w: feet.w + FLING.near * 2, h: feet.h + FLING.near * 2 };
   for (const other of f.attacker.targets(world)) {
@@ -606,6 +632,17 @@ function flyOn(who, dt, world) {
   who.flung = null;
   who.rollDust(f.angle);
   if (who.health <= 0) who.die();
+}
+
+// back on the floor, though it may slide on a bit
+function touchDown(who) {
+  const f = who.flung;
+  f.down = true;
+  f.turned = f.turns;
+  who.squash = COMBAT.squashTime;
+  who.rollDust(undefined, 'slam-dust');
+  who.rollSound(FLING.thud);
+  f.attacker.camera?.shake(...FLING.shake);
 }
 
 // what flying into something does: the crash, and nothing else the swing had
@@ -625,6 +662,7 @@ function crashInto(who, other) {
   fling(other, f.attacker, hit, angle, f.hit);
   hitWith(f.attacker, other, hit, angle);
   who.freeze(FLING.hitStop);
+  f.since = 0;
   const left = other.settings.speed === 0 || (other.settings.knockbackTaken ?? 1) < FLING.heavy ? -FLING.bounce : FLING.keeps;
   push.x *= left;
   push.y *= left;
@@ -636,6 +674,10 @@ function smackWall(who, speed) {
   if (f.smacked || speed < FLING.wall) return;
   f.smacked = true;
   f.rise = Math.min(f.rise, 0);
+  // it stops them going round too, so they drop off it the short way up
+  f.turns = Math.round(f.turned);
+  f.since = 0;
+  who.rollDust(f.angle + Math.PI);
   who.pushVelocity = { x: 0, y: 0 };
   // hitWith() takes its knockbackTaken off this
   hitWith(f.attacker, who, crashHit(f.weapon, speed * FLING.bounce), f.angle + Math.PI);

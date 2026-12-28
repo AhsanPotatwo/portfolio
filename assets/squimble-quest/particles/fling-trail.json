@@ -1,0 +1,19 @@
+{
+  "count": 1,
+  "area": 8,
+  "spread": 360,
+  "speed": 8,
+  "jumpHeight": 0,
+  "gravity": 0,
+  "bounce": 0,
+  "shape": "wisp",
+  "colour": "#f4ead2",
+  "colour2": "#d8c8a2",
+  "size": 12,
+  "sizeRandom": 30,
+  "endSize": 40,
+  "lifetime": 0.32,
+  "fadeTime": 0.25,
+  "opacity": 80,
+  "shadow": false
+}

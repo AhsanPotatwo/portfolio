@@ -291,7 +291,8 @@ function onArtGrid(v) {
 //   facing  { x, y } for the row (artRow())
 //   angle   radians to turn it by, round x, y
 //   squash  { cols, rows } art px wider and shorter it is (squashedFrame()), or null. it's never scaled, so
-//           its px are all the same size. for things standing on their bottom middle, not turned
+//           its px are all the same size. for things standing on their bottom middle, not turned by angle, but
+//           it can have a turn (0 to FRAME_TURNS) round the spot `middle` art px up from there (turnedFrame())
 //   flipY   drawn upside down, for backhand swings
 //   frame   this frame instead of time's (a turning object's, objectTurn() in lightkinds.js)
 function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle = 0, squash = null, flipY = false, frame = null } = {}) {
@@ -303,7 +304,7 @@ function drawArt(art, x, y, { anchor = 'bottom', time = 0, facing = null, angle 
   const left = anchor === 'start' ? 0 : anchor === 'end' ? -w : -w / 2;
   const top = anchor === 'bottom' ? -h : -h / 2;
   const flipX = art.mirror && art.directions === 1 && facing?.x < 0;
-  if (squash?.cols || squash?.rows) return drawSquashed(art, x, y, artRow(art, facing), frame ?? artFrame(art, time), squash, flipX);
+  if (squash?.cols || squash?.rows || squash?.turn) return drawSquashed(art, x, y, artRow(art, facing), frame ?? artFrame(art, time), squash, flipX);
   const fx = (frame ?? artFrame(art, time)) * fw;
   const fy = artRow(art, facing) * fh;
   // turned: round x, y, which can't line up with the real px anyway
@@ -362,10 +363,10 @@ function drawArtZoomed(art, x, y, zoom, options) {
 // squashed frames by p5 image, each a map from "row frame cols rows flipped" to a canvas
 let squashedPictures = new WeakMap();
 
-// a frame with its bottom middle at x, y, squashed. canvases are kept, there are only a few steps of each frame
-function drawSquashed(art, x, y, row, frame, { cols, rows }, flipX) {
+// a frame with its bottom middle at x, y, squashed, then turned. canvases are kept, there are only a few steps of each frame
+function drawSquashed(art, x, y, row, frame, { cols, rows, turn = 0, middle = 0 }, flipX) {
   if (!squashedPictures.has(art.img)) squashedPictures.set(art.img, new Map());
-  const canvas = cached(squashedPictures.get(art.img), `${row} ${frame} ${cols} ${rows} ${flipX}`, () => { // looks.js
+  const canvas = cached(squashedPictures.get(art.img), `${row} ${frame} ${cols} ${rows} ${flipX} ${turn} ${middle}`, () => { // looks.js
     const { w, h } = frameSize(art);
     const { px, w: wide } = partPx(art.img);
     const colour = (i, j) => px[(row * h + j) * wide + frame * w + i];
@@ -373,13 +374,46 @@ function drawSquashed(art, x, y, row, frame, { cols, rows }, flipX) {
     if (flipX) xs.reverse();
     const out = new Uint32Array(xs.length * ys.length);
     ys.forEach((j, to) => xs.forEach((i, at) => { out[to * xs.length + at] = colour(i, j); }));
+    if (turn) return turnedFrame(out, xs.length, ys.length, middle, turn);
     return poseCanvas(out, xs.length, ys.length); // poses.js
   });
   const w = canvas.width * art.scale;
   const h = canvas.height * art.scale;
-  const box = snapBox(Math.round(x) + Math.round(-w / 2), Math.round(y) + Math.round(-h), w, h);
+  const up = turn ? h / 2 + middle * art.scale : h;
+  const box = snapBox(Math.round(x) + Math.round(-w / 2), Math.round(y) + Math.round(-up), w, h);
   drawingContext.drawImage(canvas, box.x, box.y, box.w, box.h);
   return true;
+}
+
+// how many ways round a frame can be turned
+const FRAME_TURNS = 16;
+
+// w x h px turned clockwise round the spot `middle` px up from their bottom middle, on a canvas with that in its middle.
+// drawn again on the grid at each turn, every px whatever most of it lands on, like a swung weapon (turnedPicture() in
+// swings.js)
+function turnedFrame(px, w, h, middle, turn) {
+  const a = (turn / FRAME_TURNS) * TWO_PI;
+  const [cos, sin] = [Math.cos(a), Math.sin(a)];
+  const reach = Math.ceil(Math.hypot(w / 2, Math.max(middle, h - middle)));
+  // odd if w is, so it's still on the same grid
+  const wide = reach * 2 + (w % 2);
+  const out = new Uint32Array(wide * reach * 2);
+  const votes = new Map();
+  for (let i = 0; i < out.length; i++) {
+    votes.clear();
+    let most = 0;
+    for (let k = 0; k < 9; k++) {
+      const x = (i % wide) + ((k % 3) + 0.5) / 3 - wide / 2;
+      const y = Math.floor(i / wide) + (Math.floor(k / 3) + 0.5) / 3 - reach;
+      const col = Math.floor(w / 2 + x * cos + y * sin);
+      const row = Math.floor(h - middle + y * cos - x * sin);
+      const colour = col >= 0 && col < w && row >= 0 && row < h ? px[row * w + col] : 0;
+      const count = (votes.get(colour) ?? 0) + 1;
+      votes.set(colour, count);
+      if (count > most) [most, out[i]] = [count, colour];
+    }
+  }
+  return poseCanvas(out, wide, reach * 2);
 }
 
 // which column and row of a w x h frame each column and row of it squashed is: { xs, ys }. cols go in and rows come

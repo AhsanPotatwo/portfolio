@@ -11,7 +11,7 @@ const game = loadFighting({
   ENEMY_TYPES: {}, NPC_TYPES: {}, TWO_PI: Math.PI * 2, lerp: (a, b, t) => a + (b - a) * t,
   TILE_TYPES: { floor: { speed: 1, colour: '#808080' }, wall: { speed: 1, solid: true } },
   tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
-}, ['tilemap.js']);
+}, ['tilemap.js', 'art.js']);
 const { Character, PLAYER, STAND_STILL, TILE, TileMap } = game;
 TileMap.prototype.movingSolids = () => [];
 game.Particles ??= { burst() {} };
@@ -111,6 +111,28 @@ while (doomed.health > 0) killer.step();
 assert(!doomed.dead && doomed.flung, 'not yet');
 for (let i = 0; i < 90; i++) killer.step();
 assert(doomed.dead && behind.health < 1000, 'takes its friend with it');
+
+// they go head over heels the way they're sent, squeezed as they're hit, and are upright again once they're down, off a wall too
+for (const [aim, on, least] of [[{ x: 100, y: 0 }, map, 1.9], [{ x: -100, y: 0 }, map, 1.9], [{ x: 100, y: 0 }, walled, 0.2]]) {
+  const way = Math.sign(aim.x);
+  const target = someone(50 * way, 0);
+  const c = fighter([target], on);
+  const seen = [];
+  c.step(true, true, { aim });
+  for (let t = 0; t < 1.1; t += dt) c.step(true, false, { aim });
+  for (let i = 0; i < 90; i++) {
+    c.step(false, false, { aim });
+    const { squash } = target.bodyShape();
+    seen.push({ up: target.air, turned: (target.flung?.turned ?? 0) * way, turn: target.spun(), cols: squash.cols });
+  }
+  const flying = seen.filter((s) => s.up > 0);
+  assert(Math.max(...flying.map((s) => s.turned)) >= least, 'goes round');
+  assert(flying.every((s) => s.turn >= 0 && s.turn < game.FRAME_TURNS && s.turned > -0.01), 'the way they went');
+  assert(flying.some((s) => s.turn === game.FRAME_TURNS / 4 * (2 - way)) || on === walled, 'every way up');
+  assert(Math.min(...seen.map((s) => s.cols)) <= -4, 'squeezed');
+  assert(seen.slice(seen.lastIndexOf(flying.at(-1)) + 1).every((s) => s.turn === 0), 'lands on its feet');
+  assert.strictEqual(seen.at(-1).cols, 0, 'and back in shape');
+}
 
 // a brute's hardly moved, and stops who flies into it. a dummy that can't be moved isn't either
 for (const [settings, far] of [[{ knockbackTaken: 0.3 }, 60], [{ knockbackTaken: 0 }, 1], [{ speed: 0 }, 1]]) {

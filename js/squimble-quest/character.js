@@ -617,10 +617,10 @@ class Character {
   }
 
   // on dry land only, water has its own splashes
-  rollDust(angle) {
+  rollDust(angle, effect = ROLL.dust) {
     // none off wet ground (rain.js)
     if (typeof Rain !== 'undefined' && Rain.damp > 0.5) return;
-    if (!this.inPreview && !this.tile?.sink) Particles.burst(ROLL.dust, this.x, this.y + this.h / 2, { angle });
+    if (!this.inPreview && !this.tile?.sink) Particles.burst(effect, this.x, this.y + this.h / 2, { angle });
   }
 
   rollSound([name, rate, volume]) {
@@ -1089,7 +1089,7 @@ class Character {
 
   // the gun it's holding (isGun() in guns.js), always drawn in its hands, or null. not once it's dead
   heldGun() {
-    const weapon = this.dead || this.rolling() ? null : this.currentWeapon();
+    const weapon = this.dead || this.rolling() || this.flung ? null : this.currentWeapon();
     return typeof isGun !== 'undefined' && isGun(weapon) ? weapon : null;
   }
 
@@ -1191,6 +1191,24 @@ class Character {
     }
   }
 
+  // how far it's wound up a swing that's held back (MeleeSwing.holdBack()), under its feet: white filling up, then a
+  // flash and your accent colour once waiting any longer does nothing. a click doesn't show it
+  drawWindup() {
+    const s = this.swing;
+    if (!s?.charging || s.charge < 0.05) return;
+    const full = s.charge - s.weapon.chargeTime;
+    const flash = full >= 0 && full < SWING.flash;
+    const [w, h] = [40, 4];
+    const pop = flash ? 2 : 0;
+    const x = Math.round(this.x) - w / 2;
+    const y = Math.round(this.y + this.h / 2) + 10;
+    noStroke();
+    fill(0, 0, 0, 160);
+    rect(x - 1 - pop, y - 1 - pop, w + 2 + pop * 2, h + 2 + pop * 2);
+    fill(flash ? 255 : full >= 0 ? uiLook().accent : 'rgba(255, 255, 255, 0.55)');
+    rect(x - pop, y - pop, Math.round(w * s.power) + pop * 2, h + pop * 2);
+  }
+
   // the body, what it's wearing and which way it's facing, in world positions (inside camera.begin/end).
   //
   // shortcut: the placeholder rectangle is its hitbox (bodyBox()), so you see exactly what attacks hit,
@@ -1205,8 +1223,9 @@ class Character {
     // dead with no deathImage, it's gone (drawCharacter()), and so's its ring in a liquid
     if (state === 'death' && !characterArt(this.settings, 'death')) return;
     // with its paws on what it's holding. EXPERIMENT(attack-poses): take it out, and posed below
-    const posed = typeof posedPicture !== 'undefined' ? posedPicture(this, squash) : null;
-    const plain = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), state, time, posed: posed?.body });
+    const turn = this.spun();
+    const posed = typeof posedPicture !== 'undefined' && !turn ? posedPicture(this, squash) : null;
+    const plain = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), state, time, posed: posed?.body, turn });
     // with the paint paintballs have left on it (guns.js)
     const draw = this.paint ? () => drawPainted(this, plain) : plain;
     push();
@@ -1249,11 +1268,18 @@ class Character {
     const body = this.bodyBox();
     // its roll's drawn that low already
     const tall = this.roll && this.settings.hasLook && lookRollArt(this.settings.look) ? this.h : body.h;
-    const by = COMBAT.squash * (this.squash / COMBAT.squashTime) + this.coiled();
+    const by = this.flung && !this.flung.down ? flungSquash(this.flung) : COMBAT.squash * (this.squash / COMBAT.squashTime) + this.coiled(); // weapons.js
     // an even number of columns, half each side
     const cols = 2 * Math.round((this.w * by) / ART_SCALE / 2);
     const rows = Math.round((this.h - tall * (1 - by)) / ART_SCALE);
     return { w: this.w + cols * ART_SCALE, h: this.h - rows * ART_SCALE, bottom: body.y + body.h - this.air, squash: { cols, rows } };
+  }
+
+  // which way round it is, head over heels through the air (fling() in weapons.js), 0 to FRAME_TURNS (art.js). 0 is upright
+  spun() {
+    if (!this.flung) return 0;
+    const turn = Math.round(this.flung.turned * FRAME_TURNS) % FRAME_TURNS;
+    return turn < 0 ? turn + FRAME_TURNS : turn;
   }
 
   // how squashed an enemy with a tell (enemies.js) is, crouching down over its windup and springing up out of
@@ -1372,16 +1398,17 @@ const WORN_BANDS = {
 //   state   what it's doing, a CHARACTER_STATES name, and time the seconds it's been doing it, which
 //           pick its picture and frame (characterArt()). dead with no deathImage draws nothing
 //   posed   its posedPicture() (poses.js) to draw instead of its picture, or null
+//   turn    which way round it is (Character.spun()), about its body's middle
 //
 // pictures go on at their own size with their bottom middle on the body's, squashed like the body
 // when w and h are, so art can be any size. worn things with a wornImage go on top the same way, in
 // the same frame and direction, so a sheet drawn to match the body's lines up (a paper doll)
-function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, worn = [], w = settings.width, h = settings.height, state = 'idle', time = 0, posed = null } = {}) {
+function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, worn = [], w = settings.width, h = settings.height, state = 'idle', time = 0, posed = null, turn = 0 } = {}) {
   // top left, rounded to whole pixels so the edges are sharp
   const left = Math.round(x - w / 2);
   const top = Math.round(y - h / 2);
   const bottom = y + h / 2;
-  const squash = { cols: Math.round((w - settings.width) / ART_SCALE), rows: Math.round((settings.height - h) / ART_SCALE) };
+  const squash = { cols: Math.round((w - settings.width) / ART_SCALE), rows: Math.round((settings.height - h) / ART_SCALE), turn, middle: Math.round(h / 2 / ART_SCALE) };
   const art = characterArt(settings, state);
   if (state === 'death' && !art) return;
 
@@ -1391,7 +1418,11 @@ function drawCharacter(settings, x, y, { facing = { x: 0, y: 1 }, hurt = false, 
     stroke(settings.outline);
     strokeWeight(2);
     fill(hurt ? settings.hurtColour : settings.colour);
-    rect(left, top, w, h);
+    push();
+    translate(Math.round(x), Math.round(y));
+    if (turn) rotate((turn / FRAME_TURNS) * TWO_PI);
+    rect(left - Math.round(x), top - Math.round(y), w, h);
+    pop();
   }
 
   // worn things: their wornImage over the body, or on the placeholder a band in their colour (or their

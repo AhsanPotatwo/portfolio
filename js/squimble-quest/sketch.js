@@ -868,6 +868,7 @@ function draw() {
     for (const c of [player, ...enemies]) if (!c.dead && !(c === player && onTheWay) && c.trailHealth < c.maxHealth) c.drawHealthBar();
     for (const c of [player, ...enemies]) if (!c.dead && !(c === player && onTheWay)) drawDazed(c); // weapons.js
     if (!player.dead && !onTheWay) player.drawBreath();
+    if (!player.dead && !onTheWay) player.drawWindup();
     for (const enemy of enemies) enemy.drawMeter(); // enemy.js
     // over everything, so they're never hidden behind someone (weapons.js)
     DamageNumbers.draw();
