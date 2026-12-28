@@ -252,7 +252,9 @@ function pickupOut({ since }) {
 function drawPickupsPiece({ x, y, w, h }, piece, p) {
   const c = uiLook(); // uilook.js
   const u = UI_PX;
-  const { size, cap } = ITEM_CARD; // inventory.js
+  // the medium size of GAME_FONT, and how tall its capitals are
+  const size = 20;
+  const cap = 14;
   const icon = 16 * ART_SCALE;
   for (const tag of p.pickups) {
     setText(size, NORMAL, LEFT, BASELINE, GAME_FONT);

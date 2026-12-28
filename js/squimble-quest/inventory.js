@@ -929,9 +929,9 @@ const InventoryScreen = {
   },
 };
 
-// the item card (drawItemCard()), all in game px. GAME_FONT (config.js) at size 20 has a font pixel to
-// each ui pixel (UI_PX): its capitals are cap tall, small letters xHeight, and every letter's width is
-// even. everything else is spaced on that grid:
+// the item card (drawItemCard()), all in game px. its words are the small size of GAME_FONT, like the
+// menus' (setText() in utils.js): capitals about cap tall and small letters xHeight, to the nearest ui
+// pixel (UI_PX), which everything's spaced in:
 //   line     baseline to baseline inside a part
 //   pad      the box's edge to the words, all the way round (to the top of the capitals and the last
 //            baseline)
@@ -941,9 +941,9 @@ const InventoryScreen = {
 //   minW, maxW  how narrow and wide the card gets. it fits its words, and notes wrap past maxW
 //   gap      how far it sits from the mouse
 const ITEM_CARD = {
-  size: 20, cap: 14, xHeight: 10,
-  line: 20, pad: 10, section: 8, mark: 10, indent: 16,
-  minW: 200, maxW: 340, gap: 16,
+  size: 12, cap: 10, xHeight: 8,
+  line: 16, pad: 10, section: 6, mark: 8, indent: 14,
+  minW: 150, maxW: 310, gap: 16,
 };
 
 // a card beside the mouse at mx, my: its title, then (if it has a kind) a dot of colour (the item's
@@ -1018,7 +1018,7 @@ function drawItemCard({ title, kind = null, colour = null, rows = [], notes = []
   });
 
   // each note's square is centred on the small letters, and its wrapped lines line up after it
-  const square = UI_PX * 3;
+  const square = UI_PX * 2;
   let baseline = firstNote;
   for (const noteLines of lines) {
     fill(c.accent);
