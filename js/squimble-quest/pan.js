@@ -1,34 +1,34 @@
 // the frying pan: a slow swing (weapons.js) with a `parry`. for the first `parry` seconds of each one, anything shot or
-// thrown at it is hit back at whoever sent it. swing at nothing and it's a long wait for the next, but hitting
+// thrown at them, from any side, is hit away where they're aiming. swing at nothing and it's a long wait for the next, but hitting
 // something back readies it straight away, so you can keep going for as long as you keep hitting them.
 //
 //   swing    a click, like any other weapon. holding attack does nothing more
 //   catch    Arrow.update() (weapons.js) asks catches() on its way in, so arrows, bullets and junk all work, and
-//            sendBack() turns the shot round. it follows whoever shot it (home), through anyone in the way. swung at
-//            the last moment (PAN.perfect) it hits harder
+//            sendBack() turns the shot round. it's carried round in front of them, then goes after the nearest one
+//            roughly where they're aiming (home), whoever shot it. swung at the last moment (PAN.perfect) it hits harder
 //   ready    how long till the next swing is under your feet (drawParryBar()), flashing full when one's hit back
 //   heat     each one makes the pan hotter for a while (Character.heat), and the next bonk to land uses that up for
 //            more damage. the clang goes up a note each time as well
 
 // px, seconds and radians unless said
 const PAN = {
-  // how near a shot has to get, on the floor, how high up it can be, and how far off the way they're aiming it can
-  // come from
+  // how near a shot has to get, on the floor, and how high up it can be
   reach: 50,
   height: 64,
-  round: 1.75,
   // caught this soon after clicking it's perfect
   perfect: 0.15,
   // how long after one it still sends others back
   after: 0.15,
-  // where it goes back from (the middle of the pan), how much faster, between what speeds, and how far at least
+  // where it goes back from (the middle of the pan), how long it takes to be carried round to there, how much faster, between what speeds, and how far at least
   out: 32,
+  carry: 0.06,
   faster: 1.6,
   speeds: [620, 1500],
   far: 460,
-  // how much more a perfect one hurts. with whoever shot it gone, it goes to anyone within nudge of your aim
+  // how far either side of their aim it looks for someone to go after
+  toward: 0.75,
+  // how much more a perfect one hurts
   harder: 1.6,
-  nudge: 0.5,
   // how long everything stops for one, and for a perfect one
   stop: 0.08,
   perfectStop: 0.15,
@@ -83,28 +83,26 @@ class Parry extends MeleeSwing {
     super.strike(target, angle, this.weapon);
   }
 
-  // is shot (an Arrow) close enough to hit back, and coming from in front of them?
+  // is shot (an Arrow) close enough to hit back, and not already past them?
   catches(shot) {
-    const { owner, angle } = this;
+    const { owner } = this;
     if (!this.live || shot.kind === 'water') return false;
     const x = shot.x - owner.x;
     const y = (shot.y - feetOf(owner)) / SWING.flat;
     return Math.hypot(x, y) < PAN.reach && shot.height < PAN.height
-      && Math.abs(angleDifference(shot.angle + Math.PI, angle)) < PAN.round
-      // not once it's gone past them
-      && x * Math.cos(angle) + y * Math.sin(angle) > -10;
+      && x * Math.cos(shot.angle) + y * Math.sin(shot.angle) < 10;
   }
 
   // hits shot back, wherever the swing had got to
   sendBack(shot, world) {
     const { owner, weapon } = this;
     const perfect = this.rung === null && this.up <= PAN.perfect;
-    const targets = owner.targets(world);
-    const home = targets.includes(shot.owner) && !shot.owner.dead ? shot.owner : this.nearest(targets, world);
+    const home = this.nearest(Math.max(shot.weapon.reach, PAN.far), world);
     const angle = home ? Math.atan2(feetOf(home) - feetOf(owner), home.x - owner.x) : owner.aimAngle;
     const away = home ? Math.hypot(home.x - owner.x, home.y - owner.y) : 0;
     const damage = Math.max(shot.weapon.damage * weapon.parryPower, weapon.damage) * (perfect ? PAN.harder : 1);
     const out = Math.min(PAN.out, away || PAN.out);
+    const from = { x: shot.x - owner.x, y: shot.y - feetOf(owner), height: shot.height };
     shot.sentBack(owner, angle, world.map.clearLine(owner.x, owner.y, owner.x + Math.cos(angle) * out, owner.y + Math.sin(angle) * out) ? out : 0, {
       ...shot.weapon,
       damage: Math.round(damage),
@@ -121,6 +119,9 @@ class Parry extends MeleeSwing {
     // everything stops with it on the pan
     const stop = perfect ? PAN.perfectStop : PAN.stop;
     shot.heldFor = stop;
+    shot.carried = { from, to: { x: shot.x - owner.x, y: shot.y - feetOf(owner), height: shot.height }, time: 0 };
+    carryRound(shot, 0);
+    this.shot = shot;
     owner.freeze(stop);
     owner.camera?.shake(perfect ? 9 : 5, 0.3);
     owner.camera?.kick(angle, perfect ? 7 : 4);
@@ -149,21 +150,35 @@ class Parry extends MeleeSwing {
       this.time = 0;
     }
     this.angle = angle;
-    this.owner.facing = directionFromAngle(angle);
     while (past() < 0 && this.time < this.weapon.swingTime) this.time += this.weapon.swingTime / 60;
   }
 
-  // whoever's nearest to where they're aiming, with nothing in the way, or null
-  nearest(targets, world) {
+  // the nearest one roughly where they're aiming, up to far px off with no wall in the way, or null
+  nearest(far, world) {
     const { owner } = this;
-    const off = (t) => Math.abs(angleDifference(Math.atan2(t.y - owner.y, t.x - owner.x), owner.aimAngle));
-    return targets.filter((t) => t.hittable() && off(t) < PAN.nudge && this.clearTo(t, world.map)).sort((a, b) => off(a) - off(b))[0] ?? null;
+    const away = (t) => Math.hypot(t.x - owner.x, feetOf(t) - feetOf(owner));
+    const off = (t) => Math.abs(angleDifference(Math.atan2(feetOf(t) - feetOf(owner), t.x - owner.x), owner.aimAngle));
+    return owner.targets(world).filter((t) => !t.dead && away(t) < far && off(t) < PAN.toward && this.clearTo(t, world.map)).sort((a, b) => away(a) - away(b))[0] ?? null;
   }
 
   draw(behind = false) {
     super.draw(behind);
     if (!behind && this.rung !== null && this.rung < 0.05) drawPanStar(this);
   }
+}
+
+// a shot that's stopped on the pan, dt seconds on: from where it was caught, round them to in front (sendBack())
+function carryRound(shot, dt) {
+  const { owner, carried } = shot;
+  if (!carried) return;
+  carried.time += dt;
+  const { from, to } = carried;
+  const t = Math.min(1, carried.time / PAN.carry);
+  const start = Math.atan2(from.y, from.x);
+  const angle = start + angleDifference(Math.atan2(to.y, to.x), start) * t;
+  const out = lerp(Math.hypot(from.x, from.y), Math.hypot(to.x, to.y), t);
+  Object.assign(shot, { x: owner.x + Math.cos(angle) * out, y: feetOf(owner) + Math.sin(angle) * out, height: lerp(from.height, to.height, t) });
+  if (t === 1) shot.carried = null;
 }
 
 // ---------- its pictures ----------
@@ -205,8 +220,8 @@ const PAN_STAR = [
 ];
 
 // where the shot hit it
-function drawPanStar(s) {
-  const at = snapBox(Math.round(s.owner.x + Math.cos(s.angle) * PAN.out), Math.round(s.owner.y + Math.sin(s.angle) * PAN.out), 0, 0); // art.js
+function drawPanStar({ shot }) {
+  const at = snapBox(Math.round(shot.x), Math.round(shot.y - shot.height - (shot.half ?? 0)), 0, 0); // art.js
   push();
   noStroke();
   PAN_STAR.forEach((row, r) => [...row].forEach((letter, c) => {

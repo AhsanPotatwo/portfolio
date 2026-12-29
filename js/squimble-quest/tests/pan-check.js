@@ -1,5 +1,5 @@
-// checks the frying pan (pan.js): a click just before a shot gets there hits it back at whoever sent it (arrows,
-// bullets and thrown junk) and readies the next, one too early or facing the wrong way doesn't. run it with
+// checks the frying pan (pan.js): a click just before a shot gets there from any side hits it to whoever's nearest where
+// they're aiming (arrows, bullets and thrown junk) and readies the next, and one too early doesn't. run it with
 // node js/squimble-quest/tests/pan-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -96,9 +96,20 @@ for (let t = 0; t < 4; t += dt) {
 }
 assert(held.lost().mine > 0 && held.lost().theirs > 0, 'one click, one shot back');
 
-// facing away from it does nothing, but aiming well off it still sends it straight to them
-assert(fight('arrow', { aim: { x: -200, y: 0 } }).go(lands - 0.1).mine > 0, 'the wrong way round');
-for (const aim of [{ x: 30, y: 200 }, { x: 30, y: -200 }]) assert(fight('arrow', { aim }).go(lands - 0.1).theirs > 0, 'aimed off to the side');
+// from any side it goes where they're aiming: to the nearest one roughly that way, not whoever shot it
+for (const shot of ['arrow', 'bullet', 'junk']) {
+  const press = hits(shot) - 0.12;
+  for (const [x, y] of [[-200, 0], [0, -200], [0, 200], [-140, 140]]) {
+    // one that way, one further off that's nearer the aim, and one off to the side
+    const f = fight(shot, { aim: { x, y }, others: [[x * 0.6 - y * 0.25, y * 0.6 + x * 0.25], [x * 1.5, y * 1.5], [-y * 0.4, x * 0.4]] });
+    const { mine, theirs } = f.go(press);
+    assert(mine === 0 && theirs === 0, `${shot} aimed at ${x}, ${y}: ${mine}, ${theirs}`);
+    assert.deepStrictEqual(f.rest.map((r) => r.health < 1000), [true, false, false], `${shot} aimed at ${x}, ${y} to the nearest`);
+  }
+  // with nobody there it just goes that way
+  const { mine, theirs } = fight(shot, { aim: { x: -200, y: 0 } }).go(press);
+  assert(mine === 0 && theirs === 0, 'nobody there');
+}
 
 // even if they've walked off
 const walker = fight('junk', { x: 260 });
@@ -109,20 +120,6 @@ for (let t = 0; t < 3; t += dt) {
   walker.step(Math.abs(t - (down - 0.15)) < dt / 2);
 }
 assert(walker.lost().theirs > 0 && walker.lost().mine === 0, 'follows them');
-
-// through anyone in the way, and no further than whoever shot it
-for (const shot of ['arrow', 'bullet', 'junk']) {
-  const crowd = fight(shot, { others: [[110, 0], [170, 0], [300, 0]] });
-  const { theirs } = crowd.go(hits(shot) - 0.12);
-  assert(theirs > 0, `${shot} gets there`);
-  assert.deepStrictEqual(crowd.rest.map((r) => r.health < 1000), [true, true, false], `${shot} through the ones in the way`);
-}
-
-// with them gone it goes where you're aiming, or to someone there
-const gone = fight('arrow', { others: [[150, 60]] });
-gone.foe.dead = true;
-gone.go(lands - 0.1);
-assert(gone.rest[0].health < 1000, 'to someone else');
 
 // clicking again as soon as one's hit back keeps them coming, but a miss is a long wait
 const quick = fight('arrow');

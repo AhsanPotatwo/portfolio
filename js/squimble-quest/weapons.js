@@ -27,7 +27,7 @@
 // a swing with a chargeTime can be held back (holdsBack()): a click swings like any other, and holding attack keeps it
 // raised, working its way up to its `charged` settings. the baseball bat's knock whoever they hit flying into others (crash):
 //   "weapon": { "damage": 16, "windup": 0.08, "chargeTime": 0.9, "charged": { "damage": 44, "knockback": 900, "crash": 26 } }
-// a swing with a parry (the frying pan, pan.js) hits back whatever's shot at it for the first parry seconds, and is
+// a swing with a parry (the frying pan, pan.js) hits whatever's shot at it where it's aimed for the first parry seconds, and is
 // ready again straight away if it does, so give it a long cooldown:
 //   "weapon": { "damage": 24, "windup": 0.14, "cooldown": 1.1, "parry": 0.42, "parryPower": 2.5 }
 // "attack": "leap" is one that jumps at whoever it's aimed at and comes down on them (Leap). either can have a shock,
@@ -359,7 +359,7 @@ function weaponFacts(weapon) {
   if (held) notes.push(`Hold for ${weapon.chargeTime}s to charge it up`);
   if (held?.crash > 0) notes.push('Charged, it knocks them flying where you aim', `${held.crash} more to both if they hit someone, or to them off a wall`, 'Each one they hit readies your next charge');
   if (held && weapon.chargeSlow < 1) notes.push(`Walk ${slower(weapon.chargeSlow)} while charging`);
-  if (weapon.parry > 0) notes.push('Swing just as a shot reaches you to hit it back at them', 'Ready again straight away if you do', 'Each one heats the pan for a harder hit');
+  if (weapon.parry > 0) notes.push('Swing just as a shot reaches you to hit it where you aim', 'Ready again straight away if you do', 'Each one heats the pan for a harder hit');
   if (weapon.attack === 'jab') notes.push('Hits one thing at a time');
   if (weapon.attack === 'slam') notes.push('Hits everything round where it lands');
   if (weapon.daze > 0) notes.push(weapon.attack === 'slam' ? 'Dazes the closest thing it hits' : 'Dazes what it hits', `Dazed enemies take ${Math.round((DAZE.hurt - 1) * 100)}% more from any weapon`);
@@ -1417,6 +1417,8 @@ class Arrow {
     this.batted = false;
     this.home = null;
     this.arriving = false;
+    // how it's getting round to the front of them (carryRound())
+    this.carried = null;
     this.heldFor = 0;
     // its spot's gone over the top edge of a wall it's flying down the screen into (blocked())
     this.over = false;
@@ -1426,6 +1428,7 @@ class Arrow {
   update(dt, world) {
     if (this.heldFor > 0) {
       this.heldFor -= dt;
+      carryRound(this, dt); // pan.js
       return true;
     }
     if (this.sinking) {

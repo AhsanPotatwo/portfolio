@@ -827,8 +827,6 @@ class Character {
     // EXPERIMENT(attack-poses): take out the hasPaws() bit
     const fighting = ((this.heldGun() || (typeof HeldLights !== 'undefined' && HeldLights.aims(this))) && hasPaws(this)) || this.swing || this.charge !== null || this.attackBuffer > 0 || this.comboLeft > 0;
     if (this.roll) this.facing = directionFromAngle(this.roll.angle);
-    // the shot its pan's just hit back, not its aim (pan.js)
-    else if ((this.swing?.rung ?? -1) >= 0) this.facing = directionFromAngle(this.swing.angle);
     else if (!fighting && (move.x || move.y)) this.facing = directionFromAngle(Math.atan2(move.y, move.x));
     else if (!fighting && !this.standingFacesAim) this.facing = this.shownFacing;
     this.shownFacing = this.facing;
