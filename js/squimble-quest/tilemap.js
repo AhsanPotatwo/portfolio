@@ -773,18 +773,23 @@ class TileMap {
     const y = (obj.row + type.height) * TILE - GROUND_UNDER * ART_SCALE;
     const size = artDrawnSize(art);
     if (x + size.w / 2 < view.left || x - size.w / 2 > view.right || y + size.h / 2 < view.top || y - size.h / 2 > view.bottom) return;
-    // not out past the map's edges
+    // not out past the map's edges, and not on water, where what falls floats instead (fallIn() in particles.js)
     const [x0, y0] = [this.left * TILE, this.top * TILE];
     const [w, h] = [this.cols * TILE, this.rows * TILE];
-    const over = x - size.w / 2 < x0 || x + size.w / 2 > x0 + w || y - size.h / 2 < y0 || y + size.h / 2 > y0 + h;
-    if (over) {
+    const wet = [];
+    for (let row = this.rowAt(y - size.h / 2); row <= this.rowAt(y + size.h / 2); row++) {
+      for (let col = this.colAt(x - size.w / 2); col <= this.colAt(x + size.w / 2); col++) if (this.get(col, row)?.liquid) wet.push([col, row]);
+    }
+    const cut = wet.length > 0 || x - size.w / 2 < x0 || x + size.w / 2 > x0 + w || y - size.h / 2 < y0 || y + size.h / 2 > y0 + h;
+    if (cut) {
       drawingContext.save();
       drawingContext.beginPath();
       drawingContext.rect(x0, y0, w, h);
-      drawingContext.clip();
+      for (const [col, row] of wet) drawingContext.rect(col * TILE, row * TILE, TILE, TILE);
+      drawingContext.clip(wet.length ? 'evenodd' : 'nonzero');
     }
     drawArt(art, onArtGrid(x), onArtGrid(y), { anchor: 'center', frame: tileHash(obj.col, obj.row) % art.frames });
-    if (over) drawingContext.restore();
+    if (cut) drawingContext.restore();
   }
 
   // the objects that can do more than grow: all but the plants with no light, particles or fire of their own.
