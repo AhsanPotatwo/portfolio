@@ -42,6 +42,8 @@ const CLIFF_LIGHT = {
   face: 0.4,
   // how far the rock comes in from the tiles' low edges, about, art px (its shadow starts there)
   inset: 3,
+  // how far down a front's top tile the grass standing up behind its brink comes, art px
+  blades: 3,
   // how far shadows on the ground run on under the edge of the rock, art px, so softening them leaves no
   // light line along it
   under: 2,
@@ -273,8 +275,8 @@ const Cliffs = {
     if (ends[1]) list.push(end(1));
     [-1, 1].forEach((d, i) => {
       if (drops[i]) list.push(drop(i));
-      // (the curve comes down to its top)
-      if (ends[i] && isFront(col + d)) list.unshift(whole(face(col + d), i ? 0.75 : 0, i ? 1 : 0.25, row === top ? 4 : 0));
+      // (a curve comes down to its top, but a side stands beside it)
+      if (ends[i] && isFront(col + d)) list.unshift(whole(face(col + d), i ? 0.75 : 0, i ? 1 : 0.25, row === top && cap ? 4 : 0));
       if (ends[i] && under(col + d)) list.push(corner(CLIFF_CORNER.near, i));
       if (row === top && cap && this.kind(map, col + d, row - 1) === 'side' && this.kind(map, col + d, row) === 'front') list.push(corner(CLIFF_CORNER.next, i));
       if (row === top && !cap && ends[i]) list.push(corner(CLIFF_CORNER.end, i));
@@ -433,9 +435,13 @@ const Cliffs = {
         tiles.push(span);
         for (const p of this.pieces(map, col, row)) {
           const sheet = sheets.get(p.sheet);
+          const brink = p.sheet.cliff === 'front' && this.kind(map, col, row - 1) !== 'front';
           for (let y = p.down; y < n; y++) {
             for (let x = p.from * n; x < p.to * n; x++) {
-              if (sheet.px[(p.y * n + y) * sheet.width + p.x * n + x] >>> 24 < 128) continue;
+              const px = sheet.px[(p.y * n + y) * sheet.width + p.x * n + x];
+              if (px >>> 24 < 128) continue;
+              // grass standing up behind the brink is lit with the ground it grows from (it's greener than it's red)
+              if (brink && y < CLIFF_LIGHT.blades && ((px >> 8) & 255) > (px & 255)) continue;
               what[at + y * w + x] = p.sheet.cliff === 'steps' ? 2 : 1;
               tall[at + y * w + x] = span.high;
             }
