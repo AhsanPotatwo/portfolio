@@ -2,7 +2,7 @@
   "folder": "City/Lights and signs",
   "width": 4,
   "height": 2,
-  "colour": "#ff4a4e",
+  "colour": "#ffc648",
   "standing": true,
   "solid": true,
   "hitbox": [
@@ -14,14 +14,14 @@
   "light": [
     {
       "light": "holo-screen",
-      "height": 200,
+      "height": 210,
       "length": 0,
       "cone": 360,
-      "colour": "#ff7a9c",
+      "colour": "#ffd08a",
       "radius": 280,
-      "strength": 0.95,
+      "strength": 0.65,
       "shadows": false,
-      "glow": 0.26,
+      "glow": 0.15,
       "glowSize": 84
     },
     {
@@ -32,14 +32,16 @@
       "strength": 1
     }
   ],
-  "image": {
-    "image": "assets/squimble-quest/objects/city/hologram.png",
-    "frames": 16,
-    "fps": 6
-  },
   "glowImage": {
-    "image": "assets/squimble-quest/objects/city/hologram-glow.png",
-    "frames": 16,
-    "fps": 6
+    "image": "assets/squimble-quest/objects/city/hologram-light.png",
+    "frames": 56,
+    "fps": 8
+  },
+  "ringImage": {
+    "image": "assets/squimble-quest/objects/city/hologram-ring.png"
+  },
+  "ringUp": 196,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/hologram.png"
   }
 }

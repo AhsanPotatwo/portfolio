@@ -203,7 +203,9 @@ Object.assign(Lighting, {
         glowArt,
         drawGlow: glowArt ? () => {
           const art = type.tree ? Plants.swayed(obj, glowArt, map) : glowArt; // plants.js
+          if (type.ringImage) WordRings.draw(type, 'far', x, y); // wordring.js
           drawArt(art, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectFrame(obj, art, map) });
+          if (type.ringImage) WordRings.draw(type, 'near', x, y);
         } : null,
         flicker: levels.get(obj) ?? 1,
         rowMiddle: middles.get(obj),
@@ -354,7 +356,7 @@ Object.assign(Lighting, {
     const groups = [[], [], []];
     for (const t of byHeight) {
       t.stamp = t.body ? this.stampArt(t) : null;
-      t.glowStamp = t.seen && t.drawGlow && this.stamps(t.glowArt) ? t.glowArt : null;
+      t.glowStamp = t.seen && t.drawGlow && this.stamps(t.glowArt) && !OBJECT_TYPES[t.owner.type]?.ringImage ? t.glowArt : null;
       t.byHand = Boolean(t.body && !t.stamp);
       t.glowByHand = Boolean(t.seen && t.drawGlow && !t.glowStamp);
       groups[t.byHand || t.glowByHand ? 0 : t.body ? 1 : 2].push(t);

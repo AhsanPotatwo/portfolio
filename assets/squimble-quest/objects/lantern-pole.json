@@ -3,24 +3,27 @@
   "colour": "#6a4430",
   "standing": true,
   "solid": true,
-  "hitbox": [20, 10],
-  "image": {
-    "image": "assets/squimble-quest/objects/city/lantern-pole.png"
-  },
-  "glowImage": {
-    "image": "assets/squimble-quest/objects/city/lantern-pole-glow.png"
-  },
   "light": [
     {
       "light": "paper-lantern",
       "height": 92
     }
   ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/lantern-pole.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/lantern-pole-glow.png"
+  },
   "shadowImage": {
     "image": "assets/squimble-quest/objects/city/lantern-pole-shadow.png",
     "frames": 9,
     "fps": 0
   },
   "shadowEvery": 7,
-  "shadowDepth": 6
+  "shadowDepth": 12,
+  "hitbox": [
+    20,
+    10
+  ]
 }

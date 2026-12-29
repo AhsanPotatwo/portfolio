@@ -1,0 +1,11 @@
+{
+  "folder": "City/Street",
+  "colour": "#94263a",
+  "standing": true,
+  "solid": true,
+  "floats": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/mooring-post.png"
+  },
+  "shadow": "none"
+}

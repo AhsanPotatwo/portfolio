@@ -1,0 +1,15 @@
+{
+  "folder": "City/Street",
+  "height": 3,
+  "colour": "#98243a",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/rope-run.png"
+  },
+  "shadow": "none",
+  "hitbox": [
+    16,
+    96
+  ]
+}

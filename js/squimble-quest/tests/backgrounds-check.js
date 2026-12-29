@@ -54,6 +54,13 @@ assert(notes.every((rate) => rate >= 1 && rate < 2), 'all inside an octave');
 // the files
 for (const [name, settings] of assetFolder('backgrounds')) {
   for (const key of Object.keys(settings)) assert(key in BACKGROUND_DEFAULTS, `backgrounds/${name}.json has a setting "${key}" that isn't in BACKGROUND_DEFAULTS`);
-  for (const file of [settings.image, settings.under, settings.far?.image]) if (file) assert(fs.existsSync(`${ASSETS}backgrounds/pictures/${file}`), `${name}'s picture ${file} isn't there`);
+  for (const file of [settings.image, settings.under, settings.far?.image, ...(settings.layers ?? []).map((l) => l.image)]) if (file) assert(fs.existsSync(`${ASSETS}backgrounds/pictures/${file}`), `${name}'s picture ${file} isn't there`);
 }
 for (const [name, { background }] of assetFolder('maps')) if (background) assert(asset('backgrounds/index.json').includes(background), `${name}'s background "${background}" isn't there`);
+
+// the empty tiles a lit one's bright in: one run for each gap, and none on a map whose background isn't
+const runs = [];
+const seeRuns = () => { runs.length = 0; Backgrounds.eachOpen(map, { left: 0, top: 0, right: 12 * TILE - 1, bottom: TILE - 1 }, (x, y, w, h) => runs.push([x / TILE, y / TILE, w / TILE, h / TILE].join())); return runs.join(' '); };
+assert.strictEqual(seeRuns(), '');
+game.BACKGROUNDS.sky = { ...BACKGROUND_DEFAULTS, lit: true };
+assert.strictEqual(seeRuns(), '2,0,8,1');

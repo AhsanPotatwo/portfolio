@@ -1,0 +1,29 @@
+{
+  "folder": "City/Buildings",
+  "width": 4,
+  "colour": "#303c53",
+  "standing": true,
+  "solid": false,
+  "light": [
+    {
+      "light": "bollard-glow",
+      "x": 0,
+      "height": 150,
+      "length": 104,
+      "cone": 360,
+      "shadows": false,
+      "colour": "#ffc27a",
+      "radius": 110,
+      "strength": 0.7,
+      "glow": 0.1,
+      "glowSize": 46
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/sky-bridge.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/sky-bridge-glow.png"
+  },
+  "shadow": "none"
+}

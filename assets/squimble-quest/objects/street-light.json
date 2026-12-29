@@ -3,24 +3,36 @@
   "colour": "#4a4e66",
   "standing": true,
   "solid": true,
-  "hitbox": [16, 8],
+  "light": [
+    {
+      "light": "bollard-glow",
+      "x": 0,
+      "height": 146,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "colour": "#ffc27a",
+      "radius": 210,
+      "strength": 1,
+      "glow": 0.18,
+      "glowSize": 40
+    }
+  ],
   "image": {
     "image": "assets/squimble-quest/objects/city/street-light.png"
   },
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/street-light-glow.png"
   },
-  "light": [
-    {
-      "light": "city-light",
-      "x": 18
-    }
-  ],
   "shadowImage": {
     "image": "assets/squimble-quest/objects/city/street-light-shadow.png",
-    "frames": 10,
+    "frames": 13,
     "fps": 0
   },
   "shadowEvery": 7,
-  "shadowDepth": 4
+  "shadowDepth": 16,
+  "hitbox": [
+    28,
+    14
+  ]
 }

@@ -1,0 +1,48 @@
+{
+  "folder": "City/Cars",
+  "width": 7,
+  "height": 2,
+  "colour": "#96482f",
+  "standing": true,
+  "solid": true,
+  "floats": true,
+  "light": [
+    {
+      "light": "bollard-glow",
+      "x": 0,
+      "height": 34,
+      "length": 90,
+      "cone": 360,
+      "shadows": false,
+      "colour": "#ffc27a",
+      "radius": 100,
+      "strength": 1,
+      "glow": 0.1,
+      "glowSize": 46
+    },
+    {
+      "light": "bollard-glow",
+      "x": 0,
+      "height": 70,
+      "length": 40,
+      "cone": 360,
+      "shadows": false,
+      "colour": "#4fe4ea",
+      "radius": 70,
+      "strength": 0.6,
+      "glow": 0.14,
+      "glowSize": 30
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/water-taxi.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/water-taxi-glow.png"
+  },
+  "shadow": "none",
+  "hitbox": [
+    216,
+    30
+  ]
+}

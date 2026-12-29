@@ -67,6 +67,8 @@ const PICTURE_SETTINGS = [
   'swingImage', 'arrowImage',
   // an object's parts that glow in the dark (lighting.js)
   'glowImage',
+  // the strip of words that goes round one (wordring.js)
+  'ringImage',
 ];
 
 // what's wrong with a picture setting, as a sentence, or null if nothing is. getArt() warns with it and
@@ -159,7 +161,7 @@ function remakePictures() {
   for (const art of ART_CACHE.values()) if (art) art.still = null;
   squashedPictures = new WeakMap();
   for (const made of [
-    LOOK_IMAGES, SPOILT_ART, HELD_PICTURES, GUN_SPRITES, ARROW_SPRITES, JUNK_PICTURES, HeldLights.hung, folkFaces, critterPictures,
+    LOOK_IMAGES, SPOILT_ART, HELD_PICTURES, GUN_SPRITES, ARROW_SPRITES, JUNK_PICTURES, HeldLights.hung, WordRings.made, folkFaces, critterPictures,
     AtmosphereTextures, AtmosphereEdges, AtmosphereMasks, LIGHT_GOBOS, TileCache.chunks,
   ]) made.clear();
   LOOKS_FOUND = new WeakMap();

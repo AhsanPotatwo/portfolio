@@ -39,6 +39,7 @@
 //   mist.js       low mist lying in banks on the ground, that things stand up out of and walkers part
 //   ducks.js      ducks and ducklings on the water round a duck house (after critters.js)
 //   spacewindow.js  the view out of the training deck's big window: a planet, sun, moon and stars
+//   wordring.js   words that go round and round something that glows
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
 //   junk.js       throwing junk: old boots, cans and tyres, lobbed by the sqwomp lobber
 //   heldlights.js flashlights, torches and lanterns in the hand, where their light shines from

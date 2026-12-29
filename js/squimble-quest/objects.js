@@ -129,6 +129,8 @@
 //                   lotus or a lit lamp instead (PADS.kinds). its image is only for the editor then
 //   outlook         a window on space: its glowImage's glass has the planet, sun and stars painted on it
 //                   (spacewindow.js)
+//   ringImage       a strip of words that goes round and round it, in light, over its glowImage (wordring.js), or null.
+//                   ringUp is how many px over its foot the ring's middle is
 //
 // the editor's Objects tab picks it up by itself. its New, Edit and right click open the object box
 // (ObjectEditor in objecteditor.js), which makes and changes them, pictures and lights too, and its Export
@@ -183,6 +185,8 @@ const OBJECT_DEFAULTS = {
   plant: null,
   pads: null,
   outlook: false,
+  ringImage: null,
+  ringUp: 100,
   visit: null,
   climb: null,
   sells: null,

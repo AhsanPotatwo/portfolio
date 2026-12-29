@@ -1219,6 +1219,9 @@ const Lighting = {
       lc.rect(b.left, b.top, b.right - b.left, b.bottom - b.top);
       lc.fill('evenodd');
     }
+    // a background that's lit is as bright as it's painted (backgrounds.js). what stands in front of it goes on after
+    lc.fillStyle = this.stored([1, 1, 1]);
+    Backgrounds.eachOpen(map, { left: ox, top: oy, right, bottom }, (x, y, w, h) => lc.fillRect(x, y, w, h));
 
     if (!level.cast && a.lightShadows > 0) {
       world(lc);

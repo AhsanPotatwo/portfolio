@@ -1,0 +1,52 @@
+{
+  "image": "neon-sky.png",
+  "follow": 0.97,
+  "top": "#090d20",
+  "bottom": "#181e40",
+  "deep": "#0a0d1c",
+  "lit": true,
+  "layers": [
+    {
+      "image": "neon-skyline-far.png",
+      "follow": 0.9,
+      "y": -216
+    },
+    {
+      "image": "neon-traffic.png",
+      "follow": 0.86,
+      "y": -277,
+      "drift": 34
+    },
+    {
+      "image": "neon-airship.png",
+      "follow": 0.85,
+      "x": -260,
+      "y": -350,
+      "drift": 9,
+      "every": 2600
+    },
+    {
+      "image": "neon-skyline-mid.png",
+      "follow": 0.78,
+      "x": 120,
+      "y": -281
+    },
+    {
+      "image": "neon-train.png",
+      "follow": 0.68,
+      "y": -253,
+      "drift": 150,
+      "every": 3800
+    },
+    {
+      "image": "neon-viaduct.png",
+      "follow": 0.68,
+      "y": -151
+    },
+    {
+      "image": "neon-skyline-near.png",
+      "follow": 0.6,
+      "y": -354
+    }
+  ]
+}

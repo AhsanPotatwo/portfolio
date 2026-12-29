@@ -33,6 +33,12 @@ const BACKGROUND_DEFAULTS = {
   // { frame, x, y (world px from the middle), follow, drift (px a second sideways) }. they come round again every
   // BACKGROUND.wide and tall, so there are some however big the map gets. null for none
   far: null,
+  // more pictures in front of it, back to front, each closer than the last, so they slide past one another as you walk
+  // (a skyline). each is { image, follow, x, y (world px its middle's moved), drift (px a second sideways), every (world
+  // px from one to the next, its own width if it isn't said) }. what's under one's picture is `bottom`
+  layers: [],
+  // it's as bright as it's painted, whatever the time (a city's windows). false and it's lit like the ground is
+  lit: false,
 };
 
 const BACKGROUND = {
@@ -69,7 +75,7 @@ DataFiles.register('background', {
   define: (name, settings) => defineType(BACKGROUNDS, BACKGROUND_DEFAULTS, 'background', name, settings), // utils.js
   // so they're there by the time anyone sees one
   loaded: () => {
-    for (const { image, under, far } of Object.values(BACKGROUNDS)) for (const file of [image, under, far?.image]) if (file) backgroundArt(file, 1);
+    for (const { image, under, far, layers } of Object.values(BACKGROUNDS)) for (const file of [image, under, far?.image, ...layers.map((l) => l.image)]) if (file) backgroundArt(file, 1);
   },
 });
 
@@ -148,6 +154,7 @@ const Backgrounds = {
     const seen = (x, y, w, h) => x < view.right && x + w > view.left && y < view.bottom && y + h > view.top;
     if (back) {
       this.drawPicture(back, map, view);
+      for (const layer of back.layers) this.drawLayer(layer, map, view);
       this.drawFar(back, map, view, seen);
       if (back.under) for (const { x, y, frame } of rock) drawBackgroundFrame(back.under, 8, frame, x, y, seen);
     }
@@ -202,6 +209,35 @@ const Backgrounds = {
     for (let row = both ? first(top, view.top, size.h) : top; row < view.bottom; row += size.h) {
       for (let left = first(x - size.w / 2, view.left, size.w); left < view.right; left += size.w) drawingContext.drawImage(art.img.canvas, left, row, size.w, size.h);
       if (!both) break;
+    }
+  },
+
+  drawLayer({ image, follow = 0.8, x = 0, y = 0, drift = 0, every }, map, view) {
+    const art = backgroundArt(image, 1);
+    if (!artLoaded(art)) return;
+    const { w, h } = artDrawnSize(art);
+    const mid = this.middle(map, view, follow);
+    const top = gameCamera.pixelSnap(mid.y + y - h / 2);
+    if (top >= view.bottom || top + h <= view.top) return;
+    const step = every ?? w;
+    const from = gameCamera.pixelSnap(mid.x + x + this.time * drift - w / 2);
+    for (let left = from - Math.floor((from + w - view.left) / step) * step; left < view.right; left += step) drawingContext.drawImage(art.img.canvas, left, top, w, h);
+  },
+
+  // on a map whose background's lit, its empty tiles: fn(x, y, w, h) for each run of them in the view
+  eachOpen(map, view, fn) {
+    if (!backgroundOf(map)?.lit) return;
+    const right = map.colAt(view.right);
+    for (let row = Math.max(map.top, map.rowAt(view.top)); row <= Math.min(map.top + map.rows - 1, map.rowAt(view.bottom)); row++) {
+      let from = null;
+      for (let col = map.colAt(view.left); col <= right + 1; col++) {
+        const open = col <= right && !map.get(col, row);
+        if (open) from ??= col;
+        else if (from !== null) {
+          fn(from * TILE, row * TILE, (col - from) * TILE, TILE);
+          from = null;
+        }
+      }
     }
   },
 

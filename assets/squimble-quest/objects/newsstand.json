@@ -1,0 +1,57 @@
+{
+  "folder": "City/Street",
+  "width": 5,
+  "height": 2,
+  "colour": "#a83648",
+  "standing": true,
+  "solid": true,
+  "light": [
+    {
+      "light": "bollard-glow",
+      "x": 0,
+      "height": 46,
+      "length": 110,
+      "cone": 360,
+      "shadows": false,
+      "colour": "#ffc27a",
+      "radius": 130,
+      "strength": 1,
+      "glow": 0.12,
+      "glowSize": 46
+    },
+    {
+      "light": "bollard-glow",
+      "x": 0,
+      "height": 112,
+      "length": 80,
+      "cone": 360,
+      "shadows": false,
+      "colour": "#ffc27a",
+      "radius": 60,
+      "strength": 0.6,
+      "glow": 0.1,
+      "glowSize": 46
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/newsstand.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/newsstand-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/newsstand-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "shadowDepth": 36,
+  "hitbox": [
+    138,
+    38
+  ],
+  "front": [
+    30,
+    18
+  ]
+}
