@@ -13,6 +13,7 @@
 //     in the middle and slipping away. more and longer ones where there's a breeze, hardly any where it's calm. only
 //     ever strokes, never filled in shapes, which look like oil (Waves and Wave speed on its tile). under
 //     everything else on it (waveStrokes())
+//   - melt, on lava: soft streaks of hotter and cooler, slowly churning (Melt on its tile, meltStreaks())
 //   - foam lapping at the shore: a broken line that comes in to the ground's edge and goes back out,
 //     a bit of shore at a time, so it never reads as an outline
 //   - glints: a short light dash here and there where a wavelet catches the light, gone in a moment.
@@ -66,6 +67,10 @@ const SURFACE = {
   // how much lighter than the liquid a stroke's underside, the stroke and the brightest ones are, as steps in
   // lightness (oklab's, 0 to 1), so they're as clear on dark or murky liquids as on blue. all times the tile's Waves
   waveTones: [0.032, 0.066, 0.1],
+  // lava's melt: two pictures of its heat slide over each other this many px a second, across and down. bands is how hot
+  // (0 to 1) its cooler parts end, and its hotter and hottest begin. speeds are at Wave speed 100%, and it's painted every
+  // frameTime seconds
+  melt: { slide: [[4, 1.2], [-3, 2.2]], bands: [0.44, 0.55, 0.63], frameTime: 0.25 },
   // foam laps between these many picture px out from the ground's edge. lapTime is about how many
   // seconds one wave takes, and foam how much of the shore has some at once
   foamNear: 0,
@@ -568,9 +573,11 @@ const Surface = {
   // the waves on it now (SURFACE.waves), the size of the layer, or null with none. painted again only when
   // they've moved on or the shore's changed
   waves(now) {
-    const kinds = this.kinds.filter((type) => type.waves);
+    const kinds = this.kinds.filter((type) => type.waves || type.melt);
     if (!kinds.length) return null;
-    const tick = Math.floor(now / SURFACE.waves.frameTime);
+    // melt creeps along, so by itself it needn't be painted as often
+    const { frameTime } = kinds.some((type) => type.waves) ? SURFACE.waves : SURFACE.melt;
+    const tick = Math.floor(now / frameTime);
     if (this.wavesFor === this.water && this.waveTick === tick) return this.waveCanvas;
     this.wavesFor = this.water;
     this.waveTick = tick;
@@ -583,11 +590,20 @@ const Surface = {
     const px = new Uint32Array(this.waveImage.data.buffer);
     px.fill(0);
     for (const type of kinds) {
-      const steps = waveTones(type).map((step) => step.map(packColour));
-      waveStrokes(this.ox, this.oy, w, h, tick * SURFACE.waves.frameTime * (type.waveSpeed ?? 1), (x, y, tone) => {
-        const i = y * w + x;
-        if (water[i] && this.liquidAt(x, y) === type) px[i] = steps[depths[i]][tone];
-      });
+      const time = tick * frameTime * (type.waveSpeed ?? 1);
+      const onIt = (x, y) => water[y * w + x] && this.liquidAt(x, y) === type;
+      if (type.melt) {
+        const tones = meltTones(type).map(packColour);
+        meltStreaks(this.ox, this.oy, w, h, time, (x, y, tone) => {
+          if (onIt(x, y)) px[y * w + x] = tones[tone];
+        });
+      }
+      if (type.waves) {
+        const steps = waveTones(type).map((step) => step.map(packColour));
+        waveStrokes(this.ox, this.oy, w, h, time, (x, y, tone) => {
+          if (onIt(x, y)) px[y * w + x] = steps[depths[y * w + x]][tone];
+        });
+      }
     }
     this.waveCanvas.getContext('2d').putImageData(this.waveImage, 0, 0);
     this.waveCanvas.stamp = (this.waveCanvas.stamp ?? 0) + 1;
@@ -1566,6 +1582,60 @@ function waveStrokes(left, top, w, h, time, put) {
       };
       stroke(mx, my, half, 0, true, bright);
       if (half > 6) stroke(mx + (own(5) - 0.5) * half, my - 4, half * 0.6, 0.2, false, 0);
+    }
+  }
+}
+
+// a liquid's melt's colours: [its cooler parts, hotter, hottest], as clear as its Melt
+function meltTones(type) {
+  const base = hexToRgb(MapColours.hex(type.colour)); // particles.js, mapcolours.js
+  const top = hexToRgb(type.surfaceColour);
+  return [mixRgb(base, [44, 20, 30], 0.13 * type.melt), mixRgb(base, top, 0.14 * type.melt), mixRgb(base, top, 0.32 * type.melt)];
+}
+
+// how hot the melt is, 0 to 1: smooth streaks, wider than they're tall, on a picture that repeats. two of them sliding
+// over each other are what makes it churn (meltStreaks())
+const MELT_HEAT = { w: 256, h: 128, px: null };
+function meltHeat() {
+  const { w, h } = MELT_HEAT;
+  if (MELT_HEAT.px) return MELT_HEAT.px;
+  const px = new Float32Array(w * h);
+  const ease = (t) => t * t * (3 - 2 * t);
+  for (const [across, down, much] of [[6, 9, 0.66], [15, 20, 0.34]]) {
+    const at = (c, r) => surfaceHash(c % across, r % down, 90 + across);
+    for (let y = 0; y < h; y++) {
+      const r = (y / h) * down;
+      const r0 = Math.floor(r);
+      const v = ease(r - r0);
+      for (let x = 0; x < w; x++) {
+        const c = (x / w) * across;
+        const c0 = Math.floor(c);
+        const u = ease(c - c0);
+        const upper = at(c0, r0) * (1 - u) + at(c0 + 1, r0) * u;
+        const lower = at(c0, r0 + 1) * (1 - u) + at(c0 + 1, r0 + 1) * u;
+        px[y * w + x] += much * (upper * (1 - v) + lower * v);
+      }
+    }
+  }
+  return (MELT_HEAT.px = px);
+}
+
+// every px of the melt that isn't just the liquid's own colour at time (seconds) in the box w x h px from left, top, like
+// waveStrokes(): tone is which of meltTones()'s it is
+function meltStreaks(left, top, w, h, time, put) {
+  const { slide, bands: [cooler, hotter, hottest] } = SURFACE.melt;
+  const heat = meltHeat();
+  const wide = MELT_HEAT.w;
+  const mw = wide - 1;
+  const mh = MELT_HEAT.h - 1;
+  const [[ax, ay], [bx, by]] = slide.map((way) => way.map((v) => Math.floor(time * v)));
+  for (let y = 0; y < h; y++) {
+    const one = ((y + top - ay) & mh) * wide;
+    const two = ((y + top - by + 57) & mh) * wide;
+    for (let x = 0; x < w; x++) {
+      const v = (heat[one + ((x + left - ax) & mw)] + heat[two + ((x + left - bx + 101) & mw)]) / 2;
+      if (v < cooler) put(x, y, 0);
+      else if (v > hotter) put(x, y, v > hottest ? 2 : 1);
     }
   }
 }

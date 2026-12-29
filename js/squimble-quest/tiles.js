@@ -157,7 +157,9 @@ const TILE_DEFAULTS = {
   shallows: 0,
   // how clear the strokes of light on its waves are (surface.js's SURFACE.waves). 1 is water, 0 for none
   waves: 0,
-  // how quickly they move. 1 is water, lower for thick liquids like sludge
+  // how clear its churning streaks of hotter and cooler melt are (surface.js's SURFACE.melt), for lava. 1 is lava, 0 for none
+  melt: 0,
+  // how quickly its waves and melt move. 1 is water, lower for thick liquids like sludge
   waveSpeed: 1,
   // how much it shines (surface.js's SURFACE_LIGHT): its glints, the lights mirrored in it and the sky's
   // light it gives back. 1 is water, lower for dull liquids like mud, 0 for none

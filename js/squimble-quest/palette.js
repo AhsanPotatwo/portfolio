@@ -472,7 +472,7 @@ let tilePatches = new WeakMap();
 // a patch of a tile as a canvas, a picture px a px, drawn by the map's own code, so ground has its edge, its big
 // picture of the ground and where it's trodden. drawn once, and again when the tile's pictures change
 function tilePatch(type) {
-  const made = [type.img, type.dualTiles, type.fieldArt, type.variantImgs, type.colour, type.surfaceColour, type.waves, type.worn, TILE_TYPES[type.worn]?.dualTiles, type.rises];
+  const made = [type.img, type.dualTiles, type.fieldArt, type.variantImgs, type.colour, type.surfaceColour, type.waves, type.melt, type.worn, TILE_TYPES[type.worn]?.dualTiles, type.rises];
   const kept = tilePatches.get(type);
   if (kept && made.every((v, i) => v === kept.made[i])) return kept.canvas;
   const px = TILE / ART_SCALE;
@@ -508,6 +508,13 @@ function tilePatch(type) {
     if (type.waves) {
       const [tones] = waveTones(type);
       waveStrokes(0, 0, n * px, n * px, 3, (x, y, tone) => {
+        drawingContext.fillStyle = `rgb(${tones[tone].map(Math.round).join(', ')})`;
+        drawingContext.fillRect(x, y, 1, 1);
+      });
+    }
+    if (type.melt) {
+      const tones = meltTones(type);
+      meltStreaks(0, 0, n * px, n * px, 3, (x, y, tone) => {
         drawingContext.fillStyle = `rgb(${tones[tone].map(Math.round).join(', ')})`;
         drawingContext.fillRect(x, y, 1, 1);
       });

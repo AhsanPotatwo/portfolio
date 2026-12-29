@@ -96,6 +96,24 @@ for (const time of [0, 7.3, 400]) {
   assert(same.length === part.size && same.every((at) => part.has(at)), 'waves stay put as the camera moves');
 }
 
+// lava's melt (meltStreaks()): streaks of every tone with plenty of its own colour between, creeping rather than jumping,
+// and the same wherever the box starts
+const meltAt = (time, left = 0, top = 0, w = 300, h = 300) => {
+  const px = new Map();
+  game.meltStreaks(left, top, w, h, time, (x, y, tone) => px.set(`${x + left},${y + top}`, tone));
+  return px;
+};
+assert.strictEqual(game.meltTones({ ...water, melt: 1 }).length, 3, 'a colour for each tone');
+for (const time of [0, 400]) {
+  const px = meltAt(time);
+  assert.deepStrictEqual([...new Set(px.values())].sort(), [0, 1, 2], 'cooler, hotter and hottest melt');
+  assert(px.size > 20000 && px.size < 80000, `streaks, and its own colour between (${px.size} px)`);
+  const next = meltAt(time + game.SURFACE.melt.frameTime * 0.4);
+  assert([...px].filter(([at, tone]) => next.get(at) === tone).length > px.size * 0.75, 'melt moves smoothly');
+  const part = meltAt(time, 100, 100, 100, 100);
+  assert(part.size && [...part].every(([at, tone]) => px.get(at) === tone), 'melt stays put as the camera moves');
+}
+
 // foam (its whitest) only near the shore
 const foam = where.filter(([x, y]) => seen.get(`${x},${y}`) === palette.foam);
 const fromShore = ([x, y]) => Math.min(x - ART, 3 * ART - 1 - x, y - ART, 3 * ART - 1 - y);

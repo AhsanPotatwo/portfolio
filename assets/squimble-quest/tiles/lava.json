@@ -40,6 +40,8 @@
     "embers"
   ],
   "reflects": 0.15,
+  "waveSpeed": 0.4,
+  "melt": 1,
   "setsAlight": true,
   "alightFor": 4,
   "burnDamage": 5
