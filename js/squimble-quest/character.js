@@ -688,6 +688,7 @@ class Character {
       stopAt(box, true);
       if (box.tree && amount !== was && !this.inPreview) Plants.bump(box.tree, this, world.map); // plants.js
     }
+    if (typeof Cliffs !== 'undefined') for (const box of Cliffs.rims(world.map)) stopAt(box, true); // cliffs.js
     return amount;
   }
 

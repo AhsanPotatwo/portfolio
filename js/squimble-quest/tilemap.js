@@ -307,7 +307,8 @@ class TileMap {
   // the tile feet on col, row are on: get(), with the damage of anything sharp lying on it (damagePerStep in
   // objects.js) added. it still is that tile in every other way, but compare tiles with get()
   footing(col, row) {
-    const tile = this.get(col, row);
+    let tile = this.get(col, row);
+    if (tile?.cliff === 'side') tile = Cliffs.groundUnder(this, col, row, tile); // cliffs.js
     const sharp = tile && this.sharpCells.size > 0 && this.sharpCells.get(this.index(col, row));
     return sharp ? Object.create(tile, { damagePerStep: { value: tile.damagePerStep + sharp } }) : tile;
   }
@@ -524,10 +525,10 @@ class TileMap {
   }
 
   // does this tile stop feet? like isSolid(), but a tile only a post stands on doesn't: its box does
-  // (Character.stopAtOthers())
+  // (Character.stopAtOthers()), and nor does a hill's side, just the drop along it (Cliffs.rims())
   blocksFeet(col, row) {
     const type = this.get(col, row);
-    if (!type || (type.solid && !this.openGround(col, row))) return true;
+    if (!type || (type.solid && type.cliff !== 'side' && !this.openGround(col, row))) return true;
     const i = this.index(col, row);
     return this.solidCells.has(i) && !this.postCells.has(i);
   }

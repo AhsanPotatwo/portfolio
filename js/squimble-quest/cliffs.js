@@ -2,7 +2,8 @@
 // tiles.js), and everything else about it is worked out from them, so map files have nothing new in them:
 //   front  the rock face you see. paint it as many rows tall as the hill is high: the ground above it is
 //          that much higher than the ground under it
-//   side   the hill's left and right edges, a tile wide, running up the screen from the end of a front
+//   side   the hill's left and right edges, running up the screen from the end of a front. seen from the front there's
+//          no face to them, so they're ground from the top out to a line at the drop, and walked on up to it
 //   steps  the way up, in place of some of a front, one row longer than it at the bottom. walked on
 // the ground at the top is ordinary ground. there's no back edge, so a hill goes on up to a higher one or to
 // the top of the map.
@@ -18,9 +19,10 @@
 //
 // the sheets (tiles/normal/cliff_*.png), CLIFF_PX px a tile. every piece fills its tile out to the edges, so cliffs line
 // up with the ground beside them like any other tile:
-//   front  8 tiles across that join up, then the same as a left end, then as a right end, then both ends with
-//          grass over the top, then those four again with rock beside them, not ground. down, a row for a
-//          front 1 tall, then 2 rows for one 2 tall, up to CLIFF_TALLEST
+//   front  8 tiles across that join up, then the same as each sort of end, left then right: with ground beside it and
+//          both corners sticking out, with ground poking into the top one, the bottom one, or both, then with a front
+//          further back beside it, and one nearer. down, a row for a front 1 tall, then 2 rows for one 2 tall, up to
+//          CLIFF_TALLEST
 //   side   high ground on the right, then on the left, then both with rock beside them. down, 4 that
 //          join up, then the top of one
 //   steps  left edge, middle, right edge, both edges. down, top, middle, bottom
@@ -30,6 +32,8 @@ const CLIFF_ACROSS = 8;
 const CLIFF_TALLEST = 4;
 // how far the rock beside steps keeps feet off it, px (keepOff())
 const CLIFF_ARMS = 8;
+// how far from the drop at a hill's sides feet stop, px (rims())
+const CLIFF_RIM = 8;
 // how far down the screen one step goes, px
 const STEP_DEEP = TILE / 2;
 const CLIFF_LIGHT = {
@@ -184,6 +188,16 @@ const Cliffs = {
     return this.kind(map, col, row) === 'steps' || from >= this.between(map, col, row).high * TILE;
   },
 
+  // what stops feet at the drop along a hill's sides, from either side of it, boxes in world px
+  rims(map) {
+    if (!map.forFrame || !this.on(map)) return [];
+    const kept = map.forFrame('cliffRims');
+    if (!kept.has('all')) {
+      kept.set('all', this.shapes(map).cliffs.filter((b) => b.kind === 'side').map((b) => ({ x: b.way === 'right' ? b.x0 : b.x1 - CLIFF_RIM, y: b.y0, w: CLIFF_RIM, h: b.y1 - b.y0 })));
+    }
+    return kept.get('all');
+  },
+
   // a body's wider than its feet, so on steps with rock beside them its arms would go into it. how far to move
   // feet (a box) that have just gone x, y back towards the middle: a bit at a time as it climbs, and never
   // any further in
@@ -239,30 +253,30 @@ const Cliffs = {
       return list;
     }
     if (type.cliff === 'side') {
-      const right = this.between(map, col, row).way === 'right';
-      const starts = row === top && map.inside(col, row - 1) && !this.kind(map, col, row - 1);
-      // where another front runs up against it on its low side
-      const beside = right ? col - 1 : col + 1;
-      return [part((right ? 0 : 1) + (isFront(beside) ? 2 : 0), starts ? 4 : ((row % 4) + 4) % 4)];
+      // where a front runs up against it on its low side, that has its own edge
+      const { way } = this.between(map, col, row);
+      return isFront(way === 'right' ? col - 1 : col + 1) ? [] : [part(way === 'right' ? 0 : 1, ((row % 4) + 4) % 4)];
     }
-    // a front ends where there's no cliff beside its foot, or beside its top (the hill's edge comes down a row
-    // there), with a side going on up from it or grass over it
-    const cap = this.kind(map, col, top - 1) === 'side' ? 0 : 2;
-    const ends = [-1, 1].map((d) => map.inside(col + d, row) && (!this.kind(map, col + d, foot) || !this.kind(map, col + d, top)));
-    // its corners are round: which piece it is on its left (0) and right (1), nothing if it carries straight on there
-    const kindOf = (i) => {
-      const c = col + (i ? 1 : -1);
-      const goesOn = (r) => ['front', 'side'].includes(this.kind(map, c, r));
-      // does the rock beside it go on up past its top, or down past its foot? then ground pokes into the corner
-      const up = cap && row === top && goesOn(row - 1);
-      const down = row === foot && goesOn(row + 1);
-      if (!ends[i]) return up ? 15 : down ? 17 : null;
-      if (isFront(c)) return (cap && row === top && !up) || (row === foot && !down) ? 13 : 5 + cap;
-      return up ? 9 : down && (cap || row !== top) ? 11 : 1 + cap;
+    // which piece a front is on its left (-1) and right (1), nothing if it carries straight on there
+    const endOf = (d) => {
+      const c = col + d;
+      const right = d > 0 ? 1 : 0;
+      if (!map.inside(c, row) || this.kind(map, c, row) === 'steps') return null;
+      if (isFront(c)) {
+        // one that stands a row or more nearer you or further back
+        const on = this.run(map, c, row);
+        if ((row === top && on.top === top) || (row === foot && on.foot === foot)) return null;
+        const nearer = on.foot - foot || on.top - top;
+        return nearer ? (nearer > 0 ? 11 : 9) + right : null;
+      }
+      // ground pokes into its corner where the hill's edge goes on up from its top, or down from its foot
+      const up = row === top && (this.kind(map, col, row - 1) === 'side' || this.kind(map, c, row - 1) === 'front');
+      const down = row === foot && ['front', 'side'].includes(this.kind(map, c, row + 1));
+      return 1 + (up ? 2 : 0) + (down ? 4 : 0) + right;
     };
-    const [left, right] = [kindOf(0), kindOf(1)];
-    if (left !== null && right !== null) return [whole(face(col, left), 0, 0.5), whole(face(col, right + 1), 0.5, 1)];
-    return [whole(face(col, left ?? (right === null ? 0 : right + 1)), 0, 1)];
+    const [left, right] = [endOf(-1), endOf(1)];
+    if (left !== null && right !== null) return [whole(face(col, left), 0, 0.5), whole(face(col, right), 0.5, 1)];
+    return [whole(face(col, left ?? right ?? 0), 0, 1)];
   },
 
   // the cliffs over the ground from firstCol, firstRow to lastCol, lastRow, with x(half) and y(half) as in
@@ -415,8 +429,11 @@ const Cliffs = {
             for (let x = p.from * n; x < p.to * n; x++) {
               const px = sheet.px[(p.y * n + y) * sheet.width + p.x * n + x];
               if (px >>> 24 < 128) continue;
-              // grass standing up behind the brink is lit with the ground it grows from (it's greener than it's red)
-              if (brink && y < CLIFF_LIGHT.blades && ((px >> 8) & 255) > (px & 255)) continue;
+              // (a side's only the line at its drop, not the blades by it)
+              if (p.sheet.cliff === 'side' && x !== p.x * (n - 1)) continue;
+              // grass standing up behind the brink is lit with the ground it grows from (it's greener than it's red.
+              // at a tile's edges it's the line round the rock, which keeps the ground up there apart from what's below)
+              if (brink && x > 0 && x < n - 1 && y < CLIFF_LIGHT.blades && ((px >> 8) & 255) > (px & 255)) continue;
               what[at + y * w + x] = p.sheet.cliff === 'steps' ? 2 : 1;
               tall[at + y * w + x] = span.high;
             }
