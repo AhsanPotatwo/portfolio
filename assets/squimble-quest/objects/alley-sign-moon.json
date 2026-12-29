@@ -1,0 +1,27 @@
+{
+  "folder": "City/Lights and signs",
+  "width": 3,
+  "colour": "#1e222d",
+  "standing": true,
+  "light": [
+    {
+      "light": "neon-amber",
+      "x": 0,
+      "height": 96,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "radius": 120,
+      "strength": 0.6,
+      "flicker": "none",
+      "colour": "#ffe09a"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/alley-sign-moon.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/alley-sign-moon-glow.png"
+  },
+  "shadow": "none"
+}

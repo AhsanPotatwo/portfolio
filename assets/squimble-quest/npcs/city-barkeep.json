@@ -1,0 +1,41 @@
+{
+  "folder": "City",
+  "label": "Tonic",
+  "dialogue": [
+    "Last orders was nine years ago. Everyone's waiting for the rain to stop.",
+    "They even took the little paper umbrellas out of the drinks. Who does that?"
+  ],
+  "mutters": [
+    "Same again? It's always the same again.",
+    [
+      "On the house.",
+      "No, it's leaking. On the house."
+    ]
+  ],
+  "voice": "gruff-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "shirt": "apron"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#b98a6a"
+      },
+      "apron": {
+        "apron": "#3a4258",
+        "light": "#5a6684",
+        "dark": "#262c3e"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "fps": 0,
+    "directions": 4
+  }
+}

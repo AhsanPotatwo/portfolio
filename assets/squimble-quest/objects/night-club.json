@@ -1,0 +1,42 @@
+{
+  "folder": "City/Buildings",
+  "width": 7,
+  "height": 3,
+  "colour": "#381d38",
+  "standing": true,
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 188,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": 0,
+      "length": 60,
+      "radius": 140,
+      "strength": 0.9,
+      "colour": "#ff8ac4",
+      "height": 50
+    },
+    {
+      "light": "neon-pink",
+      "x": 0,
+      "height": 130,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "colour": "#b07aff",
+      "radius": 150,
+      "strength": 0.7
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/night-club.png",
+    "frames": 4,
+    "fps": 5
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/night-club-glow.png",
+    "frames": 4,
+    "fps": 5
+  }
+}

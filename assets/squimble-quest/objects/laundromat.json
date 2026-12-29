@@ -19,7 +19,8 @@
       "x": -25,
       "length": 60,
       "colour": "#d8f4ff",
-      "strength": 0.8
+      "strength": 0.8,
+      "radius": 175
     },
     {
       "light": "neon-cyan",

@@ -1,25 +1,7 @@
 {
-  "folder": "Wasteland/Walls",
-  "colour": "#6f7061",
+  "folder": "City",
+  "colour": "#3d5450",
   "texture": "office-wall.png",
-  "variants": [
-    "office-wall.png",
-    "office-wall.png",
-    "office-wall.png",
-    "office-wall.png",
-    "office-wall.png",
-    "office-wall.png",
-    "office-wall.png",
-    "office-wall-2.png",
-    "office-wall-2.png",
-    "office-wall-2.png",
-    "office-wall-2.png",
-    "office-wall-2.png",
-    "office-wall-2.png",
-    "office-wall-3.png",
-    "office-wall-3.png",
-    "office-wall-4.png"
-  ],
   "solid": true,
   "blendsWith": [],
   "shadowHeight": 0

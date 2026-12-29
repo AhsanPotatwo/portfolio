@@ -1,0 +1,37 @@
+{
+  "folder": "City",
+  "label": "Flicker",
+  "dialogue": [
+    "Tonight it's One More Night. It's on every night, so it's never wrong.",
+    "You can miss the start. It's the same as the end."
+  ],
+  "mutters": [
+    "Please turn off your umbrellas. Oh. Right.",
+    "I cry every time. Mostly about the wages."
+  ],
+  "voice": "villager-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#d8a888"
+      },
+      "flat-cap": {
+        "cap": "#8a2f45",
+        "light": "#b4556a",
+        "dark": "#5e1f30"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "fps": 0,
+    "directions": 4
+  }
+}

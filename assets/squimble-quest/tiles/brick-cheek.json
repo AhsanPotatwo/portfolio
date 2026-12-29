@@ -1,0 +1,8 @@
+{
+  "folder": "City",
+  "blendsWith": [],
+  "colour": "#5f3e40",
+  "texture": "brick-cheek.png",
+  "solid": true,
+  "shadowHeight": 4
+}

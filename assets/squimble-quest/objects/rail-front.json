@@ -3,6 +3,10 @@
   "colour": "#7a7e8e",
   "standing": true,
   "solid": true,
+  "hitbox": [
+    32,
+    8
+  ],
   "image": {
     "image": "assets/squimble-quest/objects/city/rail-front.png"
   }

@@ -1,0 +1,34 @@
+{
+  "folder": "City/Buildings",
+  "width": 8,
+  "height": 3,
+  "colour": "#26454e",
+  "standing": true,
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 188,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -4,
+      "length": 72,
+      "radius": 175,
+      "strength": 0.8,
+      "colour": "#8affa0"
+    },
+    {
+      "light": "shop-window",
+      "x": 88,
+      "length": 18,
+      "radius": 90,
+      "strength": 0.7,
+      "height": 70
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/tenement.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/tenement-glow.png"
+  }
+}

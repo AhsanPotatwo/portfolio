@@ -1,0 +1,37 @@
+{
+  "folder": "City",
+  "label": "Mallow",
+  "dialogue": [
+    "Forty umbrellas gone in one night. In this town, that's everybody's umbrella.",
+    "I followed the trail as far as the canal. Then my notebook got wet.",
+    "Somebody out there is very, very dry."
+  ],
+  "mutters": [
+    [
+      "It was a dark and stormy night.",
+      "It's always a dark and stormy night."
+    ],
+    "I should fix that sign. Or close the blinds. Or sleep."
+  ],
+  "voice": "gruff-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "fedora",
+      "shirt": "trench-coat"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#e8b98c"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "fps": 0,
+    "directions": 4
+  }
+}

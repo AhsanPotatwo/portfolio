@@ -1,0 +1,35 @@
+{
+  "folder": "City/Street",
+  "width": 5,
+  "height": 2,
+  "colour": "#c88628",
+  "standing": true,
+  "solid": true,
+  "light": [
+    {
+      "light": "lantern",
+      "colour": "#ffd890",
+      "height": 34,
+      "radius": 150,
+      "strength": 0.9,
+      "shadows": false
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/umbrella-den.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/umbrella-den-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/umbrella-den-shadow.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "shadowDepth": 24,
+  "hitbox": [
+    150,
+    36
+  ]
+}

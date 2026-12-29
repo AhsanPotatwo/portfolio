@@ -1,0 +1,8 @@
+{
+  "folder": "City",
+  "blendsWith": [],
+  "colour": "#384050",
+  "texture": "terrace-wall.png",
+  "solid": true,
+  "shadowHeight": 0
+}

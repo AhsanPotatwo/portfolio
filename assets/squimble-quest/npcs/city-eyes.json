@@ -1,0 +1,37 @@
+{
+  "folder": "City",
+  "label": "Iris",
+  "dialogue": [
+    "I make eyes. Lovely ones. That big one down the road isn't mine, it just follows my work.",
+    "A customer's new pair saw an umbrella go past at ankle height. It was waddling."
+  ],
+  "mutters": [
+    "Who left these looking at each other?",
+    "Blink. Good. Now the other nine."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "shirt": "apron"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#c8b4d8"
+      },
+      "apron": {
+        "apron": "#d8e8ee",
+        "light": "#ffffff",
+        "dark": "#9ab4c4"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "fps": 0,
+    "directions": 4
+  }
+}

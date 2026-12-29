@@ -22,7 +22,8 @@
       "light": "shop-window",
       "length": 150,
       "colour": "#b48aff",
-      "strength": 1
+      "strength": 1,
+      "radius": 175
     },
     {
       "light": "neon-pink",

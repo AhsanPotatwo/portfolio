@@ -1,0 +1,43 @@
+{
+  "folder": "City/Buildings",
+  "width": 7,
+  "height": 3,
+  "colour": "#26454e",
+  "standing": true,
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 184,
+  "light": [
+    {
+      "light": "neon-pink",
+      "x": -36,
+      "height": 100,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "colour": "#ff4a3a",
+      "radius": 150,
+      "strength": 0.75,
+      "flicker": "none"
+    },
+    {
+      "light": "shop-window",
+      "x": 88,
+      "length": 24,
+      "radius": 80,
+      "strength": 0.6,
+      "height": 76,
+      "colour": "#ff6a5a"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/pump-house.png",
+    "frames": 4,
+    "fps": 8
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/pump-house-glow.png",
+    "frames": 4,
+    "fps": 8
+  }
+}

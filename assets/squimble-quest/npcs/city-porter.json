@@ -1,0 +1,37 @@
+{
+  "folder": "City",
+  "label": "Vesper",
+  "dialogue": [
+    "Every room has a view of the rain. The good ones have a window as well.",
+    "Four floors, no lift. We say it's a feature."
+  ],
+  "mutters": [
+    "Room nine's asked for a drier towel. Drier than what?",
+    "The E's gone again. Now we're a HOT L."
+  ],
+  "voice": "soft-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#a8a0b8"
+      },
+      "flat-cap": {
+        "cap": "#7a5a2a",
+        "light": "#a88448",
+        "dark": "#523a1a"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "fps": 0,
+    "directions": 4
+  }
+}

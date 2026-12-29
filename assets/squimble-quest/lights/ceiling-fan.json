@@ -1,0 +1,13 @@
+{
+  "colour": "#ffcf9a",
+  "radius": 150,
+  "strength": 0.16,
+  "height": 150,
+  "pool": 430,
+  "spin": 50,
+  "glass": "assets/squimble-quest/lights/glass/ceiling-fan.png",
+  "shadows": false,
+  "glow": 0,
+  "glowSize": 0,
+  "shaft": 0
+}

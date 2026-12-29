@@ -1,0 +1,11 @@
+{
+  "lightAmbient": "#30304a",
+  "lightBounce": 40,
+  "lightBounceReach": 80,
+  "lightCorners": 50,
+  "lightCornerReach": 26,
+  "music": "last-table",
+  "edgeAmount": 30,
+  "edgeColour": "#07060c",
+  "edgeSize": 55
+}

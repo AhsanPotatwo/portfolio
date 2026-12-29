@@ -1,0 +1,22 @@
+{
+  "folder": "City/Lights and signs",
+  "colour": "#b41e36",
+  "standing": true,
+  "solid": true,
+  "round": true,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "bollard-glow",
+      "height": 34,
+      "radius": 90,
+      "strength": 0.7
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/lane-buoy.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/lane-buoy-glow.png"
+  }
+}

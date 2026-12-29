@@ -1,0 +1,41 @@
+{
+  "folder": "City/Buildings",
+  "width": 14,
+  "height": 3,
+  "colour": "#3d2949",
+  "standing": true,
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 188,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": 0,
+      "length": 270,
+      "radius": 160,
+      "strength": 1.05,
+      "colour": "#ffd894",
+      "height": 60
+    },
+    {
+      "light": "neon-pink",
+      "x": 0,
+      "height": 240,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "radius": 200,
+      "strength": 0.7
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/lux-cinema.png",
+    "frames": 4,
+    "fps": 6
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/lux-cinema-glow.png",
+    "frames": 4,
+    "fps": 6
+  }
+}

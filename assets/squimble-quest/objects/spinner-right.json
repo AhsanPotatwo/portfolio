@@ -1,0 +1,26 @@
+{
+  "folder": "City/Cars",
+  "width": 4,
+  "colour": "#40516c",
+  "standing": true,
+  "shadow": "none",
+  "light": [
+    {
+      "light": "bollard-glow",
+      "height": 44,
+      "colour": "#ffe6c0",
+      "radius": 140,
+      "strength": 1.1
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/spinner-right.png",
+    "frames": 2,
+    "fps": 3
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/spinner-right-glow.png",
+    "frames": 2,
+    "fps": 3
+  }
+}

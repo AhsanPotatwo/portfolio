@@ -1,0 +1,16 @@
+{
+  "colour": "#ff5a9c",
+  "radius": 150,
+  "strength": 2.2,
+  "height": 150,
+  "pool": 230,
+  "throw": 125,
+  "aim": 90,
+  "glass": "assets/squimble-quest/lights/glass/blinds.png",
+  "flicker": "neon",
+  "flickerAmount": 0.35,
+  "shadows": false,
+  "glow": 0,
+  "glowSize": 0,
+  "shaft": 0
+}

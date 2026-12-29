@@ -1,0 +1,13 @@
+{
+  "wave": "triangle",
+  "pitch": 62,
+  "attack": 0,
+  "sustain": 1000,
+  "decay": 0,
+  "tremolo": 20,
+  "tremoloSpeed": 9,
+  "lowPass": 70,
+  "resonance": 12,
+  "volume": 55,
+  "range": 15
+}

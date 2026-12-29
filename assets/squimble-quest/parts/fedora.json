@@ -1,0 +1,13 @@
+{
+  "slot": "hat",
+  "image": "assets/squimble-quest/parts/fedora.png",
+  "frames": 4,
+  "directions": 4,
+  "recolour": {
+    "hat": "#5e5250",
+    "light": "#8a7c72",
+    "dark": "#3c3236",
+    "band": "#8a3038"
+  },
+  "colours": "fedora"
+}

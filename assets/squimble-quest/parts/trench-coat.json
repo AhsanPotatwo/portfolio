@@ -1,0 +1,13 @@
+{
+  "slot": "shirt",
+  "image": "assets/squimble-quest/parts/trench-coat.png",
+  "frames": 4,
+  "directions": 4,
+  "recolour": {
+    "coat": "#b8935f",
+    "light": "#d8b888",
+    "dark": "#80603e",
+    "belt": "#5a4030"
+  },
+  "colours": "trench-coat"
+}

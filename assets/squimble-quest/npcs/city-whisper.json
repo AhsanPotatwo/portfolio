@@ -1,0 +1,42 @@
+{
+  "folder": "City",
+  "label": "Whisper",
+  "dialogue": [
+    "You didn't hear this from me.",
+    "Those umbrellas? Past the pump house, in the yard behind the red container.",
+    "Go quietly. They've only just got to sleep."
+  ],
+  "mutters": [
+    "I know everything. Ask me anything. Not that.",
+    [
+      "Psst.",
+      "No, you were meant to say psst back."
+    ]
+  ],
+  "voice": "little-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "fedora"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#8e8a9a"
+      },
+      "fedora": {
+        "hat": "#2e3a48",
+        "light": "#4c5e70",
+        "dark": "#1c242e",
+        "band": "#5a7a8a"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "fps": 0,
+    "directions": 4
+  }
+}

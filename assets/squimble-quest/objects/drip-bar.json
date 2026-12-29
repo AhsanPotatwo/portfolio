@@ -1,0 +1,48 @@
+{
+  "folder": "City/Buildings",
+  "width": 7,
+  "height": 3,
+  "colour": "#4a2f36",
+  "standing": true,
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 184,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -32,
+      "length": 120,
+      "radius": 175,
+      "strength": 1.15,
+      "colour": "#ffb866"
+    },
+    {
+      "light": "neon-pink",
+      "x": 0,
+      "height": 140,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "radius": 130,
+      "strength": 0.8
+    },
+    {
+      "light": "shop-window",
+      "x": 72,
+      "length": 30,
+      "radius": 80,
+      "strength": 0.6,
+      "colour": "#ff7ab8"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/drip-bar.png",
+    "frames": 4,
+    "fps": 3
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/drip-bar-glow.png",
+    "frames": 4,
+    "fps": 3
+  }
+}

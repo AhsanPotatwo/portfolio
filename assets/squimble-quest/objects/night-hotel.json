@@ -1,0 +1,43 @@
+{
+  "folder": "City/Buildings",
+  "width": 8,
+  "height": 3,
+  "colour": "#384050",
+  "standing": true,
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 416,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": 2,
+      "length": 76,
+      "radius": 140,
+      "strength": 1.1,
+      "colour": "#ffc070"
+    },
+    {
+      "light": "neon-pink",
+      "x": 108,
+      "height": 150,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "colour": "#ff4a48",
+      "radius": 170,
+      "strength": 0.85,
+      "flicker": "neon",
+      "flickerAmount": 0.35
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/night-hotel.png",
+    "frames": 4,
+    "fps": 2
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/night-hotel-glow.png",
+    "frames": 4,
+    "fps": 2
+  }
+}

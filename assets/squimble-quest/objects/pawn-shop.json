@@ -1,0 +1,47 @@
+{
+  "folder": "City/Buildings",
+  "width": 7,
+  "height": 3,
+  "colour": "#3a4338",
+  "standing": true,
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 184,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -28,
+      "length": 130,
+      "radius": 175,
+      "strength": 0.75,
+      "colour": "#c0b8ff"
+    },
+    {
+      "light": "neon-amber",
+      "x": 0,
+      "height": 130,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "radius": 120,
+      "strength": 0.7
+    },
+    {
+      "light": "shop-window",
+      "x": 74,
+      "length": 26,
+      "radius": 70,
+      "strength": 0.6
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/pawn-shop.png",
+    "frames": 4,
+    "fps": 2
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/pawn-shop-glow.png",
+    "frames": 4,
+    "fps": 2
+  }
+}

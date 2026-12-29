@@ -1,0 +1,42 @@
+{
+  "folder": "City/Buildings",
+  "width": 7,
+  "height": 3,
+  "colour": "#2e3442",
+  "standing": true,
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 416,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -30,
+      "length": 130,
+      "radius": 175,
+      "strength": 0.9,
+      "colour": "#7ae8f0"
+    },
+    {
+      "light": "holo-screen",
+      "x": 0,
+      "height": 150,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "colour": "#ffc890",
+      "radius": 260,
+      "strength": 0.75,
+      "flickerAmount": 0.1
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/pet-tower.png",
+    "frames": 8,
+    "fps": 1.5
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/pet-tower-glow.png",
+    "frames": 8,
+    "fps": 1.5
+  }
+}

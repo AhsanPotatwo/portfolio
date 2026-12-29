@@ -17,7 +17,8 @@
     {
       "light": "shop-window",
       "x": -28,
-      "length": 50
+      "length": 50,
+      "radius": 175
     },
     {
       "light": "neon-pink",

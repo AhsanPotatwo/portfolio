@@ -1,0 +1,16 @@
+{
+  "folder": "City",
+  "blendsWith": [],
+  "colour": "#111826",
+  "texture": "tower-glass.png",
+  "solid": true,
+  "shadowHeight": 0,
+  "variants": [
+    "tower-glass.png",
+    "tower-glass.png",
+    "tower-glass-2.png",
+    "tower-glass.png",
+    "tower-glass-3.png",
+    "tower-glass.png"
+  ]
+}

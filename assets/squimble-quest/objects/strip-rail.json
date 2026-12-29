@@ -1,0 +1,17 @@
+{
+  "folder": "City/Fences",
+  "hitbox": [
+    32,
+    8
+  ],
+  "colour": "#626b78",
+  "standing": true,
+  "solid": true,
+  "shadow": "none",
+  "image": {
+    "image": "assets/squimble-quest/objects/city/strip-rail.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/strip-rail-glow.png"
+  }
+}

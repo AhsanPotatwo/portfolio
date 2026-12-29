@@ -1,0 +1,17 @@
+{
+  "folder": "City/Office",
+  "colour": "#8a4a2c",
+  "standing": true,
+  "solid": true,
+  "round": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/umbrella-stand.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/umbrella-stand-shadow.png",
+    "frames": 4,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 14
+}

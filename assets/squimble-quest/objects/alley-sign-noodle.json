@@ -1,0 +1,29 @@
+{
+  "folder": "City/Lights and signs",
+  "width": 3,
+  "colour": "#1e222d",
+  "standing": true,
+  "light": [
+    {
+      "light": "neon-amber",
+      "x": 0,
+      "height": 96,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "radius": 120,
+      "strength": 0.75
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/alley-sign-noodle.png",
+    "frames": 2,
+    "fps": 2
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/alley-sign-noodle-glow.png",
+    "frames": 2,
+    "fps": 2
+  },
+  "shadow": "none"
+}

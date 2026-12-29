@@ -17,7 +17,7 @@
 // car ahead in its lane and for red lights (an object with stopsCars, a traffic light, whose picture
 // is on one of those frames) next to a crossing it's coming up to (a tile with "crossing" in its
 // name), if it can still stop in time, the way an amber light works. it doesn't stop for people: it
-// honks at anyone in its lane ahead, and one that's solid blocks the way and runs over the player and
+// honks at anyone in its lane ahead (not from the air: only solid ones honk), and one that's solid blocks the way and runs over the player and
 // enemies it drives into (runOver()). its sound idles low and quiet when it's stopped.
 // everyone's clock is the same (millis()), so a moving block is in the same place in the editor and
 // the game.
@@ -245,7 +245,7 @@ const SoundBlocks = {
       let car = this.driving.get(block);
       // it starts where the clock would have it, full speed
       if (!car) this.driving.set(block, (car = { along: (block.speed * TILE * now) % (block.distance * TILE), speed: block.speed * TILE, honk: 0 }));
-      cars.push({ block, car, way, box: carriedBox(block, type) });
+      cars.push({ block, type, car, way, box: carriedBox(block, type) });
     }
     // the red lights on the map
     const lights = map.objects.filter((obj) => {
@@ -254,7 +254,7 @@ const SoundBlocks = {
       const frame = artFrame(getArt(type.image, 'object', type.name), now) + 1; // art.js
       return frame >= type.stopsCars[0] && frame <= type.stopsCars[1];
     });
-    for (const { block, car, way, box } of cars) {
+    for (const { block, type, car, way, box } of cars) {
       const { axis, dir } = way;
       const [size, cross, crossSize] = axis === 'x' ? ['w', 'y', 'h'] : ['h', 'x', 'w'];
       const front = dir > 0 ? box[axis] + box[size] : box[axis];
@@ -298,7 +298,7 @@ const SoundBlocks = {
         voice.rate = TRAFFIC.idleRate + (1 - TRAFFIC.idleRate) * going;
       }
       car.honk = Math.max(0, car.honk - dt);
-      const inTheWay = characters.some((who) => {
+      const inTheWay = type.solid && characters.some((who) => {
         if (who.dead) return false;
         const feet = who.feetBox();
         const away = ahead(back(feet));

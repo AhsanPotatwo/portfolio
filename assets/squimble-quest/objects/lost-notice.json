@@ -1,0 +1,20 @@
+{
+  "folder": "City/Street",
+  "colour": "#e4d8bc",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/lost-notice.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/lost-notice-shadow.png",
+    "frames": 10,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 6,
+  "hitbox": [
+    14,
+    6
+  ]
+}

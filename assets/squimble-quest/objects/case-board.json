@@ -1,0 +1,10 @@
+{
+  "folder": "City/Office",
+  "width": 4,
+  "colour": "#7a5638",
+  "standing": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/case-board.png"
+  },
+  "shadow": "none"
+}

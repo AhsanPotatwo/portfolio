@@ -1,0 +1,38 @@
+{
+  "folder": "City/Office",
+  "width": 4,
+  "colour": "#4b3029",
+  "standing": true,
+  "solid": true,
+  "hitbox": [
+    124,
+    44
+  ],
+  "light": [
+    {
+      "light": "lantern",
+      "x": -44,
+      "y": -20,
+      "height": 62,
+      "colour": "#ffe2a0",
+      "radius": 140,
+      "strength": 0.95
+    },
+    {
+      "light": "ceiling-fan"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/detective-desk.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/detective-desk-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/detective-desk-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 44
+}

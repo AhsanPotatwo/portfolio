@@ -1,0 +1,11 @@
+{
+  "lightAmbient": "#465080",
+  "lightCorners": 15,
+  "mistAmount": 30,
+  "mistColour": "#7f98b4",
+  "mistCover": 45,
+  "mistHeight": 22,
+  "edgeAmount": 18,
+  "edgeColour": "#04050c",
+  "edgeSize": 55
+}

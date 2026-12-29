@@ -3,6 +3,14 @@
   "colour": "#7a7e8e",
   "standing": true,
   "solid": true,
+  "posts": [
+    [
+      -14,
+      0,
+      6,
+      32
+    ]
+  ],
   "image": {
     "image": "assets/squimble-quest/objects/city/rail-left.png"
   }

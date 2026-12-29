@@ -1,0 +1,22 @@
+{
+  "folder": "City/Lights and signs",
+  "colour": "#7b534c",
+  "standing": true,
+  "solid": true,
+  "shadowHeight": 32,
+  "light": [
+    {
+      "light": "lantern",
+      "colour": "#ffc070",
+      "height": 48,
+      "radius": 160,
+      "strength": 0.9
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/stair-lamp-old.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/stair-lamp-old-glow.png"
+  }
+}

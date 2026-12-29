@@ -1,0 +1,36 @@
+{
+  "folder": "City/Buildings",
+  "width": 9,
+  "height": 3,
+  "colour": "#643225",
+  "standing": true,
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 148,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -90,
+      "length": 30,
+      "radius": 120,
+      "strength": 0.9,
+      "height": 100,
+      "colour": "#ffcf8a"
+    },
+    {
+      "light": "shop-window",
+      "x": 100,
+      "length": 30,
+      "radius": 100,
+      "strength": 0.7,
+      "height": 82,
+      "colour": "#ff6a5a"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/warehouse.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/warehouse-glow.png"
+  }
+}

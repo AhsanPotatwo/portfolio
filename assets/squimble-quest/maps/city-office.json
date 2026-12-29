@@ -1,0 +1,48 @@
+{
+  "format": "squimble-quest-map",
+  "version": 2,
+  "left": -8,
+  "top": -7,
+  "spawn": {"x":0,"y":128},
+  "atmosphere": "city-office",
+  "world": "night-city",
+  "region": "village",
+  "place": "inside",
+  "warps": [
+    {"name":"door","col":-1,"row":6,"cols":2,"to":"light-city","toWarp":"office","activate":"step"}
+  ],
+  "legend": {"..":null,"dt":"dark-top","ot":"office-top","ow":"office-wall","ob":"office-base","fl":"old-boards"},
+  "rows": [
+    "dt dt dt dt dt dt dt dt dt dt dt dt dt dt dt dt",
+    "dt ot ot ot ot ot ot ot ot ot ot ot ot ot ot dt",
+    "dt ow ow ow ow ow ow ow ow ow ow ow ow ow ow dt",
+    "dt ob ob ob ob ob ob ob ob ob ob ob ob ob ob dt",
+    "dt fl fl fl fl fl fl fl fl fl fl fl fl fl fl dt",
+    "dt fl fl fl fl fl fl fl fl fl fl fl fl fl fl dt",
+    "dt fl fl fl fl fl fl fl fl fl fl fl fl fl fl dt",
+    "dt fl fl fl fl fl fl fl fl fl fl fl fl fl fl dt",
+    "dt fl fl fl fl fl fl fl fl fl fl fl fl fl fl dt",
+    "dt fl fl fl fl fl fl fl fl fl fl fl fl fl fl dt",
+    "dt fl fl fl fl fl fl fl fl fl fl fl fl fl fl dt",
+    "dt fl fl fl fl fl fl fl fl fl fl fl fl fl fl dt",
+    "dt dt dt dt dt dt dt fl fl dt dt dt dt dt dt dt",
+    "dt dt dt dt dt dt dt fl fl dt dt dt dt dt dt dt",
+    "dt dt dt dt dt dt dt dt dt dt dt dt dt dt dt dt",
+    "dt dt dt dt dt dt dt dt dt dt dt dt dt dt dt dt"
+  ],
+  "objects": [
+    {"type":"office-window","col":-2,"row":-4,"id":"co0000"},
+    {"type":"case-board","col":2,"row":-4,"id":"co0001"},
+    {"type":"filing-cabinets","col":-7,"row":-3,"id":"co0002"},
+    {"type":"detective-desk","col":-2,"row":0,"id":"co0003"},
+    {"type":"red-armchair","col":-4,"row":2,"id":"co0004"},
+    {"type":"umbrella-stand","col":2,"row":4,"id":"co0005"},
+    {"type":"crates","col":4,"row":-2,"id":"co0006"}
+  ],
+  "enemies": [],
+  "npcs": [
+    {"type":"city-detective","col":0,"row":-2,"id":"cnmallow"}
+  ],
+  "areas": [],
+  "sounds": []
+}

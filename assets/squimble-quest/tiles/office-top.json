@@ -1,0 +1,8 @@
+{
+  "folder": "City",
+  "colour": "#3d5450",
+  "texture": "office-top.png",
+  "solid": true,
+  "blendsWith": [],
+  "shadowHeight": 0
+}

@@ -1,0 +1,37 @@
+{
+  "folder": "City",
+  "label": "Nickel",
+  "dialogue": [
+    "I'll buy anything but an umbrella. Too hot just now.",
+    "Somebody small sold me a very nice puddle. Wouldn't say why they'd gone off it."
+  ],
+  "mutters": [
+    "It's not stolen. It's between owners.",
+    "Everything's worth something. Except that."
+  ],
+  "voice": "old-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "hat": "flat-cap"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#c9a27a"
+      },
+      "flat-cap": {
+        "cap": "#5a6048",
+        "light": "#7e8468",
+        "dark": "#3e4434"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "fps": 0,
+    "directions": 4
+  }
+}

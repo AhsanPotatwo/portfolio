@@ -1,0 +1,40 @@
+{
+  "folder": "City/Buildings",
+  "width": 6,
+  "height": 3,
+  "colour": "#384050",
+  "standing": true,
+  "solid": true,
+  "shadow": "box",
+  "shadowHeight": 184,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -30,
+      "length": 96,
+      "radius": 175,
+      "strength": 0.85,
+      "colour": "#b8a0ff"
+    },
+    {
+      "light": "neon-cyan",
+      "x": 0,
+      "height": 130,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "radius": 140,
+      "strength": 0.75
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/eye-shop.png",
+    "frames": 6,
+    "fps": 1.5
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/eye-shop-glow.png",
+    "frames": 6,
+    "fps": 1.5
+  }
+}

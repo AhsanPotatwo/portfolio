@@ -1,0 +1,23 @@
+{
+  "puddles": 1,
+  "folder": "City",
+  "colour": "#303542",
+  "texture": "alley.png",
+  "variants": [
+    "alley.png",
+    "alley.png",
+    "alley-2.png",
+    "alley.png",
+    "alley-3.png",
+    "alley.png",
+    "alley-4.png"
+  ],
+  "blendsWith": [],
+  "stepSounds": [
+    "step-slab-1",
+    "step-slab-2",
+    "step-slab-3",
+    "step-slab-4"
+  ],
+  "stepPitch": 0.92
+}

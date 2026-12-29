@@ -1,0 +1,26 @@
+{
+  "folder": "City/Office",
+  "width": 3,
+  "colour": "#4b3029",
+  "standing": true,
+  "light": [
+    {
+      "light": "neon-blinds"
+    },
+    {
+      "light": "neon-blinds",
+      "colour": "#4fd8ea",
+      "x": 14,
+      "throw": 145,
+      "strength": 1.1,
+      "flicker": "none"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/office-window.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/office-window-glow.png"
+  },
+  "shadow": "none"
+}

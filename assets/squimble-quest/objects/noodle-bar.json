@@ -18,7 +18,8 @@
       "light": "shop-window",
       "x": -24,
       "length": 100,
-      "height": 28
+      "height": 28,
+      "radius": 175
     },
     {
       "light": "paper-lantern",

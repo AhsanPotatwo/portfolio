@@ -1,0 +1,56 @@
+{
+  "folder": "City/Lights and signs",
+  "width": 4,
+  "colour": "#7a2430",
+  "standing": true,
+  "solid": true,
+  "posts": [
+    [
+      -56,
+      0,
+      20,
+      10
+    ],
+    [
+      56,
+      0,
+      20,
+      10
+    ]
+  ],
+  "light": [
+    {
+      "light": "paper-lantern",
+      "x": -27,
+      "height": 82,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "radius": 100,
+      "strength": 0.9
+    },
+    {
+      "light": "paper-lantern",
+      "x": 27,
+      "height": 82,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "radius": 100,
+      "strength": 0.9
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/lane-gate.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/lane-gate-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/lane-gate-shadow.png",
+    "frames": 10,
+    "fps": 0
+  },
+  "shadowEvery": 7,
+  "shadowDepth": 8
+}

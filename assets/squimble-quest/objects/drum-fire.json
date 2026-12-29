@@ -1,0 +1,38 @@
+{
+  "folder": "City/Street",
+  "colour": "#8a4a2c",
+  "standing": true,
+  "solid": true,
+  "fire": "brazier-fire",
+  "fireY": -56,
+  "light": [
+    {
+      "light": "campfire",
+      "height": 60,
+      "radius": 170,
+      "strength": 0.95
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/drum-fire.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/drum-fire-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/drum-fire-shadow.png",
+    "frames": 4,
+    "fps": 0
+  },
+  "shadowEvery": 6,
+  "shadowDepth": 21,
+  "hitbox": [
+    40,
+    18
+  ],
+  "front": [
+    22,
+    10
+  ],
+  "round": true
+}

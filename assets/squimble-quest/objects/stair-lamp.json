@@ -1,0 +1,21 @@
+{
+  "folder": "City/Lights and signs",
+  "colour": "#647080",
+  "standing": true,
+  "solid": true,
+  "shadowHeight": 36,
+  "light": [
+    {
+      "light": "bollard-glow",
+      "height": 52,
+      "radius": 150,
+      "strength": 0.9
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/stair-lamp.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/stair-lamp-glow.png"
+  }
+}

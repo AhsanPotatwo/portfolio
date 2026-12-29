@@ -1,0 +1,41 @@
+{
+  "folder": "City",
+  "label": "Cog",
+  "dialogue": [
+    "All clockwork, our animals. They don't eat, they don't bark, and they stop on Sundays.",
+    "The real ducklings moved out on Tuesday. They said it was too wet for them. Ducks!"
+  ],
+  "mutters": [
+    "Who wound up the parrot?",
+    [
+      "The eye upstairs is just a sign.",
+      "It's just a sign. It's just a sign."
+    ]
+  ],
+  "voice": "bright-voice",
+  "colour": "#fff8c8",
+  "outline": "#4f1e03",
+  "look": {
+    "parts": {
+      "body": "squimble-final-body",
+      "mouth": "smile",
+      "shirt": "apron"
+    },
+    "colours": {
+      "squimble": {
+        "skin": "#e0c088"
+      },
+      "apron": {
+        "apron": "#3f8a8a",
+        "light": "#6ab4b0",
+        "dark": "#2a6066"
+      }
+    }
+  },
+  "image": {
+    "image": "assets/squimble-quest/npcs/squimble-final.png",
+    "frames": 4,
+    "fps": 0,
+    "directions": 4
+  }
+}

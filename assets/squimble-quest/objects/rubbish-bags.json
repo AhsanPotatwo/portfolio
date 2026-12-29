@@ -1,0 +1,25 @@
+{
+  "folder": "City/Street",
+  "width": 2,
+  "colour": "#262c3c",
+  "standing": true,
+  "solid": true,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/rubbish-bags.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/rubbish-bags-shadow.png",
+    "frames": 3,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "shadowDepth": 28,
+  "hitbox": [
+    66,
+    26
+  ],
+  "front": [
+    14,
+    8
+  ]
+}

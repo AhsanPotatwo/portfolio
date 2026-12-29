@@ -17,7 +17,8 @@
     {
       "light": "store-window",
       "length": 48,
-      "strength": 0.7
+      "strength": 0.7,
+      "radius": 175
     },
     {
       "light": "neon-cyan",

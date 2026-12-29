@@ -1,0 +1,28 @@
+{
+  "folder": "City/Cars",
+  "colour": "#8c2430",
+  "standing": true,
+  "solid": true,
+  "height": 2,
+  "image": {
+    "image": "assets/squimble-quest/objects/city/jet-bike.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/jet-bike-glow.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/jet-bike-shadow.png",
+    "frames": 4,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 52,
+  "hitbox": [
+    28,
+    46
+  ],
+  "front": [
+    15,
+    99
+  ]
+}

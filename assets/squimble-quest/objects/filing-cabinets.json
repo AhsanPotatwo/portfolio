@@ -1,0 +1,21 @@
+{
+  "folder": "City/Office",
+  "width": 3,
+  "colour": "#505848",
+  "standing": true,
+  "solid": true,
+  "hitbox": [
+    84,
+    26
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/filing-cabinets.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/filing-cabinets-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 26
+}

@@ -1,0 +1,13 @@
+{
+  "folder": "City",
+  "blendsWith": [],
+  "colour": "#647080",
+  "texture": "grand-steps.png",
+  "stepSounds": [
+    "step-slab-1",
+    "step-slab-2",
+    "step-slab-3",
+    "step-slab-4"
+  ],
+  "speed": 0.85
+}
