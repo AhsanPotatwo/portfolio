@@ -212,8 +212,16 @@ class Thrown extends Arrow {
     return super.update(dt, world) || this.loose !== null;
   }
 
+  // batted back, it goes flat and hard instead of up and over, its middle where an arrow would be
+  sentBack(...args) {
+    super.sentBack(...args);
+    this.height = this.startHeight = Math.max(6, this.height - this.half);
+    this.turning *= 0.5;
+  }
+
   // up and over
   fall(t) {
+    if (this.batted) return super.fall(t);
     return 1 - t + ((4 * this.peak) / this.startHeight) * t * (1 - t);
   }
 
@@ -227,6 +235,7 @@ class Thrown extends Arrow {
   // off them, back the way it came
   strike(target) {
     super.strike(target);
+    if (this.goesThrough(target)) return;
     this.tumble(-Math.cos(this.angle) * THROW.knock[0], -Math.sin(this.angle) * THROW.knock[0], THROW.knock[1]);
   }
 

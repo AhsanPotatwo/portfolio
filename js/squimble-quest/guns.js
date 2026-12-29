@@ -242,7 +242,7 @@ class Bullet extends Arrow {
   }
 
   barrel() {
-    return gunLength(this.weapon) + gunOut(this.angle);
+    return this.batted ? 0 : gunLength(this.weapon) + gunOut(this.angle);
   }
 
   // a laser's light, so it has none. the stream's is all its bits'

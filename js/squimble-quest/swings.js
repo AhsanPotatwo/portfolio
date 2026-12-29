@@ -733,6 +733,7 @@ function drawSwing(s, behind = false) {
 function putWeapon(s, picture, pose) {
   const { hand, along } = weaponAt(s, picture, pose);
   drawingContext.globalAlpha *= pose.alpha;
+  if (s.weapon.parry > 0 && s.owner.heatFor > 0) picture = hotPicture(picture, s.owner.heat); // pan.js
   if (s.charging && s.charge >= s.weapon.chargeTime && s.charge < s.weapon.chargeTime + SWING.flash) picture = whitePicture(picture);
   drawGunSprite(turnedPicture(picture, Math.atan2(along.y, along.x), s.backhand, Math.hypot(along.x, along.y)), hand.x, hand.y); // guns.js
 }

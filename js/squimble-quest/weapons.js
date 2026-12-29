@@ -27,6 +27,9 @@
 // a swing with a chargeTime can be held back (holdsBack()): a click swings like any other, and holding attack keeps it
 // raised, working its way up to its `charged` settings. the baseball bat's knock whoever they hit flying into others (crash):
 //   "weapon": { "damage": 16, "windup": 0.08, "chargeTime": 0.9, "charged": { "damage": 44, "knockback": 900, "crash": 26 } }
+// a swing with a parry (the frying pan, pan.js) hits back whatever's shot at it for the first parry seconds, and is
+// ready again straight away if it does, so give it a long cooldown:
+//   "weapon": { "damage": 24, "windup": 0.14, "cooldown": 1.1, "parry": 0.42, "parryPower": 2.5 }
 // "attack": "leap" is one that jumps at whoever it's aimed at and comes down on them (Leap). either can have a shock,
 // a wave along the ground from where it lands:
 //   "weapon": { "attack": "leap", "damage": 36, "reach": 250, "impact": 56, "shock": 140, "windup": 0.5, "swingTime": 1.25 }
@@ -90,6 +93,9 @@
 //               drawing loses the shot. for a swing, how long it's held back to be fully charged, once its windup's over
 //   charged     swings with a chargeTime only: the settings that are different fully charged, like a combo's hit.
 //               numbers go from the normal hit's up to these as it charges, anything else changes half way (chargedHit())
+//   parry       swings only: seconds after clicking that it hits back anything shot at you (Parry in pan.js), up to its
+//               windup and swingTime. 0 can't
+//   parryPower  what it sends back does its damage times this
 //   minPower    how strong a shot let go straight away is, from 0 to 1 of a full draw. damage, reach
 //               (how far it flies), arrowSpeed and knockback all scale with it (chargePower())
 //   chargeSlow  how fast you walk while drawing or holding a swing back, 1 is normal speed
@@ -192,6 +198,8 @@ const WEAPON_DEFAULTS = {
   comboWindow: 0.3,
   chargeTime: 0,
   charged: null,
+  parry: 0,
+  parryPower: 2,
   minPower: 0.3,
   chargeSlow: 0.5,
   pierce: 0,
@@ -228,7 +236,7 @@ const WEAPON_ATTACKS = {
   swing: {
     label: 'swing',
     start: (owner, hit) => {
-      owner.swing = new MeleeSwing(owner, hit, owner.aimAngle, owner.backhand);
+      owner.swing = new (hit.parry > 0 ? Parry : MeleeSwing)(owner, hit, owner.aimAngle, owner.backhand); // pan.js
       // so they go back and forth
       owner.backhand = !owner.backhand;
     },
@@ -351,6 +359,7 @@ function weaponFacts(weapon) {
   if (held) notes.push(`Hold for ${weapon.chargeTime}s to charge it up`);
   if (held?.crash > 0) notes.push('Charged, it knocks them flying where you aim', `${held.crash} more to both if they hit someone, or to them off a wall`, 'Each one they hit readies your next charge');
   if (held && weapon.chargeSlow < 1) notes.push(`Walk ${slower(weapon.chargeSlow)} while charging`);
+  if (weapon.parry > 0) notes.push('Swing just as a shot reaches you to hit it back at them', 'Ready again straight away if you do', 'Each one heats the pan for a harder hit');
   if (weapon.attack === 'jab') notes.push('Hits one thing at a time');
   if (weapon.attack === 'slam') notes.push('Hits everything round where it lands');
   if (weapon.daze > 0) notes.push(weapon.attack === 'slam' ? 'Dazes the closest thing it hits' : 'Dazes what it hits', `Dazed enemies take ${Math.round((DAZE.hurt - 1) * 100)}% more from any weapon`);
@@ -1404,12 +1413,21 @@ class Arrow {
     this.seed = Math.floor(Math.random() * 1e6);
     // caught fire going through one: { effect, state } (fire.js), or null
     this.burning = null;
+    // sent back by a frying pan (pan.js), who to, or null, whether it's nearly there, and seconds it's still stopped on it
+    this.batted = false;
+    this.home = null;
+    this.arriving = false;
+    this.heldFor = 0;
     // its spot's gone over the top edge of a wall it's flying down the screen into (blocked())
     this.over = false;
   }
 
   // false once it's gone. world is what characters know (top of character.js)
   update(dt, world) {
+    if (this.heldFor > 0) {
+      this.heldFor -= dt;
+      return true;
+    }
     if (this.sinking) {
       this.sinking.time += dt;
       return this.sinking.time < ARROW.sinkTime;
@@ -1423,6 +1441,12 @@ class Arrow {
     this.from ??= typeof Cliffs === 'undefined' || !map.forFrame ? 0 : Cliffs.level(map, this.x, this.y);
     this.dripping(dt);
     let left = Math.min(this.weapon.arrowSpeed * dt, this.weapon.reach - this.travelled);
+    // after them till it's nearly there, so it doesn't turn back if it misses
+    if (this.home && !this.home.dead && !this.arriving) {
+      const [x, y] = [this.home.x - this.x, this.home.y + feetBelowCentre(this.home.settings) - this.y];
+      this.angle = Math.atan2(y, x);
+      this.arriving = Math.hypot(x, y) < left + TILE;
+    }
     const cos = Math.cos(this.angle);
     const sin = Math.sin(this.angle);
     // its spot going over a wall's top edge into it, flying down the screen (blocked())
@@ -1450,6 +1474,11 @@ class Arrow {
       this.travelled += step;
       this.height = this.startHeight * this.fall(this.travelled / this.weapon.reach);
       this.skimming(tile, step);
+      const catcher = this.targets(world).find((t) => t.swing?.catches?.(this));
+      if (catcher) {
+        catcher.swing.sendBack(this, world); // pan.js
+        return true;
+      }
       // rolled through, it flies on past them for good
       const dodger = this.targets(world).find((t) => t.dodging() && !this.pierced.has(t) && this.touches(t));
       if (dodger) {
@@ -1458,14 +1487,31 @@ class Arrow {
       }
       const target = this.targets(world).find((t) => t.hittable() && !this.pierced.has(t) && this.touches(t));
       if (target) {
+        const on = this.goesThrough(target);
         this.strike(target);
-        // a full draw flies on through its pierce more
         this.pierced.add(target);
-        if (this.pierced.size > this.weapon.pierce) return false;
+        if (!on) return false;
       }
     }
     if (this.travelled >= this.weapon.reach) this.land(map);
     return true;
+  }
+
+  // does it fly on once it's hit target? a full draw goes through its pierce of them first, and one that's been sent back
+  // to someone stops at them
+  goesThrough(target) {
+    return target !== this.home && this.pierced.size < this.weapon.pierce;
+  }
+
+  // owner's sent it back the way of angle (Parry in pan.js), after home if there's anyone, so it's their shot now, setting
+  // off again from out px in front of them
+  sentBack(owner, angle, out, weapon, home) {
+    const down = feetBelowCentre(owner.settings);
+    Object.assign(this, {
+      owner, angle, weapon, home, arriving: false, batted: true, travelled: 0, pierced: new Set(), from: undefined, over: false, wet: null,
+      x: owner.x + Math.cos(angle) * out, y: owner.y + down + Math.sin(angle) * out,
+      height: down, startHeight: down, footY: owner.y + owner.h / 2,
+    });
   }
 
   // how high it still is t of the way to its reach (0 to 1), from 1 at the start: level for most of the

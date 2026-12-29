@@ -185,6 +185,8 @@ class Character {
     // how charged up its next held back swing starts, 0 to 1, for sending people flying into each other, and seconds
     // that lasts (crashInto() in weapons.js)
     this.warmth = this.warmFor = 0;
+    // how hot its frying pan is from sending shots back, and seconds till it's cooled down (pan.js)
+    this.heat = this.heatFor = 0;
     // world px its camera looks ahead while it's lining one up, and seconds till it stops (MeleeSwing.holdBack())
     this.lead = { x: 0, y: 0 };
     this.leadFor = 0;
@@ -281,7 +283,7 @@ class Character {
     // the trail waits for the hurt flash, then drains down. healing tops it straight up
     if (this.hurtTimer === 0) this.trailHealth = Math.max(this.health, this.trailHealth - this.maxHealth * COMBAT.healthDrain * dt);
     this.trailHealth = Math.max(this.trailHealth, this.health);
-    for (const timer of ['hurtTimer', 'attackCooldown', 'attackBuffer', 'comboLeft', 'stagger', 'dazed', 'dazeRest', 'rollCooldown', 'rollBuffer', 'gliding', 'gettingUp', 'fromRoll', 'counter', 'fighting', 'winded', 'invincible', 'safe', 'squash', 'warmFor', 'leadFor']) {
+    for (const timer of ['hurtTimer', 'attackCooldown', 'attackBuffer', 'comboLeft', 'stagger', 'dazed', 'dazeRest', 'rollCooldown', 'rollBuffer', 'gliding', 'gettingUp', 'fromRoll', 'counter', 'fighting', 'winded', 'invincible', 'safe', 'squash', 'warmFor', 'heatFor', 'leadFor']) {
       // a roll asked for mid-swing waits for the end of it
       if (this.swing && timer === 'rollBuffer') continue;
       this[timer] = Math.max(0, this[timer] - dt);
@@ -825,6 +827,8 @@ class Character {
     // EXPERIMENT(attack-poses): take out the hasPaws() bit
     const fighting = ((this.heldGun() || (typeof HeldLights !== 'undefined' && HeldLights.aims(this))) && hasPaws(this)) || this.swing || this.charge !== null || this.attackBuffer > 0 || this.comboLeft > 0;
     if (this.roll) this.facing = directionFromAngle(this.roll.angle);
+    // the shot its pan's just hit back, not its aim (pan.js)
+    else if ((this.swing?.rung ?? -1) >= 0) this.facing = directionFromAngle(this.swing.angle);
     else if (!fighting && (move.x || move.y)) this.facing = directionFromAngle(Math.atan2(move.y, move.x));
     else if (!fighting && !this.standingFacesAim) this.facing = this.shownFacing;
     this.shownFacing = this.facing;
@@ -1222,23 +1226,28 @@ class Character {
   // flash and your accent colour once waiting any longer does nothing. a click doesn't show it. before that, the head
   // start it's got (warmth), going faint as it runs out
   drawWindup() {
+    if (this.currentWeapon()?.parry > 0) return drawParryBar(this); // pan.js
     const s = this.swing;
     const charging = s?.charging && s.charge >= 0.05;
     if (!charging && !(this.warmFor > 0 && holdsBack(this.currentWeapon()))) return;
     const power = charging ? s.power : this.warmth;
     const full = charging ? s.charge - s.weapon.chargeTime : -1;
     const flash = full >= 0 && full < SWING.flash;
+    this.drawFeetBar(power, flash ? 255 : full >= 0 ? uiLook().accent : 'rgba(255, 255, 255, 0.55)', flash ? 2 : 0, charging ? 1 : Math.min(1, this.warmFor));
+  }
+
+  // a little bar under its feet, `part` of it full (0 to 1), grown px bigger all round
+  drawFeetBar(part, colour, grown = 0, alpha = 1) {
     const [w, h] = [40, 4];
-    const grown = flash ? 2 : 0;
     const x = Math.round(this.x) - w / 2;
     const y = Math.round(this.y + this.h / 2) + 10;
     push();
-    if (!charging) drawingContext.globalAlpha *= Math.min(1, this.warmFor);
+    drawingContext.globalAlpha *= alpha;
     noStroke();
     fill(0, 0, 0, 160);
     rect(x - 1 - grown, y - 1 - grown, w + 2 + grown * 2, h + 2 + grown * 2);
-    fill(flash ? 255 : full >= 0 ? uiLook().accent : 'rgba(255, 255, 255, 0.55)');
-    rect(x - grown, y - grown, Math.round(w * power) + grown * 2, h + grown * 2);
+    fill(colour);
+    rect(x - grown, y - grown, Math.round(w * part) + grown * 2, h + grown * 2);
     pop();
   }
 

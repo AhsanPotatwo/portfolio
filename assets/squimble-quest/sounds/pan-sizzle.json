@@ -1,0 +1,15 @@
+{
+  "wave": "noise",
+  "pitch": 5000,
+  "attack": 6,
+  "sustain": 120,
+  "punch": 30,
+  "decay": 420,
+  "crackle": 120,
+  "crackleLength": 7,
+  "crackleDepth": 70,
+  "highPass": 45,
+  "volume": 29,
+  "range": 12,
+  "doppler": 0
+}

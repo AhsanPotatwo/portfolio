@@ -252,7 +252,7 @@ class Player extends Character {
     this.pushLocked = false;
     this.stagger = this.dazed = this.dazeRest = 0;
     this.roll = this.flung = null;
-    this.warmFor = this.leadFor = 0;
+    this.warmFor = this.heatFor = this.leadFor = 0;
     this.gliding = 0;
     this.winded = 0;
     this.gettingUp = 0;

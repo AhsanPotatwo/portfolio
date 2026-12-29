@@ -24,6 +24,7 @@
 //   weapons.js    weapons, their swings and arrows
 //   swings.js     how swings and jabs look: the weapon in the hand and its slash
 //   batting.js    how a baseball bat's swung, from the stance to over the shoulder
+//   pan.js        the frying pan: hitting shots back with it
 //   poses.js      how a character holds what's in its hands: its arms, and its body behind a blow (EXPERIMENT(attack-poses))
 //   particles.js  particle effects: bits that fly up, fall and fade (blood when something's hit)
 //   wakes.js      the V behind whoever wades through a liquid
@@ -698,6 +699,7 @@ function drawScene() {
     // an arrow flying behind a wall is hidden by it like anything else, but not one whose spot's gone
     // over a wall's top edge: its tip's on the top then (Arrow.blocked() in weapons.js)
     ...arrows.filter((a) => near(a.x, a.y, a.height + ARROW.length * 2)).map((a) => ({ y: a.y, draw: () => {
+      if (a.batted) drawStreak(a); // pan.js
       a.draw();
       if (!a.over) worldMap.drawWallsOver({ x0: a.x - ARROW.length, y0: a.y - a.height - ARROW.length, x1: a.x + ARROW.length, y1: a.y + 4 }, a.y);
     } })),

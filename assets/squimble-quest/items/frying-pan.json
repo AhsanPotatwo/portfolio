@@ -1,0 +1,25 @@
+{
+  "label": "Frying Pan",
+  "category": "weapon",
+  "weapon": {
+    "damage": 24,
+    "reach": 54,
+    "arc": 120,
+    "swingTime": 0.28,
+    "cooldown": 1.1,
+    "colour": "#d5dce0",
+    "windup": 0.14,
+    "knockback": 360,
+    "stagger": 0.4,
+    "shake": 5,
+    "hitStop": 0.07,
+    "comboWindow": 0.35,
+    "parry": 0.42,
+    "parryPower": 2.5,
+    "hitSound": "pan-bonk"
+  },
+  "rarity": "common",
+  "colour": "#59636b",
+  "image": "assets/squimble-quest/items/frying-pan.png",
+  "heldImage": "assets/squimble-quest/items/frying-pan-held.png"
+}

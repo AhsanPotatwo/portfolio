@@ -60,6 +60,8 @@ const HIT_SETTINGS = [
 const WEAPON_WIDE_SETTINGS = [
   { key: 'comboWindow', label: 'Combo time', min: 0, max: 1.5, step: 0.05, unit: 's', tip: 'Seconds after the cooldown that attacking still carries on the combo' },
   { key: 'chargeTime', label: 'Charge time', min: 0, max: 3, step: 0.05, unit: 's', tip: "Seconds holding attack to fully draw a shot, then let go. On a swing, seconds held back to get to its charged hit. 0 goes on click" },
+  { key: 'parry', label: 'Parry', min: 0, max: 1, step: 0.01, unit: 's', tip: "Swings only. Seconds after clicking that it hits shots back at whoever sent them, and is ready again if it does. 0 can't" },
+  { key: 'parryPower', label: 'Parry power', min: 0.5, max: 6, step: 0.1, unit: '×', tip: "A shot that's sent back does its damage times this" },
   { key: 'nearest', label: 'Min throw', min: 0, max: 400, step: 5, unit: 'px', tip: "Throwing only. It can't throw any shorter than this, so it goes over the head of anyone nearer. A tile's 32" },
   { key: 'minPower', label: 'Tap power', min: 0.05, max: 1, step: 0.05, unit: '×', tip: 'How strong a shot let go straight away is. Damage, range, speed and knockback grow to full' },
   { key: 'chargeSlow', label: 'Draw walk', min: 0.1, max: 1, step: 0.05, unit: '×', tip: 'How fast you walk while drawing or charging. 1 is normal speed' },
@@ -326,7 +328,7 @@ class WeaponPreview extends UIElement {
       Object.assign(c, {
         y: 0, health: c.maxHealth, pushVelocity: { x: 0, y: 0 }, pushLocked: false, stagger: 0, dazed: 0, dazeRest: 0, frozen: 0, swing: null, follow: null, flung: null,
         attackCooldown: 0, attackBuffer: 0, comboStep: 0, comboLeft: 0, backhand: false, roll: null, breath: ROLL.breaths, fighting: 0, winded: 0, gliding: 0, gettingUp: 0, fromRoll: 0, counter: 0,
-        invincible: 0, squash: 0, warmFor: 0, leadFor: 0,
+        invincible: 0, squash: 0, warmFor: 0, heatFor: 0, leadFor: 0,
       });
       c.stopDrawing();
     }
