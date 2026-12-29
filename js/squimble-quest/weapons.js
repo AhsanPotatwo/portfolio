@@ -451,13 +451,15 @@ function wieldedHit(hit, settings, next = false) {
 // front times, wide is half its length (it's nearer you) and it's tilted like archers do, cant px down for
 // every px across. facing away it's high px further, over their head.
 // it starts low px lower and near px closer in and takes raise seconds to come up, then after a shot jumps
-// kick px forward, the string shaking, and goes back there (POSE.loosed, poses.js). wood, back (its outside)
-// and string are its colours (the arrow's head is the weapon's colour)
+// kick px forward, the string shaking, and goes back there (POSE.loosed, poses.js). wood, back (its outside),
+// string and twine (round the grip, light and dark) are its colours (the arrow's head is the weapon's colour).
+// leaf is the one still growing on its upper limb, [px out from the limb, px along it, colour] each
 const DRAWN_BOW = {
   grip: 12, half: 7, bend: 1.5, bent: 4, pull: 10,
   shoulder: 2.5, flat: 0.8, front: 0.55, wide: 10, cant: 0.35, high: 4,
   low: 5, near: 3, raise: 0.22, kick: 1.5,
-  wood: '#a8723f', back: '#754b29', string: '#e8e0d0',
+  wood: '#a0764c', back: '#583b29', string: '#e2d0a0', twine: ['#e2d0a0', '#ab8f60'],
+  leaf: [[2, 0, '#7c5638'], [3, 0, '#4f7a38'], [3, 1, '#74a544'], [4, 0, '#74a544'], [4, 1, '#a5cb5c']],
 };
 
 // a shot being drawn (bow is bowOut()'s, poses.js): the bow in the shooter's hands, a picture px at a time
@@ -466,7 +468,7 @@ const DRAWN_BOW = {
 // show it too, so you can see an archer getting ready. just after a shot it has no arrow on it. world
 // positions (inside camera.begin/end)
 function drawDrawnBow(owner, bow) {
-  const { angle, grip, nock, tips, lift, half, cant } = drawnBowAt(owner, bow);
+  const { angle, grip, nock, tips, lift, half, cant, side: upper = -1 } = drawnBowAt(owner, bow);
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   // world px of a point u picture px along the aim and v across it, on the same px as its owner's picture
@@ -480,9 +482,12 @@ function drawDrawnBow(owner, bow) {
   for (let s = 0; s <= 1; s += 0.05) {
     for (const side of [-1, 1]) put(nock + (tips - nock + side * half * cant) * s, side * half * s, DRAWN_BOW.string);
   }
-  // two px thick like its icon, darker on the outside
+  // how far out a limb is, v along it
+  const limb = (v) => grip - (grip - tips) * (v / half) ** 2 + v * cant;
+  for (const [out, along, colour] of DRAWN_BOW.leaf) put(limb(upper * half * 0.6) + out, upper * (half * 0.6 + along), colour);
+  // two px thick like its icon and darker on the outside, thinning to one at the tips
   for (const [out, colour] of [[1, DRAWN_BOW.back], [0, DRAWN_BOW.wood]]) {
-    for (let v = -half; v <= half; v += 0.25) put(grip + out - (grip - tips) * (v / half) ** 2 + v * cant, v, colour);
+    for (let v = -half; v <= half; v += 0.25) if (!out || Math.abs(v) < half * 0.75) put(limb(v) + out, v, Math.abs(v) <= 1.5 ? DRAWN_BOW.twine[out] : colour);
   }
   const ctx = drawingContext;
   push();
