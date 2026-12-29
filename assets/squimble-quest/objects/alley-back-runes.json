@@ -1,0 +1,31 @@
+{
+  "folder": "City/Lights and signs",
+  "width": 2,
+  "colour": "#271d28",
+  "standing": true,
+  "light": [
+    {
+      "light": "neon-cyan",
+      "x": 8,
+      "height": 94,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "radius": 140,
+      "strength": 0.95,
+      "glow": 0.22,
+      "glowSize": 52
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/alley-back-runes.png",
+    "frames": 4,
+    "fps": 4
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/alley-back-runes-glow.png",
+    "frames": 4,
+    "fps": 4
+  },
+  "shadow": "none"
+}

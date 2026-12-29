@@ -2,34 +2,41 @@
   "folder": "City/Buildings",
   "width": 5,
   "height": 3,
-  "colour": "#2c4652",
+  "colour": "#26454e",
   "standing": true,
   "solid": true,
-  "image": {
-    "image": "assets/squimble-quest/objects/city/laundromat.png"
-  },
-  "glowImage": {
-    "image": "assets/squimble-quest/objects/city/laundromat-glow.png"
-  },
   "shadow": "box",
-  "shadowHeight": 128,
+  "shadowHeight": 144,
   "light": [
     {
-      "light": "store-window",
-      "x": -25,
-      "length": 60,
-      "colour": "#d8f4ff",
-      "strength": 0.8,
-      "radius": 175
+      "light": "shop-window",
+      "x": -18,
+      "length": 76,
+      "radius": 175,
+      "strength": 1.1,
+      "colour": "#c0f4ff"
     },
     {
       "light": "neon-cyan",
-      "x": 6,
-      "height": 108,
-      "length": 0,
+      "x": 0,
+      "height": 102,
+      "length": 70,
       "cone": 360,
-      "radius": 80,
-      "strength": 0.6
+      "shadows": false,
+      "radius": 130,
+      "strength": 0.95,
+      "glow": 0.22,
+      "glowSize": 40
     }
-  ]
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/laundromat.png",
+    "frames": 4,
+    "fps": 3
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/laundromat-glow.png",
+    "frames": 4,
+    "fps": 3
+  }
 }

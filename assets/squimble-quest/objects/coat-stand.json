@@ -1,19 +1,20 @@
 {
-  "folder": "Wasteland/Remains",
-  "colour": "#7a3632",
+  "folder": "City/Office",
+  "colour": "#b8935f",
   "standing": true,
   "solid": true,
+  "hitbox": [
+    24,
+    16
+  ],
   "image": {
-    "image": "assets/squimble-quest/objects/wasteland/coat-stand.png",
-    "frames": 8,
-    "fps": 5
+    "image": "assets/squimble-quest/objects/city/coat-stand.png"
   },
   "shadowImage": {
-    "image": "assets/squimble-quest/objects/wasteland/coat-stand-shadow.png",
-    "frames": 13,
+    "image": "assets/squimble-quest/objects/city/coat-stand-shadow.png",
+    "frames": 9,
     "fps": 0
   },
-  "shadowEvery": 3,
-  "shadowDepth": 16,
-  "hitbox": [16, 12]
+  "shadowEvery": 4,
+  "shadowDepth": 7
 }

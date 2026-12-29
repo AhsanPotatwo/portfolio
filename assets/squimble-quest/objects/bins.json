@@ -1,11 +1,21 @@
 {
   "folder": "City/Street",
   "width": 2,
-  "colour": "#2e6a44",
+  "colour": "#4a5464",
   "standing": true,
   "solid": true,
-  "shadowDepth": 8,
+  "hitbox": [
+    60,
+    24
+  ],
   "image": {
     "image": "assets/squimble-quest/objects/city/bins.png"
-  }
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/bins-shadow.png",
+    "frames": 5,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 18
 }

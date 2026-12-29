@@ -1,11 +1,21 @@
 {
   "folder": "City/Street",
-  "width": 2,
-  "colour": "#24402e",
+  "width": 3,
+  "colour": "#224b4c",
   "standing": true,
   "solid": true,
-  "shadowDepth": 32,
+  "hitbox": [
+    80,
+    30
+  ],
   "image": {
     "image": "assets/squimble-quest/objects/city/dumpster.png"
-  }
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/dumpster-shadow.png",
+    "frames": 5,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 30
 }

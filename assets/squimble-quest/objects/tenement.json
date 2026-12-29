@@ -2,7 +2,7 @@
   "folder": "City/Buildings",
   "width": 8,
   "height": 3,
-  "colour": "#26454e",
+  "colour": "#3c2b35",
   "standing": true,
   "solid": true,
   "shadow": "box",
@@ -13,15 +13,15 @@
       "x": -4,
       "length": 72,
       "radius": 175,
-      "strength": 0.8,
-      "colour": "#8affa0"
+      "strength": 0.95,
+      "colour": "#7dff98"
     },
     {
       "light": "shop-window",
-      "x": 88,
+      "x": 94,
       "length": 18,
-      "radius": 90,
-      "strength": 0.7,
+      "radius": 100,
+      "strength": 0.85,
       "height": 70
     }
   ],

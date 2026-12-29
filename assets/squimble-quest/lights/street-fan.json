@@ -1,0 +1,13 @@
+{
+  "colour": "#ffb45a",
+  "radius": 110,
+  "strength": 0.9,
+  "height": 90,
+  "shadows": false,
+  "glow": 0,
+  "glowSize": 0,
+  "shaft": 0,
+  "pool": 190,
+  "spin": 62,
+  "glass": "assets/squimble-quest/lights/glass/street-fan.png"
+}

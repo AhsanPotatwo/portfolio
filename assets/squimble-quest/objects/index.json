@@ -564,8 +564,6 @@
   "lane-gate",
   "rubbish-bags",
   "drum-fire",
-  "lost-notice",
-  "umbrella-den",
   "jet-bike",
   "lane-lights",
   "office-window",
@@ -579,5 +577,8 @@
   "glass-rail",
   "strip-rail",
   "stair-lamp",
-  "stair-lamp-old"
+  "stair-lamp-old",
+  "alley-back-door",
+  "alley-back-ladder",
+  "alley-back-runes"
 ]

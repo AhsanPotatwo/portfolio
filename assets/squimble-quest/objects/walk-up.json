@@ -10,19 +10,25 @@
   "light": [
     {
       "light": "shop-window",
-      "x": 60,
-      "length": 30,
-      "radius": 110,
-      "strength": 0.9,
-      "height": 80,
+      "x": 58,
+      "length": 26,
+      "radius": 120,
+      "strength": 1,
+      "height": 70,
       "colour": "#ffc880"
     },
     {
-      "light": "shop-window",
-      "x": -74,
-      "length": 30,
-      "radius": 70,
-      "strength": 0.45
+      "light": "neon-amber",
+      "x": -4,
+      "height": 40,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "radius": 80,
+      "strength": 0.5,
+      "flicker": "none",
+      "glow": 0.25,
+      "glowSize": 22
     }
   ],
   "image": {

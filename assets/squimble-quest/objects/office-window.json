@@ -6,14 +6,6 @@
   "light": [
     {
       "light": "neon-blinds"
-    },
-    {
-      "light": "neon-blinds",
-      "colour": "#4fd8ea",
-      "x": 14,
-      "throw": 145,
-      "strength": 1.1,
-      "flicker": "none"
     }
   ],
   "image": {

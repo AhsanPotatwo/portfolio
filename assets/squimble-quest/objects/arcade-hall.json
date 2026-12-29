@@ -2,7 +2,7 @@
   "folder": "City/Buildings",
   "width": 14,
   "height": 3,
-  "colour": "#2c2a52",
+  "colour": "#272b54",
   "standing": true,
   "solid": true,
   "shadow": "box",
@@ -11,21 +11,32 @@
     {
       "light": "shop-window",
       "x": 0,
-      "length": 400,
-      "radius": 160,
-      "strength": 0.95,
-      "colour": "#8ad8ff",
+      "length": 380,
+      "radius": 165,
+      "strength": 0.9,
+      "colour": "#8a9cff",
+      "height": 40
+    },
+    {
+      "light": "shop-window",
+      "x": 0,
+      "length": 110,
+      "radius": 165,
+      "strength": 1,
+      "colour": "#4fe4ff",
       "height": 40
     },
     {
       "light": "neon-cyan",
       "x": 0,
-      "height": 240,
-      "length": 0,
+      "height": 242,
+      "length": 150,
       "cone": 360,
       "shadows": false,
-      "radius": 200,
-      "strength": 0.7
+      "radius": 220,
+      "strength": 0.95,
+      "glow": 0.22,
+      "glowSize": 52
     }
   ],
   "image": {

@@ -2,33 +2,46 @@
   "folder": "City/Buildings",
   "width": 5,
   "height": 3,
-  "colour": "#8a949c",
+  "colour": "#809698",
   "standing": true,
   "solid": true,
+  "shadow": "box",
+  "shadowHeight": 176,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -24,
+      "length": 70,
+      "radius": 175,
+      "strength": 1.05,
+      "colour": "#c8ffe4"
+    },
+    {
+      "light": "neon-cyan",
+      "x": 52,
+      "height": 126,
+      "length": 0,
+      "cone": 360,
+      "shadows": false,
+      "radius": 150,
+      "strength": 0.95,
+      "glow": 0.22,
+      "glowSize": 44,
+      "colour": "#4aff88"
+    },
+    {
+      "light": "shop-window",
+      "x": 48,
+      "length": 34,
+      "radius": 175,
+      "strength": 0.7,
+      "colour": "#c8ffe4"
+    }
+  ],
   "image": {
     "image": "assets/squimble-quest/objects/city/clinic.png"
   },
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/clinic-glow.png"
-  },
-  "shadow": "box",
-  "shadowHeight": 176,
-  "light": [
-    {
-      "light": "store-window",
-      "x": -36,
-      "length": 70,
-      "radius": 175
-    },
-    {
-      "light": "neon-cyan",
-      "x": 60,
-      "height": 172,
-      "length": 0,
-      "cone": 360,
-      "radius": 90,
-      "colour": "#4af0a0",
-      "strength": 0.7
-    }
-  ]
+  }
 }

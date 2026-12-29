@@ -36,12 +36,12 @@
     {"type":"filing-cabinets","col":-7,"row":-3,"id":"co0002"},
     {"type":"detective-desk","col":-2,"row":0,"id":"co0003"},
     {"type":"red-armchair","col":-4,"row":2,"id":"co0004"},
-    {"type":"umbrella-stand","col":2,"row":4,"id":"co0005"},
-    {"type":"crates","col":4,"row":-2,"id":"co0006"}
+    {"type":"coat-stand","col":2,"row":4,"id":"co0005"},
+    {"type":"crates","col":5,"row":3,"id":"co0006"}
   ],
   "enemies": [],
   "npcs": [
-    {"type":"city-detective","col":0,"row":-2,"id":"cnmallow"}
+
   ],
   "areas": [],
   "sounds": []

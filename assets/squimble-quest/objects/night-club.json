@@ -11,22 +11,26 @@
     {
       "light": "shop-window",
       "x": 0,
-      "length": 60,
-      "radius": 140,
-      "strength": 0.9,
-      "colour": "#ff8ac4",
-      "height": 50
+      "length": 70,
+      "radius": 160,
+      "strength": 1.2,
+      "colour": "#ff4aa4",
+      "height": 50,
+      "glow": 0.22,
+      "glowSize": 34
     },
     {
       "light": "neon-pink",
       "x": 0,
-      "height": 130,
-      "length": 0,
+      "height": 128,
+      "length": 120,
       "cone": 360,
       "shadows": false,
-      "colour": "#b07aff",
-      "radius": 150,
-      "strength": 0.7
+      "radius": 180,
+      "strength": 0.95,
+      "glow": 0.22,
+      "glowSize": 52,
+      "colour": "#a868ff"
     }
   ],
   "image": {

@@ -1,0 +1,24 @@
+{
+  "folder": "City/Lights and signs",
+  "width": 3,
+  "colour": "#33222b",
+  "standing": true,
+  "light": [
+    {
+      "light": "shop-window",
+      "x": -18,
+      "length": 30,
+      "radius": 130,
+      "strength": 0.9,
+      "height": 110,
+      "colour": "#ffb45a"
+    }
+  ],
+  "image": {
+    "image": "assets/squimble-quest/objects/city/alley-back-ladder.png"
+  },
+  "glowImage": {
+    "image": "assets/squimble-quest/objects/city/alley-back-ladder-glow.png"
+  },
+  "shadow": "none"
+}
