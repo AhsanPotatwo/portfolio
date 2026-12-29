@@ -282,6 +282,7 @@ async function loadGame() {
   const bar = setInterval(() => {
     const { asked, done } = data ? DataFiles.files : PICTURES;
     gameLoading.progress((data ? 0 : 0.5) + (done / asked) / 2);
+    gameLoading.text(DataFiles.stuck > 0 ? "Can't reach the game's files. Trying again…" : 'Loading…');
   }, 100);
 
   await Promise.all(Object.keys(DATA_KINDS).filter((kind) => kind !== 'map').map((kind) => DataFiles.load(kind)));
@@ -290,8 +291,15 @@ async function loadGame() {
   player.giveStartingItems();
   // the editor starts with the first tile picked, which exists now
   Editor.checkSelected();
-  // no map files loaded, so use the blank stand-in map (maps.js)
   if (Object.keys(MAPS).length === 0) {
+    // the site's files are broken, which a player can't do anything about but come back
+    if (location.protocol !== 'file:') {
+      console.error('No map files could be loaded. The warnings above say why.');
+      clearInterval(bar);
+      gameLoading.text("The game couldn't load. Try refreshing the page in a minute.");
+      return;
+    }
+    // the page was opened without a server, so nothing can load: use the blank stand-in map (maps.js), which says so
     console.warn('No map files could be loaded, so the game is on a blank stand-in map.');
     addMap(FALLBACK_MAP, buildFallbackMap);
   }

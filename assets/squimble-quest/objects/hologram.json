@@ -34,8 +34,8 @@
   ],
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/hologram-light.png",
-    "frames": 56,
-    "fps": 8
+    "frames": 78,
+    "fps": 12
   },
   "ringImage": {
     "image": "assets/squimble-quest/objects/city/hologram-ring.png"

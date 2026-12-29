@@ -176,19 +176,38 @@ function loadArtOf(type, kind) {
 // computer, and download files for you to put in those folders
 
 // gives a promise of a json file's data from the site. if it fails, the error says why, plus a hint
-// about running a local server if the page was opened as file://
-function fetchJson(path) {
-  return fetch(path)
+// about running a local server if the page was opened as file://. its `hopeless` is true when asking again
+// won't help: the file isn't there, or nothing can load
+function fetchJson(path, options) {
+  let missing = false;
+  return fetch(path, options)
     .then((response) => {
-      if (!response.ok) throw new Error(`the file wasn't found (${response.status})`);
+      missing = response.status === 404 || response.status === 410;
+      if (missing) throw new Error(`the file wasn't found (${response.status})`);
+      if (!response.ok) throw new Error(`the server couldn't send it (${response.status})`);
       return response.json();
     })
     .catch((err) => {
       const hint = location.protocol === 'file:'
         ? '. Files only load when the site is run through a local server, see the README in assets/squimble-quest/maps'
         : '';
-      throw new Error(err.message + hint);
+      throw Object.assign(new Error(err.message + hint), { hopeless: missing || hint !== '', broken: err instanceof SyntaxError });
     });
+}
+
+// fetchJson(), asking again after a moment if it fails, a bit longer each time. gives up after `tries`, or
+// straight away if it's hopeless. onRetry() gets called before each wait
+async function fetchJsonAgain(path, tries, onRetry) {
+  for (let tried = 1; ; tried++) {
+    try {
+      // the browser might have kept a bad copy, so it checks with the site after the first
+      return await fetchJson(path, tried > 1 ? { cache: 'no-cache' } : undefined);
+    } catch (err) {
+      if (err.hopeless || tried >= tries) throw err;
+      onRetry?.();
+      await new Promise((done) => setTimeout(done, 300 * 2 ** (tried - 1)));
+    }
+  }
 }
 
 // opens the browser's file picker (the only way a web page is allowed to read your files), then calls

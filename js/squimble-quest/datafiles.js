@@ -16,6 +16,9 @@
 // the live site gets them all in one file, all.json, which tests/bundle.js makes, and this computer (localhost) the files
 // themselves, so what you've just changed is always what you see.
 //
+// a file that doesn't come gets asked for again, then taken from the other of those two, and with no connection at
+// all the loading screen waits for one (getFile()), so the game never starts with everything missing.
+//
 // the editor's Export buttons download every file of their kinds that's new or changed since the page
 // loaded (DataFiles.export()), and say which folder each one goes in and which names to add to
 // index.json.
@@ -46,9 +49,15 @@ const DATA_KINDS = {
   map:    'maps/',
 };
 
+// how many times a file's asked for before trying somewhere else, about 2 seconds
+const FILE_TRIES = 4;
+// how many files are on their way at once. there are over a thousand, and asked for all together chrome refuses
+// some of them, which is how the maps' index used to go missing
+const FILES_AT_ONCE = 60;
+
 // every file in one, by its path in DATA_FOLDER, or null to get them one by one (tests/bundle.js)
 const ALL_DATA = typeof location === 'undefined' || ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname) ? null
-  : fetchJson(`${DATA_FOLDER}all.json`).catch(() => null); // utils.js
+  : fetchJsonAgain(`${DATA_FOLDER}all.json`, FILE_TRIES).catch(() => null); // utils.js
 
 const DataFiles = {
   // what each kind does with its files, from register()
@@ -62,6 +71,12 @@ const DataFiles = {
   // each kind's files on their way, as { names, results }, and how many files that is (fetch())
   fetched: {},
   files: { asked: 0, done: 0 },
+  // how many of those can't be reached at the moment, which the loading screen says (loadGame() in sketch.js)
+  stuck: 0,
+  // how many are on their way, the ones waiting for a turn (ask()), and the last one that came
+  asking: 0,
+  queue: [],
+  came: null,
 
   // how a kind's files get used:
   //   define(name, settings)  adds one to the game from its file. it can give back a promise, like a
@@ -79,7 +94,7 @@ const DataFiles = {
     const folder = DATA_FOLDER + DATA_KINDS[kind];
     const get = (file) => {
       this.files.asked++;
-      return Promise.resolve(ALL_DATA).then((all) => all?.[DATA_KINDS[kind] + file] ?? fetchJson(folder + file)).finally(() => this.files.done++); // utils.js
+      return this.getFile(DATA_KINDS[kind] + file).finally(() => this.files.done++);
     };
     return this.fetched[kind] ??= get('index.json').then((names) => {
       if (!Array.isArray(names) || names.some((name) => typeof name !== 'string')) {
@@ -90,6 +105,59 @@ const DataFiles = {
         return null;
       }))).then((results) => ({ names, results }));
     });
+  },
+
+  // downloads one file once there's room (FILES_AT_ONCE)
+  async ask(path) {
+    if (this.asking < FILES_AT_ONCE) this.asking++;
+    else await new Promise((turn) => this.queue.push(turn));
+    try {
+      const data = await fetchJsonAgain(DATA_FOLDER + path, FILE_TRIES); // utils.js
+      this.came = path;
+      return data;
+    } finally {
+      // the next one takes its place
+      if (this.queue.length > 0) this.queue.shift()();
+      else this.asking--;
+    }
+  },
+
+  // one file's data, by its path in DATA_FOLDER, from wherever it can be had. it gives up on one that's missing or
+  // broken, or that still won't come when one that did before would (an ad blocker, say). while nothing comes it keeps asking
+  async getFile(path) {
+    const all = await ALL_DATA;
+    if (all?.[path]) return all[path];
+    let stuck = false;
+    let refused = 0;
+    try {
+      for (;;) {
+        try {
+          return await this.ask(path);
+        } catch (err) {
+          const spare = await this.spareFile(path);
+          if (spare) {
+            console.warn(`Couldn't load "${DATA_FOLDER}${path}": ${err.message}. Used its copy in all.json, which might be older.`);
+            return spare;
+          }
+          if (err.hopeless || err.broken || (await this.reachable() && ++refused > 1)) throw err;
+          if (!stuck) this.stuck++;
+          stuck = true;
+        }
+      }
+    } finally {
+      if (stuck) this.stuck--;
+    }
+  },
+
+  // whether the site can be reached right now: one that's come already is asked for again
+  reachable() {
+    return this.came ? fetchJson(DATA_FOLDER + this.came, { cache: 'no-store' }).then(() => true, () => false) : false;
+  },
+
+  // a file's copy in all.json, or null. it's only downloaded once something needs it, and again if that failed
+  async spareFile(path) {
+    this.spare ??= fetchJson(`${DATA_FOLDER}all.json`).catch(() => (this.spare = null));
+    return (await this.spare)?.[path] ?? null;
   },
 
   // loads every file listed in a kind's index.json, all at once, and defines them in the index's order.
@@ -108,9 +176,15 @@ const DataFiles = {
           if (settings) console.warn(`"${folder}${name}.json" should be { } with settings in, so it's been left out.`);
           return null;
         }
-        const done = define(name, settings);
-        if (toData) this.saved[kind][name] = this.text(toData(name));
-        return done;
+        // one that can't be used doesn't take the rest with it
+        try {
+          const done = define(name, settings);
+          if (toData) this.saved[kind][name] = this.text(toData(name));
+          return done;
+        } catch (err) {
+          console.warn(`Couldn't use "${folder}${name}.json", so it's been left out: ${err.message}.`);
+          return null;
+        }
       })))
       .catch((err) => console.warn(`Couldn't load "${folder}index.json": ${err.message}.`))
       .then(() => loaded?.());
