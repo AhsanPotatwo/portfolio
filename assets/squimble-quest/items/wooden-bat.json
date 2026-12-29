@@ -2,7 +2,7 @@
   "label": "Wooden Bat",
   "category": "weapon",
   "weapon": {
-    "damage": 16,
+    "damage": 20,
     "reach": 66,
     "arc": 110,
     "swingTime": 0.16,
@@ -14,7 +14,7 @@
     "shake": 5,
     "hitStop": 0.04,
     "rollHit": {
-      "damage": 22,
+      "damage": 27,
       "arc": 140,
       "cooldown": 0.45,
       "knockback": 300,

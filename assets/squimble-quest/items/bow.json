@@ -3,7 +3,7 @@
   "category": "weapon",
   "weapon": {
     "attack": "shoot",
-    "damage": 25,
+    "damage": 30,
     "reach": 420,
     "cooldown": 0.25,
     "arrowSpeed": 620,

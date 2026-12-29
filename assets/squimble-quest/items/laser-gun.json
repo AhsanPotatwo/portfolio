@@ -3,7 +3,7 @@
   "category": "weapon",
   "weapon": {
     "attack": "laser",
-    "damage": 12,
+    "damage": 9,
     "reach": 520,
     "cooldown": 0.3,
     "arrowSpeed": 900,

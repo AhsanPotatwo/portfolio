@@ -2,7 +2,7 @@
   "label": "Axe",
   "category": "weapon",
   "weapon": {
-    "damage": 24,
+    "damage": 30,
     "reach": 70,
     "arc": 160,
     "swingTime": 0.24,
@@ -18,7 +18,7 @@
     "combo": [
       {},
       {
-        "damage": 40,
+        "damage": 46,
         "reach": 84,
         "arc": 240,
         "swingTime": 0.32,
@@ -32,7 +32,7 @@
       }
     ],
     "rollHit": {
-      "damage": 34,
+      "damage": 40,
       "reach": 78,
       "arc": 360,
       "swingTime": 0.34,

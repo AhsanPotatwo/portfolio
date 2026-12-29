@@ -8,7 +8,7 @@
   "speed": 85,
   "maxHealth": 1000,
   "weapon": {
-    "damage": 28,
+    "damage": 24,
     "reach": 96,
     "arc": 150,
     "swingTime": 0.26,
@@ -24,31 +24,31 @@
     "hitStop": 0.09,
     "combo": [
       {},
-      { "damage": 34, "reach": 112, "arc": 200, "windup": 0.3, "cooldown": 1.3, "knockback": 760, "lunge": 260, "shake": 13 }
+      { "damage": 28, "reach": 112, "arc": 200, "windup": 0.3, "cooldown": 1.3, "knockback": 760, "lunge": 260, "shake": 13 }
     ],
     "soundPitch": 0.65
   },
   "moves": [
     {
       "to": 170,
-      "weapon": { "attack": "slam", "damage": 36, "reach": 118, "impact": 50, "shock": 150, "windup": 0.65, "swingTime": 0.72, "cooldown": 1.6, "knockback": 700, "lunge": 80, "shake": 14, "colour": "#f1e6d5", "poise": 0.45, "stagger": 0.4, "shakeTime": 0.5, "hitStop": 0.09, "landSound": "club-slam", "soundPitch": 0.6 }
+      "weapon": { "attack": "slam", "damage": 30, "reach": 118, "impact": 50, "shock": 150, "windup": 0.65, "swingTime": 0.72, "cooldown": 1.6, "knockback": 700, "lunge": 80, "shake": 14, "colour": "#f1e6d5", "poise": 0.45, "stagger": 0.4, "shakeTime": 0.5, "hitStop": 0.09, "landSound": "club-slam", "soundPitch": 0.6 }
     },
     {
       "from": 120, "to": 235,
-      "weapon": { "attack": "leap", "damage": 38, "reach": 290, "impact": 54, "shock": 130, "windup": 0.5, "swingTime": 1.25, "cooldown": 2, "knockback": 700, "shake": 16, "colour": "#f1e6d5", "poise": 0.45, "stagger": 0.4, "shakeTime": 0.5, "hitStop": 0.09, "landSound": "club-slam", "soundPitch": 0.6 }
+      "weapon": { "attack": "leap", "damage": 32, "reach": 290, "impact": 54, "shock": 130, "windup": 0.5, "swingTime": 1.25, "cooldown": 2, "knockback": 700, "shake": 16, "colour": "#f1e6d5", "poise": 0.45, "stagger": 0.4, "shakeTime": 0.5, "hitStop": 0.09, "landSound": "club-slam", "soundPitch": 0.6 }
     },
     {
       "to": 200, "below": 0.5,
       "weapon": {
-        "attack": "slam", "damage": 30, "reach": 118, "impact": 50, "shock": 160, "windup": 0.6, "swingTime": 0.7, "cooldown": 1.3, "knockback": 560, "lunge": 80, "shake": 13, "colour": "#f1e6d5", "poise": 0.45, "stagger": 0.4, "shakeTime": 0.5, "hitStop": 0.09, "landSound": "club-slam", "soundPitch": 0.6,
-        "combo": [{}, { "windup": 0.3, "cooldown": 1 }, { "damage": 40, "windup": 0.95, "swingTime": 0.85, "cooldown": 2.6, "shock": 210, "knockback": 800, "shake": 18 }]
+        "attack": "slam", "damage": 25, "reach": 118, "impact": 50, "shock": 160, "windup": 0.6, "swingTime": 0.7, "cooldown": 1.3, "knockback": 560, "lunge": 80, "shake": 13, "colour": "#f1e6d5", "poise": 0.45, "stagger": 0.4, "shakeTime": 0.5, "hitStop": 0.09, "landSound": "club-slam", "soundPitch": 0.6,
+        "combo": [{}, { "windup": 0.3, "cooldown": 1 }, { "damage": 33, "windup": 0.95, "swingTime": 0.85, "cooldown": 2.6, "shock": 210, "knockback": 800, "shake": 18 }]
       }
     },
     {
       "from": 100, "to": 235, "below": 0.5,
       "weapon": {
-        "attack": "leap", "damage": 34, "reach": 290, "impact": 54, "shock": 110, "windup": 0.45, "swingTime": 1, "cooldown": 1.45, "knockback": 560, "shake": 14, "colour": "#f1e6d5", "poise": 0.45, "stagger": 0.4, "shakeTime": 0.5, "hitStop": 0.09, "landSound": "club-slam", "soundPitch": 0.6,
-        "combo": [{}, { "damage": 40, "windup": 0.35, "swingTime": 1.25, "cooldown": 2.2, "shock": 150, "knockback": 800, "shake": 18 }]
+        "attack": "leap", "damage": 28, "reach": 290, "impact": 54, "shock": 110, "windup": 0.45, "swingTime": 1, "cooldown": 1.45, "knockback": 560, "shake": 14, "colour": "#f1e6d5", "poise": 0.45, "stagger": 0.4, "shakeTime": 0.5, "hitStop": 0.09, "landSound": "club-slam", "soundPitch": 0.6,
+        "combo": [{}, { "damage": 33, "windup": 0.35, "swingTime": 1.25, "cooldown": 2.2, "shock": 150, "knockback": 800, "shake": 18 }]
       }
     }
   ],

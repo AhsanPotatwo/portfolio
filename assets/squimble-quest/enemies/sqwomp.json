@@ -7,7 +7,7 @@
   "speed": 125,
   "maxHealth": 20,
   "weapon": {
-    "damage": 3,
+    "damage": 5,
     "reach": 36,
     "arc": 70,
     "swingTime": 0.15,
