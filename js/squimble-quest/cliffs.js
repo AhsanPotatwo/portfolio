@@ -249,15 +249,20 @@ const Cliffs = {
     // there), with a side going on up from it or grass over it
     const cap = this.kind(map, col, top - 1) === 'side' ? 0 : 2;
     const ends = [-1, 1].map((d) => map.inside(col + d, row) && (!this.kind(map, col + d, foot) || !this.kind(map, col + d, top)));
-    // corners are round, but where the next front along only touches this one at a corner that would leave a gap
-    const kindOf = (c) => {
-      if (isFront(c)) return cap + 4;
-      if (cap && row === top && this.kind(map, c, row - 1)) return 8;
-      return cap && row === foot && this.kind(map, c, row + 1) ? 10 : cap;
+    // its corners are round: which piece it is on its left (0) and right (1), nothing if it carries straight on there
+    const kindOf = (i) => {
+      const c = col + (i ? 1 : -1);
+      const goesOn = (r) => ['front', 'side'].includes(this.kind(map, c, r));
+      // does the rock beside it go on up past its top, or down past its foot? then ground pokes into the corner
+      const up = cap && row === top && goesOn(row - 1);
+      const down = row === foot && goesOn(row + 1);
+      if (!ends[i]) return up ? 15 : down ? 17 : null;
+      if (isFront(c)) return (cap && row === top && !up) || (row === foot && !down) ? 13 : 5 + cap;
+      return up ? 9 : down && (cap || row !== top) ? 11 : 1 + cap;
     };
-    const end = (i) => whole(face(col, 1 + i + kindOf(col + (i ? 1 : -1))), i && ends[0] ? 0.5 : 0, !i && ends[1] ? 0.5 : 1);
-    if (!ends[0] && !ends[1]) return [whole(face(col), 0, 1)];
-    return [0, 1].filter((i) => ends[i]).map(end);
+    const [left, right] = [kindOf(0), kindOf(1)];
+    if (left !== null && right !== null) return [whole(face(col, left), 0, 0.5), whole(face(col, right + 1), 0.5, 1)];
+    return [whole(face(col, left ?? (right === null ? 0 : right + 1)), 0, 1)];
   },
 
   // the cliffs over the ground from firstCol, firstRow to lastCol, lastRow, with x(half) and y(half) as in

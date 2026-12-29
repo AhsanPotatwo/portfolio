@@ -63,7 +63,8 @@ assert.deepStrictEqual([off(96, 4, 0, -4), off(96, 4, -3, -4), off(136, 4, 0, -4
 // a front's pieces: the row of one 2 tall, a left end under the side, and at the step back two ends that meet, the
 // further one with ground beside its top and rock beside its foot
 const first = (c, r) => Array.from(Cliffs.pieces(hill, c, r), (p) => [Math.floor(p.x / 8), p.y]);
-assert.deepStrictEqual(first(2, 3), [[0, 1]]);
+assert.deepStrictEqual(first(2, 3), [[15, 1]], 'ground pokes into the corner under the side');
+assert.deepStrictEqual(first(7, 2), [[16, 1]]);
 assert.deepStrictEqual(first(2, 4), [[0, 2]]);
 assert.deepStrictEqual(first(1, 4), [[1, 2]]);
 assert.deepStrictEqual(first(1, 3), [[1, 1]]);
@@ -88,7 +89,7 @@ assert.ok(Cliffs.heights(drawn('....', 'F==F', 'F==.', '.==.', '....')).wrong.le
 const sheet = (name) => readPng(`${__dirname}/../../../assets/squimble-quest/tiles/normal/${name}`);
 const { CLIFF_PX, CLIFF_ACROSS, CLIFF_TALLEST } = game;
 const size = (name) => [sheet(name).w / CLIFF_PX, sheet(name).h / CLIFF_PX];
-assert.deepStrictEqual(size(TILE_TYPES.cliff.cliffSheet), [13 * CLIFF_ACROSS, (CLIFF_TALLEST * (CLIFF_TALLEST + 1)) / 2]);
+assert.deepStrictEqual(size(TILE_TYPES.cliff.cliffSheet), [19 * CLIFF_ACROSS, (CLIFF_TALLEST * (CLIFF_TALLEST + 1)) / 2]);
 assert.deepStrictEqual(size(TILE_TYPES['cliff-side'].cliffSheet), [4, 5]);
 assert.deepStrictEqual(size(TILE_TYPES['cliff-steps'].cliffSheet), [4, 3]);
 
@@ -111,6 +112,8 @@ for (const name of ['cliff', 'cliff-side']) {
   const { alpha } = sheet(TILE_TYPES.cliff.cliffSheet);
   const clear = (kind, y) => alpha(kind * CLIFF_ACROSS * CLIFF_PX, y) === 0;
   assert.deepStrictEqual([3, 9, 11].map((k) => [clear(k, 6), clear(k, 11)]), [[true, true], [false, true], [true, false]]);
+  // and where ground pokes in, the rock reaches the top or the foot of its tile
+  assert.deepStrictEqual([0, 15, 17].map((k) => [clear(k, 0), clear(k, 15)]), [[true, true], [false, true], [true, false]]);
 }
 
 // they're solid from edge to edge, and the ground stops in a straight line at them
