@@ -108,7 +108,7 @@ class Player extends Character {
     // just in front of the feet, so the hearts rise over them and not behind
     const down = feetBelowCentre(this.settings) + 24;
     Particles.burst('healing', this.x, this.y + down, { height: down }); // particles.js
-    DamageNumbers.say(this, `+${Math.ceil(this.health - before)}`, 16, PLAYER.healthBarColour); // weapons.js
+    DamageNumbers.say(this, `+${Math.ceil(this.health - before)}`, DAMAGE_NUMBER.bigSize, PLAYER.healthBarColour); // weapons.js
   }
 
   // one of dev mode's cheats (DEV_CHEATS in debug.js)

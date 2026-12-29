@@ -570,7 +570,7 @@ class Character {
     this.fighting = ROLL.fightTime;
     this.counter = ROLL.counterTime;
     this.rollSound(ROLL.dodgeSound);
-    if (!this.inPreview) DamageNumbers.say(this, 'Dodged', 13, ROLL.counterColour); // weapons.js
+    if (!this.inPreview) DamageNumbers.say(this, 'Dodged', DAMAGE_NUMBER.size, ROLL.counterColour); // weapons.js
   }
 
   // someone rolled through its attack (missed() in weapons.js)

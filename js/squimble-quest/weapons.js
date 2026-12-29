@@ -870,9 +870,10 @@ function weaponSound(who, name, weapon = null, rate = 1, minVolume = 0) {
 // ---------- damage numbers ----------
 
 // how each hit's damage pops up from what it hit (DamageNumbers). in px, px/s and seconds: it jumps up
-// at rise, falls back with gravity and fades out over time. size is how big a number is, up to bigSize
-// for a hit of big or more damage. the player's are in playerColour, so you can tell they're yours
-const DAMAGE_NUMBER = { time: 0.75, rise: 150, gravity: 380, spread: 40, size: 12, bigSize: 22, big: 30, colour: '#ffffff', playerColour: '#ff6b6b', outline: '#1a1a1a' };
+// at rise, falls back with gravity and fades out over time. size is how big a number is, or bigSize
+// for a hit of big or more damage, both small since a crowd throws up a lot of them. the player's are in
+// playerColour, so you can tell they're yours
+const DAMAGE_NUMBER = { time: 0.75, rise: 150, gravity: 380, spread: 40, size: 10, bigSize: 15, big: 9, colour: '#ffffff', playerColour: '#ff6b6b', outline: '#1a1a1a' };
 
 // the damage numbers flying, for everyone's hits. hitWith() adds them, sketch.js moves and draws them
 // on top of everything and forgets them on changing map
@@ -885,7 +886,7 @@ const DamageNumbers = {
   add(target, amount, mine, counter = false) {
     const shown = Math.round(amount);
     if (shown <= 0) return;
-    const size = DAMAGE_NUMBER.size + (DAMAGE_NUMBER.bigSize - DAMAGE_NUMBER.size) * Math.min(1, shown / DAMAGE_NUMBER.big);
+    const size = shown < DAMAGE_NUMBER.big ? DAMAGE_NUMBER.size : DAMAGE_NUMBER.bigSize;
     this.say(target, String(shown), size, mine ? DAMAGE_NUMBER.playerColour : counter ? ROLL.counterColour : DAMAGE_NUMBER.colour);
   },
 
@@ -916,7 +917,7 @@ const DamageNumbers = {
       const t = n.age / DAMAGE_NUMBER.time;
       const bigger = 1 + 0.5 * Math.max(0, 1 - t * 8);
       const alpha = 255 * Math.min(1, 3 * (1 - t));
-      setText(n.size); // utils.js
+      setText(14); // comes out as 15, the smallest it goes (utils.js)
       const outline = color(DAMAGE_NUMBER.outline);
       const c = color(n.colour);
       outline.setAlpha(alpha);
@@ -927,7 +928,7 @@ const DamageNumbers = {
       // scaled rather than a bigger text size, since those only go in steps
       push();
       translate(n.x, n.y);
-      scale(bigger);
+      scale(bigger * n.size / 15);
       text(n.text, 0, 0);
       pop();
     }

@@ -128,7 +128,7 @@ class Parry extends MeleeSwing {
     const was = owner.heatFor > 0 ? owner.heat : 0;
     weaponSound(owner, 'pan-clang', { ...weapon, soundWobble: 0 }, 2 ** (PAN.notes[was] / 12));
     if (!owner.inPreview) Particles.burst('sparks', shot.x, shot.y, { height: shot.height, angle });
-    if (perfect) DamageNumbers.say(owner, 'Perfect!', 16, PAN.colour);
+    if (perfect) DamageNumbers.say(owner, 'Perfect!', DAMAGE_NUMBER.bigSize, PAN.colour);
 
     this.meet(angle);
     this.rung = 0;

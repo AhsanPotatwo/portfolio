@@ -4,7 +4,7 @@
 
 // a meter's (enemies.js) damage counts as one go until nothing's hit it for METER.quiet seconds. a rate
 // needs at least METER.least seconds of it to mean anything
-const METER = { quiet: 2, least: 0.3, size: 15, colour: '#8ff0f7' };
+const METER = { quiet: 2, least: 0.3, size: 14, colour: '#8ff0f7' };
 
 // its cries (enemies.js). most: how many of each are heard at once, however many of them there are. rest: seconds
 // before one that's been hit yelps again. mutter: seconds between one's angry or idle noises, which pass `riled`
@@ -162,7 +162,7 @@ class Enemy extends Character {
   // a mark popping up over its head: ! when it's noticed you, ? when it's curious or it's lost you
   exclaim(mark) {
     if (mark === '!' && this.type.cries) this.mutterIn = Math.min(this.mutterIn, randomBetween(0.1, 0.4));
-    if (!this.inPreview) DamageNumbers.say(this, mark, 20, mark === '!' ? '#ffcf3f' : '#ffffff'); // weapons.js
+    if (!this.inPreview) DamageNumbers.say(this, mark, DAMAGE_NUMBER.bigSize, mark === '!' ? '#ffcf3f' : '#ffffff'); // weapons.js
   }
 
   // you've rolled through its attack, so it's careful with the next one (tactics.js)
@@ -218,7 +218,6 @@ class Enemy extends Character {
     fill(METER.colour);
     setText(METER.size); // utils.js
     if (rate !== null) text(`${Math.round(rate)}/s`, this.x, top - 20);
-    setText(METER.size - 3);
     text(`${Math.round(damage)} in ${hits}`, this.x, top);
   }
 
