@@ -60,16 +60,25 @@ assert.ok(Cliffs.passes(hill, 3, 4, 0));
 const off = (x, row, dx, dy) => Cliffs.keepOff(hill, { x, y: row * 32 + 8, w: 24, h: 12 }, dx, dy);
 assert.deepStrictEqual([off(96, 4, 0, -4), off(96, 4, -3, -4), off(136, 4, 0, -4), off(116, 4, 3, -4), off(96, 5, 0, -4)], [2, 5, -2, 0, 0]);
 
-// a front's pieces: the row of one 2 tall, a left end under the side, and at the step back a right end with
-// grass over it, and the brink of the one behind curving down to it. corners are filled in round (the last column)
+// a front's pieces: the row of one 2 tall, a left end under the side, and at the step back two ends that meet, the
+// further one with ground beside its top and rock beside its foot
 const first = (c, r) => Array.from(Cliffs.pieces(hill, c, r), (p) => [Math.floor(p.x / 8), p.y]);
-assert.deepStrictEqual(first(2, 3), [[0, 1], [13, 8]]);
+assert.deepStrictEqual(first(2, 3), [[0, 1]]);
 assert.deepStrictEqual(first(2, 4), [[0, 2]]);
 assert.deepStrictEqual(first(1, 4), [[1, 2]]);
-assert.deepStrictEqual(first(1, 3), [[1, 1], [13, 6]]);
-assert.deepStrictEqual(first(1, 2), [[0, 2], [13, 4]]);
-assert.deepStrictEqual(first(5, 4), [[4, 2], [13, 1]]);
-assert.deepStrictEqual(first(6, 2), [[9, 1]]);
+assert.deepStrictEqual(first(1, 3), [[1, 1]]);
+assert.deepStrictEqual(first(1, 2), [[0, 2]]);
+assert.deepStrictEqual(first(5, 3), [[8, 1]]);
+assert.deepStrictEqual(first(5, 4), [[4, 2]]);
+assert.deepStrictEqual(first(6, 2), [[3, 1]]);
+assert.deepStrictEqual(first(6, 3), [[7, 2]]);
+
+// one tile tall, fronts a row apart only touch at a corner: it's square there on both, or there'd be a gap
+{
+  const low = drawn('....', '..FF', 'FF..', '....');
+  const kinds = (c, r) => Array.from(Cliffs.pieces(low, c, r), (p) => Math.floor(p.x / 8));
+  assert.deepStrictEqual([kinds(2, 1), kinds(1, 2)], [[11], [10]]);
+}
 
 // a hill with two ways up that don't agree is said to be wrong
 assert.ok(Cliffs.heights(drawn('....', 'F==F', 'F==F', '.==.', '....')).wrong.length === 0);
@@ -79,9 +88,30 @@ assert.ok(Cliffs.heights(drawn('....', 'F==F', 'F==.', '.==.', '....')).wrong.le
 const sheet = (name) => readPng(`${__dirname}/../../../assets/squimble-quest/tiles/normal/${name}`);
 const { CLIFF_PX, CLIFF_ACROSS, CLIFF_TALLEST } = game;
 const size = (name) => [sheet(name).w / CLIFF_PX, sheet(name).h / CLIFF_PX];
-assert.deepStrictEqual(size(TILE_TYPES.cliff.cliffSheet), [13 * CLIFF_ACROSS + 1, (CLIFF_TALLEST * (CLIFF_TALLEST + 1)) / 2]);
+assert.deepStrictEqual(size(TILE_TYPES.cliff.cliffSheet), [13 * CLIFF_ACROSS, (CLIFF_TALLEST * (CLIFF_TALLEST + 1)) / 2]);
 assert.deepStrictEqual(size(TILE_TYPES['cliff-side'].cliffSheet), [4, 5]);
 assert.deepStrictEqual(size(TILE_TYPES['cliff-steps'].cliffSheet), [4, 3]);
+
+// and every piece fills its tile from side to side, or it doesn't line up with the ground beside it (only the rows
+// through the middle: grass shows between the stones at the brink and the foot, and past the round corners)
+for (const name of ['cliff', 'cliff-side']) {
+  const { w, h, alpha } = sheet(TILE_TYPES[name].cliffSheet);
+  for (let y = 0; y < h; y++) {
+    if (y % CLIFF_PX < 7 || y % CLIFF_PX > 8) continue;
+    for (let x = 0; x < w; x++) {
+      const worn = name === 'cliff' ? 3 : 1; // (a front's round corners reach these rows)
+      const edge = x % CLIFF_PX < worn || x % CLIFF_PX >= CLIFF_PX - worn;
+      assert.ok(edge || alpha(x, y) > 0, `${name} falls short of its tile at ${x}, ${y}`);
+    }
+  }
+}
+
+// the corners that stand out are round, the ones kept square aren't
+{
+  const { alpha } = sheet(TILE_TYPES.cliff.cliffSheet);
+  const clear = (kind, y) => alpha(kind * CLIFF_ACROSS * CLIFF_PX, y) === 0;
+  assert.deepStrictEqual([3, 9, 11].map((k) => [clear(k, 6), clear(k, 11)]), [[true, true], [false, true], [true, false]]);
+}
 
 // they're solid from edge to edge, and the ground stops in a straight line at them
 {

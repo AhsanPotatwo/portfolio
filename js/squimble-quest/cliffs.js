@@ -16,12 +16,11 @@
 //            up on a hill it's below (lampShade()). it all goes by the rock as it's drawn (surface())
 //   shots    fly out over a cliff from the top of it, and stop at it from below (passes()). seeing's the same
 //
-// the sheets (tiles/normal/cliff_*.png), CLIFF_PX px a tile, see-through where the ground shows:
+// the sheets (tiles/normal/cliff_*.png), CLIFF_PX px a tile. every piece fills its tile out to the edges, so cliffs line
+// up with the ground beside them like any other tile:
 //   front  8 tiles across that join up, then the same as a left end, then as a right end, then both ends with
 //          grass over the top, then those four again with rock beside them, not ground. down, a row for a
-//          front 1 tall, then 2 rows for one 2 tall, up to CLIFF_TALLEST. then 8 whose top curves down to the
-//          next one along, a row lower: on the left, on the right, then both for one it goes on down past.
-//          then 1 tile across, corners filled in round (CLIFF_CORNER), each on the left then on the right
+//          front 1 tall, then 2 rows for one 2 tall, up to CLIFF_TALLEST
 //   side   high ground on the right, then on the left, then both with rock beside them. down, 4 that
 //          join up, then the top of one
 //   steps  left edge, middle, right edge, both edges. down, top, middle, bottom
@@ -29,10 +28,6 @@
 const CLIFF_PX = 16;
 const CLIFF_ACROSS = 8;
 const CLIFF_TALLEST = 4;
-// rows of the front sheet's last column: where lower ground meets a front that steps back, on the nearer rock and on
-// the further rock's foot, and where the ground on top meets a side coming down to its front:
-// on the side, on the end of the front and on the next tile along
-const CLIFF_CORNER = { near: 0, far: 2, top: 4, end: 6, next: 8 };
 // how far the rock beside steps keeps feet off it, px (keepOff())
 const CLIFF_ARMS = 8;
 // how far down the screen one step goes, px
@@ -40,7 +35,7 @@ const STEP_DEEP = TILE / 2;
 const CLIFF_LIGHT = {
   // how much of a shadow's darkness a face has with the sun right behind it, 0 to 1
   face: 0.4,
-  // how far the rock comes in from the tiles' low edges, about, art px (its shadow starts there)
+  // how far the foot of the rock is up from the bottom of its tile, about, art px (its shadow starts there)
   inset: 3,
   // how far down a front's top tile the grass standing up behind its brink comes, art px
   blades: 3,
@@ -213,13 +208,13 @@ const Cliffs = {
   // ---------- drawing ----------
 
   // the pieces cliff tile col, row shows, first underneath, each { x, y (in its sheet, tiles), sheet (the tile
-  // kind it's off), from, to (the part of it that's drawn, 0 to 1 across), down (px off its top that aren't) }
+  // kind it's off), from, to (the part of it that's drawn, 0 to 1 across) }
   pieces(map, col, row) {
     const type = map.get(col, row);
     const { top, foot } = this.run(map, col, row);
     const across = ((col % CLIFF_ACROSS) + CLIFF_ACROSS) % CLIFF_ACROSS;
     const isFront = (c) => this.kind(map, c, row) === 'front';
-    const part = (x, y, sheet = type, from = 0, to = 1, down = 0) => ({ x, y, sheet, from, to, down });
+    const part = (x, y, sheet = type, from = 0, to = 1) => ({ x, y, sheet, from, to });
     // the face at this row of the front at column c, carried on across this tile
     const face = (c, end = 0) => {
       const on = this.run(map, c, row);
@@ -232,11 +227,7 @@ const Cliffs = {
       const r = down < h - 1 ? down : up === 0 ? h - 1 : 1 + ((down - 1) % (h - 2));
       return { x: across + end * CLIFF_ACROSS, y: (h * (h - 1)) / 2 + r, sheet: map.get(c, row) };
     };
-    const whole = (f, from, to, down) => part(f.x, f.y, f.sheet, from, to, down);
-    // corners filled in round, on the left (i 0) or right (1). under(): does rock beside it stop just above here?
-    const corner = (which, i, sheet = type) => part(13 * CLIFF_ACROSS, which + i, sheet);
-    const isRock = (c, r) => ['front', 'side'].includes(this.kind(map, c, r));
-    const under = (c) => isRock(c, row - 1) && map.inside(c, row) && !this.kind(map, c, row);
+    const whole = (f, from, to) => part(f.x, f.y, f.sheet, from, to);
 
     if (type.cliff === 'steps') {
       const left = this.kind(map, col - 1, row) !== 'steps';
@@ -252,37 +243,21 @@ const Cliffs = {
       const starts = row === top && map.inside(col, row - 1) && !this.kind(map, col, row - 1);
       // where another front runs up against it on its low side
       const beside = right ? col - 1 : col + 1;
-      const rock = isFront(beside);
-      const list = [part((right ? 0 : 1) + (rock ? 2 : 0), starts ? 4 : ((row % 4) + 4) % 4)];
-      if (rock) list.unshift(whole(face(beside), right ? 0 : 0.5, right ? 0.5 : 1));
-      // (the sheet they're on is the front's)
-      const front = this.kind(map, col, row + 1) === 'front' ? map.get(col, row + 1) : null;
-      if (front) list.push(corner(CLIFF_CORNER.top, right ? 0 : 1, front));
-      if (under(beside)) list.push(corner(CLIFF_CORNER.near, right ? 0 : 1, map.get(beside, row - 1).cliff === 'front' ? map.get(beside, row - 1) : front ?? type));
-      return list;
+      return [part((right ? 0 : 1) + (isFront(beside) ? 2 : 0), starts ? 4 : ((row % 4) + 4) % 4)];
     }
-    // a front ends where there's no cliff beside its foot, with a side going on up from it or grass over it,
-    // and maybe more of the hill stepping back behind it
-    const list = [];
+    // a front ends where there's no cliff beside its foot, or beside its top (the hill's edge comes down a row
+    // there), with a side going on up from it or grass over it
     const cap = this.kind(map, col, top - 1) === 'side' ? 0 : 2;
-    const end = (i) => whole(face(col, 1 + i + cap + (isFront(col + (i ? 1 : -1)) ? 4 : 0)), i && (ends[0] || drops[0]) ? 0.5 : 0, !i && (ends[1] || drops[1]) ? 0.5 : 1);
-    const ends = [-1, 1].map((d) => !this.kind(map, col + d, foot) && map.inside(col + d, foot));
-    // where the one beside it starts lower, its top curves down to that one's
-    const drops = [-1, 1].map((d, i) => !ends[i] && map.get(col + d, row) && !this.kind(map, col + d, row));
-    const drop = (i) => whole(face(col, 9 + i + (this.kind(map, col + (i ? 1 : -1), row + 1) ? 0 : 2)), i && (ends[0] || drops[0]) ? 0.5 : 0, !i && (ends[1] || drops[1]) ? 0.5 : 1);
-    if (![...ends, ...drops].some(Boolean)) list.push(whole(face(col), 0, 1));
-    if (ends[0]) list.push(end(0));
-    if (ends[1]) list.push(end(1));
-    [-1, 1].forEach((d, i) => {
-      if (drops[i]) list.push(drop(i));
-      // (a curve comes down to its top, but a side stands beside it)
-      if (ends[i] && isFront(col + d)) list.unshift(whole(face(col + d), i ? 0.75 : 0, i ? 1 : 0.25, row === top && cap ? 4 : 0));
-      if (ends[i] && under(col + d)) list.push(corner(CLIFF_CORNER.near, i));
-      if (row === top && cap && this.kind(map, col + d, row - 1) === 'side' && this.kind(map, col + d, row) === 'front') list.push(corner(CLIFF_CORNER.next, i));
-      if (row === top && !cap && ends[i]) list.push(corner(CLIFF_CORNER.end, i));
-      if (row === foot && isRock(col + d, row) && isRock(col + d, row + 1)) list.push(corner(CLIFF_CORNER.far, i));
-    });
-    return list;
+    const ends = [-1, 1].map((d) => map.inside(col + d, row) && (!this.kind(map, col + d, foot) || !this.kind(map, col + d, top)));
+    // corners are round, but where the next front along only touches this one at a corner that would leave a gap
+    const kindOf = (c) => {
+      if (isFront(c)) return cap + 4;
+      if (cap && row === top && this.kind(map, c, row - 1)) return 8;
+      return cap && row === foot && this.kind(map, c, row + 1) ? 10 : cap;
+    };
+    const end = (i) => whole(face(col, 1 + i + kindOf(col + (i ? 1 : -1))), i && ends[0] ? 0.5 : 0, !i && ends[1] ? 0.5 : 1);
+    if (!ends[0] && !ends[1]) return [whole(face(col), 0, 1)];
+    return [0, 1].filter((i) => ends[i]).map(end);
   },
 
   // the cliffs over the ground from firstCol, firstRow to lastCol, lastRow, with x(half) and y(half) as in
@@ -297,8 +272,7 @@ const Cliffs = {
         const top = y(2 * row);
         for (const p of this.pieces(map, col, row)) {
           const n = CLIFF_PX;
-          const over = top + (y(2 * row + 2) - top) * (p.down / n);
-          if (p.sheet.cliffImg) image(p.sheet.cliffImg, left + p.from * w, over, (p.to - p.from) * w, y(2 * row + 2) - over, (p.x + p.from) * n, p.y * n + p.down, (p.to - p.from) * n, n - p.down);
+          if (p.sheet.cliffImg) image(p.sheet.cliffImg, left + p.from * w, top, (p.to - p.from) * w, y(2 * row + 2) - top, (p.x + p.from) * n, p.y * n, (p.to - p.from) * n, n);
         }
       }
     }
@@ -322,8 +296,8 @@ const Cliffs = {
   // the ground and cliffs as boxes { x0, y0, x1, y1 }, world px, worked out once till a tile changes:
   //   levels  how high each ground there is is, px
   //   ground  the ground's, { h (px) }
-  //   cliffs  the cliffs' tiles, { kind, low, high (px), way (a side's, between()), left, right, foot (is that
-  //           edge of them the outside of the rock?) }
+  //   cliffs  the cliffs' tiles, { kind, low, high (px), way (a side's, between()), foot (is its bottom edge
+  //           the outside of the rock?) }
   shapes(map) {
     const kept = map.forFrame('cliffShapes');
     if (kept.has('all')) return kept.get('all');
@@ -346,11 +320,7 @@ const Cliffs = {
         for (end = col + 1; end < map.left + map.cols && JSON.stringify(what(end)) === key; end++);
         const [y0, y1] = [row * TILE, (row + 1) * TILE];
         if (is.kind) {
-          const outside = (c) => {
-            const h = what(c)?.h;
-            return h !== undefined && h < is.high;
-          };
-          cliffs.push({ x0: col * TILE, y0, x1: end * TILE, y1, ...is, left: outside(col - 1), right: outside(end) });
+          cliffs.push({ x0: col * TILE, y0, x1: end * TILE, y1, ...is });
           continue;
         }
         if (Number.isNaN(is.h)) continue;
@@ -436,7 +406,7 @@ const Cliffs = {
         for (const p of this.pieces(map, col, row)) {
           const sheet = sheets.get(p.sheet);
           const brink = p.sheet.cliff === 'front' && this.kind(map, col, row - 1) !== 'front';
-          for (let y = p.down; y < n; y++) {
+          for (let y = 0; y < n; y++) {
             for (let x = p.from * n; x < p.to * n; x++) {
               const px = sheet.px[(p.y * n + y) * sheet.width + p.x * n + x];
               if (px >>> 24 < 128) continue;
@@ -644,7 +614,7 @@ const Cliffs = {
       for (const b of cliffs) {
         if (b.high <= g || b.kind === 'steps') continue;
         const down = b.low - g;
-        const box = { x0: b.x0 + (b.left ? inset : 0), y0: b.y0 + down, x1: b.x1 - (b.right ? inset : 0), y1: b.y1 + down - (b.foot ? inset : 0), h: b.high - g };
+        const box = { x0: b.x0, y0: b.y0 + down, x1: b.x1, y1: b.y1 + down - (b.foot ? inset : 0), h: b.high - g };
         if (!near(box, LIGHTING.longestShadow)) continue;
         boxShadow(box, null, away).forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
         c.closePath();
