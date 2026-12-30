@@ -78,7 +78,7 @@ A map can have a **background**: a picture that shows wherever it has no tiles, 
 
 **A new background** is a picture in `backgrounds/pictures/`, a file in `backgrounds/` and its name in `backgrounds/index.json`. The smallest one is `{ "image": "stars.png", "repeat": "both" }`, for a picture that repeats every way. The rest (colours, rock, things floating far off) is at the top of `backgrounds.js`, and `magic-sky.json` uses all of it.
 
-**A new door in `magic-room`**: with Select (**V**) drag round a pair's stones and an island, copy, and paste it 8 rows further down the path. Swap the door, and right click its warp to name it and say where it goes (and point the way back at that name). **Map > Resize** adds room round the edges when it runs out.
+**A new door in `magic-room`**: with Select (**V**) drag round a pair's stones and an island, copy, and paste it 11 rows further down the path. Swap the door (one an odd number of tiles wide, so it stands in the middle), and right click its warp to name it and say where it goes (and point the way back at that name). **Map > Resize** adds room round the edges when it runs out.
 
 ## People and their days
 

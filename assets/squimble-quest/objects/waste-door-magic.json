@@ -1,0 +1,24 @@
+{
+  "folder": "Magic",
+  "colour": "#88826f",
+  "standing": true,
+  "solid": true,
+  "buried": true,
+  "width": 3,
+  "image": {
+    "image": "assets/squimble-quest/objects/wasteland/waste-door.png"
+  },
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/wasteland/waste-door-shadow.png",
+    "frames": 13,
+    "fps": 0
+  },
+  "shadowEvery": 4,
+  "shadowDepth": 60,
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/wasteland/waste-door-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "hitbox": [80, 60]
+}

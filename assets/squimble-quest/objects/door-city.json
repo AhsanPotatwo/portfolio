@@ -4,6 +4,10 @@
   "colour": "#3a5a70",
   "standing": true,
   "solid": true,
+  "hitbox": [
+    64,
+    32
+  ],
   "image": {
     "image": "assets/squimble-quest/objects/city/door-city.png"
   },
@@ -14,7 +18,7 @@
     {
       "light": "bollard-glow",
       "colour": "#40c8a8",
-      "length": 80,
+      "length": 44,
       "height": 40,
       "radius": 60
     }
