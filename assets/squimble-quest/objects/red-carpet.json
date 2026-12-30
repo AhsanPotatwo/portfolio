@@ -4,6 +4,7 @@
   "height": 3,
   "colour": "#98243a",
   "solid": false,
+  "dry": true,
   "shadow": "none",
   "image": {
     "image": "assets/squimble-quest/objects/city/red-carpet.png"

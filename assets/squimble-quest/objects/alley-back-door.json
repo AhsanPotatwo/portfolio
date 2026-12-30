@@ -6,11 +6,11 @@
   "light": [
     {
       "light": "shop-window",
-      "x": -34,
+      "x": -16,
       "length": 30,
       "radius": 130,
       "strength": 1,
-      "height": 78,
+      "height": 88,
       "colour": "#ffc070",
       "glow": 0.22,
       "glowSize": 26

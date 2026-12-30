@@ -549,6 +549,7 @@ const Rain = {
     const dull = [];
     const open = paved(col, row);
     if (open) for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (!paved(col + c, row + r)) dull.push([c, r]);
+    const covered = map.objectsAt(col, row).some((obj) => OBJECT_TYPES[obj.type].dry); // objects.js
     const lows = this.lows(col, row);
     f = { low: new Uint8Array(S * S), puddle: new Uint8Array(S * S), drop: this.dropsOn(col, row, lows), sheen: new Uint8Array(S * S), smooth: new Uint8Array(S * S), part: new Uint8Array(S * S), shore: false };
     for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (map.get(col + c, row + r)?.liquid) f.shore = true;
@@ -566,7 +567,7 @@ const Rain = {
         f.puddle[i] = out * 150;
         // the last of the wet is round the puddles
         f.low[i] = 254 * Math.min(0.3 + 0.7 * lows[i], out * 0.45);
-        if (!open) continue;
+        if (!open || covered) continue;
         let sheen = 1;
         for (const [c, r] of dull) sheen = Math.min(sheen, Math.hypot(c && (c < 0 ? x : S - 1 - x), r && (r < 0 ? y : S - 1 - y)) / 10);
         // the water lies smooth where it's lowest, and covers what's rough

@@ -32,6 +32,7 @@
 //   raised          a floor that's up off the ground (a stage), for wet ground: { "height": 14, "matte": [80, 46, 57, 23] }.
 //                   its picture's last height rows are its front. matte is an oval on it that nothing shows in (a
 //                   rug): x, how far up, and half its width and height. "steps": true goes up to one. art px
+//   dry             true for a carpet or a mat: it covers its tiles, so wet ground under it mirrors nothing (rain.js)
 //   wetImage        how it shows in wet ground, already upside down (rain.js), its top left in line with its picture's.
 //                   for things whose picture's mostly their top, like a pool or a car. null turns its picture over
 //   wetGlow         how strongly its glowing picture shows in wet ground, 1 is as strong as neon. thin lamps that are
@@ -151,6 +152,7 @@ const OBJECT_DEFAULTS = {
   wetGlow: 1,
   front: null,
   raised: null,
+  dry: false,
   door: null,
   standing: false,
   floats: false,

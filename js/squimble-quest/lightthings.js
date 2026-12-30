@@ -159,7 +159,7 @@ Object.assign(Lighting, {
     for (const obj of standing) {
       const type = OBJECT_TYPES[obj.type];
       const size = artDrawnSize(getArt(type.image, 'object', type.name));
-      const w = Math.max(type.width * TILE, size?.w ?? 0) + 4;
+      const w = Math.max(type.width * TILE, size?.w ?? 0, WordRings.wide(type)) + 4; // wordring.js
       const h = Math.max(type.height * TILE, size?.h ?? 0) + 4;
       const x = (obj.col + type.width / 2) * TILE;
       const y = (obj.row + type.height) * TILE;

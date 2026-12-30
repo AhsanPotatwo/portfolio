@@ -40,7 +40,7 @@
   "ringImage": {
     "image": "assets/squimble-quest/objects/city/hologram-ring.png"
   },
-  "ringUp": 196,
+  "ringUp": 168,
   "image": {
     "image": "assets/squimble-quest/objects/city/hologram.png"
   }

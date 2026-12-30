@@ -30,8 +30,8 @@
     },
     {
       "light": "shop-window",
-      "x": 80,
-      "length": 26,
+      "x": 82,
+      "length": 34,
       "radius": 90,
       "strength": 0.8,
       "colour": "#ff5a4a"

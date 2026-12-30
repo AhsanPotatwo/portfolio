@@ -18,8 +18,8 @@
     },
     {
       "light": "shop-window",
-      "x": 94,
-      "length": 18,
+      "x": 92,
+      "length": 24,
       "radius": 100,
       "strength": 0.85,
       "height": 70

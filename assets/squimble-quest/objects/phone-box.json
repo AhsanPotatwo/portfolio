@@ -1,5 +1,10 @@
 {
   "folder": "City/Street",
+  "width": 2,
+  "hitbox": [
+    44,
+    26
+  ],
   "colour": "#74222e",
   "standing": true,
   "solid": true,

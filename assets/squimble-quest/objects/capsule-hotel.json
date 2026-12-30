@@ -10,8 +10,8 @@
   "light": [
     {
       "light": "shop-window",
-      "x": 32,
-      "length": 40,
+      "x": 34,
+      "length": 44,
       "radius": 175,
       "strength": 1.1,
       "colour": "#9a7cff"

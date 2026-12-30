@@ -8,7 +8,7 @@ const { load, loadFighting } = require('./load.js');
 const Debug = { enabled: false, show: {}, cheating(name) { return this.enabled && this.show[name]; } };
 const Sound = { voices: [{ key: 'weather rain 0.5' }, { key: 'atmosphere birds 1' }], stop(voice) { this.voices = this.voices.filter((v) => v !== voice); } };
 const game = load(['config.js', 'utils.js', 'surface.js', 'worlds.js', 'rain.js'], {
-  DataFiles: { register() {} }, Debug, Sound, Editor: { active: false }, millis: () => 0, lerp: (a, b, t) => a + (b - a) * t, frameCount: 1, OBJECT_TYPES: { stall: {}, mosaic: { puddles: true } },
+  DataFiles: { register() {} }, Debug, Sound, Editor: { active: false }, millis: () => 0, lerp: (a, b, t) => a + (b - a) * t, frameCount: 1, OBJECT_TYPES: { stall: {}, mosaic: { puddles: true }, carpet: { dry: true } },
 });
 const { Rain, WORLDS, WEATHER_KINDS, worldOf } = game;
 const field = { world: 'dry', place: 'outside' };
@@ -140,6 +140,9 @@ const { kerb } = game.RAIN.road;
 assert(pavement.part.every((p) => p !== 2) && road.part.every((p) => p === 2), 'only the road is low');
 assert(pavement.sheen.slice((S - kerb) * S).every((v) => v === 0), 'the kerb mirrors nothing');
 assert(pavement.sheen.slice(S, 8 * S).some((v) => v > 100), 'the slabs over it do');
+Rain.forget();
+assert(Rain.field({ ...street, objectsAt: () => [{ type: 'carpet' }] }, 9, 9).sheen.every((v) => v === 0), 'a carpet mirrors nothing');
+Rain.forget();
 
 // a stage stands up off the ground: its floor mirrors what's on it, its front nothing, and it's in what the street
 // mirrors, in front of whoever's up there

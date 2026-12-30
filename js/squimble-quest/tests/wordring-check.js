@@ -4,7 +4,7 @@
 const assert = require('assert');
 const { load } = require('./load');
 
-const { WordRings } = load(['config.js', 'utils.js', 'wordring.js']);
+const { WordRings, ART_SCALE } = load(['config.js', 'utils.js', 'wordring.js'], { getArt: (art) => art, artLoaded: Boolean, frameSize: (art) => ({ w: art.wide }) });
 const wide = 429;
 const { r, near, far } = WordRings.bend(wide);
 assert(near.length === r * 2 + 1 && far.length === near.length && Math.abs(r * 2 * Math.PI - wide) < 7);
@@ -16,3 +16,5 @@ for (let i = 1; i < near.length; i++) {
 assert(near[r].u === 0 && Math.abs(far[r].u - wide / 2) <= 1, 'the middles are opposite each other');
 assert(near[r].down > 0 && far[r].down === -near[r].down, 'the near side is lower down');
 for (const end of [0, r * 2]) assert(near[end].down - far[end].down < 14, 'they meet at the ends');
+// the light map makes room for all of it, however narrow the object's picture is
+assert(WordRings.wide({ ringImage: { wide } }) === near.length * ART_SCALE && WordRings.wide({ ringImage: null }) === 0);
