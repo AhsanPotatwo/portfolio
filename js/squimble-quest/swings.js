@@ -17,6 +17,9 @@
 //   put away  back in to the body and gone (SWING.away)
 // and the slash comes out from under the blade, its tail catching its head up.
 //
+// it's worked out smoothly, which is what hits go by, but drawn a few held drawings at a time like the
+// walk is (BEAT and drawnSwing()).
+//
 // a sweep goes round its owner level with the floor, at the height of their hands, and the game's seen
 // from in front and a bit above. so it's a circle on the floor and an oval on the screen (SWING.flat),
 // the far side of it behind their body and the near side in front, and a blade looks shorter pointing
@@ -141,6 +144,48 @@ function easeOut(t) {
 function whip(t, carry) {
   const left = constrain(t, 0, 1) - 1;
   return 1 + (carry + 1) * left ** 3 + carry * left ** 2;
+}
+
+// ---------- the beat ----------
+
+// how many drawings a second everything someone does with their hands is drawn in, so it moves like their
+// walk does (8 a second, walkImage in config.js). slow is anything that takes its time: a windup, a bow being
+// drawn, a weapon settling. quick is the blow itself, twice that so it still snaps. what's only aiming at the mouse, or
+// going across the ground, isn't on it
+const BEAT = { slow: 8, quick: 16 };
+
+// `time` into something that takes `over` seconds, as the middle of the drawing that's up then: a whole number
+// of them, all as long as each other, so none's only there for a blink
+function onBeat(time, over, beat) {
+  const each = over / Math.max(1, Math.round(over * beat));
+  return (Math.floor(time / each) + 0.5) * each;
+}
+
+// swing s as it's drawn now: the same swing, held on its last drawing. Character.swinging() gives this to
+// everything that draws, and nothing that hits goes by it
+function drawnSwing(s) {
+  if (!s) return null;
+  // kept on s itself, where a change of reach clears it
+  swingRoom(s);
+  const { weapon } = s;
+  const drawn = (s.drawn ??= Object.create(s));
+  drawn.time = drawnTime(s);
+  drawn.charge = s.charging && s.charge > 0 && s.charge < weapon.chargeTime ? Math.min(weapon.chargeTime, onBeat(s.charge, weapon.chargeTime, BEAT.slow)) : s.charge;
+  drawn.away = s.away > 0 ? SWING.away / 2 : 0;
+  // a jab's slash goes out with its point
+  if (s instanceof Jab && s.hit.size === 0) drawn.tip = Math.min(s.wall, weapon.reach * easeOut(drawn.time / (weapon.swingTime * JAB.extend)));
+  return drawn;
+}
+
+function drawnTime(s) {
+  const { time, struckAt } = s;
+  const { windup, swingTime } = s.weapon;
+  if (time < 0) return onBeat(time + windup, windup, BEAT.slow) - windup;
+  let at = time < swingTime ? onBeat(time, swingTime, BEAT.quick) : swingTime + onBeat(time - swingTime, 1, BEAT.slow);
+  // never on the ground before it's landed
+  if (s instanceof Slam && !s.landed) at = Math.min(at, s.drop * 0.999);
+  // hitting something is a drawing of its own, so the hit stop holds the weapon in it
+  return Math.max(at, struckAt);
 }
 
 // ---------- the floor and the screen ----------
@@ -346,7 +391,7 @@ function hideBehindWalls(owner, r, down = 0) {
 // ---------- where the weapon is ----------
 
 // where swing s has the weapon now: angle the way it points (radians, on the floor for a sweep), hand the
-// way out to the hands and hold how far (px), and alpha. a jab's out
+// way out to the hands and hold how far (px), and alpha, 1 down to 0 as it's put away. a jab's out
 // is how far through its thrust it is, 0 to 1. a sweep's off is how far round from its aim the blade is. length is how long the weapon is, px
 function swingPose(s, length = 0) {
   if (s instanceof Slam) return slamPose(s, length);
@@ -732,7 +777,6 @@ function drawSwing(s, behind = false) {
 // swing s's weapon where it is, from its owner's middle
 function putWeapon(s, picture, pose) {
   const { hand, along } = weaponAt(s, picture, pose);
-  drawingContext.globalAlpha *= pose.alpha;
   if (s.weapon.parry > 0 && s.owner.heatFor > 0) picture = hotPicture(picture, s.owner.heat); // pan.js
   if (s.charging && s.charge >= s.weapon.chargeTime && s.charge < s.weapon.chargeTime + SWING.flash) picture = whitePicture(picture);
   drawGunSprite(turnedPicture(picture, Math.atan2(along.y, along.x), s.backhand, Math.hypot(along.x, along.y)), hand.x, hand.y); // guns.js

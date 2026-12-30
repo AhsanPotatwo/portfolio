@@ -1114,7 +1114,8 @@ function drawGun(owner, weapon) {
 function gunAt(owner, weapon) {
   const gun = GUNS[weapon.attack];
   const since = owner.shotAt === undefined ? Infinity : (millis() - owner.shotAt) / 1000;
-  const k = Math.max(0, 1 - since / GUN.kickTime) ** 2;
+  // its kick's held a drawing at a time, starting from all of it (BEAT in swings.js)
+  const k = Math.max(0, 1 - Math.floor(since * BEAT.quick) / BEAT.quick / GUN.kickTime) ** 2;
   const flip = Math.cos(owner.aimAngle) < 0;
   const angle = owner.aimAngle + radians(gun.climb) * k * (flip ? 1 : -1);
   const out = gunHold(owner, weapon) - gun.kick * 2 * k;

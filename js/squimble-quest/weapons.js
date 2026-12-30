@@ -960,6 +960,8 @@ class MeleeSwing {
     this.time = -weapon.windup;
     // everything it's already hit
     this.hit = new Set();
+    // the time it last hit something, or the ground, for how it's drawn (drawnSwing() in swings.js)
+    this.struckAt = 0;
     // for how it moves (swings.js): the item it's swung with, or null for claws and the like, and how far
     // round from angle the last attack left the weapon, or null if it wasn't out
     this.item = owner.heldItem();
@@ -1064,6 +1066,7 @@ class MeleeSwing {
   // Character.freeze() (character.js) for why it's awkward with lag
   strike(target, angle, weapon = this.weapon) {
     this.hit.add(target);
+    this.struckAt = this.time;
     const hit = fling(target, this.owner, weapon, angle, this.hit);
     hitWith(this.owner, target, hit, angle);
     if (hit.lobbed) this.owner.camera?.kick(angle, FLING.kick * this.power);
@@ -1199,6 +1202,7 @@ class Slam extends MeleeSwing {
     const x = owner.x + Math.cos(angle) * out;
     const y = owner.y + feetBelowCentre(owner.settings) + Math.sin(angle) * out * SWING.flat; // character.js
     this.landed = { x, y, time: this.time, strokes: slamStrokes(angle, weapon.impact), out: weapon.impact, wave: weapon.shock > 0 ? shockStrokes(x, y, map) : [] };
+    this.struckAt = this.time;
     owner.freeze(weapon.hitStop * SLAM.stop);
     owner.camera?.shake(weapon.shake * SLAM.shake, weapon.shakeTime);
     // you feel a big one land near you

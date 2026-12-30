@@ -153,6 +153,10 @@ for (const name of ['sword', 'axe']) {
   }
 }
 
+// from here on it's how the arms move that's checked, not the held drawings of it that are shown (BEAT in swings.js)
+const beat = { ...game.BEAT };
+Object.assign(game.BEAT, { slow: 1e4, quick: 1e4 });
+
 // the bow: raised and pushed out as the string's pulled in to the chin, the elbow going back in line with the
 // arrow, and still out just after the shot
 const archer = holder('bow');
@@ -187,6 +191,8 @@ for (let deg = 0; deg < 360; deg += 15) {
     }
   }
 }
+
+Object.assign(game.BEAT, beat);
 
 // a gun's always in its paws, facing the way it points, and a shot kicks it back
 const gunner = holder('scrap-pistol');

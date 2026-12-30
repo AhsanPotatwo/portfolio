@@ -100,13 +100,17 @@ function armlessSheet(c) {
 }
 
 // the bow c is drawing, or still holding out after a shot: { weapon, seconds (drawn for), since (the
-// shot, seconds), from (how long that was drawn for) }, or null
+// shot, seconds), from (how long that was drawn for) }, or null. its pull and its kick are on the beat (BEAT in
+// swings.js), but once it's drawn its aim shakes smoothly, since that's where it'd go
 function bowOut(c) {
-  if (c.charge !== null) return { weapon: c.chargeWeapon, seconds: c.charge, since: null };
+  if (c.charge !== null) {
+    const { chargeTime } = c.chargeWeapon;
+    return { weapon: c.chargeWeapon, seconds: c.charge < chargeTime ? onBeat(c.charge, chargeTime, BEAT.slow) : c.charge, since: null };
+  }
   const weapon = c.currentWeapon();
   if (!armlessSheet(c) || c.dead || c.roll || !chargesUp(weapon) || c.shotAt === undefined) return null;
   const since = (millis() - c.shotAt) / 1000;
-  return since < POSE.loosed ? { weapon, seconds: 0, since, from: c.shotFrom ?? 0 } : null;
+  return since < POSE.loosed ? { weapon, seconds: 0, since: onBeat(since, POSE.loosed, BEAT.quick), from: c.shotFrom ?? 0 } : null;
 }
 
 // ---------- where everything goes ----------
@@ -312,7 +316,7 @@ function bowBody(c, bow) {
 function gunBody(c, weapon) {
   const { x, y, angle, flip, fore } = gunAt(c, weapon); // guns.js
   const since = c.shotAt === undefined ? Infinity : (millis() - c.shotAt) / 1000;
-  const kick = GUNS[weapon.attack].kick * 0.7 * Math.max(0, 1 - since / POSE.recoil);
+  const kick = GUNS[weapon.attack].kick * 0.7 * Math.max(0, 1 - Math.floor(since * BEAT.quick) / BEAT.quick / POSE.recoil); // swings.js
   const paws = [{ x, y }, null];
   const front = facingYou(c);
   if (fore) {

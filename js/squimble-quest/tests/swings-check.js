@@ -6,7 +6,7 @@
 const assert = require('assert');
 const { loadFighting, FLAT_FLOOR: floor, asset } = require('./load');
 
-const game = loadFighting();
+const game = loadFighting({ TWO_PI: Math.PI * 2, hexToRgb: () => [0, 0, 0], Particles: { burst: () => {} } });
 const { Character, PLAYER, STAND_STILL, swingPose, angleDifference } = game;
 const weaponOf = (name) => game.makeWeapon(asset(`items/${name}.json`).weapon, name);
 const deg = (a, b) => (angleDifference(a, b) * 180) / Math.PI;
@@ -108,3 +108,28 @@ for (const drop of [(f) => { f.currentWeapon = () => spear; }, (f) => { f.roll =
   f.step();
   assert.strictEqual(f.follow, null);
 }
+
+// it's drawn in held drawings like the walk (BEAT), never going backwards, and the one it's hit in has the
+// blade where it hit
+for (const name of ['sword', 'axe', 'spear', 'wooden-club', 'wooden-bat']) {
+  const weapon = weaponOf(name);
+  const s = fighter(weapon);
+  s.step(true);
+  const held = [];
+  let was = -Infinity;
+  while (s.swing) {
+    const { time } = s.swinging();
+    assert(time >= was, `${name}: drawn going backwards`);
+    if (time > was) held.push(0);
+    held[held.length - 1]++;
+    was = time;
+    s.step();
+  }
+  const most = Math.round(weapon.windup * 8 + weapon.swingTime * 16) + 2;
+  assert(held.length > 1 && held.length <= most, `${name}: ${held.length} drawings, not ${most} at most`);
+}
+const target = Object.assign(new Character(40, 0, PLAYER), { currentWeapon: () => null, targets: () => [] });
+const hitter = fighter(sword, [target]);
+hitter.step(true);
+for (let f = 0; f < 20 && !hitter.swing.hit.size; f++) hitter.step();
+assert(hitter.swing.hit.size && hitter.swinging().time >= hitter.swing.time, 'drawn as far round as what it hit');

@@ -1005,9 +1005,10 @@ class Character {
     this.drawHeld();
   }
 
-  // the swing it's doing, or the last one while its weapon's still out (swings.js), or null
+  // the swing it's doing, or the last one while its weapon's still out, as it's drawn (drawnSwing() in
+  // swings.js), or null. only for drawing
   swinging() {
-    return this.swing ?? this.follow;
+    return drawnSwing(this.swing ?? this.follow);
   }
 
   // what's in its hands that the body's in front of, before drawBody(): a weapon swung up the screen, and
