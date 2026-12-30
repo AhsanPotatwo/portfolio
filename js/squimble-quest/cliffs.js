@@ -3,7 +3,7 @@
 //   front  the rock face you see. paint it as many rows tall as the hill is high: the ground above it is
 //          that much higher than the ground under it
 //   side   the hill's left and right edges, running up the screen from the end of a front. seen from the front there's
-//          no face to them, so they're ground from the top out to a line at the drop, and walked on up to it
+//          no face to them, so they're ground from the top out to a grassy edge at the drop, and walked on up to it
 //   steps  the way up, in place of some of a front, one row longer than it at the bottom. walked on
 // the ground at the top is ordinary ground. there's no back edge, so a hill goes on up to a higher one or to
 // the top of the map.
@@ -19,12 +19,13 @@
 //
 // the sheets (tiles/normal/cliff_*.png), CLIFF_PX px a tile. every piece fills its tile out to the edges, so cliffs line
 // up with the ground beside them like any other tile:
-//   front  8 tiles across that join up, then the same as each sort of end, left then right: with ground beside it and
-//          both corners sticking out, with ground poking into the top one, the bottom one, or both, then with a front
-//          further back beside it, and one nearer. down, a row for a front 1 tall, then 2 rows for one 2 tall, up to
+//   front  8 tiles across that join up, then the same as each sort of end, left then right: with low ground beside it, the
+//          same on a front with no hill's edge going on up from it, with the lawn at the top come down beside it, the
+//          last row of that, then with a front further back beside it, and one nearer. down, a row for a front 1 tall, then 2 rows for one 2 tall, up to
 //          CLIFF_TALLEST
-//   side   high ground on the right, then on the left, then both with rock beside them. down, 4 that
-//          join up, then the top of one
+//   side   high ground on the right, then on the left, then the same two again, solid where the low ground shows past
+//          the edge. down, CLIFF_ACROSS that join up, then as many for the top of a
+//          side, for its foot, and for one that's both
 //   steps  left edge, middle, right edge, both edges. down, top, middle, bottom
 
 const CLIFF_PX = 16;
@@ -34,6 +35,8 @@ const CLIFF_TALLEST = 4;
 const CLIFF_ARMS = 8;
 // how far from the drop at a hill's sides feet stop, px (rims())
 const CLIFF_RIM = 8;
+// how far the lawn beside a front comes over the end of it at most, art px
+const CLIFF_LAWN = 6;
 // how far down the screen one step goes, px
 const STEP_DEEP = TILE / 2;
 const CLIFF_LIGHT = {
@@ -170,6 +173,14 @@ const Cliffs = {
     return { low: 0, high: 0, way: 'right' };
   },
 
+  // how high the ground in tile col, row is, or a side's lawn if its drop's on the side of it a front is (d: which side of the
+  // front this is, -1 or 1). NaN for any other cliff
+  lawnBeside(map, col, row, d) {
+    if (this.kind(map, col, row) !== 'side') return map.inside(col, row) ? this.heights(map).high[map.index(col, row)] : NaN;
+    const { low, high, way } = this.between(map, col, row);
+    return way === (d < 0 ? 'left' : 'right') ? high : low;
+  },
+
   // how high the ground is at world x, y, px, sloping up steps
   level(map, x, y) {
     if (!this.on(map)) return 0;
@@ -227,7 +238,8 @@ const Cliffs = {
     const type = map.get(col, row);
     const { top, foot } = this.run(map, col, row);
     const across = ((col % CLIFF_ACROSS) + CLIFF_ACROSS) % CLIFF_ACROSS;
-    const isFront = (c) => this.kind(map, c, row) === 'front';
+    const isFrontAt = (c, r) => this.kind(map, c, r) === 'front';
+    const isFront = (c) => isFrontAt(c, row);
     const part = (x, y, sheet = type, from = 0, to = 1) => ({ x, y, sheet, from, to });
     // the face at this row of the front at column c, carried on across this tile
     const face = (c, end = 0) => {
@@ -255,7 +267,14 @@ const Cliffs = {
     if (type.cliff === 'side') {
       // where a front runs up against it on its low side, that has its own edge
       const { way } = this.between(map, col, row);
-      return isFront(way === 'right' ? col - 1 : col + 1) ? [] : [part(way === 'right' ? 0 : 1, ((row % 4) + 4) % 4)];
+      const beside = way === 'right' ? col - 1 : col + 1;
+      if (isFront(beside)) return [];
+      // its edge wanders, but not where it meets the corner of a front
+      const goesOn = (r) => this.kind(map, col, r) === 'side' && this.kind(map, beside, r) !== 'front';
+      const end = (goesOn(row - 1) ? 0 : 1) + (goesOn(row + 1) ? 0 : 2);
+      // (columns start at different places down it, so hills side by side don't match)
+      const down = (((row + col * 3) % CLIFF_ACROSS) + CLIFF_ACROSS) % CLIFF_ACROSS;
+      return [part(way === 'right' ? 0 : 1, end * CLIFF_ACROSS + down)];
     }
     // which piece a front is on its left (-1) and right (1), nothing if it carries straight on there
     const endOf = (d) => {
@@ -269,10 +288,13 @@ const Cliffs = {
         const nearer = on.foot - foot || on.top - top;
         return nearer ? (nearer > 0 ? 11 : 9) + right : null;
       }
-      // ground pokes into its corner where the hill's edge goes on up from its top, or down from its foot
-      const up = row === top && (this.kind(map, col, row - 1) === 'side' || this.kind(map, c, row - 1) === 'front');
-      const down = row === foot && ['front', 'side'].includes(this.kind(map, c, row + 1));
-      return 1 + (up ? 2 : 0) + (down ? 4 : 0) + right;
+      // the lawn at the top come down beside it, as far as this row or further, or else lower ground, with the hill's edge
+      // going on up from its corner or not
+      const high = this.between(map, col, row).high;
+      const lawn = (r) => !isFrontAt(c, r) && this.lawnBeside(map, c, r, d) === high;
+      if (lawn(row)) return (row === foot || !lawn(row + 1) ? 7 : 5) + right;
+      const up = this.kind(map, col, row - 1) === 'side' || this.kind(map, c, row - 1) === 'front';
+      return (row === top && !up ? 3 : 1) + right;
     };
     const [left, right] = [endOf(-1), endOf(1)];
     if (left !== null && right !== null) return [whole(face(col, left), 0, 0.5), whole(face(col, right), 0.5, 1)];
@@ -410,6 +432,8 @@ const Cliffs = {
     const tall = new Int8Array(w * h).fill(-1);
     // each tile's { low, high }, if it's a cliff
     const tiles = [];
+    // px of lawn drawn on a front
+    const lawn = new Set();
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const [col, row] = [col0 + c, row0 + r];
@@ -425,12 +449,40 @@ const Cliffs = {
         for (const p of this.pieces(map, col, row)) {
           const sheet = sheets.get(p.sheet);
           const brink = p.sheet.cliff === 'front' && this.kind(map, col, row - 1) !== 'front';
+          if (p.sheet.cliff === 'side') {
+            // its grass is lit with the ground up there, right out to the last px before the drop, which counts as rock
+            const isLow = (x, y) => x < 0 || x >= n || sheet.px[(p.y * n + y) * sheet.width + (p.x + 2) * n + x] >>> 24 > 127;
+            const out = p.x ? 1 : -1;
+            for (let y = 0; y < n; y++) {
+              for (let x = 0; x < n; x++) {
+                const down = isLow(x, y);
+                what[at + y * w + x] = !down && isLow(x + out, y) ? 1 : 0;
+                tall[at + y * w + x] = down ? span.low : span.high;
+              }
+            }
+            continue;
+          }
+          // the lawn beside a front comes over the end of it, as far as the last green px before the rock
+          const end = p.sheet.cliff === 'front' ? Math.floor(p.x / CLIFF_ACROSS) : 0;
+          if (end >= 5 && end <= 8) {
+            const step = end % 2 ? 1 : -1;
+            for (let y = 0; y < n; y++) {
+              const px = (x) => sheet.px[(p.y * n + y) * sheet.width + p.x * n + x];
+              const rock = (x) => px(x) >>> 24 > 127 && ((px(x) >> 8) & 255) <= (px(x) & 255);
+              const from = step > 0 ? 0 : n - 1;
+              // (it's rounded off at the bottom of its last row, over whatever's under the rock there)
+              const far = end > 6 ? Math.min(CLIFF_LAWN, Math.ceil((n - y + 1) / 2)) : CLIFF_LAWN;
+              for (let x = from; Math.abs(x - from) < far && !rock(x + step); x += step) {
+                lawn.add(at + y * w + x);
+                tall[at + y * w + x] = span.high;
+              }
+            }
+          }
           for (let y = 0; y < n; y++) {
             for (let x = p.from * n; x < p.to * n; x++) {
+              if (lawn.has(at + y * w + x)) continue;
               const px = sheet.px[(p.y * n + y) * sheet.width + p.x * n + x];
               if (px >>> 24 < 128) continue;
-              // (a side's only the line at its drop, not the blades by it)
-              if (p.sheet.cliff === 'side' && x !== p.x * (n - 1)) continue;
               // grass standing up behind the brink is lit with the ground it grows from (it's greener than it's red.
               // at a tile's edges it's the line round the rock, which keeps the ground up there apart from what's below)
               if (brink && x > 0 && x < n - 1 && y < CLIFF_LIGHT.blades && ((px >> 8) & 255) > (px & 255)) continue;

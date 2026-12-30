@@ -87,7 +87,9 @@ function readPng(path) {
     if (type === 3) return trns && px[i] < trns.length ? trns[px[i]] : 255;
     return 255;
   };
-  return { w, h, alpha };
+  // (an rgba one's colours)
+  const rgb = (x, y) => px.subarray((y * w + x) * 4, (y * w + x) * 4 + 3);
+  return { w, h, alpha, rgb };
 }
 
 // lighting.js and the files that add to it, in page order
