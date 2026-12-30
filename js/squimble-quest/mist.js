@@ -85,7 +85,10 @@ const Mist = {
   on(map) {
     const all = [{ a: Atmosphere.showing(map), area: null, strength: 1 }];
     for (const { area, a } of Atmosphere.showingAreas(map)) all.push({ a, area, strength: area.strength / 100 });
-    return all.filter(({ a }) => a?.mistAmount > 0);
+    // it thins out as the sun comes up, down to mistDay of it
+    const day = 1 - (Lighting.outside?.dark ?? 1);
+    for (const one of all) one.strength *= 1 - day * (1 - (one.a?.mistDay ?? 100) / 100);
+    return all.filter(({ a, strength }) => a?.mistAmount > 0 && strength > 0);
   },
 
   // opens a gap round feet at world x, y, much (0 to 1) of the way to the ground

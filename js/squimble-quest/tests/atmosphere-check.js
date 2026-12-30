@@ -66,3 +66,28 @@ assert(shades(0) > 50);
 const lifts = { showing: () => ({ lookUp: 20 }), showingAreas: () => [{ area: 0, a: { lookUp: 100 } }, { area: 1, a: { lookUp: 0 } }], areaState: (i) => ({ inside: [0.5, 1][i] }) };
 assert.strictEqual(Atmosphere.lookUp.call(lifts, null), 50);
 assert.strictEqual(Atmosphere.lookUp.call({ ...lifts, showing: () => null, showingAreas: () => [] }, null), 0);
+
+// a sound that comes and goes with the hour (rain that only falls at night) is one voice getting louder and quieter.
+// another one a frame would pile up till it's deafening
+{
+  Atmosphere.preview = null;
+  let share = 0;
+  const voices = [];
+  Object.assign(game, {
+    Editor: { active: false }, SOUNDS: { rain: {} }, PLACES: { outside: { hear: 1 } }, Rain: { kind: null, ramp: 1 },
+    worldOf: () => ({ weatherSound: 'rain', weatherVolume: 40 }), weatherShare: () => share,
+    Sound: { voices, stop: (v) => voices.splice(voices.indexOf(v), 1) },
+    playSound: (sound, at, key, { volume }) => { const v = { key, volume }; voices.push(v); return v; },
+  });
+  Atmosphere.showing = () => ({ place: 'outside', sound: '', sound2: '', sound3: '' });
+  Atmosphere.showingAreas = () => [];
+  Atmosphere.hearThunder = Atmosphere.flashes = () => 0;
+  for (share of [0, 0.1, 0.35, 0.8, 1, 0.6, 0.2]) {
+    Atmosphere.update({}, 1 / 60, { x: 0, y: 0 });
+    assert.strictEqual(voices.length, share ? 1 : 0, `${voices.length} voices of rain at ${share}`);
+    if (share) assert(Math.abs(voices[0].volume - 0.4 * share) < 1e-9, 'as loud as there is rain');
+  }
+  share = 0;
+  Atmosphere.update({}, 1 / 60, { x: 0, y: 0 });
+  assert.strictEqual(voices.length, 0, 'and it stops when the rain does');
+}

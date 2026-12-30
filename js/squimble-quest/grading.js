@@ -14,6 +14,9 @@
 //           is most of a grade: greens can go fresher without the reds shouting
 //   most    the strongest colours ease up to this, so what's already bright (lava, flowers) doesn't burn out
 //   lift    how much lighter the middle gets. black and white stay put, so it never goes milky
+//   darks   how much lighter only the dark half gets, for art painted dark. lift does it to faces and pale stone too, and
+//           they bleach
+//   brightest  how light white gets. the brightest ease down to it, so pale things in full sun don't glare
 //   contrast  how much further apart light and dark get, black and white staying put too
 //   shade   [colour, how much] is added to the dark half, on top of what's there, so nothing's greyed
 //   light   the same for the light half
@@ -35,6 +38,8 @@ const GRADE_DEFAULTS = {
   most: 1,
   lift: 0,
   contrast: 0,
+  darks: 0,
+  brightest: 1,
   warmth: 0,
   strength: 1,
   shade: ['#1f5a6e', 0],
@@ -101,6 +106,10 @@ function gradeColour(rgb, g) {
   L = Math.min(1, L);
   const middle = 4 * L * (1 - L);
   L += lighter * middle + g.contrast * Math.sin(2 * Math.PI * (L - 0.5)) * 0.25 * middle;
+  const low = Math.min(1, L / 0.8);
+  L += g.darks * 6.75 * low * (1 - low) ** 2; // all of it at a third of the way up, none at either end
+  const high = Math.max(0, (L - 0.55) / 0.45);
+  L -= (1 - g.brightest) * high * high * (3 - 2 * high);
   return fromOklab([L, Math.cos(angle) * kept + dark[0] + light[0] + made.warm[0] * middle, Math.sin(angle) * kept + dark[1] + light[1] + made.warm[1] * middle]);
 }
 

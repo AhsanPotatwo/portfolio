@@ -16,10 +16,11 @@ for (const [name, settings] of assetFolder('grades')) {
   assert.deepStrictEqual(JSON.parse(JSON.stringify(kinds.grade.toData(name))), JSON.parse(JSON.stringify(settings)), `${name} is saved as it was loaded`);
 }
 
-for (const [name, g] of Object.entries(MAP_GRADES)) {
+// as they are by day too
+for (const [name, g] of Object.entries(MAP_GRADES).flatMap(([n, own]) => [[n, own], ...(own.byDay ? [[`${n} by day`, game.dayGrade(own)]] : [])])) {
   assert(g.hues.every(([h], i) => i === 0 || h > g.hues[i - 1][0]), `${name}'s hues are in order`);
   assert.deepStrictEqual([...gradeColour([0, 0, 0], g)], [0, 0, 0], `${name} keeps black`);
-  assert(gradeColour([255, 255, 255], g).every((c) => c >= 253), `${name} keeps white`);
+  assert(gradeColour([255, 255, 255], g).every((c) => c >= (g.brightest < 1 ? 200 : 253)), `${name} keeps white, or nearly`);
   let last = -1;
   for (let v = 0; v < 256; v++) {
     const [L] = toOklab(gradeColour([v, v, v], g));
@@ -71,4 +72,11 @@ for (const [name, map] of assetFolder('maps')) assert(!map.grade || map.grade in
   const day = game.dayGrade(g);
   assert(day.lift === 0.3 && day.contrast === g.contrast && day.byDay === null, "by day it's itself with byDay's changes");
   assert(game.dayGrade(g) === day && game.dayGrade({ ...GRADE_DEFAULTS, lift: 0.1 }) === null, 'worked out once, and only if it has one');
+}
+
+// darks lightens the dark half and leaves pale things nearly alone. brightest brings white down and leaves the dark alone
+{
+  const L = (v, set) => toOklab(gradeColour([v, v, v], { ...plain, ...set }))[0] - toOklab([v, v, v])[0];
+  assert(L(40, { darks: 0.1 }) > 0.08 && L(210, { darks: 0.1 }) < 0.01, 'darks is only for the dark half');
+  assert(L(255, { brightest: 0.9 }) < -0.09 && Math.abs(L(100, { brightest: 0.9 })) < 0.01, 'brightest is only for the brightest');
 }

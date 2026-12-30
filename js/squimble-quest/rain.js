@@ -33,6 +33,8 @@ const RAIN = {
   // how clearly they do in wet paving, rough and where the water lies smooth
   things: [0.3, 0.55],
   heaven: [0.08, 0.32],
+  // how much less of the sky does by day. it's so much lighter than wet stone that it lies on it like milk
+  heavenDay: 0.7,
   // it's all worked out a bit at a time, as doing it at once stopped the game for a moment: ms a frame on what's
   // coming up, how many tiles past the screen that is, and how many frames the screen takes to get wetter or drier
   warm: 2,
@@ -664,7 +666,7 @@ const Rain = {
     // the tiles can change under it in the editor
     if (Editor.active && frameCount % 30 === 0) this.recheck(map);
     const step = (v) => Math.ceil(v * 80) / 80;
-    const look = [this.spots, this.damp, this.pool].map(step);
+    const look = [...[this.spots, this.damp, this.pool].map(step), 1 - Math.round(this.night * 8) / 8];
     const key = look.join();
     // the liquids drawn just before (surface.js), which don't get any wetter
     const liquid = Surface.showing ? Surface.water : null;
@@ -724,7 +726,7 @@ const Rain = {
   },
 
   // how wet the box's tiles from c0, r0 to c1, r1 are, and how much shows in them, apart from in puddles
-  soakTiles(map, [spots, damp, pool], liquid, c0, r0, c1, r1) {
+  soakTiles(map, [spots, damp, pool, day], liquid, c0, r0, c1, r1) {
     const S = SURFACE_ART;
     const { w, water, mirrors, plates } = this;
     const [ground, heaven, shine, rims] = [plates.damp.px, plates.heaven.px, plates.shine.px, plates.rims.px];
@@ -736,16 +738,19 @@ const Rain = {
     // the last of the wet is round where the puddles were
     const wetTo = damp >= 1 ? 256 : damp * 200;
     const spotted = spots * 256;
-    const [thing, sky] = [RAIN.things, RAIN.heaven];
+    const [thing, sky] = [RAIN.things, RAIN.heaven.map((v) => v * (1 - RAIN.heavenDay * day))];
     for (let r = r0; r < r1; r++) {
       for (let c = c0; c < c1; c++) {
         const col = this.box[0] + c;
         const row = this.box[1] + r;
+        // nothing there to get wet, just the sky behind the map (backgrounds.js)
+        const bare = !map.get(col, row);
         const f = this.field(map, col, row);
         for (let y = 0; y < S; y++) {
           let i = (r * S + y) * w + c * S;
           for (let j = y * S; j < y * S + S; j++, i++) {
             water[i] = mirrors[i] = ground[i] = rims[i] = heaven[i] = shine[i] = parts[0][i] = parts[1][i] = parts[2][i] = parts[3][i] = 0;
+            if (bare) continue;
             if (liquid && f.shore && Surface.under(col * S + (j % S), row * S + y)) continue;
             const isWet = f.low[j] < wetTo || (spots > 0 && f.drop[j] < spotted);
             if (isWet) ground[i] = filled && f.puddle[j] < filled + 14 + f.low[j] / 12 ? soaked : wet;
@@ -1094,6 +1099,7 @@ const Rain = {
       ctx.beginPath();
       ctx.rect(view.left, view.top, view.right - view.left, view.bottom - view.top);
       map.eachTileWith('liquid', col0, col0 + cw - 1, row0, row0 + ch - 1, (col, row) => ctx.rect(col * TILE, row * TILE, TILE, TILE));
+      for (let row = row0; row < row0 + ch; row++) for (let col = col0; col < col0 + cw; col++) if (!map.get(col, row)) ctx.rect(col * TILE, row * TILE, TILE, TILE);
       ctx.fill('evenodd');
       ctx.restore();
       return;

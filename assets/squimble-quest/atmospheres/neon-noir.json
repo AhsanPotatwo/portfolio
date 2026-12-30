@@ -3,6 +3,7 @@
   "lightSky": "chrome-and-amber",
   "lightCorners": 15,
   "mistAmount": 30,
+  "mistDay": 0,
   "mistColour": "#7f98b4",
   "mistCover": 45,
   "mistHeight": 22,

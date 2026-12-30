@@ -10,6 +10,7 @@
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/jet-bike-glow.png"
   },
+  "glowNight": true,
   "shadowImage": {
     "image": "assets/squimble-quest/objects/city/jet-bike-shadow.png",
     "frames": 4,

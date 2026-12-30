@@ -180,6 +180,7 @@ const ATMOSPHERE_SETTINGS = [
   { tab: 'Fog', section: 'Low mist', when: (a) => a.mistAmount > 0, key: 'mistColour', label: 'Colour', normal: '#dfe6ee', colour: true, tip: 'The colour of it by day' },
   { tab: 'Fog', section: 'Low mist', when: (a) => a.mistAmount > 0, key: 'mistCover', label: 'Cover', normal: 60, min: 0, max: 100, unit: '%', tip: 'How much of the ground it covers' },
   { tab: 'Fog', section: 'Low mist', when: (a) => a.mistAmount > 0, key: 'mistHeight', label: 'Height', normal: 28, min: 8, max: 80, unit: 'px', tip: 'How high its thickest parts stand. A tile is 32' },
+  { tab: 'Fog', section: 'Low mist', when: (a) => a.mistAmount > 0, key: 'mistDay', label: 'By day', normal: 100, min: 0, max: 100, unit: '%', tip: 'How much of it is left once the sun is up. At 0 it burns off in the morning and comes back with the lamps' },
   { tab: 'Fog', section: 'Low mist', when: (a) => a.mistAmount > 0, key: 'mistSpeed', label: 'Speed', normal: 8, min: 0, max: 100, curve: 'square', unit: 'px/s', tip: 'How fast it drifts downwind' },
   ...atmosphereSheetSettings('overlay', 'Overlay', { colour: '#ffffff', pattern: 'ripples', blend: 'glow', size: 160, cover: 30, softness: 40, speed: 6, direction: 45, layers: 1, churn: 50, breathe: 0 }, 'A second sheet over the fog: ripples of light underwater, cloud shadows, stars. 0 is none'),
 
@@ -784,15 +785,21 @@ const Atmosphere = {
       }
       // 0 volume would be stopped and started every frame. swell (0 to 1) fades it in and out
       const loop = (sound, volume, what, swell = 1) => {
-        if (Editor.active || !SOUNDS[sound] || volume * swell <= 0) return;
+        if (Editor.active || !SOUNDS[sound] || volume <= 0) return;
+        // (what goes up and down has to be in swell: another volume's another key, so another voice on top)
         const key = `${what} ${sound} ${volume}`;
-        const voice = Sound.voices.find((v) => v.key === key) ?? playSound(sound, { x: 0, y: 0, map }, key, { loop: true, volume: volume * swell, range: Infinity, doppler: 0 });
+        const playing = Sound.voices.find((v) => v.key === key);
+        if (swell <= 0) {
+          if (playing) Sound.stop(playing);
+          return;
+        }
+        const voice = playing ?? playSound(sound, { x: 0, y: 0, map }, key, { loop: true, volume: volume * swell, range: Infinity, doppler: 0 });
         if (voice) voice.volume = volume * swell;
       };
       loop(a.sound, a.soundVolume / 100, 'atmosphere');
       loop(a.sound2, a.sound2Volume / 100, 'atmosphere 2');
       loop(a.sound3, a.sound3Volume / 100, 'atmosphere 3');
-      loop(world.weatherSound, (world.weatherVolume / 100) * hear * weatherShare(world), 'weather', Rain.kind ? Rain.ramp : 1); // rain.js
+      loop(world.weatherSound, (world.weatherVolume / 100) * hear, 'weather', weatherShare(world) * (Rain.kind ? Rain.ramp : 1)); // rain.js
     }
     for (const { area, a: own } of this.showingAreas(map)) {
       const state = this.areaState(area);

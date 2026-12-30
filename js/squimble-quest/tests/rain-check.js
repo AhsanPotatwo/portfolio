@@ -110,6 +110,7 @@ const mirrored = (tile, damp = 1) => {
 };
 assert.strictEqual(mirrored('c'), 32 * 16, 'all of the wet paving mirrors');
 assert.strictEqual(mirrored('g'), 0, "grass doesn't");
+
 assert.strictEqual(mirrored('c', 0), 0, 'nor does dry paving');
 
 // a road's lower than the pavement beside it, and nothing shows in the kerb between them
@@ -188,6 +189,25 @@ const bits = plates();
 Rain.key = Rain.plates = null;
 soak(2, 2, 1);
 assert(plates().every((px, i) => px === bits[i]), 'a bit at a time is the same as all at once');
+
+// where a map has no tiles you're looking at the sky behind it, which doesn't get wet: not when it's soaked, nor from the first drops
+Object.assign(Rain, { w: 32, h: 16 });
+for (const wet of [{ damp: 1, spots: 1, pool: 1 }, { damp: 0, spots: 0.5, pool: 0 }]) {
+  Rain.forget();
+  Object.assign(Rain, wet);
+  Rain.settle(mapOf((c) => (c < 10 ? 'c' : 'nothing')), 9, 9, 2, 1);
+  const wetPx = (from) => Rain.dampImage.data.filter((v, i) => i % 4 === 3 && v && (i >> 2) % 32 >= from && (i >> 2) % 32 < from + 16).length;
+  assert(wetPx(0) > 0 && wetPx(16) === 0, 'only the ground gets wet');
+}
+
+// wet paving shows less of the sky by day, when it's so much lighter than the stone
+const skyIn = (night) => {
+  Rain.forget();
+  Object.assign(Rain, { night, damp: 1, spots: 1, pool: 0 });
+  Rain.settle(mapOf(() => 'c'), 9, 9, 2, 1);
+  return Rain.plates.heaven.px.reduce((sum, v) => sum + v, 0);
+};
+assert(skyIn(0) > 0 && skyIn(0) < skyIn(1) * 0.5, 'less sky in wet stone by day');
 
 // the infinite roll and nothing hurts cheats (player.js)
 const cheats = { enabled: true, show: { infiniteRoll: true, unhurt: true }, cheating: Debug.cheating };

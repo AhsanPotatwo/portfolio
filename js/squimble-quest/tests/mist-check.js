@@ -5,7 +5,7 @@
 const assert = require('assert');
 const { load, asset } = require('./load');
 
-const game = load(['utils.js', 'datafiles.js', 'atmosphere.js', 'mist.js'], { UIElement: class {}, TILE: 32, constrain: (n, lo, hi) => Math.min(hi, Math.max(lo, n)) });
+const game = load(['utils.js', 'datafiles.js', 'atmosphere.js', 'mist.js'], { UIElement: class {}, Lighting: { outside: { dark: 1 } }, TILE: 32, constrain: (n, lo, hi) => Math.min(hi, Math.max(lo, n)) });
 const { Mist, MIST, Atmosphere } = game;
 const look = asset('atmospheres/graveyard.json');
 assert(look.mistAmount > 0, 'the graveyard has low mist');
@@ -46,3 +46,11 @@ Mist.update(0, map, [walker(200)]);
 assert(before > 0.3 && Mist.thickness(look, null, x, y) <= 0, 'walking through opens it down to the ground');
 Mist.clock += MIST.closes;
 assert.strictEqual(Mist.opened(x, y), 0, 'and it closes again');
+
+// one with no mistDay left has none by day, all of it at night and some in between
+const much = (mistDay, dark) => {
+  Atmosphere.showing = () => ({ ...look, mistDay });
+  game.Lighting.outside.dark = dark;
+  return Mist.on(map).reduce((sum, { strength }) => sum + strength, 0);
+};
+assert.deepStrictEqual([much(0, 1), much(0, 0.5), much(0, 0), much(40, 0), much(100, 0)], [1, 0.5, 0, 0.4, 1], 'mist burns off by day as far as its mistDay');
