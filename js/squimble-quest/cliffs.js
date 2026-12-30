@@ -23,6 +23,7 @@
 //          same on a front with no hill's edge going on up from it, with the lawn at the top come down beside it, the
 //          last row of that, then with a front further back beside it, and one nearer. down, a row for a front 1 tall, then 2 rows for one 2 tall, up to
 //          CLIFF_TALLEST
+//          then the px over the lawn of the tufts on its edge, for each sort of end with lawn beside it (tufts())
 //   side   high ground on the right, then on the left, then the same two again, solid where the low ground shows past
 //          the edge. down, CLIFF_ACROSS that join up, then as many for the top of a
 //          side, for its foot, and for one that's both
@@ -301,17 +302,32 @@ const Cliffs = {
     return [whole(face(col, left ?? right ?? 0), 0, 1)];
   },
 
+  // the tufts tile col, row shows if it's the lawn beside a front, whose ends have the rest of them. pieces, as above
+  tufts(map, col, row) {
+    const list = [];
+    for (const d of [-1, 1]) {
+      if (this.kind(map, col, row) === 'front' || this.kind(map, col + d, row) !== 'front') continue;
+      for (const p of this.pieces(map, col + d, row)) {
+        const end = Math.floor(p.x / CLIFF_ACROSS);
+        // (odd ends are on a front's left)
+        if (end >= 5 && end <= 8 && (end % 2 === 1) === d > 0) list.push({ ...p, x: p.x + 8 * CLIFF_ACROSS, from: 0, to: 1 });
+      }
+    }
+    return list;
+  },
+
   // the cliffs over the ground from firstCol, firstRow to lastCol, lastRow, with x(half) and y(half) as in
   // drawDualCorner() (dualgrid.js)
   draw(map, firstCol, lastCol, firstRow, lastRow, x, y) {
     if (!map.forFrame || !this.on(map)) return;
     for (let row = firstRow; row <= lastRow; row++) {
       for (let col = firstCol; col <= lastCol; col++) {
-        if (!map.get(col, row)?.cliffImg) continue;
+        const list = [...(map.get(col, row)?.cliffImg ? this.pieces(map, col, row) : []), ...this.tufts(map, col, row)];
+        if (!list.length) continue;
         const left = x(2 * col);
         const w = x(2 * col + 2) - left;
         const top = y(2 * row);
-        for (const p of this.pieces(map, col, row)) {
+        for (const p of list) {
           const n = CLIFF_PX;
           if (p.sheet.cliffImg) image(p.sheet.cliffImg, left + p.from * w, top, (p.to - p.from) * w, y(2 * row + 2) - top, (p.x + p.from) * n, p.y * n, (p.to - p.from) * n, n);
         }
@@ -326,7 +342,8 @@ const Cliffs = {
     const out = [];
     for (let row = firstRow; row <= lastRow; row++) {
       for (let col = firstCol; col <= lastCol; col++) {
-        if (this.kind(map, col, row)) out.push(...this.pieces(map, col, row).map((p) => `${p.x},${p.y},${p.from},${p.to}`));
+        const list = [...(this.kind(map, col, row) ? this.pieces(map, col, row) : []), ...this.tufts(map, col, row)];
+        out.push(...list.map((p) => `${p.x},${p.y},${p.from},${p.to}`));
       }
     }
     return out.join(' ');
