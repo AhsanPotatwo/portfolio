@@ -55,7 +55,9 @@ for (const [name, x, y] of TITLE.stars) {
   const art = readPng(`${ASSETS}title/${name}.png`);
   const [w, h] = [art.w / TITLE.starFrames / 2 - 12, art.h / 2 - 12];
   const box = { name: `${name} at ${x}, ${y}`, left: x - w, right: x + w, top: y - h, bottom: y + h };
-  assert(box.left >= 0 && box.right <= 480 && box.top >= 0 && box.bottom <= 270, `${box.name} is on the ceiling`);
+  assert(box.left >= 0 && box.right <= 480 && box.top >= 0 && box.bottom <= 232, `${box.name} is on the ceiling`);
+  // the side walls come in across the bottom corners, 22 px in and 44 up
+  assert(Math.min(box.left, 480 - box.right) >= (box.bottom - 188) / 2, `${box.name} is clear of the side walls`);
   for (const o of boxes) assert(box.right <= o.left || box.left >= o.right || box.bottom <= o.top || box.top >= o.bottom, `${box.name} is clear of ${o.name}`);
   boxes.push(box);
 }

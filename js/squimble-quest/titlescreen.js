@@ -1,4 +1,4 @@
-// the title screen: a child's bedroom ceiling at night, with the logo, three buttons and glow in the dark
+// the title screen: a child's bedroom ceiling at night, seen from the bed, with the logo, three buttons and glow in the dark
 // stars. it's a screen of its own, only pictures (assets/squimble-quest/title/), and the game isn't
 // running or drawn while it's up. Play shuts the screen down to a squimble's face and then to black, and the
 // game opens out from the player's head. the pause menu's Main menu is the same backwards.
@@ -17,12 +17,12 @@ const TITLE = {
   show: true,
   // all in art px (ART_SCALE), from the top left of a 480 x 270 screen
   logo: [67, 24],
-  // what's stuck on the ceiling: a picture and its middle. the first seven are the big dipper
+  // what's stuck on the ceiling: a picture and its middle. the first seven are the big dipper.
+  // each is drawn as it looks flat on the ceiling just there, so one that's moved more than a little needs drawing again
   stars: [
-    ['star-3', 14, 104], ['star-3', 43, 106], ['star-3', 66, 118], ['star-4', 87, 134], ['star-3', 91, 164], ['star-3', 124, 170], ['star-4', 128, 138],
-    ['moon', 414, 138], ['saturn', 62, 218], ['star-6', 372, 216], ['star-5', 442, 230], ['star-5', 28, 164],
-    ['star-4', 26, 24], ['star-3', 454, 44], ['star-2', 346, 112], ['star-2', 352, 164], ['star-2', 456, 180], ['star-2', 134, 222],
-    ['star-1', 60, 58], ['star-1', 130, 14], ['star-1', 268, 12], ['star-1', 392, 14], ['star-1', 120, 104], ['star-1', 344, 192], ['star-1', 460, 88], ['star-1', 112, 250], ['star-1', 328, 246], ['star-1', 20, 246],
+    ['dipper-1', 16, 98], ['dipper-2', 45, 100], ['dipper-3', 68, 112], ['dipper-4', 90, 127], ['dipper-5', 98, 155], ['dipper-6', 130, 160], ['dipper-7', 132, 129],
+    ['moon', 412, 122], ['saturn', 66, 198], ['star-1', 374, 200], ['star-2', 430, 194], ['star-3', 30, 146], ['star-4', 28, 28], ['star-5', 346, 104], ['star-6', 352, 156], ['star-7', 462, 160], ['star-8', 140, 206], ['star-9', 450, 40],
+    ['dot-big', 60, 58], ['dot-big', 392, 14], ['dot', 130, 14], ['dot', 268, 12], ['dot-far', 116, 98], ['dot-far', 460, 80], ['dot-far', 340, 182], ['dot-far', 112, 220], ['dot-far', 326, 218], ['dot-far', 12, 172],
   ],
   // each has this many pictures, from faded to fully lit. how lit they settle at (0 to 1, from and to), how
   // long the glow takes to mostly go, and how long in the light fills it back up (seconds)
