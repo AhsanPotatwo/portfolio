@@ -19,7 +19,7 @@ class Button {
 const asked = [];
 const nothing = () => {};
 const gameUi = ['the hotbar'];
-const game = load(['config.js', 'utils.js', 'titlescreen.js'], {
+const game = load(['config.js', 'utils.js', 'falling.js', 'titlescreen.js'], {
   Button, onArtGrid: (v) => Math.round(v / 2) * 2, UI: { elements: gameUi, add(el) { this.elements.push(el); return el; }, draw: nothing, hovered: null }, VOICES: {}, hudMessage: null,
   PauseMenu: { active: false }, Music: { update: nothing }, Sound: { loops: 1, stopAll: nothing }, setPace: nothing,
   drawingContext: {}, player: { x: 100, y: 100, h: 40, can: () => false }, gameCamera: { x: 100, y: 100 }, playSound: nothing, uiSound: nothing, getArt: (art) => { asked.push(art); return null; },

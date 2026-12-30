@@ -102,12 +102,13 @@ const Warps = {
   // multiplayer: it takes a player, but loadMap() moves the game's own player and the whole world with
   // them (sketch.js). the message is only for whoever used it
   go(warp, player) {
-    // falling through space first if where it goes isn't loaded yet (falling.js)
+    // from where they are now, since they might walk on a bit
+    const along = alongWarp(warp, player.x, player.y + feetBelowCentre(player.settings));
+    // falling through space first if where it goes isn't loaded yet (falling.js), walking on into one they stepped on
     Falling.through(warp.to, () => {
       this.sendFollowers(warp, player);
-      const along = alongWarp(warp, player.x, player.y + feetBelowCentre(player.settings));
       loadMap(warp.to, warp.toWarp, along); // in sketch.js
-    });
+    }, false, warp.activate === 'step' ? Input.direction() : undefined);
   },
 
   // enemies chasing `player` follow them through, if canFollow() says they can. each one takes as long

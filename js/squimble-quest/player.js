@@ -121,8 +121,9 @@ class Player extends Character {
     super.breathe(dt, world);
   }
 
+  // nothing does on the way somewhere new either (falling.js)
   hurt(amount) {
-    if (!this.cheating('unhurt')) super.hurt(amount);
+    if (!this.cheating('unhurt') && !Falling.leaving) super.hurt(amount);
   }
 
   endlessAmmo() {
@@ -231,9 +232,9 @@ class Player extends Character {
     MagicDoor.cut(this, () => Teleport.cut(this, () => super.drawWeapon()));
   }
 
-  // nothing can while they're in pieces
+  // nothing can while they're in pieces, or on the way somewhere new
   hittable() {
-    return !Teleport.busy() && !MagicDoor.busy() && super.hittable();
+    return !Falling.leaving && !Teleport.busy() && !MagicDoor.busy() && super.hittable();
   }
 
   // dead, they disappear, or play their deathImage (PLAYER in config.js) where they died: drawBody()

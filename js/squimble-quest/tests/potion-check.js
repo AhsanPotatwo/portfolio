@@ -52,3 +52,10 @@ me.inventory.add(createItem('healing-potion'));
 me.hurt(1000);
 me.drink();
 assert.strictEqual(me.health, 0, "the dead can't drink");
+
+// nothing hurts them on the way out to somewhere new, while the screen shuts (falling.js)
+game.Falling.leaving = { move: { x: 0, y: 0 } };
+me.dead = false;
+me.health = 50;
+me.hurt(10);
+assert(me.health === 50 && !me.hittable(), "can't be hurt on the way out");

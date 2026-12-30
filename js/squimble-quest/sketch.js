@@ -535,7 +535,11 @@ function fromSpawn(character, spawn) {
 // positions, or null
 function updatePlaying(dt, aim) {
   // switching window or tab pauses (pausemenu.js). otherwise Escape closes the inventory, or pauses
-  if (PauseMenu.away) {
+  // (not on the way somewhere new, where it waits till you land)
+  const { leaving } = Falling; // falling.js
+  if (leaving) {
+    if (InventoryScreen.active) InventoryScreen.show(false);
+  } else if (PauseMenu.away) {
     PauseMenu.open();
   } else if (Input.wasPressed('escape')) {
     if (InventoryScreen.active) InventoryScreen.show(false);
@@ -544,7 +548,7 @@ function updatePlaying(dt, aim) {
   // before anything's worked out, since it can change the map. they can't do anything while it's got them
   Teleport.update(dt); // teleport.js
   MagicDoor.update(dt); // magicdoor.js
-  const stuck = Teleport.busy() || MagicDoor.busy();
+  const stuck = Teleport.busy() || MagicDoor.busy() || leaving !== null;
   // what characters know about the world (top of character.js). characters is made once here
   // instead of once per character. a dead player isn't one of the players, so enemies lose interest
   // (sensePlayer() in enemies.js) and nothing attacks them until they respawn (deathscreen.js)
@@ -573,7 +577,8 @@ function updatePlaying(dt, aim) {
     // (dialogue.js). both put a drawn bow or a raised bat down instead of using it, since not holding charge would
     // let it go (Character.updateCharge())
     if (InventoryScreen.active || Dialogue.active) player.loseCharge();
-    player.update(InventoryScreen.active || stuck ? STAND_STILL : {
+    // on the way out they walk on, and keep holding back whatever they were
+    player.update(leaving ? { ...STAND_STILL, move: leaving.move, charge: player.holding } : InventoryScreen.active || stuck ? STAND_STILL : {
       move: Input.direction(),
       aim,
       // a gun keeps firing while it's held (Player.firesHeld())
@@ -621,7 +626,7 @@ function updatePlaying(dt, aim) {
   // step triggers go after E, which might have changed the map, so they never look at the new map in
   // the same frame. sound blocks go before warps, since Warps.checkStep() is what remembers the tile
   // you're on
-  if (!used && !player.dead) {
+  if (!used && !player.dead && !leaving) {
     SoundBlocks.checkStep(player, worldMap);
     Warps.checkStep(player, worldMap);
   }
@@ -801,8 +806,10 @@ function draw() {
   const aim = aimScreen ? gameCamera.screenToWorld(aimScreen.x, aimScreen.y) : null;
 
   // 2. update: dev tools first (they can move the player and zoom), and the camera last
-  const goingBack = TitleScreen.closing !== null; // to the title screen, or off to somewhere new
-  if (!goingBack) Debug.update(player, gameCamera, worldMap, aim, dt);
+  // the screen's shutting: going back to the title screen, which stops the world, or off to somewhere new, which doesn't
+  const shutting = TitleScreen.closing !== null;
+  const goingBack = shutting && !Falling.leaving;
+  if (!shutting) Debug.update(player, gameCamera, worldMap, aim, dt);
   // in the editor WASD moves the camera and everyone stands still. the pause menu stops everything
   // (pausemenu.js)
   //
@@ -862,7 +869,7 @@ function draw() {
   // (like the sound editor's previews) still get tidied up
   Sound.update({ x: player.x, y: player.y + feetBelowCentre(PLAYER), map: worldMap }, dt);
   // the map's song for the hour, quieter under someone talking or the pause menu (music.js)
-  if (!warmingUp) Music.update(Editor.active || goingBack ? '' : Music.wanted(lookOf(worldMap), Lighting.hourOn(worldMap)), PauseMenu.active ? MUSIC.paused : Dialogue.active ? MUSIC.talking : 1);
+  if (!warmingUp) Music.update(Editor.active || shutting ? '' : Music.wanted(lookOf(worldMap), Lighting.hourOn(worldMap)), PauseMenu.active ? MUSIC.paused : Dialogue.active ? MUSIC.talking : 1);
 
   // 3. draw, from back to front. the warp graph and the sound editor cover the whole screen
   // (warpgraph.js, soundeditor.js), so skip drawing the world under them. a big map with lots of warps

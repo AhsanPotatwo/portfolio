@@ -233,9 +233,9 @@ const TitleScreen = {
   shutThen: null,
   brisk: false,
 
-  // its pictures, from setup() (sketch.js)
+  // its pictures, and the fall's (falling.js), from setup() (sketch.js)
   loadArt() {
-    for (const name of ['back', 'logo']) titleArt(name);
+    for (const name of ['back', 'logo', ...FALL.skies.map((sky) => sky.name)]) titleArt(name);
     for (const [name] of TITLE.stars) TITLE_ART.set(name, titleArt(name, TITLE.starFrames));
     for (const { name } of [...TITLE.buttons, TITLE.click]) TITLE_ART.set(`button-${name}`, titleArt(`button-${name}`, 2));
   },
@@ -267,10 +267,11 @@ const TitleScreen = {
     setPace(false); // sketch.js
   },
 
-  // the game shuts to the player's head, paused, with its sounds fading, then `then`. brisk doesn't stop to look at
-  // you, or wait in the dark (falling.js)
+  // the game shuts to the player's head, with its sounds fading, then `then`. it's paused, unless that's to go
+  // somewhere new (Falling.leaving). brisk doesn't stop to look at you, or wait in the dark (falling.js)
   shut(then, brisk = false) {
-    this.closing = 0;
+    // the first of it's off the edges of the screen, so it'd look like nothing's happening
+    this.closing = brisk ? TITLE.open * 0.25 : 0;
     this.opening = null;
     this.shutThen = then;
     this.brisk = brisk;

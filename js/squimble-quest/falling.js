@@ -11,7 +11,8 @@
 // first time it's drawn (getArt() in art.js), it'd just pop in.
 //
 // the fall: the camera's still as you drop in from the top, speeds up till it's keeping pace with you, and
-// then it's the stars going up past you that show how fast you're falling. once the region's in, the camera
+// then it's the clouds and stars going up past you that show how fast you're falling. you're going down a well
+// through the clouds, with one moon a long way off. once the region's in, the camera
 // stops and you carry on down, off the bottom. whatever goes by further away goes by slower. it's in the shape of
 // a squimble's head, opening round you and shutting after you, like the title screen (TitleScreen.drawHead()).
 //
@@ -92,6 +93,9 @@ const FALL = {
   spin: 26,
   // how far the air pushes it about, game px
   sway: 14,
+  // the sky, then the banks of cloud up both sides, furthest first (assets/squimble-quest/title), each going round
+  // and round: how far off it is, like the stars. what goes by does it between the second bank and the third
+  skies: [{ name: 'fall-sky', depth: 0.03 }, { name: 'fall-cloud-1', depth: 0.16 }, { name: 'fall-cloud-2', depth: 0.28 }, { name: 'fall-cloud-3', depth: 0.5 }, { name: 'fall-cloud-4', depth: 0.85 }],
   // stars: how many, how far off they are (1 goes by as fast as it falls), and their colours, furthest first
   stars: 90,
   depths: [0.03, 1],
@@ -101,6 +105,8 @@ const FALL = {
   // islands far off, and things other people have dropped: seconds between them, and how fast they go up the screen
   islands: { every: [0.7, 1.5], speed: [200, 300] },
   dropped: { every: [0.9, 1.8], speed: [150, 330], turn: [0.12, 0.3] },
+  // how far from the middle those are, game px
+  across: [100, 300],
   sound: 'wind',
   volume: 0.8,
 };
@@ -110,22 +116,34 @@ const FALL_TURNS = [[0, 0, 1], [1, -1, 0], [3, 0, -1], [2, 1, 0]];
 
 const Falling = {
   // the fall that's happening, or null: { then (what to do once it's loaded), dark, loaded, at and out (seconds since it started, and since it began to leave, or null), gone (how far
-  // the camera's fallen, game px), stars, passing (what's going by), next, turn, turnAt, wind }
+  // the camera's fallen, game px, starting `from` somewhere different each time so they aren't always the same clouds), stars, passing (what's going by), next, turn, turnAt, wind }
   now: null,
+  // on the way into one, while the screen shuts: { move }, the way they're walking on into what they stepped on, or
+  // null. the world carries on, so nobody stops dead half way through a roll or a swing, but they can't be
+  // controlled or hurt (updatePlaying() in sketch.js, player.js)
+  leaving: null,
 
   // does `then` once the region map `name` is in is loaded, falling till it is if it isn't. dark is for
-  // when the screen already is, and `then` opens it up again by itself (teleport.js, magicdoor.js)
-  through(name, then, dark = false) {
+  // when the screen already is, and `then` opens it up again by itself (teleport.js, magicdoor.js). move is the way
+  // to carry on walking till then
+  through(name, then, dark = false, move = { x: 0, y: 0 }) {
     if (Regions.ready(name)) return then();
-    const fall = { then, dark, loaded: false, at: 0, out: null, gone: 0, stars: fallStars(), passing: [], next: { islands: 0.3, dropped: 0.8 }, turn: 0, turnAt: 0, wind: null };
+    const from = Math.random() * 1e5;
+    const fall = { then, dark, loaded: false, at: 0, out: null, from, gone: from, stars: fallStars(), passing: [], next: { islands: 0.3, dropped: 0.8 }, turn: 0, turnAt: 0, wind: null };
     // even if some of it couldn't load, or you'd fall for ever
     Regions.load(name).finally(() => { fall.loaded = true; });
     const start = () => {
       Sound.stopAll();
+      this.leaving = null;
+      // or a bow they were holding goes off when they land
+      player.loseCharge();
       this.now = fall;
     };
     if (dark) start();
-    else TitleScreen.shut(start, true); // titlescreen.js
+    else {
+      this.leaving = { move };
+      TitleScreen.shut(start, true); // titlescreen.js
+    }
   },
 
   // every frame instead of the game's (draw() in sketch.js)
@@ -184,9 +202,9 @@ const Falling = {
       if (f.at < f.next[kind]) continue;
       const { every, speed, turn } = FALL[kind];
       f.next[kind] = f.at + randomBetween(...every);
-      // not right over the squimble
+      // not right over the squimble, or all behind the clouds
       const side = Math.random() < 0.5 ? -1 : 1;
-      const thing = { kind, x: GAME_W / 2 + side * randomBetween(110, GAME_W / 2 - 50), y: GAME_H + 60, speed: randomBetween(...speed), age: 0 };
+      const thing = { kind, x: GAME_W / 2 + side * randomBetween(...FALL.across), y: GAME_H + 60, speed: randomBetween(...speed), age: 0 };
       if (kind === 'islands') thing.frame = Math.floor(Math.random() * 4);
       else Object.assign(thing, { item: random(Object.values(ITEM_TYPES).filter((type) => type.image)), turn: randomBetween(...turn), way: side });
       f.passing.push(thing);
@@ -194,11 +212,16 @@ const Falling = {
   },
 
   draw(f, speed) {
-    drawTitleArt(titleArt('back'), 0, 0);
+    background(TITLE.dark);
+    const [sky, ...clouds] = FALL.skies;
+    // always from its top, where the moon is
+    drawFallSky(sky, f.gone - f.from);
     noStroke();
     for (const star of f.stars) drawFallStar(star, f.gone, speed);
+    for (const cloud of clouds.slice(0, 2)) drawFallSky(cloud, f.gone);
     for (const thing of f.passing) if (thing.kind === 'islands') drawBackgroundFrame('magic-far.png', 4, thing.frame, onArtGrid(thing.x), onArtGrid(thing.y), () => true); // backgrounds.js
     for (const thing of f.passing) if (thing.kind === 'dropped') drawDropped(thing);
+    for (const cloud of clouds.slice(2)) drawFallSky(cloud, f.gone);
 
     // where it is: down from the top as the camera catches up with it, then away off the bottom as that stops
     const y = f.out !== null ? fallenBehind(f.out / FALL.out) * FALL.drop * 2 : -FALL.drop + (f.at < FALL.in ? f.at / FALL.in - fallenBehind(f.at / FALL.in) : 0.5) * FALL.drop * 2;
@@ -243,6 +266,14 @@ function fallenBehind(u) {
   return k ** 3 - k ** 4 / 2;
 }
 
+// one of FALL.skies, up as far as the camera's gone down, and again under itself to the bottom of the screen
+function drawFallSky({ name, depth }, gone) {
+  const art = titleArt(name); // titlescreen.js
+  if (!artLoaded(art)) return;
+  const tall = frameSize(art).h * ART_SCALE;
+  for (let y = -onArtGrid((gone * depth) % tall); y < GAME_H; y += tall) drawTitleArt(art, 0, y / ART_SCALE);
+}
+
 function fallStars() {
   const [far, near] = FALL.depths;
   // most of them are a long way off
@@ -270,7 +301,7 @@ function drawDropped({ item, x, y, age, turn, way }) {
   pop();
 }
 
-// c falling: its arms held up and out by the air. null for one that can't be posed (poses.js),
+// c falling: its arms blown up either side of its head by the air. null for one that can't be posed (poses.js),
 // which is drawn walking on nothing
 function fallingPose(c, row, frame) {
   const sheet = armlessSheet(c);
@@ -281,10 +312,10 @@ function fallingPose(c, row, frame) {
   const arms = part.shoulders[row].map((across, i) => {
     const out = Math.sign(across);
     const shoulder = { x: across, y: -(part.shoulderHeight + bob) };
-    // side on, one out in front and the other out behind, or its head would hide them
+    // side on, one's up in front of its face and the other's up behind its head, which would hide them any nearer
     const ahead = (row === 1 ? -1 : 1) * (i ? -1 : 1);
-    const hand = { x: across + (sideOn ? ahead * 13 : out * 6), y: shoulder.y - (sideOn ? 2 : 6.5) };
-    return { shoulder, hand, behind: sideOn && i === 1, dark: sideOn && i === 1, elbow: { x: sideOn ? ahead : out, y: 1 }, joint: null, inward: sideOn ? (row === 2 ? 1 : -1) : -out, hanging: false, pawTo: sideOn ? null : { x: 0, y: -1 } };
+    const hand = { x: sideOn ? ahead * 12 : across + out * 6, y: shoulder.y - (sideOn ? 8 : 6.5) };
+    return { shoulder, hand, behind: sideOn && i === 1, dark: sideOn && i === 1, elbow: { x: sideOn ? ahead : out, y: 1 }, joint: null, inward: sideOn ? (row === 2 ? 1 : -1) : -out, hanging: false, pawTo: { x: 0, y: -1 } };
   });
   const key = `falling ${row} ${frame}`;
   return cached(sheet.poses, key, () => makePose(sheet, row, row, frame, squashedBody(sheet, row, frame, 0, 0), { x: 0, y: 0 }, bob, arms), 200).body;

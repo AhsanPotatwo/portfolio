@@ -16,7 +16,7 @@ const game = load(['falling.js'], {
   picturesLoaded: () => new Promise((resolve) => { arrive = resolve; }), breathe: () => Promise.resolve(),
   Editor: { active: false }, PICTURES: { asked: 0, done: 0 }, GAME_W: 960, GAME_H: 540, ART_SCALE: 2, constrain: (v, low, high) => Math.min(high, Math.max(low, v)), randomBetween: (a, b) => (a + b) / 2, random: (list) => list[0],
   ITEM_TYPES: { sword: { image: 'sword.png' } }, Sound: { stopAll: nothing, stop: nothing, update: nothing }, playSound: () => ({ volume: 0 }), Music: { update: nothing },
-  player: { x: 0, y: 0 }, worldMap: null, background: nothing, TITLE: { dark: '#000', black: 1, blink: 1, stare: 1 },
+  player: { x: 0, y: 0, loseCharge: nothing }, worldMap: null, background: nothing, TITLE: { dark: '#000', black: 1, blink: 1, stare: 1 },
   TitleScreen: { opening: null, shut: (then) => then() },
 });
 const { Regions, Falling, FALL } = game;
@@ -51,8 +51,14 @@ const settle = () => new Promise(setImmediate);
   Falling.through('marketplace', () => landed++);
   assert(landed === 1 && !Falling.now, 'nothing to wait for between maps loaded together');
 
-  // slow: it goes on falling
-  Falling.through('light-castle', () => landed++);
+  // slow: they walk on while the screen shuts, then it goes on falling
+  let shut;
+  game.TitleScreen.shut = (then) => { shut = then; };
+  Falling.through('light-castle', () => landed++, false, { x: 1, y: 0 });
+  assert(Falling.leaving.move.x === 1 && !Falling.now, "they're on their way out till it's shut");
+  shut();
+  assert(Falling.leaving === null && Falling.now, 'and then falling');
+  game.TitleScreen.shut = (then) => then();
   fall(60);
   assert(landed === 1 && Falling.now, "it falls till it's loaded");
   arrive();
