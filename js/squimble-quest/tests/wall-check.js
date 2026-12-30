@@ -8,7 +8,7 @@ const assert = require('assert');
 const { loadFighting, asset } = require('./load');
 
 const game = loadFighting({
-  ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {}, SoundBlocks: { carried: () => [] },
+  Townsfolk: { onStage: () => false }, ENEMY_TYPES: {}, NPC_TYPES: {}, UIElement: class {}, SoundBlocks: { carried: () => [] },
   TILE_TYPES: { floor: { speed: 1 }, wall: { speed: 1, solid: true } },
   // walls up to the ceiling (tiles.js isn't loaded): none is raised (TileMap.raisedWall())
   tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
@@ -64,7 +64,9 @@ assert.strictEqual(world.map.moveAlongY(above, 5), 0, 'small moves still stop at
 assert.strictEqual(makeMap(false).moveAlongY(above, 75), 75, 'moves all the way with no wall');
 
 // talking: in range across the wall's width, but not through it
-const npc = body(right);
+const npc = Object.assign(body(right), { lines: () => ['hello'] });
 const you = body(left);
 assert.strictEqual(Dialogue.npcInRange(you, [npc], makeMap(false)), npc, 'talks with no wall');
 assert.strictEqual(Dialogue.npcInRange(you, [npc], makeMap(true)), null, 'talks through a wall');
+npc.lines = () => [];
+assert.strictEqual(Dialogue.npcInRange(you, [npc], makeMap(false)), null, 'talks with nothing to say');

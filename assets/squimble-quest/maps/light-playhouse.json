@@ -339,36 +339,54 @@
   "npcs": [
     {
       "type": "band-organ",
+      "dialogue": [],
+      "mutters": [],
+      "chats": [],
       "col": -3,
       "row": -7,
       "id": "pn000"
     },
     {
       "type": "band-drums",
+      "dialogue": [],
+      "mutters": [],
+      "chats": [],
       "col": 1,
       "row": -7,
       "id": "pn001"
     },
     {
       "type": "band-vibes",
+      "dialogue": [],
+      "mutters": [],
+      "chats": [],
       "col": -9,
       "row": -6,
       "id": "pn002"
     },
     {
       "type": "band-xylophone",
+      "dialogue": [],
+      "mutters": [],
+      "chats": [],
       "col": 8,
       "row": -6,
       "id": "pn003"
     },
     {
       "type": "band-sax",
+      "dialogue": [],
+      "mutters": [],
+      "chats": [],
       "col": -5,
       "row": -6,
       "id": "pn004"
     },
     {
       "type": "band-cello",
+      "dialogue": [],
+      "mutters": [],
+      "chats": [],
       "col": 4,
       "row": -6,
       "id": "pn005"

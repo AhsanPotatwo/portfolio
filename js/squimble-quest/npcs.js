@@ -11,7 +11,8 @@
 //
 //   label                  their name in the text box
 //   folder                 the folder they're in on the editor's NPCs tab, like "Market/Band" (editor.js)
-//   dialogue               lines shown one after another, E goes to the next one
+//   dialogue               lines shown one after another, E goes to the next one. one on a map with an empty list of
+//                          its own can't be talked to
 //   mutters                lines they say to themselves now and then, floating over their head (chatter.js).
 //                          ["Too hot.", "Too cold."] in the list is one after the other
 //   chats                  talks they have with somebody else when they're close by, floating too, each
@@ -108,7 +109,7 @@ const NPC_TYPES = {};
 // says whether a value's any good, and gives it back tidied or undefined
 const NPC_OWN = {
   name: (v) => (typeof v === 'string' && v.trim() ? v : undefined),
-  dialogue: (v) => (Array.isArray(v) && v.length ? v.map(String) : undefined),
+  dialogue: (v) => (Array.isArray(v) ? v.map(String) : undefined),
   mutters: (v) => (Array.isArray(v) ? v : undefined),
   chats: (v) => (Array.isArray(v) ? v.filter((chat) => typeof chat?.with === 'string' && Array.isArray(chat.lines) && chat.lines.length) : undefined),
   lantern: (v) => (typeof v === 'boolean' ? v : undefined),

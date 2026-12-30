@@ -10,7 +10,7 @@ const game = load(['config.js', 'utils.js', 'chatter.js'], {
   gameCamera: { view: () => ({ left: -500, right: 500, top: -500, bottom: 500 }) },
 });
 const { Chatter, CHATTER } = game;
-game.Townsfolk = { wandering: (c) => !c.folk.placed };
+game.Townsfolk = { wandering: (c) => !c.folk.placed, onStage: () => false };
 
 const who = (name, x, type = {}) => {
   const c = { x, y: 0, h: 56, mutters: [], chats: [], does: 'vend', ...type, type: { name } };

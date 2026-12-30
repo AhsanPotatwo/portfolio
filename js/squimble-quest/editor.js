@@ -1230,7 +1230,7 @@ const Editor = {
     const lantern = new Checkbox({ w: 180, value: spawn.lantern ?? type.lantern, label: 'Carries one after dark' });
     const pace = new Slider({ w: 230, labelWidth: 0, min: 0.3, max: 2, step: 0.05, value: spawn.pace ?? 1, normal: 1, unit: '×' });
     const area = (value, empty) => new TextArea({ w: 260, value, empty });
-    const says = area(spawn.dialogue ?? type.dialogue);
+    const says = area(spawn.dialogue ?? type.dialogue, 'Nothing');
     const mutters = area(linesToRows(spawn.mutters ?? type.mutters), 'Nothing'); // dayplanner.js
     const chats = area(chatsToRows(spawn.chats ?? type.chats), 'Clover: Lovely day. / Is it?');
     // keeps what's in the box only where it isn't what its kind has
@@ -1239,7 +1239,7 @@ const Editor = {
       setOrDelete(spawn, 'name', name.value.trim());
       setOrDelete(spawn, 'pace', pace.value === 1 ? undefined : pace.value);
       keep('lantern', lantern.value, type.lantern);
-      keep('dialogue', says.value.length ? says.value : type.dialogue, type.dialogue);
+      keep('dialogue', says.value, type.dialogue);
       keep('mutters', rowsToLines(mutters.value), type.mutters ?? []);
       keep('chats', rowsToChats(chats.value), rowsToChats(chatsToRows(type.chats)));
       const after = look.read();
@@ -1282,7 +1282,7 @@ const Editor = {
           });
         }),
       ] }, { label: 'Talk', rows: [
-        { label: 'Talked to', field: says, tall: 3, tip: 'A row for each line, unless the stop they are at has its own (Day)' },
+        { label: 'Talked to', field: says, tall: 3, tip: 'A row for each line, unless the stop they are at has its own (Day). Empty and they can\'t be talked to' },
         { label: 'Mutters', field: mutters, tall: 3, tip: 'What floats over them now and then, a row each. " / " goes straight on to the next' },
         { label: 'Chats', field: chats, tall: 3, tip: 'With whoever is near: their name, then lines by turns. "Clover (sit): ..." is only while sat' },
       ] }, { label: 'Day', rows: [
