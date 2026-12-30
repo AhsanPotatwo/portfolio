@@ -79,7 +79,38 @@ for (const s of stars) assert(s.lit >= s.faint && s.lit < s.faint + 0.01 && s.fa
 Input.mouse = { x: stars[0].x * 2, y: stars[0].y * 2, inside: true };
 run(1);
 assert(stars[0].lit === 1 && stars[7].lit < 0.6, 'the torch lights what it shines on and nothing else');
+for (const [tone, shades] of game.torchShades().entries()) {
+  for (const shade of shades) assert(shade.every((v, was) => (tone ? v >= was : v === was)), 'its light only makes colours brighter');
+}
+// its light lies on the ceiling and the walls: as wide as it's tall by the top of the screen and flatter by the far wall,
+// and it always comes up from under the screen
+const { aimTorch, titleSpot, titlePx, outInSpot } = game;
+const inSpot = (aim, x, y) => outInSpot(aim, x, y) < 1;
+const shape = (x, y) => {
+  const aim = aimTorch(x, y);
+  let [wide, tall] = [0, 0];
+  for (let i = -100; i <= 100; i++) {
+    wide += inSpot(aim, x + i, y);
+    tall += inSpot(aim, x, y + i);
+  }
+  return tall / wide;
+};
+assert(shape(240, 190) < shape(240, 60) - 0.05 && shape(240, 190) < 0.9, 'it lies flatter the further off it is');
+for (let x = 0; x <= 480; x += 20) {
+  for (let y = 0; y <= 270; y += 15) {
+    assert(titlePx(titleSpot(x, y)).every((v, k) => Math.abs(v - [x, y][k]) < 1e-6), 'a px is somewhere in the room and back');
+    const aim = aimTorch(x, y);
+    assert(aim.start[1] > 290 && inSpot(aim, x, y), `it comes from under the screen, and lights what it's pointed at (${x}, ${y})`);
+    // the beam's sides meet the edge of the spot, so there's no gap
+    for (const p of aim.sides) assert(Math.abs(outInSpot(aim, ...p) - 1) < 0.01, `the beam meets the spot (${x}, ${y})`);
+  }
+}
+Input.mouse = { x: stars[7].x * 2, y: stars[7].y * 2, inside: true };
+run(1 / 60);
+assert(TitleScreen.light.x > stars[0].x + 1 && TitleScreen.light.x < stars[7].x - 1, 'it swings after the mouse');
 Input.mouse.inside = false;
+run(1);
+assert(TitleScreen.light.on === 0, "and goes off once the mouse has gone");
 TitleScreen.buttons[0].click();
 // the face is as wide in every row, and the same both sides like a squimble's
 const { TITLE_HEAD } = game;

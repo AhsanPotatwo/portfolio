@@ -4,7 +4,8 @@
 // game opens out from the player's head. the pause menu's Main menu is the same backwards.
 //
 // the stars work like the real ones: the light's just gone out when it opens, so they start bright and fade to
-// a faint glow. the mouse is a torch, and whatever it shines on glows again for a while.
+// a faint glow. the mouse is where a child in the bed, just below the screen, points a torch, and whatever it shines
+// on glows again for a while (shine(), drawLight()).
 //
 // the buttons are pictures with their words on, in the logo's family of letters (Jersey 10), since live text is
 // blurry that close to pixel art. a new one needs a button-<name>.png: two frames, plain and then picked
@@ -30,8 +31,28 @@ const TITLE = {
   faint: [0.3, 0.55],
   fade: 7,
   fill: 0.3,
-  // how far the mouse's torch reaches
-  torch: 40,
+  // the room the back picture's drawn as, for the torch: the point everything goes off to (art px) and how strong the
+  // perspective is, then how far off the far wall is, and the side ones from the middle. the ceiling's 1 above your
+  // eyes, and the rest is measured in that. the same as in the pictures' generator
+  room: { x: 240, y: 668, lens: 640, far: 640 / 436, side: 0.5 },
+  // the child's torch: how wide its beam opens (across from its middle for each 1 along), and where it's held, up and
+  // into the room, and how much of the way it's moved across to what it's pointed at. then how far behind the mouse the
+  // hand is, and how long it takes to come on (seconds)
+  torch: 0.165,
+  hand: [0.55, 1.15],
+  reach: 0.3,
+  lag: 0.07,
+  warmUp: 0.12,
+  // the light's colour where it's faintest and where it's brightest, how much of it comes back off the ceiling, and how
+  // many times brighter it makes the red, green and blue that's there already. less blue, or it looks cold
+  dim: [168, 84, 196],
+  bulb: [255, 202, 112],
+  glare: 0.54,
+  paint: [0.9, 0.65, 0.05],
+  // how bright the beam is next to the spot, by the glass and where it gets there
+  beam: [0.62, 0.3],
+  // how many tones it's painted in, woven into each other like the sky's
+  tones: 8,
   // the buttons, one under another down the middle. the last's on its own till the game's clicked
   buttonHeight: 24,
   buttons: [
@@ -72,9 +93,79 @@ const TITLE_HEAD = [
   '...################...',
 ];
 
+// which px go to the next tone up first, 4 x 4 over and over: the weave the sky's painted with
+const TITLE_WEAVE = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+
 function titleArt(name, frames = 1) {
   const image = `assets/squimble-quest/title/${name}.png`;
   return getArt(frames > 1 ? { image, frames } : image, 'title screen', name); // art.js
+}
+
+// what each tone of the torch's light does to a colour: [tone][red, green or blue][how much there was, 0 to 255]
+function torchShades() {
+  const { dim, bulb, glare, paint, tones } = TITLE;
+  return Array.from({ length: tones + 1 }, (_, tone) => paint.map((more, k) => {
+    const t = tone / tones;
+    const own = (dim[k] + (bulb[k] - dim[k]) * t) * glare;
+    // the brighter it was already, the less it changes, so the milky way and the window don't go white
+    return Uint8ClampedArray.from({ length: 256 }, (_, v) => v + (v * more + own) * t * (1 - v / 255));
+  }));
+}
+
+// where on the ceiling or the walls an art px of the screen is: [across, up, into the room]
+function titleSpot(x, y) {
+  const { room } = TITLE;
+  const across = (x - room.x) / room.lens;
+  const up = (room.y - y) / room.lens;
+  const t = Math.min(1 / up, room.far, room.side / Math.abs(across));
+  return [across * t, up * t, t];
+}
+
+// and back: the art px of a place in the room
+function titlePx([across, up, into]) {
+  const { room } = TITLE;
+  return [room.x + across / into * room.lens, room.y - up / into * room.lens];
+}
+
+// the torch pointed at an art px: where it's held, which way it points (1 long), and its beam's outline on the screen,
+// as where that starts and the two places its sides touch the edge of the spot. with the box round the spot, too
+function aimTorch(x, y) {
+  const { hand, reach, torch, room } = TITLE;
+  const at = titleSpot(x, y);
+  const from = [at[0] * reach, ...hand];
+  const far = Math.hypot(...at.map((v, k) => v - from[k]));
+  const way = at.map((v, k) => (v - from[k]) / far);
+  // two ways square to it, to go round the edge of the beam with
+  const flat = Math.hypot(way[0], way[1]);
+  const a = [way[1] / flat, -way[0] / flat, 0];
+  const b = [a[1] * way[2], -a[0] * way[2], a[0] * way[1] - a[1] * way[0]];
+  const start = titlePx(from);
+  const edge = Array.from({ length: 64 }, (_, i) => {
+    const [c, s] = [Math.cos(i * Math.PI / 32) * torch, Math.sin(i * Math.PI / 32) * torch];
+    const ray = way.map((v, k) => v + a[k] * c + b[k] * s);
+    // on to the first of the ceiling and the walls it gets to
+    const t = Math.min(...[(1 - from[1]) / ray[1], (room.far - from[2]) / ray[2], (Math.sign(ray[0]) * room.side - from[0]) / ray[0]].filter((v) => v > 0));
+    return titlePx(from.map((v, k) => v + ray[k] * t));
+  });
+  // how far round from the middle each is, seen from the start
+  const round = edge.map((p) => {
+    const [ax, ay, bx, by] = [x - start[0], y - start[1], p[0] - start[0], p[1] - start[1]];
+    return Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+  });
+  const sides = [Math.min(...round), Math.max(...round)].map((v) => edge[round.indexOf(v)]);
+  const [xs, ys] = [0, 1].map((k) => edge.map((p) => p[k]));
+  // a px more each way, as it's only so many places round the edge
+  return { from, way, start, sides, left: Math.min(...xs) - 1, right: Math.max(...xs) + 1, top: Math.min(...ys) - 1, bottom: Math.max(...ys) + 1 };
+}
+
+// how far out in its spot an art px is, squared: 0 in the middle, 1 at the edge
+function outInSpot({ from, way }, x, y) {
+  const at = titleSpot(x, y);
+  const i = at[0] - from[0];
+  const j = at[1] - from[1];
+  const k = at[2] - from[2];
+  const along = i * way[0] + j * way[1] + k * way[2];
+  return along > 0 ? ((i * i + j * j + k * k) / (along * along) - 1) / TITLE.torch ** 2 : Infinity;
 }
 
 // a picture with its top left at x, y art px
@@ -126,6 +217,12 @@ const TitleScreen = {
   under: -1,
   // what's stuck on the ceiling, each { name, x, y (its middle, art px), faint, lit (0 to 1) }
   stars: [],
+  // the torch's spot, which follows the mouse: its middle (art px) and how far on it is, 0 to 1. then its picture
+  // (drawLight()), what it does to colours (torchShades()), and where it was last drawn
+  light: { x: 0, y: 0, on: 0 },
+  lit: null,
+  shades: null,
+  litFor: '',
   // seconds since Play was picked, and since the game started till the hole's open, or null
   leaving: null,
   opening: null,
@@ -138,7 +235,7 @@ const TitleScreen = {
 
   // its pictures, from setup() (sketch.js)
   loadArt() {
-    for (const name of ['back', 'logo', 'torch']) titleArt(name);
+    for (const name of ['back', 'logo']) titleArt(name);
     for (const [name] of TITLE.stars) TITLE_ART.set(name, titleArt(name, TITLE.starFrames));
     for (const { name } of [...TITLE.buttons, TITLE.click]) TITLE_ART.set(`button-${name}`, titleArt(`button-${name}`, 2));
   },
@@ -229,12 +326,21 @@ const TitleScreen = {
     uiSound('ui-tick');
   },
 
-  // the stars fade, but for the ones in the torch's light
+  // the torch swings after the mouse, and the stars fade, but for the ones in its light
   shine(dt) {
-    const { torch, fade, fill } = TITLE;
+    const { lag, warmUp, fade, fill } = TITLE;
+    const { light } = this;
     const { x, y, inside } = Input.mouse;
+    if (inside) {
+      // it comes on already pointed there
+      const share = light.on ? 1 - Math.exp(-dt / lag) : 1;
+      light.x += (x / ART_SCALE - light.x) * share;
+      light.y += (y / ART_SCALE - light.y) * share;
+    }
+    light.on = constrain(light.on + (inside ? dt : -dt) / warmUp, 0, 1);
+    const aim = inside && aimTorch(light.x, light.y);
     for (const s of this.stars) {
-      if (inside && Math.hypot(x / ART_SCALE - s.x, y / ART_SCALE - s.y) < torch) s.lit = Math.min(1, s.lit + dt / fill);
+      if (aim && outInSpot(aim, s.x, s.y) < 1) s.lit = Math.min(1, s.lit + dt / fill);
       else s.lit = s.faint + (s.lit - s.faint) * Math.exp(-dt / fade);
     }
   },
@@ -268,11 +374,61 @@ const TitleScreen = {
 
   draw() {
     drawTitleArt(titleArt('back'), 0, 0);
-    const { x, y, inside } = Input.mouse;
-    const torch = titleArt('torch');
-    if (inside && artLoaded(torch)) drawTitleArt(torch, Math.round(x / ART_SCALE) - frameSize(torch).w / 2, Math.round(y / ART_SCALE) - frameSize(torch).h / 2);
+    this.drawLight();
     for (const s of this.stars) drawTitleStar(s.name, s.x, s.y, s.lit);
     drawTitleArt(titleArt('logo'), ...TITLE.logo);
+  },
+
+  // the torch's beam, up from under the bottom of the screen, and its spot. it's the room's own px painted again
+  // brighter, so what's lit is the paint and not a haze over it
+  drawLight() {
+    const { tones, beam: [near, end] } = TITLE;
+    const back = titleArt('back');
+    const { light } = this;
+    if (!light.on || !artLoaded(back)) return;
+    const { px, w, h } = partPx(back.img); // looks.js
+    // kept off the graphics card, as it's written px by px
+    this.lit ??= Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
+    const [x, y] = [Math.round(light.x), Math.round(light.y)];
+    const key = `${x} ${y} ${light.on}`;
+    if (key !== this.litFor) {
+      this.litFor = key;
+      const shades = this.shades ??= torchShades();
+      const image = new ImageData(w, h);
+      const out = new Uint32Array(image.data.buffer);
+      const aim = aimTorch(x, y);
+      // the beam's a triangle: a px in it is some of the way along one side and some of the way along the other
+      const [startX, startY] = aim.start;
+      const [[ax, ay], [bx, by]] = aim.sides.map((p) => [p[0] - startX, p[1] - startY]);
+      const size = ax * by - ay * bx;
+      const { left, right, top, bottom } = aim;
+      const to = Math.min(w, Math.max(right, startX));
+      for (let j = Math.max(0, Math.floor(top)); j < h; j++) {
+        for (let i = Math.max(0, Math.floor(Math.min(left, startX))); i < to; i++) {
+          const dx = i - startX;
+          const dy = j - startY;
+          const one = (dx * by - dy * bx) / size;
+          const other = (ax * dy - ay * dx) / size;
+          const along = one + other;
+          const inBeam = one > 0 && other > 0 && along < 1;
+          const middle = i >= left && i <= right && j <= bottom ? outInSpot(aim, i, j) : Infinity;
+          if (middle >= 1 && !inBeam) continue;
+          const weave = TITLE_WEAVE[(j % 4) * 4 + (i % 4)];
+          // the spot's even for a while, and goes quickly at its edge
+          const spot = middle < 1 ? Math.min(1, (1 - middle) * 1.45) : 0;
+          // the beam thins out as it widens, is soft at its sides, and goes into the spot
+          const beam = inBeam ? Math.min(1, Math.min(one, other) / along * 4) * (near + (end - near) * along) : 0;
+          const tone = Math.floor(Math.max(spot, beam) * light.on * tones + weave);
+          if (!tone) continue;
+          const c = px[j * w + i];
+          const shade = shades[tone];
+          out[j * w + i] = 0xff000000 | shade[2][c >>> 16 & 255] << 16 | shade[1][c >>> 8 & 255] << 8 | shade[0][c & 255];
+        }
+      }
+      this.lit.putImageData(image, 0, 0);
+    }
+    const box = snapBox(0, 0, w * ART_SCALE, h * ART_SCALE); // art.js
+    drawingContext.drawImage(this.lit.canvas, box.x, box.y, box.w, box.h);
   },
 
   // the screen shutting to a face (in the middle of it), or the game opening from the player's head (sketch.js),
