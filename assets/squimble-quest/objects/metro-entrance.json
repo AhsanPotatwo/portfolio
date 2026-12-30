@@ -24,5 +24,12 @@
       "height": 40,
       "radius": 70
     }
-  ]
+  ],
+  "shadowDepth": 24,
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/metro-entrance-shadow.png",
+    "frames": 10,
+    "fps": 0
+  },
+  "shadowEvery": 6
 }

@@ -1,5 +1,6 @@
 {
   "lightAmbient": "#3c4474",
+  "lightSky": "chrome-and-amber",
   "lightCorners": 15,
   "mistAmount": 30,
   "mistColour": "#7f98b4",

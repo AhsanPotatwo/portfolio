@@ -10,7 +10,8 @@
       "colour": "#ffc070",
       "height": 48,
       "radius": 160,
-      "strength": 0.9
+      "strength": 0.9,
+      "night": true
     }
   ],
   "image": {

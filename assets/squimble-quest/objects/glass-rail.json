@@ -7,11 +7,18 @@
   "colour": "#8fa2b2",
   "standing": true,
   "solid": true,
-  "shadow": "none",
   "image": {
     "image": "assets/squimble-quest/objects/city/glass-rail.png"
   },
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/glass-rail-glow.png"
-  }
+  },
+  "glowNight": true,
+  "shadowDepth": 4,
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/glass-rail-shadow.png",
+    "frames": 5,
+    "fps": 0
+  },
+  "shadowEvery": 3
 }

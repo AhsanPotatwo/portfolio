@@ -4,5 +4,6 @@
   "colour": "#4a2f36",
   "texture": "quay-wall.png",
   "solid": true,
-  "shadowHeight": 0
+  "shadowHeight": 0,
+  "terrace": "face"
 }

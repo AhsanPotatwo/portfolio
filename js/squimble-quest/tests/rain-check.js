@@ -200,3 +200,12 @@ assert.strictEqual(p.health, 50);
 cheats.enabled = false;
 p.hurt(10);
 assert.strictEqual(p.health, 40, 'only in dev mode');
+
+// a world whose weather only falls at night: all of it then, none by day, coming on in the evening
+{
+  const { weatherShare } = game;
+  const share = (hour) => weatherShare({ weatherNight: true }, hour);
+  assert.deepStrictEqual([0, 12, 23, 24].map(share), [1, 0, 1, 1], 'only at night');
+  assert(share(18) > 0 && share(18) < share(18.4) && share(18.4) < 1, 'it comes on slowly');
+  assert.strictEqual(weatherShare({}), 1, 'any other world has it all day');
+}

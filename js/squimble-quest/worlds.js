@@ -54,6 +54,7 @@ const WORLD_SETTINGS = [
 
   { tab: 'Weather', key: 'weather', label: 'Falling', normal: null, particles: true, tip: 'Particle effects falling all over the screen outside: rain, snow, ash, sand' },
   { tab: 'Weather', when: (w) => w.weather?.length > 0, key: 'weatherAmount', label: 'Amount', normal: 100, min: 0, max: 500, step: 5, unit: '%', tip: "At 100 it's as if every tile on screen made them at their Keep going rate" },
+  { tab: 'Weather', when: (w) => w.weather?.length > 0, key: 'weatherNight', label: 'When', normal: false, tick: 'only at night', tip: 'It eases off after dawn and comes back as the sun goes down' },
   { tab: 'Weather', section: 'Lightning', key: 'flashes', label: 'Flashes', normal: 0, min: 0, max: 30, step: 0.5, unit: '/min', tip: 'Flashes of lightning a minute, on average. Inside they come through the windows' },
   { tab: 'Weather', section: 'Lightning', when: (w) => w.flashes > 0, key: 'flashColour', label: 'Colour', normal: '#ffffff', colour: true, tip: 'The colour of the flashes' },
   { tab: 'Weather', section: 'Lightning', when: (w) => w.flashes > 0, key: 'flashSound', label: 'Thunder', normal: '', choices: () => atmosphereSoundChoices(), say: (n) => sayAtmosphereSound(n), tip: 'A sound each flash plays, quieter inside. Silent in the editor' },
@@ -175,6 +176,14 @@ function worldHour(w, seconds = Lighting.time) {
     left -= share;
   }
   return DAY_PARTS[0].from; // the shares adding up to a hair under 1
+}
+
+// how much of world w's weather there is now, 0 to 1: all of it, unless it only falls at night (weatherNight)
+function weatherShare(w, hour = null) {
+  if (!w.weatherNight) return 1;
+  hour ??= Lighting.devHour ?? worldHour(w);
+  const fromNoon = Math.abs((((hour % 24) + 24) % 24) - 12);
+  return Math.max(0, Math.min(1, (fromNoon - 5.2) / 1.6));
 }
 
 // the sky in world w at hour h, as windows see it: { top, horizon } colours [r, g, b] 0 to 1, and

@@ -9,5 +9,7 @@
     "step-slab-3",
     "step-slab-4"
   ],
-  "speed": 0.85
+  "speed": 0.85,
+  "terrace": "steps",
+  "rise": 0.5
 }

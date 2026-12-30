@@ -182,6 +182,7 @@ Object.assign(Lighting, {
         front,
         height: (size?.h ?? type.height * TILE) - roof,
         width: size?.w ?? type.width * TILE,
+        deep: roof,
         depth,
         round: (type.round || type.peak) && depth > 0,
         // how much of its picture isn't height. a flat top is drawn a whole base further up than it stands, a
@@ -207,7 +208,7 @@ Object.assign(Lighting, {
           drawArt(art, onArtGrid(x), onArtGrid(y), { time: millis() / 1000, frame: objectFrame(obj, art, map) });
           if (type.ringImage) WordRings.draw(type, 'near', x, y);
         } : null,
-        flicker: levels.get(obj) ?? 1,
+        flicker: (levels.get(obj) ?? 1) * (type.glowNight ? this.outside.dark : 1),
         rowMiddle: middles.get(obj),
         // open round you while you're behind it, so what's in there keeps its own light
         opening: type.tree && map === worldMap && !Editor.active ? Plants.treeOpening(obj, map, player) : null,
@@ -943,7 +944,7 @@ Object.assign(Lighting, {
       // lamps are all down below, so only the sun and moon reach what's on a roof
       if (sun > 0.02 && t.roofs && artLoaded(t.roofs)) {
         tc.globalAlpha = (sun / all) * f.sun.shade;
-        this.stampFrame(tc, t, this.roofShade(t, f.sun.away), f.cell, 0, OBJECT_TYPES[t.owner.type].roofUp);
+        this.stampFrame(tc, t, this.roofShade(t, f.sun.away, this.roofsUnder(t, lit, f.sun.away)), f.cell, 0, OBJECT_TYPES[t.owner.type].roofUp);
       }
       tc.globalAlpha = 1;
       tc.globalCompositeOperation = 'destination-over';
@@ -953,34 +954,74 @@ Object.assign(Lighting, {
     tc.globalCompositeOperation = 'source-over';
   },
 
+  // the parts of building t's roof in the shadow of a taller one, as points on its roofImage. each stands on its own street
+  // (Terraces, cliffs.js)
+  // shortcut: one with roofs at a few heights (the Mint) doesn't shade others or get shaded. nothing's near enough to it
+  roofsUnder(t, lit, away) {
+    if (!t.deep || t.roofs.directions > 1) return [];
+    const level = (o) => (Terraces.on(o.map) ? Terraces.level(o.map, o.foot.x, o.foot.y - 1) : 0);
+    const own = level(t) + t.height;
+    const { h, scale } = { ...frameSize(t.roofs), scale: t.roofs.scale };
+    const x0 = t.foot.x - t.width / 2;
+    const bottom = t.foot.y / scale - OBJECT_TYPES[t.owner.type].roofUp;
+    const roof = { x0, x1: x0 + t.width, y0: t.foot.y - t.height - t.deep, y1: t.foot.y - t.height };
+    const found = [];
+    for (const o of lit) {
+      if (o === t || !o.blocks || !o.deep || o.map !== t.map || o.roofs?.directions > 1) continue;
+      const over = level(o) + o.height - own;
+      if (over <= 0) continue;
+      const y1 = o.foot.y + level(o) - own;
+      const points = clipToBox(boxShadow({ x0: o.foot.x - o.width / 2, x1: o.foot.x + o.width / 2, y0: y1 - o.deep, y1, h: over }, null, away), roof);
+      if (points.length > 2) found.push(points.map(([x, y]) => [Math.round((x - x0) / scale), Math.round(h - bottom + y / scale)]));
+    }
+    return found;
+  },
+
   // the shadows of what's on building t's roofs (roofImage, objects.js), as a picture: each cut of it laid as far along as it's
   // high up, like laySlices() does on the ground, softened as much, and only on their floor. away is how far a px of height's
-  // goes. kept until the sun's moved enough to see
+  // goes, under is what a taller building's shadow covers (roofsUnder()). kept until the sun's moved enough to see. the ones at
+  // different heights are a row of the sheet each, so nothing falls from one on to another
   roofs: new WeakMap(),
-  roofShade(t, away) {
+  roofCanvases: null,
+  roofShade(t, away, under = []) {
     const [ax, ay] = [away.x, away.y].map((v) => Math.round(v * 40) / 40);
-    const key = `${ax} ${ay}`;
+    const key = `${ax} ${ay} ${under.join('|')}`;
     const kept = this.roofs.get(t.roofs);
     if (kept?.key === key) return kept;
     const { img, frames, scale } = t.roofs;
     const { w, h } = frameSize(t.roofs);
     const s = img.canvas.width / img.width;
-    const [laid, soft] = [lightCanvas(), lightCanvas()];
-    for (const c of [laid, soft]) fitCanvas(c, w, h);
-    const frame = (c, i, x, y) => c.ctx.drawImage(img.canvas, s * i * w, 0, s * w, s * h, x, y, w, h);
+    const [laid, soft] = (this.roofCanvases ??= [lightCanvas(), lightCanvas()]);
+    const done = kept ? { canvas: kept.img.canvas, ctx: kept.img.canvas.getContext('2d') } : lightCanvas();
+    for (const c of [laid, soft, done]) fitCanvas(c, w, h);
+    done.canvas.stamp = (done.canvas.stamp ?? 0) + 1;
+    done.ctx.clearRect(0, 0, w, h);
     // a copy for every px it goes, so something thin comes out as one line
     const tall = (frames - 1) * ROOF_EVERY;
     const n = Math.max(frames - 1, Math.ceil(Math.hypot(ax, ay) * tall));
-    for (let i = 0; i < n; i++) {
-      const up = ((i + 0.5) / n) * tall;
-      frame(laid, 1 + Math.floor(up / ROOF_EVERY), Math.round(ax * up), Math.round(ay * up));
+    for (let row = 0; row < t.roofs.directions; row++) {
+      const frame = (c, i, x, y) => c.ctx.drawImage(img.canvas, s * i * w, s * row * h, s * w, s * h, x, y, w, h);
+      for (const c of [laid, soft]) {
+        c.ctx.globalCompositeOperation = 'source-over';
+        c.ctx.clearRect(0, 0, c.canvas.width, c.canvas.height);
+      }
+      for (let i = 0; i < n; i++) {
+        const up = ((i + 0.5) / n) * tall;
+        frame(laid, 1 + Math.floor(up / ROOF_EVERY), Math.round(ax * up), Math.round(ay * up));
+      }
+      soft.ctx.filter = `blur(${LIGHTING.softness}px)`;
+      soft.ctx.drawImage(laid.canvas, 0, 0);
+      soft.ctx.filter = 'none';
+      soft.ctx.globalCompositeOperation = 'destination-in';
+      frame(soft, 0, 0, 0);
+      done.ctx.drawImage(soft.canvas, 0, 0, w, h, 0, 0, w, h);
     }
-    soft.ctx.filter = `blur(${LIGHTING.softness}px)`;
-    soft.ctx.drawImage(laid.canvas, 0, 0);
-    soft.ctx.filter = 'none';
-    soft.ctx.globalCompositeOperation = 'destination-in';
-    frame(soft, 0, 0, 0);
-    const made = { key, scale, frames: 1, directions: 1, img: { canvas: soft.canvas, width: w, height: h } };
+    for (const points of under) {
+      done.ctx.beginPath();
+      points.forEach(([x, y], i) => (i ? done.ctx.lineTo(x, y) : done.ctx.moveTo(x, y)));
+      done.ctx.fill();
+    }
+    const made = { key, scale, frames: 1, directions: 1, img: { canvas: done.canvas, width: w, height: h } };
     this.roofs.set(t.roofs, made);
     return made;
   },

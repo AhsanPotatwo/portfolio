@@ -333,14 +333,18 @@ function skyAt(a, hour, darken = true) {
   const day = h >= 6 && h <= 18;
   const up = Math.sin(Math.PI * (((day ? h : h + 24 - 18) % 24) - (day ? 6 : 0)) / 12);
   const haze = mix('haze').map((c) => c * reach);
-  if (up <= 0 || reach <= 0) return { sky, sun: null, dark, day, haze };
+  // how much of the look's own glow (lightAmbient) there is
+  const glow = mix('glow') ?? 1;
+  if (up <= 0 || reach <= 0) return { sky, sun: null, dark, day, haze, glow };
   const colour = day ? mix('sun') : colours.moon;
   const t = day || !darken ? 0 : Math.min(1, up / LIGHTING.nightFull);
   const night = t * t * (3 - 2 * t);
+  // some skies' moon keeps to its own side, whichever way their sun goes (moonFrom in LIGHT_SKIES)
+  const from = (day ? null : colours.moonFrom) ?? a.lightSunFrom;
   const moonlit = 1 - (1 - LIGHTING.nightMoon) * night;
   // it rises a quarter turn round from where it is at midday and sets a quarter turn the other way
   const through = day ? (h - 6) / 12 : ((h + 6) % 24) / 12;
-  const angle = radians(a.lightSunFrom + 90 - through * 180);
+  const angle = radians(from + 90 - through * 180);
   const highest = day ? LIGHTING.sunHighest : LIGHTING.moonHighest;
   // it comes up slowly: by its square root alone it was suddenly there, and gone at sunset
   const risen = Math.min(up ** 0.5, up * 4.5);
@@ -353,6 +357,7 @@ function skyAt(a, hour, darken = true) {
     dark,
     day,
     haze,
+    glow,
     sun: colour.map((c) => c * reach * risen * (day ? 1 : 0.6) * moonlit),
     elevation: Math.max(LIGHTING.lowest, highest * up),
     angle,
@@ -1032,6 +1037,7 @@ const Lighting = {
       sun: out.sun || flash > 0 ? (out.sun ?? [0, 0, 0]).map((c, i) => c + flashRgb[i]) : null,
       toward: out.sun ? { x: Math.cos(out.angle), y: Math.sin(out.angle) } : { x: Math.cos(radians(inWorld.sunFrom)), y: Math.sin(radians(inWorld.sunFrom)) },
       elevation: out.sun ? out.elevation : 55,
+      dark: out.dark,
     };
     // the rooms stay worked out while the tiles they're found in are the same: the same map and tile
     // box round the view, and none of them changed
@@ -1115,7 +1121,7 @@ const Lighting = {
     yield;
 
     // 1. the sky, glowing tiles and lights without shadows. the sky and glow are darker into corners
-    const ambient = hexToRgb(a.lightAmbient).map((c, i) => c / 255 + sky.sky[i] + flashRgb[i] * 0.6 * reachSky);
+    const ambient = hexToRgb(a.lightAmbient).map((c, i) => (c / 255) * (sky.glow ?? 1) + sky.sky[i] + flashRgb[i] * 0.6 * reachSky);
     const lc = light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'source-over';

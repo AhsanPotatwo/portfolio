@@ -4,5 +4,6 @@
   "colour": "#7b534c",
   "texture": "quay-cap.png",
   "solid": true,
-  "shadowHeight": 4
+  "shadowHeight": 4,
+  "terrace": "face"
 }

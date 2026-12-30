@@ -14,5 +14,12 @@
     {
       "light": "bio-glow"
     }
-  ]
+  ],
+  "shadowDepth": 22,
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/holo-tree-shadow.png",
+    "frames": 13,
+    "fps": 0
+  },
+  "shadowEvery": 4
 }

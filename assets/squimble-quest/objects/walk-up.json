@@ -36,5 +36,16 @@
   },
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/walk-up-glow.png"
-  }
+  },
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/city/walk-up-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/city/walk-up-roof.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "roofUp": 86
 }

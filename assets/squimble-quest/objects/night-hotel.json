@@ -57,5 +57,16 @@
     "image": "assets/squimble-quest/objects/city/night-hotel-glow.png",
     "frames": 4,
     "fps": 2
-  }
+  },
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/city/night-hotel-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/city/night-hotel-roof.png",
+    "frames": 5,
+    "fps": 0
+  },
+  "roofUp": 200
 }

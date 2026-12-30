@@ -123,7 +123,7 @@ const Cliffs = {
           if (!kind) reach(c + dc, r + dr, h);
           else if (dr && kind !== 'side') {
             const { top, foot } = this.run(map, c, r + dr);
-            const climb = this.climb(kind, top, foot);
+            const climb = this.climb(kind, top, foot, map.get(c, r + dr));
             reach(c, dr < 0 ? top - 1 : foot + 1, h - dr * climb);
           }
         }
@@ -154,7 +154,7 @@ const Cliffs = {
     const { top, foot } = this.run(map, col, row);
     const kind = this.kind(map, col, row);
     if (kind !== 'side') {
-      const climb = this.climb(kind, top, foot);
+      const climb = this.climb(kind, top, foot, map.get(col, row));
       const low = at(col, foot + 1);
       const up = at(col, top - 1);
       if (!Number.isNaN(low)) return { low, high: low + climb };
@@ -746,3 +746,162 @@ const Cliffs = {
     return true;
   },
 };
+
+// streets one above another with walls between (the city's), as far as the sun's shadows go. their walls and stairs are
+// ordinary tiles with a `terrace` (tiles.js), "face" for the wall and what tops it, "steps" for the stairs and what's
+// down their sides. everything about how high the ground is works like the cliffs' above, but the tiles fill their
+// squares, so there are no pictures to read, and stairs climb `rise` tiles a row
+//
+// a px of height is a px up the screen, so on ground h px higher than what casts it a shadow's moved back by h px of the
+// sun's way, and h px up. that one rule does the streets, and stairs a step at a time.
+// shortcut: Cliffs keeps its working out by map, so a map can have cliffs or terraces, not both
+const Terraces = Object.assign(Object.create(Cliffs), {
+  on(map) {
+    const kept = map.forFrame('terracesOn');
+    if (!kept.has('any')) kept.set('any', map.tiles.some((name) => TILE_TYPES[name]?.terrace));
+    return kept.get('any');
+  },
+
+  kind(map, col, row) {
+    const kind = map.get(col, row)?.terrace;
+    return kind === 'face' ? 'front' : kind ?? null;
+  },
+
+  climb(kind, top, foot, type) {
+    return kind === 'steps' ? Math.round((foot + 1 - top) * type.rise) : foot + 1 - top;
+  },
+
+  // does a shadow from x, y to its tip (px from there), `wide` ({ x, y }) round that, get to box b? a long one only
+  // crosses a few of a flight's steps
+  crosses(x, y, tip, wide, b) {
+    const top = b.y0 - wide.y - y;
+    const foot = b.y1 + wide.y - y;
+    let near = 0;
+    let far = 1;
+    if (tip.y) {
+      near = Math.max(0, Math.min(top / tip.y, foot / tip.y));
+      far = Math.min(1, Math.max(top / tip.y, foot / tip.y));
+    } else if (top > 0 || foot < 0) return false;
+    if (near > far) return false;
+    const x0 = x + tip.x * near;
+    const x1 = x + tip.x * far;
+    return b.x0 < Math.max(x0, x1) + wide.x && b.x1 > Math.min(x0, x1) - wide.x;
+  },
+
+  // the part of each flight of stairs that stands out in front of its wall, as solid boxes on the ground at its foot
+  // (shadowBoxes() in lightshadows.js), two steps to each: { low (px), boxes }
+  // shortcut: a landing's sloped like the rest, so it's out by half a tile
+  stairs(map) {
+    const kept = map.forFrame('terraceStairs');
+    if (kept.has('all')) return kept.get('all');
+    const all = this.flights(map).map((f) => {
+      let row = map.rowAt(f.y1 - 1);
+      const col = map.colAt(f.x0) - 1;
+      while (row >= map.rowAt(f.y0) && this.kind(map, col, row) !== 'front') row--;
+      const wall = (row + 1) * TILE;
+      const slope = (f.high - f.low) / (f.y1 - f.y0);
+      const boxes = [];
+      for (let up = 0; up < f.y1 - f.y0; up += TILE) {
+        const y1 = f.y1 - up * (1 - slope);
+        if (y1 <= wall) break;
+        const y0 = Math.max(wall, y1 - TILE * (1 - slope));
+        boxes.push({ x0: f.x0, y0, x1: f.x1, y1, h: (up + TILE / 2) * slope });
+      }
+      return { low: f.low, boxes };
+    });
+    kept.set('all', all);
+    return all;
+  },
+
+  // the sun's shadows of things [{ x, y (its foot), tall, tip (where the end of its shadow is from there, px), wide
+  // (crosses()), lay(ctx, clip, cut: nothing outside clip shows),
+  // box (for a building, what it stands on) }], added to ctx like Cliffs.sunShade()'s. faces: the walls' boxes
+  // (wallBoxes()), for solid shadows to climb, with the stairs' own. without them they're left alone, as what isn't
+  // solid climbs them by itself (layWallShadow())
+  sunShade(ctx, scratch, map, size, world, away, within, things, { flat = null, faces = null } = {}) {
+    const { levels, ground, cliffs } = this.shapes(map);
+    const near = (b, by = 0) => b.x0 < within.x1 + by && b.x1 > within.x0 - by && b.y0 < within.y1 + by && b.y1 > within.y0 - by;
+    const c = scratch.ctx;
+    const all = things.map((t) => ({ ...t, h: this.level(map, t.x, t.y - 1), on: this.kind(map, map.colAt(t.x), map.rowAt(t.y - 1)) === 'steps' }));
+    const stairs = faces ? this.stairs(map) : [];
+    // t's shadow where the ground's at h, inside box b, if any of it gets to one of the boxes `onto`
+    const drop = (t, h, b, onto = [b]) => {
+      const by = t.h - h;
+      // too short to get up there, or it'd have to go through the street it's on
+      if (by <= -t.tall || (by > 0 && !t.on && away.y <= 0)) return;
+      const [dx, dy] = [away.x * by, away.y * by + by];
+      const [x, y] = [t.x + dx, t.y + dy];
+      if (!onto.some((o) => this.crosses(x, y, t.tip, t.wide, o))) return;
+      c.save();
+      c.translate(dx, dy);
+      t.lay(c, { x0: b.x0 - dx, y0: b.y0 - dy, x1: b.x1 - dx, y1: b.y1 - dy }, b !== within);
+      c.restore();
+    };
+    const start = () => {
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      c.clearRect(0, 0, size.w, size.h);
+      world(c);
+      c.fillStyle = '#000';
+    };
+    const finish = () => {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 1;
+      ctx.drawImage(scratch.canvas, 0, 0, size.w, size.h, 0, 0, size.w, size.h);
+    };
+    const shape = (points) => {
+      c.beginPath();
+      points.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+      c.closePath();
+      c.fill();
+    };
+    const part = (b, draw) => {
+      c.save();
+      c.beginPath();
+      c.rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+      c.clip();
+      draw();
+      c.restore();
+    };
+    const gone = (b) => c.clearRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    for (const g of levels) {
+      const onto = ground.filter((b) => b.h === g && near(b)).map((b) => ({ x0: Math.max(b.x0, within.x0), y0: Math.max(b.y0, within.y0), x1: Math.min(b.x1, within.x1), y1: Math.min(b.y1, within.y1) }));
+      if (!onto.length) continue;
+      start();
+      for (const t of all) drop(t, g, within, onto);
+      for (const s of stairs) if (s.low === g) for (const b of s.boxes) if (near(b, LIGHTING.longestShadow)) shape(boxShadow(b, null, away));
+      flat?.(c);
+      for (const b of ground) if (b.h !== g && near(b)) gone(b);
+      for (const b of cliffs) if ((faces || b.kind === 'steps') && near(b)) gone(b);
+      finish();
+    }
+    start();
+    for (const f of this.flights(map)) {
+      if (!near(f)) continue;
+      // only what's beside it, or up or down the sun's way from it, gets to any of its steps
+      const beside = all.filter((t) => {
+        const x0 = t.x + away.x * (t.h - f.high);
+        const x1 = t.x + away.x * (t.h - f.low);
+        return Math.max(x0, x1) + Math.max(0, t.tip.x) + t.wide.x > f.x0 && Math.min(x0, x1) + Math.min(0, t.tip.x) - t.wide.x < f.x1;
+      });
+      for (let n = 0; n < f.count; n++) {
+        const b = { x0: f.x0, y0: f.y0 + n * STEP_DEEP, x1: f.x1, y1: f.y0 + (n + 1) * STEP_DEEP };
+        if (near(b)) part(b, () => beside.forEach((t) => drop(t, lerp(f.high, f.low, (n + 0.5) / f.count), b)));
+      }
+    }
+    for (const wall of faces ?? []) {
+      const face = { x0: wall.x0, y0: wall.face, x1: wall.x1, y1: wall.y1 };
+      if (!wall.tile || wall.face >= wall.y1 || !near(face)) continue;
+      const low = this.level(map, wall.x0 + 1, wall.y1 + 1);
+      const solid = [...all.filter((t) => t.box && t.h === low).map((t) => t.box), ...stairs.filter((s) => s.low === low).flatMap((s) => s.boxes)];
+      const up = solid.map((b) => boxOnFace(b, wall, null, away)).filter(Boolean).map((points) => clipToBox(points, face)).filter((points) => points.length > 2);
+      up.forEach(shape);
+    }
+    finish();
+    world(ctx);
+    ctx.globalCompositeOperation = 'source-over';
+    return true;
+  },
+});

@@ -1,5 +1,9 @@
 {
   "time": 22.5,
+  "dayLength": 20,
+  "sunFrom": 90,
+  "skyDay": "#7fa2bf",
+  "skyDusk": "#d9855f",
   "ground": "sidewalk",
   "weather": [
     "rain"
@@ -10,5 +14,6 @@
   "outside": "neon-night",
   "inside": "cottage",
   "underground": "sewer",
-  "kind": "city"
+  "kind": "city",
+  "weatherNight": true
 }

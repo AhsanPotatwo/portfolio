@@ -4,7 +4,6 @@
   "standing": true,
   "solid": true,
   "round": true,
-  "shadow": "none",
   "light": [
     {
       "light": "bollard-glow",
@@ -18,5 +17,7 @@
   },
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/lane-buoy-glow.png"
-  }
+  },
+  "buried": true,
+  "shadowDepth": 8
 }

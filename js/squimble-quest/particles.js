@@ -1206,7 +1206,7 @@ const ParticleEmitters = {
     if (air) {
       across(air.particles, air.particleAmount);
       const world = worldOf(map);
-      if (PLACES[air.place].weather) across(world.weather, world.weatherAmount);
+      if (PLACES[air.place].weather) across(world.weather, world.weatherAmount * weatherShare(world));
     }
     // and each area's air, only from the part of it on screen (and below, like the map's), thinning
     // out over its soft edge (areaAmount() in atmosphere.js)

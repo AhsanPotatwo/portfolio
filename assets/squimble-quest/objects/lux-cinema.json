@@ -41,5 +41,16 @@
     "image": "assets/squimble-quest/objects/city/lux-cinema-glow.png",
     "frames": 4,
     "fps": 6
-  }
+  },
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/city/lux-cinema-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/city/lux-cinema-roof.png",
+    "frames": 19,
+    "fps": 0
+  },
+  "roofUp": 86
 }

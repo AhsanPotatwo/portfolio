@@ -5,7 +5,20 @@
   "standing": true,
   "light": [
     {
-      "light": "neon-blinds"
+      "light": "neon-blinds",
+      "nightOutside": true
+    },
+    {
+      "light": "lodge-window",
+      "colour": "#ffffff",
+      "strength": 3,
+      "length": 84,
+      "height": 80,
+      "sill": 36,
+      "horizon": 0,
+      "shaft": 0.2,
+      "dust": 14,
+      "glass": "assets/squimble-quest/lights/glass/office-blinds.png"
     }
   ],
   "image": {
@@ -14,5 +27,6 @@
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/office-window-glow.png"
   },
-  "shadow": "none"
+  "shadow": "none",
+  "glowNight": true
 }

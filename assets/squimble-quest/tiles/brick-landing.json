@@ -10,5 +10,7 @@
     "step-slab-4"
   ],
   "speed": 0.85,
-  "stepPitch": 0.9
+  "stepPitch": 0.9,
+  "terrace": "steps",
+  "rise": 0.5
 }

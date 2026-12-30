@@ -119,6 +119,7 @@ function partsOf(t) {
   if (!t.map) return ONE_PART;
   const type = OBJECT_TYPES[t.owner.type];
   const art = getArt(type.image, 'object', type.name); // art.js
+  if (!artLoaded(art)) return ONE_PART;
   const cut = t.slices && artLoaded(t.slices) ? t.slices : null;
   const at = cut ? sliceRow(t) : null; // lightshadows.js
   const key = `${at?.row} ${t.height} ${t.depth}`;

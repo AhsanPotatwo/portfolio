@@ -55,6 +55,9 @@ const LIGHT_DEFAULTS = {
   shadows: true,
   // only on when it's dark (street lamps, windows, neon), fading in at dusk and out at dawn
   night: false,
+  // the same by how dark it is outside, for light that comes into a room from the street (a neon sign through
+  // the blinds). in a room it's always dark enough for night
+  nightOutside: false,
   // a LIGHT_FLICKERS name, how much it dims at most (0 to 1), and how fast (1 is normal)
   flicker: 'none',
   flickerAmount: 0.2,
@@ -217,6 +220,8 @@ const MOON_COLOUR = [0.32, 0.4, 0.58];
 //          atmosphere.js), and in the sun's rays (sunRays() in lightshadows.js)
 //   water  [r, g, b, how much] the sky's colour lying on the water (Surface.sky())
 //   edge   how much the edges of the screen sink into its edgeColour, 0 to 1
+//   glow   how much of the look's own Glow there is, 0 to 1. a city's is its lamps, so it hasn't any by day
+// and moonFrom is where its moon is at midnight, if that isn't where the world's Sun from puts it
 const LIGHT_SKIES = {
   '': { say: 'plain', hours: LIGHT_SKY, moon: MOON_COLOUR },
   // a pale pink morning, a cream day, a long gold evening going to rose then violet with the lamps coming on
@@ -242,6 +247,29 @@ const LIGHT_SKIES = {
       { hour: 19.8, sky: [0.29, 0.24, 0.43], sun: [1, 0.6, 0.5], dark: 1, haze: [0.02, 0.01, 0.03], edge: 0.36, water: [0.5, 0.5, 0.62, 0.35] },
       { hour: 21, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
       { hour: 24, sky: [0.17, 0.18, 0.35], sun: [1, 0.6, 0.5], dark: 1, haze: [0, 0, 0], edge: 0.4, water: [0.42, 0.55, 0.62, 0.35] },
+    ],
+  },
+  // over a city that never quite goes dark: a cold rose dawn, a clear day with cool blue shade in the streets, a
+  // long amber evening down the avenues, and a night that's all neon
+  'chrome-and-amber': {
+    say: 'chrome and amber',
+    moon: MOON_COLOUR,
+    moonFrom: 270,
+    hours: [
+      { hour: 0, sky: [0.08, 0.1, 0.2], sun: [1, 0.55, 0.35], dark: 1, haze: [0, 0, 0], glow: 1, water: [0.4, 0.44, 0.7, 0] },
+      { hour: 4.6, sky: [0.1, 0.12, 0.24], sun: [1, 0.55, 0.45], dark: 1, haze: [0, 0, 0], glow: 1, water: [0.5, 0.46, 0.7, 0.1] },
+      { hour: 5.9, sky: [0.42, 0.4, 0.55], sun: [1.3, 0.8, 0.66], dark: 0.6, haze: [0.034, 0.024, 0.034], glow: 0.45, water: [0.9, 0.68, 0.76, 0.36] },
+      { hour: 6.6, sky: [0.5, 0.5, 0.63], sun: [1.6, 1.04, 0.76], dark: 0.1, haze: [0.034, 0.025, 0.026], glow: 0.1, water: [0.94, 0.78, 0.76, 0.3] },
+      { hour: 7.6, sky: [0.44, 0.48, 0.61], sun: [1.6, 1.24, 0.92], dark: 0, haze: [0.016, 0.012, 0.01], glow: 0, water: [0.9, 0.9, 0.86, 0.16] },
+      { hour: 10, sky: [0.44, 0.49, 0.61], sun: [1.36, 1.24, 1], dark: 0, haze: [0, 0, 0], glow: 0, water: [0.7, 0.86, 0.95, 0.14] },
+      { hour: 14.5, sky: [0.44, 0.48, 0.6], sun: [1.38, 1.22, 0.96], dark: 0, haze: [0, 0, 0], glow: 0, water: [0.7, 0.86, 0.95, 0.14] },
+      { hour: 16.3, sky: [0.43, 0.43, 0.58], sun: [1.6, 1.18, 0.76], dark: 0, haze: [0.02, 0.013, 0.01], glow: 0, water: [0.96, 0.76, 0.64, 0.2] },
+      { hour: 17.3, sky: [0.44, 0.43, 0.6], sun: [1.95, 1.16, 0.66], dark: 0.12, haze: [0.038, 0.024, 0.024], glow: 0.12, water: [0.98, 0.64, 0.56, 0.34] },
+      { hour: 18, sky: [0.42, 0.37, 0.58], sun: [2.4, 1.2, 0.8], dark: 0.65, haze: [0.04, 0.02, 0.034], glow: 0.4, water: [0.9, 0.52, 0.62, 0.38] },
+      { hour: 18.8, sky: [0.3, 0.25, 0.46], sun: [2, 0.8, 0.7], dark: 1, haze: [0.028, 0.013, 0.034], glow: 0.75, water: [0.7, 0.44, 0.7, 0.34] },
+      { hour: 20.2, sky: [0.13, 0.13, 0.28], sun: [1, 0.55, 0.45], dark: 1, haze: [0.006, 0.003, 0.01], glow: 1, water: [0.44, 0.44, 0.7, 0.08] },
+      { hour: 21.5, sky: [0.1, 0.12, 0.22], sun: [1, 0.55, 0.35], dark: 1, haze: [0, 0, 0], glow: 1, water: [0.4, 0.44, 0.7, 0] },
+      { hour: 24, sky: [0.08, 0.1, 0.2], sun: [1, 0.55, 0.35], dark: 1, haze: [0, 0, 0], glow: 1, water: [0.4, 0.44, 0.7, 0] },
     ],
   },
   // a clear pale morning with blue still in the shade, a white hot noon, then saffron going to rose and to a long
@@ -456,7 +484,7 @@ function spotAt(obj, spot) {
 function lightFrom(type, x, y, { height = type.height, aim = radians(type.aim), owner = null, shadows = type.shadows, seed = null, time = Lighting.time, dark = Lighting.darkness } = {}) {
   const random = seed ?? lightHash(Math.round(x) * 0.37 + Math.round(y) * 0.11, 9);
   const flicker = LIGHT_FLICKERS[type.flicker](time * type.flickerSpeed, random * 100, type.flickerAmount);
-  const on = flicker * (type.night ? dark : 1);
+  const on = flicker * (type.night ? dark : 1) * (type.nightOutside ? Lighting.outside?.dark ?? 1 : 1);
   const level = type.strength * on;
   // a flame licks about, and its light with it
   if (type.wander > 0) {

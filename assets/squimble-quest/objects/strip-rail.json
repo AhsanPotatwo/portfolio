@@ -7,11 +7,18 @@
   "colour": "#626b78",
   "standing": true,
   "solid": true,
-  "shadow": "none",
   "image": {
     "image": "assets/squimble-quest/objects/city/strip-rail.png"
   },
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/strip-rail-glow.png"
-  }
+  },
+  "glowNight": true,
+  "shadowDepth": 4,
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/strip-rail-shadow.png",
+    "frames": 5,
+    "fps": 0
+  },
+  "shadowEvery": 3
 }

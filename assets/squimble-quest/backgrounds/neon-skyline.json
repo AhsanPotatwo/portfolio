@@ -48,5 +48,37 @@
       "follow": 0.6,
       "y": -354
     }
+  ],
+  "hours": [
+    {
+      "at": 4.7
+    },
+    {
+      "at": 6.1,
+      "pictures": "-dawn",
+      "top": "#3e5186",
+      "bottom": "#ffd6c0"
+    },
+    {
+      "at": 8.2,
+      "pictures": "-day",
+      "top": "#4870a5",
+      "bottom": "#e6d3cc"
+    },
+    {
+      "at": 16.2,
+      "pictures": "-day",
+      "top": "#4870a5",
+      "bottom": "#e6d3cc"
+    },
+    {
+      "at": 17.9,
+      "pictures": "-dusk",
+      "top": "#384072",
+      "bottom": "#ffbe94"
+    },
+    {
+      "at": 19.4
+    }
   ]
 }

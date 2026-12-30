@@ -71,7 +71,9 @@
 //   roofImage       what stands on its roofs (vents, tanks, aerials), so the sun throws their shadows across those the way
 //                   it does everything else's across the ground (roofShade(), lightthings.js), or null. a sheet as wide
 //                   as its image a frame: first the floor of its roofs, the only place they fall, then what's up there
-//                   cut across every ROOF_EVERY art px up. its foot is roofUp art px above its image's
+//                   cut across every ROOF_EVERY art px up. its foot is roofUp art px above its image's. one with roofs at
+//                   different heights has 4 directions, a row for each of them (a "scale" of 4 is half as fine, and
+//                   counts everything in its own px)
 //   groundImage     a picture flat on the ground round its foot, under everything (what's fallen off a tree), or
 //                   null. it can be a sheet of different ones, like a tree's
 //   solid           blocks the player
@@ -130,6 +132,8 @@
 //                   lotus or a lit lamp instead (PADS.kinds). its image is only for the editor then
 //   outlook         a window on space: its glowImage's glass has the planet, sun and stars painted on it
 //                   (spacewindow.js)
+//   glowNight       its glowImage comes on at dusk and goes off at dawn, for one with no light of its own to go by (a
+//                   strip of light along a railing). false and it's always on
 //   ringImage       a strip of words that goes round and round it, in light, over its glowImage (wordring.js), or null.
 //                   ringUp is how many px over its foot the ring's middle is
 //
@@ -218,6 +222,7 @@ const OBJECT_DEFAULTS = {
   // paving let into the ground, that rain lies on like the tiles under it (rain.js)
   puddles: false,
   glowImage: null,
+  glowNight: false,
 };
 
 // what an object's storage setting starts from. a new thing every storage object can have (only

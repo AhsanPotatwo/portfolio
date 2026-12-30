@@ -25,5 +25,11 @@
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/sky-bridge-glow.png"
   },
-  "shadow": "none"
+  "shadowDepth": 56,
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/sky-bridge-shadow.png",
+    "frames": 12,
+    "fps": 0
+  },
+  "shadowEvery": 7
 }

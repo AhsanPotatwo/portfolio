@@ -40,9 +40,16 @@
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/water-taxi-glow.png"
   },
-  "shadow": "none",
   "hitbox": [
     216,
     30
-  ]
+  ],
+  "shadowDepth": 30,
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/water-taxi-shadow.png",
+    "frames": 8,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "buried": true
 }

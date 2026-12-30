@@ -7,5 +7,6 @@
   "image": {
     "image": "assets/squimble-quest/objects/city/mooring-post.png"
   },
-  "shadow": "none"
+  "buried": true,
+  "shadowDepth": 8
 }

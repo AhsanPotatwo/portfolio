@@ -4,5 +4,6 @@
   "colour": "#647080",
   "texture": "terrace-cap.png",
   "solid": true,
-  "shadowHeight": 4
+  "shadowHeight": 4,
+  "terrace": "face"
 }

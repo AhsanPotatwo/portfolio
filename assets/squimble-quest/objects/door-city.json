@@ -18,5 +18,12 @@
       "height": 40,
       "radius": 60
     }
-  ]
+  ],
+  "shadowDepth": 18,
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/door-city-shadow.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "shadowEvery": 6
 }

@@ -792,7 +792,7 @@ const Atmosphere = {
       loop(a.sound, a.soundVolume / 100, 'atmosphere');
       loop(a.sound2, a.sound2Volume / 100, 'atmosphere 2');
       loop(a.sound3, a.sound3Volume / 100, 'atmosphere 3');
-      loop(world.weatherSound, (world.weatherVolume / 100) * hear, 'weather', Rain.kind ? Rain.ramp : 1); // rain.js
+      loop(world.weatherSound, (world.weatherVolume / 100) * hear * weatherShare(world), 'weather', Rain.kind ? Rain.ramp : 1); // rain.js
     }
     for (const { area, a: own } of this.showingAreas(map)) {
       const state = this.areaState(area);
@@ -1548,7 +1548,7 @@ class AtmospherePreview extends UIElement {
         }
       };
       across(a.particles, a.particleAmount);
-      if (PLACES[name].weather) across(world.weather, world.weatherAmount);
+      if (PLACES[name].weather) across(world.weather, world.weatherAmount * weatherShare(world));
     }
     this.system.update(dt, map);
     // the world's lightning, near and far like the map's (Atmosphere.flashes()), wherever it's heard

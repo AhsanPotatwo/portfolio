@@ -180,3 +180,20 @@ if (Cliffs.on(hub)) {
   }
   assert.strictEqual(top, Math.max(...Cliffs.heights(hub).high.filter((n) => !Number.isNaN(n))), 'you can walk up to its top');
 }
+
+// the city's terraces: streets with a wall between, stairs through it that climb `rise` tiles a row
+{
+  const { Terraces } = game;
+  const [face, stairs] = ['face', 'steps'].map((terrace) => Object.keys(TILE_TYPES).find((name) => TILE_TYPES[name].terrace === terrace));
+  const rows = (n, word) => Array.from({ length: n }, () => ['grass', word, 'grass']);
+  const city = mapOf([...rows(2, 'grass'), ...Array.from({ length: 4 }, () => [face, stairs, face]), ...rows(3, 'grass')]);
+  assert(Terraces.on(city) && !Terraces.on(drawn('...', '...')), 'terraces are only where a tile says so');
+  assert.strictEqual(Terraces.level(city, 16, 7 * 32), 0, 'the bottom street is at 0');
+  assert.strictEqual(Terraces.level(city, 16, 16), 4 * 32, "the top one's as high as its wall");
+  const up = [5, 4, 3, 2].map((row) => Terraces.level(city, 48, row * 32 + 16));
+  const step = { x0: 0, y0: 0, x1: 60, y1: 10 };
+  const crosses = (x, y, tx, ty) => Terraces.crosses(x, y, { x: tx, y: ty }, { x: 5, y: 5 }, step);
+  assert(crosses(-50, 40, 100, -80) && crosses(30, 5, 0, 0) && crosses(-50, 5, 100, 0), 'a shadow over a step gets to it');
+  assert(!crosses(-200, 100, 400, -100) && !crosses(30, 60, 0, -20) && !crosses(-200, 5, 100, 0), "and one that's past it, or short of it, doesn't");
+  assert(up.every((h, i) => h > (up[i - 1] ?? -1) && h <= 4 * 32), `stairs climb all the way: ${up}`);
+}

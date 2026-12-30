@@ -19,6 +19,8 @@
 //   light   the same for the light half
 //   dusk, night  how much of it's left at sunrise and sunset, and at night, which have colours of their
 //           own (LIGHT_SKIES in lightkinds.js). in between it fades from one to the other
+//   byDay   { lift, contrast... }, any of these that are different by day, fading over as the lamps come on. for
+//           somewhere painted dark for its nights
 //   amount  how much of it there is all the time, 1 for all of it. dusk and night are out of this
 //   warmth  -1 (cool) to 1 (warm)
 //   strength  how strong every colour is, 1 as it was
@@ -41,6 +43,7 @@ const GRADE_DEFAULTS = {
   amount: 1,
   dusk: 0.6,
   night: 0.3,
+  byDay: null,
 };
 
 // where each colour in a grade's `colours` is round the wheel. in between they're blended
@@ -115,6 +118,14 @@ function makeGrade(g) {
   };
 }
 
+// what grade g is by day, if that's different (byDay), or null. the same object every time
+const dayGrades = new WeakMap();
+function dayGrade(g) {
+  if (!g.byDay) return null;
+  if (!dayGrades.has(g)) dayGrades.set(g, { ...g, ...g.byDay, byDay: null });
+  return dayGrades.get(g);
+}
+
 // how much of grade g shows under a sky (skyAt() in lighting.js), 0 to 1
 function gradeAmount(g, { low = 0, dark }) {
   const day = 1 + (g.dusk - 1) * low;
@@ -145,17 +156,19 @@ precision highp float;
 precision highp sampler3D;
 uniform sampler2D u_scene;
 uniform sampler3D u_cube;
-uniform float u_amount;
+uniform sampler3D u_day;
+uniform vec2 u_amount;
 out vec4 px;
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   vec3 c = texelFetch(u_scene, ivec2(at.x, textureSize(u_scene, 0).y - 1 - at.y), 0).rgb;
   float n = float(textureSize(u_cube, 0).x);
-  px = vec4(mix(c, texture(u_cube, (c * (n - 1.0) + 0.5) / n).rgb, u_amount), 1);
+  vec3 spot = (c * (n - 1.0) + 0.5) / n;
+  px = vec4(c + (texture(u_cube, spot).rgb - c) * u_amount.x + (texture(u_day, spot).rgb - c) * u_amount.y, 1);
 }`;
 
 const Grading = {
-  // { gl, canvas, amount (the uniform), scene (its texture), cubes (a texture for each grade used) }, null till
+  // { gl, canvas, amount (the uniform: the grade's, and what it is by day's), scene (its texture), cubes (a texture for each grade used) }, null till
   // it's needed, and false if it can't be made
   card: null,
 
@@ -178,6 +191,7 @@ const Grading = {
     }
     gl.useProgram(program);
     gl.uniform1i(gl.getUniformLocation(program, 'u_cube'), 1);
+    gl.uniform1i(gl.getUniformLocation(program, 'u_day'), 2);
     // the graphics card reset: it's all made again
     canvas.addEventListener('webglcontextlost', () => { this.card = null; }, { once: true });
     const scene = gl.createTexture();
@@ -187,15 +201,16 @@ const Grading = {
     this.card = { gl, canvas, amount: gl.getUniformLocation(program, 'u_amount'), scene, cubes: new Map() };
   },
 
-  // puts grade g's cube where the shader reads it, working it out the first time
-  useCube(g) {
+  // puts grade g's cube where the shader reads it (texture 1, or 2 by day), working it out the first time. `others`
+  // are wanted too
+  useCube(g, texture = 1, others = []) {
     const { gl, cubes } = this.card;
-    gl.activeTexture(gl.TEXTURE1);
+    gl.activeTexture(gl.TEXTURE0 + texture);
     if (cubes.has(g)) gl.bindTexture(gl.TEXTURE_3D, cubes.get(g));
     else {
       // ones that have been changed since (gradeeditor.js) aren't needed any more
       for (const [old, cube] of cubes) {
-        if (Object.values(MAP_GRADES).includes(old)) continue;
+        if (others.includes(old) || Object.values(MAP_GRADES).some((kept) => kept === old || dayGrade(kept) === old)) continue;
         gl.deleteTexture(cube);
         cubes.delete(old);
       }
@@ -223,8 +238,11 @@ const Grading = {
     if (!g || !this.shows()) return;
     const look = lookOf(map); // atmosphere.js
     // under a roof there's no hour to go by
-    const amount = g.amount * (look?.lightSun > 0 && PLACES[placeOf(map)].sky ? gradeAmount(g, skyAt(look, Lighting.hourOn(map))) : 1);
+    const sky = look?.lightSun > 0 && PLACES[placeOf(map)].sky ? skyAt(look, Lighting.hourOn(map)) : null;
+    const amount = g.amount * (sky ? gradeAmount(g, sky) : 1);
     if (amount <= 0) return;
+    const day = sky && dayGrade(g);
+    const light = day ? 1 - sky.dark : 0;
     if (this.card === null) this.start();
     if (!this.card) return;
     const { gl, canvas, scene } = this.card;
@@ -235,10 +253,11 @@ const Grading = {
       canvas.height = from.height;
       gl.viewport(0, 0, canvas.width, canvas.height);
     }
-    this.useCube(g);
+    this.useCube(g, 1, [day]);
+    this.useCube(day || g, 2, [g]);
     gl.bindTexture(gl.TEXTURE_2D, scene);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
-    gl.uniform1f(this.card.amount, amount);
+    gl.uniform2f(this.card.amount, amount * (1 - light), amount * light);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     // lost while drawing, it'd be a black screen
     if (gl.isContextLost()) return;

@@ -59,5 +59,16 @@
   },
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/noodle-bar-glow.png"
-  }
+  },
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/city/noodle-bar-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/city/noodle-bar-roof.png",
+    "frames": 5,
+    "fps": 0
+  },
+  "roofUp": 70
 }

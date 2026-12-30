@@ -11,6 +11,7 @@ const LIGHT_SETTINGS = [
   { tab: 'Light', key: 'radius', label: 'Reach', min: 16, max: 600, step: 2, unit: 'px', tip: 'How far along the ground it reaches' },
   { tab: 'Light', key: 'shadows', label: 'Shadows', tick: 'casts shadows', tip: 'Walls, buildings and anything standing block it. Untick for small glows that would cost too much' },
   { tab: 'Light', key: 'night', label: 'Night', tick: 'only on in the dark', tip: 'Fades in at dusk and out at dawn, like street lamps and windows' },
+  { tab: 'Light', key: 'nightOutside', label: 'From the street', tick: 'only when it\'s dark outside', tip: 'For light that comes into a room from outside, like a neon sign through the blinds. Night is always on in a room' },
   { tab: 'Shape', key: 'length', label: 'Length', min: 0, max: 480, step: 2, unit: 'px', tip: 'Makes it a bar of light this long: a neon tube, a strip light, a row of windows. 0 is a point' },
   { tab: 'Shape', key: 'angle', label: 'Lies at', min: 0, max: 175, step: 5, unit: '°', tip: 'Which way a bar lies. 0 is across, 90 up and down' },
   { tab: 'Shape', key: 'cone', label: 'Beam width', min: 5, max: 360, step: 5, unit: '°', tip: 'How wide a beam it is. 360 shines all round. A bar\'s beam is as wide as the bar where it starts' },

@@ -32,7 +32,8 @@
     },
     {
       "light": "street-fan",
-      "y": 66
+      "y": 66,
+      "night": true
     }
   ],
   "image": {
@@ -44,5 +45,16 @@
     "image": "assets/squimble-quest/objects/city/pump-house-glow.png",
     "frames": 4,
     "fps": 8
-  }
+  },
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/city/pump-house-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/city/pump-house-roof.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "roofUp": 86
 }

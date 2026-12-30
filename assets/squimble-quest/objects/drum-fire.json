@@ -10,7 +10,8 @@
       "light": "campfire",
       "height": 60,
       "radius": 170,
-      "strength": 0.95
+      "strength": 0.95,
+      "night": true
     }
   ],
   "image": {

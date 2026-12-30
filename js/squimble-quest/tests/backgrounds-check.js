@@ -17,7 +17,7 @@ const game = loadFighting({
   Cliffs: { level: () => 0, passes: () => false },
   playSound: (name, at, key, { rate }) => { notes.push(rate); },
 }, ['datafiles.js', 'tilemap.js', 'backgrounds.js']);
-const { Backgrounds, BACKGROUND_DEFAULTS, RISING, TileMap, Arrow, TILE, rockUnder } = game;
+const { Backgrounds, BACKGROUND_DEFAULTS, RISING, TileMap, Arrow, TILE, rockUnder, backgroundTime, timedPicture } = game;
 
 // the rock: down at one end, up at the other, and its pieces join
 assert.deepStrictEqual(Array.from(rockUnder(0, 5, 0, false, false), (p) => p.frame), [0, 1, 2, 4, 5]);
@@ -52,7 +52,18 @@ assert(notes.length >= 2 && notes.length <= Math.ceil(seconds / RISING.quiet) + 
 assert(notes.every((rate) => rate >= 1 && rate < 2), 'all inside an octave');
 
 // the files
+// times of day: it holds between two alike, fades between two that aren't, and goes round midnight
+{
+  const hours = [{ at: 5 }, { at: 7, pictures: '-day' }, { at: 17, pictures: '-day' }, { at: 19 }];
+  const at = (hour) => backgroundTime({ hours }, hour);
+  assert(at(12)[0].pictures === '-day' && at(12)[2] === 0, 'midday is all day');
+  assert(!at(0)[0].pictures && at(0)[2] === 0 && !at(22)[0].pictures && at(22)[2] === 0, 'midnight is all night');
+  assert(Math.abs(at(6)[2] - 0.5) < 1e-9 && at(6)[1].pictures === '-day' && at(18)[0].pictures === '-day' && !at(18)[1].pictures, 'half way is half faded');
+  assert(timedPicture('sky.png', hours[1]) === 'sky-day.png' && timedPicture('sky.png', {}) === 'sky.png', 'an hour has its own file');
+}
+
 for (const [name, settings] of assetFolder('backgrounds')) {
+  for (const { pictures = '' } of settings.hours ?? []) for (const file of [settings.image, ...(settings.layers ?? []).map((l) => l.image)]) assert(fs.existsSync(`${ASSETS}backgrounds/pictures/${file.replace('.png', `${pictures}.png`)}`), `backgrounds/${name}.json has no ${file} for "${pictures}"`);
   for (const key of Object.keys(settings)) assert(key in BACKGROUND_DEFAULTS, `backgrounds/${name}.json has a setting "${key}" that isn't in BACKGROUND_DEFAULTS`);
   for (const file of [settings.image, settings.under, settings.far?.image, ...(settings.layers ?? []).map((l) => l.image)]) if (file) assert(fs.existsSync(`${ASSETS}backgrounds/pictures/${file}`), `${name}'s picture ${file} isn't there`);
 }

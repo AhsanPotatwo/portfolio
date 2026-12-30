@@ -7,9 +7,15 @@
   "image": {
     "image": "assets/squimble-quest/objects/city/rope-run.png"
   },
-  "shadow": "none",
   "hitbox": [
     16,
     96
-  ]
+  ],
+  "shadowDepth": 92,
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/city/rope-run-shadow.png",
+    "frames": 7,
+    "fps": 0
+  },
+  "shadowEvery": 3
 }

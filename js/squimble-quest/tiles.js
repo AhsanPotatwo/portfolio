@@ -213,6 +213,10 @@ const TILE_DEFAULTS = {
   cliff: null,
   cliffGround: 'grass',
   cliffSheet: null,
+  // part of the drop between two streets, for the sun's shadows (Terraces in cliffs.js): "face", the wall and what
+  // tops it, or "steps", stairs and what's down their sides, which climb `rise` tiles a row
+  terrace: null,
+  rise: 1,
 };
 
 // ---------- how tall tiles stand ----------

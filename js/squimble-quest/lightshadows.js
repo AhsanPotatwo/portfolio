@@ -1228,6 +1228,32 @@ Object.assign(Lighting, {
     return boxes.filter((b) => b.tile && !b.ceiling).map((b) => this.lightRect(within, x0, y0, sx, sy, cell, b.x0, b.y0, b.x1, b.face)).filter(Boolean);
   },
 
+  // adds shadows that stay put to mask m, painted by paint(ctx, size, world, within) only when they've changed (key, null
+  // for every time) or the view's got past the bit extra painted round it. name is whose they are
+  keptShade(name, m, f, key, paint) {
+    const { cell } = f;
+    const kept = (this.canvases[name] ??= this.sheet());
+    const past = f.ox < kept.x || f.oy < kept.y || f.ox + f.cols * cell > kept.x + kept.cols * cell || f.oy + f.rows * cell > kept.y + kept.rows * cell;
+    if (!key || key !== kept.key || past) {
+      const room = key ? Math.ceil(128 / cell) : 0;
+      const [x, y, cols, rows] = [f.ox - room * cell, f.oy - room * cell, f.cols + room * 2, f.rows + room * 2];
+      Object.assign(kept, { key, x, y, cols, rows });
+      for (const c of [kept, this.canvases.drop]) fitCanvas(c, cols, rows);
+      const { ctx } = kept;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.clearRect(0, 0, cols, rows);
+      paint(ctx, { w: cols, h: rows }, (to) => to.setTransform(1 / cell, 0, 0, 1 / cell, -x / cell, -y / cell), { x0: x, y0: y, x1: x + cols * cell, y1: y + rows * cell });
+    }
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.globalCompositeOperation = 'lighter';
+    m.globalAlpha = 1;
+    m.drawImage(kept.canvas, (f.ox - kept.x) / cell, (f.oy - kept.y) / cell, f.cols, f.rows, 0, 0, f.cols, f.rows);
+    m.globalCompositeOperation = 'source-over';
+    return true;
+  },
+
   // step 3: sunlight over the light map, minus the shadows, sampled by the things on the way
   drawSun(f, colour, angle, elevation, boxes, things, shade, world) {
     const sun = this.canvases.sun;
@@ -1258,12 +1284,29 @@ Object.assign(Lighting, {
     };
     // walls and buildings (their silhouettes) block all of it, standing things Shadows % of it
     let walls = this.fillBoxShadows(m, boxes, null, away);
-    walls = this.buildingsInto(mask, f.cols, f.rows, (ctx) => {
+    // on streets one above another, each lands on the ground it's over (Terraces in cliffs.js)
+    const terraces = Terraces.on(this.on);
+    if (terraces || Cliffs.on(this.on)) fitCanvas(this.canvases.drop, f.cols, f.rows);
+    const solid = (t) => ({ x0: t.foot.x - t.width / 2, x1: t.foot.x + t.width / 2, y0: t.foot.y - t.deep, y1: t.foot.y, h: t.height });
+    // how far each side of its line a shadow goes, and room for a tree's sway
+    const wide = (t) => {
+      const s = t.slices && artLoaded(t.slices) ? sliceRow(t) : null;
+      return s ? { x: (s.w * ART_SCALE) / 2 + 8, y: (s.h / 2 + GROUND_UNDER) * ART_SCALE + 8 } : { x: t.width / 2 + 8, y: Math.max(t.deep ?? 0, t.depth ?? 0) + 8 };
+    };
+    // (cut: only what's in clip shows, so nothing's laid for the softening round it)
+    const spare = (LIGHTING.softness * 4 + 6) * f.cell;
+    const inner = (b) => ({ x0: b.x0 + spare, y0: b.y0 + spare, x1: b.x1 - spare, y1: b.y1 - spare });
+    const cast = (list) => list.map((t) => ({ x: t.foot.x, y: t.foot.y, tall: t.height, box: t.blocks ? solid(t) : null, reach: t.width + Math.hypot(away.x, away.y) * t.height, tip: { x: along(t).x * t.height, y: along(t).y * t.height }, wide: wide(t), lay: (ctx, clip, cut = false) => this.layShadow(ctx, t, along(t), f.cell, cut ? inner(clip) : clip) }));
+    // the city's stay put till the sun's gone far enough for the tallest to move about a light pixel
+    const still = (t) => t.blocks || Boolean(t.map && (getArt(OBJECT_TYPES[t.owner.type].image, 'object', t.owner.type)?.frames ?? 1) === 1); // art.js
+    const settled = terraces && !Editor.active && things.every((t) => !t.slices || artLoaded(t.slices));
+    const key = settled ? [this.on.name, this.on.stamp, this.on.objects.length, f.cell, GAME_SETTINGS.graphics, Math.round(away.x * 150), Math.round(away.y * 150)].join() : null;
+    walls = (terraces ? this.keptShade('sunWalls', m, f, key, (ctx, ...on) => Terraces.sunShade(ctx, this.canvases.drop, this.on, on[0], on[1], away, on[2], cast(things.filter((t) => t.blocks)), { faces: boxes })) : this.buildingsInto(mask, f.cols, f.rows, (ctx) => {
       world(ctx);
       let any = false;
       for (const t of things) if (t.blocks) any = this.layShadow(ctx, t, along(t), f.cell, mapBox) || any;
       return any;
-    }) || walls;
+    })) || walls;
     if (walls) this.cutShadows(c, mask, size, 1, f.ox, f.oy, f.cell, null, LIGHTING.wallSoftness);
     const toward = { x: Math.cos(angle), y: Math.sin(angle) };
     const sc = this.stripsCtx;
@@ -1287,13 +1330,15 @@ Object.assign(Lighting, {
       let any = false;
       // on hills, each lands on the ground it's over (cliffs.js)
       const hills = Cliffs.on(this.on);
-      const into = hills ? { done: () => mask } : this.shadowsInto(mask, f.cols, f.rows);
+      const into = hills || terraces ? { done: () => mask } : this.shadowsInto(mask, f.cols, f.rows);
       const laid = things.filter((t) => !t.blocks);
-      if (hills) {
-        fitCanvas(this.canvases.drop, f.cols, f.rows);
-        const list = laid.map((t) => ({ x: t.foot.x, y: t.foot.y, reach: t.width + Math.hypot(away.x, away.y) * t.height, lay: (ctx, clip) => this.layShadow(ctx, t, along(t), f.cell, clip) }));
-        any = Cliffs.sunShade(m, this.canvases.drop, this.on, size, world, away, mapBox, list, (ctx) => this.layShots(ctx, f.shots, () => away, f.cell, mapBox));
-      } else {
+      const shots = (ctx) => this.layShots(ctx, f.shots, () => away, f.cell, mapBox);
+      if (terraces) {
+        any = this.keptShade('sunThings', m, f, key, (ctx, ...on) => Terraces.sunShade(ctx, this.canvases.drop, this.on, on[0], on[1], away, on[2], cast(laid.filter(still))));
+        Terraces.sunShade(m, this.canvases.drop, this.on, size, world, away, mapBox, cast(laid.filter((t) => !still(t))), { flat: shots });
+      }
+      else if (hills) any = Cliffs.sunShade(m, this.canvases.drop, this.on, size, world, away, mapBox, cast(laid), shots);
+      else {
         world(into.ctx);
         for (const t of laid) any = this.layShadow(into.ctx, t, along(t), f.cell, mapBox) || any;
         any = this.layShots(into.ctx, f.shots, () => away, f.cell, mapBox) || any;

@@ -30,5 +30,16 @@
   },
   "glowImage": {
     "image": "assets/squimble-quest/objects/city/tenement-glow.png"
-  }
+  },
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/city/tenement-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/city/tenement-roof.png",
+    "frames": 9,
+    "fps": 0
+  },
+  "roofUp": 86
 }

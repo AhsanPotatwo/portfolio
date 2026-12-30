@@ -42,5 +42,16 @@
     "image": "assets/squimble-quest/objects/city/night-club-glow.png",
     "frames": 4,
     "fps": 5
-  }
+  },
+  "shadeImage": {
+    "image": "assets/squimble-quest/objects/city/night-club-shade.png",
+    "frames": 6,
+    "fps": 0
+  },
+  "roofImage": {
+    "image": "assets/squimble-quest/objects/city/night-club-roof.png",
+    "frames": 4,
+    "fps": 0
+  },
+  "roofUp": 86
 }

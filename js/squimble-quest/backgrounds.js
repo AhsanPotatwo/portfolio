@@ -37,6 +37,10 @@ const BACKGROUND_DEFAULTS = {
   // (a skyline). each is { image, follow, x, y (world px its middle's moved), drift (px a second sideways), every (world
   // px from one to the next, its own width if it isn't said) }. what's under one's picture is `bottom`
   layers: [],
+  // other pictures for other times of day: [{ at (the hour), pictures, top, bottom }] in order. each time's is the same
+  // file with that on its end ("-day": sky.png is sky-day.png), so one of all of its pictures, or as they are if it isn't
+  // said. it fades from one to the next between their hours. null and it's always the same
+  hours: null,
   // it's as bright as it's painted, whatever the time (a city's windows). false and it's lit like the ground is
   lit: false,
 };
@@ -75,13 +79,32 @@ DataFiles.register('background', {
   define: (name, settings) => defineType(BACKGROUNDS, BACKGROUND_DEFAULTS, 'background', name, settings), // utils.js
   // so they're there by the time anyone sees one
   loaded: () => {
-    for (const { image, under, far, layers } of Object.values(BACKGROUNDS)) for (const file of [image, under, far?.image, ...layers.map((l) => l.image)]) if (file) backgroundArt(file, 1);
+    for (const { image, under, far, layers, hours } of Object.values(BACKGROUNDS)) {
+      for (const file of [image, ...layers.map((l) => l.image)]) if (file) for (const time of hours ?? [{}]) backgroundArt(timedPicture(file, time), 1);
+      for (const file of [under, far?.image]) if (file) backgroundArt(file, 1);
+    }
   },
 });
 
 // a map's background, or null: the atmosphere box's pick while that's open (map.backgroundDraft), or its own
 function backgroundOf(map) {
   return BACKGROUNDS[map.backgroundDraft ?? map.background] ?? null;
+}
+
+// picture file at one of its background's hours
+function timedPicture(file, { pictures = '' }) {
+  return file.replace(/(?=\.\w+$)/, pictures);
+}
+
+// which of its hours a background's at: [the last one, the next, how far it's faded to that, 0 to 1]
+function backgroundTime({ hours }, hour) {
+  if (!hours) return [{}, {}, 0];
+  const next = hours.findIndex((h) => h.at > hour);
+  const to = hours[Math.max(0, next)];
+  const from = hours[next < 1 ? hours.length - 1 : next - 1];
+  const long = (to.at - from.at + 24) % 24 || 24;
+  const t = ((hour - from.at + 24) % 24) / long;
+  return [from, to, to.pictures === from.pictures ? 0 : t * t * (3 - 2 * t)];
 }
 
 const Backgrounds = {
@@ -153,8 +176,17 @@ const Backgrounds = {
     const { rock, rising } = this.look(map);
     const seen = (x, y, w, h) => x < view.right && x + w > view.left && y < view.bottom && y + h > view.top;
     if (back) {
-      this.drawPicture(back, map, view);
-      for (const layer of back.layers) this.drawLayer(layer, map, view);
+      const [from, to, faded] = backgroundTime(back, Lighting.hourOn(map));
+      // the next hour's over the last's, as solid as it's got. they're the same shapes
+      const both = (draw) => {
+        draw(from);
+        if (faded < 0.01) return;
+        drawingContext.globalAlpha = faded;
+        draw(to);
+        drawingContext.globalAlpha = 1;
+      };
+      both((time) => this.drawPicture(back, map, view, time));
+      for (const layer of back.layers) both((time) => this.drawLayer(layer, map, view, time));
       this.drawFar(back, map, view, seen);
       if (back.under) for (const { x, y, frame } of rock) drawBackgroundFrame(back.under, 8, frame, x, y, seen);
     }
@@ -185,12 +217,12 @@ const Backgrounds = {
     return { x: along(view.left, view.right, map.left, map.cols), y: along(view.top, view.bottom, map.top, map.rows) };
   },
 
-  drawPicture(back, map, view) {
+  drawPicture(back, map, view, time) {
     noStroke();
     const wide = view.right - view.left;
     const tall = view.bottom - view.top;
     const both = back.repeat === 'both';
-    const art = back.image && backgroundArt(back.image, 1);
+    const art = back.image && backgroundArt(timedPicture(back.image, time), 1);
     const size = art && artLoaded(art) ? artDrawnSize(art) : { w: 0, h: 0 }; // art.js
     let { x, y } = this.middle(map, view, back.follow);
     // it stops at its own top and bottom, so a very tall map doesn't run out of sky
@@ -199,9 +231,9 @@ const Backgrounds = {
     if (!both) y = gameCamera.pixelSnap(Math.max(mid - spare, Math.min(mid + spare, y)));
     const top = y - size.h / 2;
     if (!both || !size.w) {
-      fill(back.top);
+      fill(time.top ?? back.top);
       rect(view.left, view.top, wide, tall);
-      fill(back.bottom);
+      fill(time.bottom ?? back.bottom);
       if (top + size.h < view.bottom) rect(view.left, Math.max(view.top, top + size.h), wide, view.bottom - Math.max(view.top, top + size.h));
     }
     if (!size.w) return;
@@ -212,8 +244,8 @@ const Backgrounds = {
     }
   },
 
-  drawLayer({ image, follow = 0.8, x = 0, y = 0, drift = 0, every }, map, view) {
-    const art = backgroundArt(image, 1);
+  drawLayer({ image, follow = 0.8, x = 0, y = 0, drift = 0, every }, map, view, time) {
+    const art = backgroundArt(timedPicture(image, time), 1);
     if (!artLoaded(art)) return;
     const { w, h } = artDrawnSize(art);
     const mid = this.middle(map, view, follow);

@@ -26,14 +26,19 @@ for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.json'
   const type = JSON.parse(fs.readFileSync(path.join(folder, file), 'utf8'));
   if (type.shadeImage) {
     const [shade, image] = [sizeOf(type.shadeImage.image), sizeOf(type.image.image)];
-    assert.ok(type.shadeImage.frames === ways && shade.w === image.w * ways && shade.h === image.h, `${file}: its shade isn't ${ways} of its picture`);
+    assert.ok(type.shadeImage.frames === ways && shade.w === (image.w / (type.image.frames ?? 1)) * ways && shade.h === image.h, `${file}: its shade isn't ${ways} of its picture`);
   }
   // what's on its roofs (roofImage): the floor then the cuts, each as wide as its picture, and all of it within that
   if (type.roofImage) {
     roofs++;
     const [roof, image] = [sizeOf(type.roofImage.image), sizeOf(type.image.image)];
+    // art px to one of the sheet's, and how many roofs there are at different heights
+    const { scale = 2, directions = 1 } = type.roofImage;
+    image.w /= type.image.frames ?? 1;
+    for (const key of ['w', 'h']) roof[key] *= scale / 2;
+    roof.h /= directions;
     assert.ok(type.roofImage.frames > 1 && roof.w === image.w * type.roofImage.frames, `${file}: its roof's cuts aren't as wide as its picture`);
-    assert.ok(type.shadeImage && roof.h + type.roofUp <= image.h, `${file}: its roof goes over the top of its picture`);
+    assert.ok(type.shadeImage && roof.h + (type.roofUp * scale) / 2 <= image.h, `${file}: its roof goes over the top of its picture`);
   }
   if (!type.shadowImage) continue;
   sheets++;

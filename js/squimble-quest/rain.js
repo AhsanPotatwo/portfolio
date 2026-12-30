@@ -262,7 +262,7 @@ const Rain = {
   falling(map) {
     const w = worldOf(map);
     if (!PLACES[placeOf(map)].weather || !w.weather?.includes('rain')) return 0;
-    return Math.min(1, w.weatherAmount / RAIN.full);
+    return Math.min(1, (w.weatherAmount * weatherShare(w)) / RAIN.full);
   },
 
   // how overcast dev mode's rain makes it. a rainy world's own sky is already how it should be

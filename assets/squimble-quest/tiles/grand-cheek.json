@@ -4,5 +4,7 @@
   "colour": "#4b5566",
   "texture": "grand-cheek.png",
   "solid": true,
-  "shadowHeight": 4
+  "shadowHeight": 4,
+  "terrace": "steps",
+  "rise": 0.5
 }
