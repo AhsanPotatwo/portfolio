@@ -36,7 +36,7 @@ const CLIFF_ARMS = 8;
 // how far from the drop at a hill's sides feet stop, px (rims())
 const CLIFF_RIM = 8;
 // how far the lawn beside a front comes over the end of it at most, art px
-const CLIFF_LAWN = 6;
+const CLIFF_LAWN = 2;
 // how far down the screen one step goes, px
 const STEP_DEEP = TILE / 2;
 const CLIFF_LIGHT = {
@@ -432,8 +432,9 @@ const Cliffs = {
     const tall = new Int8Array(w * h).fill(-1);
     // each tile's { low, high }, if it's a cliff
     const tiles = [];
-    // px of lawn drawn on a front
+    // px of lawn drawn on a front, and of the line of grass along a side
     const lawn = new Set();
+    const blades = new Set();
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         const [col, row] = [col0 + c, row0 + r];
@@ -457,22 +458,20 @@ const Cliffs = {
               for (let x = 0; x < n; x++) {
                 const down = isLow(x, y);
                 what[at + y * w + x] = !down && isLow(x + out, y) ? 1 : 0;
+                if (what[at + y * w + x]) blades.add(at + y * w + x);
                 tall[at + y * w + x] = down ? span.low : span.high;
               }
             }
             continue;
           }
-          // the lawn beside a front comes over the end of it, as far as the last green px before the rock
+          // the lawn beside a front comes over the end of it, out to the line round it, which counts as rock
           const end = p.sheet.cliff === 'front' ? Math.floor(p.x / CLIFF_ACROSS) : 0;
           if (end >= 5 && end <= 8) {
             const step = end % 2 ? 1 : -1;
             for (let y = 0; y < n; y++) {
-              const px = (x) => sheet.px[(p.y * n + y) * sheet.width + p.x * n + x];
-              const rock = (x) => px(x) >>> 24 > 127 && ((px(x) >> 8) & 255) <= (px(x) & 255);
+              const empty = (x) => sheet.px[(p.y * n + y) * sheet.width + p.x * n + x] >>> 24 < 128;
               const from = step > 0 ? 0 : n - 1;
-              // (it's rounded off at the bottom of its last row, over whatever's under the rock there)
-              const far = end > 6 ? Math.min(CLIFF_LAWN, Math.ceil((n - y + 1) / 2)) : CLIFF_LAWN;
-              for (let x = from; Math.abs(x - from) < far && !rock(x + step); x += step) {
+              for (let x = from; Math.abs(x - from) < CLIFF_LAWN && empty(x); x += step) {
                 lawn.add(at + y * w + x);
                 tall[at + y * w + x] = span.high;
               }
@@ -529,7 +528,8 @@ const Cliffs = {
         }
       }
       // and on that px itself, or part way between two zooms there's a light line along the rock
-      contact[i] = Math.max(...lower.map((j) => contact[j]));
+      // (grass is meant to have one)
+      if (!blades.has(i)) contact[i] = Math.max(...lower.map((j) => contact[j]));
     }
 
     // a canvas solid where is(i, its tile's { low, high }) in the cliffs' tiles
