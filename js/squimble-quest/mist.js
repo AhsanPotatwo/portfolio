@@ -9,7 +9,8 @@
 // it doesn't repeat. whoever walks through drags a gap behind them that closes over again (stir()).
 //
 // it's cheap: a few px in the picture for every tile, worked out a few times a second with the rows taking
-// turns, all kept on one small canvas. only for show, like particles.
+// turns, all kept on one small canvas, and rows with nothing standing between them are put together small before
+// they're drawn (join()). only for show, like particles.
 // none stands on a wall, or it'd lie over their tops and out across the dark round a room (paint())
 
 const MIST = {
@@ -61,8 +62,9 @@ const Mist = {
   // the canvas every row's picture is on, and each slot of it: { row, area, x0, x1, at (clock when it was drawn) }
   canvas: null,
   slots: [],
-  // the rows on screen this frame (things())
+  // the rows on screen this frame (things()), and the canvas they're put together on (join())
   shown: [],
+  joined: null,
   // when the gap at each stirred spot of the map closes (clock seconds), a number every MIST.cell * 2 px
   stirred: null,
 
@@ -148,10 +150,65 @@ const Mist = {
 
   // the same rows again, faintly, over the light (sketch.js)
   drawGlow() {
-    for (const band of this.shown) band.draw(MIST.glow);
+    this.glowing?.draw();
   },
 
-  // its rows on screen, each { y, draw() } to be sorted in with the things on the map (sketch.js)
+  // things (sorted) with each run of rows that have nothing between them as one, put together at their own small size:
+  // scaling every row up across the screen was a quarter of a frame without a graphics card. all of them go together
+  // once more for drawGlow()
+  join(things) {
+    this.glowing = null;
+    if (!this.shown.length) return things;
+    const runs = [];
+    const list = [];
+    for (const thing of things) {
+      const run = thing.mist && list[list.length - 1]?.rows;
+      if (run) run.push(thing.mist);
+      else if (thing.mist) {
+        runs.push([thing.mist]);
+        list.push({ rows: runs[runs.length - 1] });
+      } else list.push(thing);
+    }
+    runs.push(this.shown.map((band) => band.mist));
+    const cell = MIST.cell;
+    const step = MIST.apart / cell;
+    const { h } = this.shown[0].mist;
+    let down = 0;
+    const places = runs.map((rows) => {
+      const x = Math.min(...rows.map((r) => r.x));
+      const first = Math.min(...rows.map((r) => r.row));
+      const at = { x, first, top: down, w: Math.max(...rows.map((r) => r.x + r.w * cell - x)) / cell, h: (Math.max(...rows.map((r) => r.row)) - first) * step + h };
+      down += at.h;
+      return at;
+    });
+    const canvas = (this.joined ??= document.createElement('canvas'));
+    const wide = Math.max(...places.map((p) => p.w));
+    if (canvas.width < wide || canvas.height < down) {
+      canvas.width = Math.max(canvas.width, wide);
+      canvas.height = Math.max(canvas.height, Math.ceil(down / 64) * 64);
+    }
+    const c = canvas.getContext('2d');
+    c.clearRect(0, 0, canvas.width, down);
+    c.imageSmoothingEnabled = false;
+    const drawn = runs.map((rows, i) => {
+      const p = places[i];
+      for (const r of rows) {
+        c.globalAlpha = r.alpha * (i === runs.length - 1 ? MIST.glow : 1);
+        c.drawImage(this.canvas, 0, r.slot * h, r.w, h, (r.x - p.x) / cell, p.top + (r.row - p.first) * step, r.w, h);
+      }
+      return { y: rows[rows.length - 1].row * MIST.apart, draw: () => {
+        const ctx = drawingContext;
+        const smooth = ctx.imageSmoothingEnabled;
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(canvas, 0, p.top, p.w, p.h, p.x, p.first * MIST.apart - (h - 1) * cell, p.w * cell, p.h * cell);
+        ctx.imageSmoothingEnabled = smooth;
+      } };
+    });
+    this.glowing = drawn.pop();
+    return list.map((thing) => (thing.rows ? drawn[runs.indexOf(thing.rows)] : thing));
+  },
+
+  // its rows on screen, each { y, mist } to be sorted in with the things on the map and then put together (join(), sketch.js)
   things(map, view) {
     const wanted = [];
     for (const { a, area, strength } of this.on(map)) {
@@ -192,15 +249,7 @@ const Mist = {
         was = this.slots[slot] = { row: band.row, area: band.area, x0: band.x0, x1: band.x1, at: same ? this.clock : this.clock - every * ((band.row * 0.618) % 1) };
       }
       const y = band.row * MIST.apart;
-      return { y, draw: (much = 1) => {
-        const ctx = drawingContext;
-        const smooth = ctx.imageSmoothingEnabled;
-        ctx.imageSmoothingEnabled = true;
-        ctx.globalAlpha = (band.a.mistAmount / 100) * band.strength * much;
-        ctx.drawImage(canvas, 0, slot * h, w, h, was.x0 - MIST.cell, y - (h - 1) * MIST.cell, w * MIST.cell, h * MIST.cell);
-        ctx.globalAlpha = 1;
-        ctx.imageSmoothingEnabled = smooth;
-      } };
+      return { y, mist: { row: band.row, slot, w, h, x: was.x0 - MIST.cell, alpha: (band.a.mistAmount / 100) * band.strength } };
     }));
   },
 

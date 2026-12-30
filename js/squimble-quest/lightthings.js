@@ -343,8 +343,9 @@ Object.assign(Lighting, {
     cc.drawImage(this.atlas.canvas, 0, 0, W, this.atlasRows, 0, 0, W, this.atlasRows);
     cc.globalCompositeOperation = 'destination-in';
     // the atlas seven more times, not core onto itself three: a canvas drawn onto itself is copied whole
-    // first, which was up to a millisecond a frame
-    for (let i = 0; i < 7; i++) cc.drawImage(this.atlas.canvas, 0, 0, W, this.atlasRows, 0, 0, W, this.atlasRows);
+    // first, which was up to a millisecond a frame. without people in it, it's all pictures on their own px, which
+    // have no soft edges to take off, and this is 40 ms of it off the graphics card
+    for (let i = 0; i < 7 && Graphics.now.people; i++) cc.drawImage(this.atlas.canvas, 0, 0, W, this.atlasRows, 0, 0, W, this.atlasRows);
     cc.restore();
   },
 
@@ -419,7 +420,13 @@ Object.assign(Lighting, {
     if (f.paint) return false;
     const { cell } = f;
     const still = (t) => t.owner !== player && t.owner.shown?.state === 'idle' && Math.round(t.owner.x) === Math.round(t.foot.x) && Math.round(t.owner.y + t.owner.h / 2) === Math.round(t.foot.y);
-    const moved = f.things.filter((t) => t.owner instanceof Character && t.seen && t.slot && !t.held && !still(t));
+    const footOf = (o) => {
+      if (o instanceof Character) return { x: o.x, y: o.y + o.h / 2 };
+      const { width, height } = OBJECT_TYPES[o.type];
+      return { x: (o.col + width / 2) * TILE, y: (o.row + height) * TILE };
+    };
+    const drove = (t) => Boolean(t.owner.carried) && (footOf(t.owner).x !== t.foot.x || footOf(t.owner).y !== t.foot.y);
+    const moved = f.things.filter((t) => t.seen && t.slot && !t.held && (t.owner instanceof Character ? !still(t) : drove(t)));
     if (!moved.length) return false;
     // where a thing's light and bloom go
     const box = (t) => {
@@ -432,10 +439,13 @@ Object.assign(Lighting, {
     g.setTransform(1, 0, 0, 1, 0, 0);
     for (const t of moved) {
       const c = t.owner;
-      const foot = { x: c.x, y: c.y + c.h / 2 };
+      const foot = footOf(c);
       t.from ??= t.foot;
-      const past = offGrid(c, cell, cell / f.sharp);
-      t.shift = { x: Math.floor((foot.x - t.from.x) / cell) * cell + past.x, y: Math.floor((foot.y - t.from.y) / cell) * cell + past.y };
+      if (c.carried) t.shift = { x: onArtGrid(foot.x) - onArtGrid(t.from.x), y: onArtGrid(foot.y) - onArtGrid(t.from.y) };
+      else {
+        const past = offGrid(c, cell, cell / f.sharp);
+        t.shift = { x: Math.floor((foot.x - t.from.x) / cell) * cell + past.x, y: Math.floor((foot.y - t.from.y) / cell) * cell + past.y };
+      }
       t.foot = foot;
       f.patches.push(box(t));
       g.clearRect(t.slot.x, t.slot.y, t.cols, t.rows);
@@ -575,8 +585,8 @@ Object.assign(Lighting, {
 
   // step 6: each thing's light over its silhouette, then its rim light, glowing paint and halos
   // lc, gc and ec are the light map's, glow's and glowing paint's sharp copies (f.sharp of their pixels
-  // across one of the light map's, build())
-  drawThings(f, things, lights, world, ambient, sky, { lc, gc, ec }) {
+  // across one of the light map's, build()). in parts, one a yield: their light, then laying it
+  *drawThings(f, things, lights, world, ambient, sky, { lc, gc, ec }) {
     const { cell } = f;
     const a = f.settings;
     const k = f.sharp;
@@ -781,6 +791,7 @@ Object.assign(Lighting, {
         gc.drawImage(beams[shone].canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols * k, f.rows * k);
       }
     };
+    yield;
     const unlit = this.canvases.unlit;
     if (hidden.size) {
       fitCanvas(unlit, f.cols * k, f.rows * k);
@@ -789,7 +800,9 @@ Object.assign(Lighting, {
       unlit.ctx.drawImage(lc.canvas, 0, 0, f.cols * k, f.rows * k, 0, 0, f.cols * k, f.rows * k);
       unlit.ctx.globalCompositeOperation = 'source-over';
     }
+    const middle = laid[laid.length >> 1];
     for (const t of laid) {
+      if (t === middle) yield;
       paintLoose(t.foot.y);
       cutLoose(t.foot.y);
       shine(t.foot.y);

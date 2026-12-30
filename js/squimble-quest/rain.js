@@ -1111,7 +1111,7 @@ const Rain = {
     const wiped = gpu !== this.gpu || (gpu && this.grown !== GLCanvas.grown);
     if (gpu !== this.gpu) this.sheets = {};
     this.gpu = gpu;
-    if (moved || wiped || !this.key || this.stage < 3 || frameCount - this.painted >= Graphics.now.lightEvery - 1 || frameCount < this.painted) this.paint(map, view, col0, row0, cw, ch, moved || wiped);
+    if (moved || wiped || !this.key || this.stage < 3 || frameCount - this.painted >= Graphics.now.waterEvery || frameCount < this.painted) this.paint(map, view, col0, row0, cw, ch, moved || wiped);
     const { damp, over, shone, top } = this.layers;
     ctx.globalCompositeOperation = 'multiply';
     lay(damp);

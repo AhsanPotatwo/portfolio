@@ -253,9 +253,9 @@ else {
     } catch (e) {
       error = String(e);
     }
-    GLCanvas.present([sheet.canvas], S, S);
+    const shown = GLCanvas.present([sheet.canvas], S, S);
     const gl = canvas2d();
-    gl.ctx.drawImage(GLCanvas.canvas, 0, 0, S, S, 0, 0, S, S);
+    gl.ctx.drawImage(shown, 0, 0, S, S, 0, 0, S, S);
     const p = flat.ctx.getImageData(0, 0, S, S).data;
     const q = gl.ctx.getImageData(0, 0, S, S).data;
     const diff = canvas2d();

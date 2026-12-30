@@ -64,8 +64,10 @@ const GLCanvas = {
   // asks for the programs without waiting for them, as waiting stops the whole page for about half a second
   begin() {
     if (typeof document === 'undefined' || !document.createElement) return false;
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext?.('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
+    // off the page where it can be, so what's on it is handed over rather than copied (present())
+    const handed = typeof OffscreenCanvas !== 'undefined';
+    const canvas = handed ? new OffscreenCanvas(1, 1) : document.createElement('canvas');
+    const gl = canvas.getContext?.('webgl2', { alpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: !handed, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
     if (!gl || softwareGL(gl)) return false;
     // on before the programs are asked for, or asking if they're done waits for them (made())
     const parallel = gl.getExtension('KHR_parallel_shader_compile');
@@ -352,7 +354,7 @@ const GLCanvas = {
   },
 
   // sheets one above the other on the real canvas, the top left w x h of each, for the game's canvas
-  // to draw. gives back the canvas: sheet i's at y = i * h, and x = places[who].x
+  // to draw. gives back the canvas, or its picture: sheet i's at y = i * h, and x = places[who].x. it lasts till who's next
   present(sheets, w, h, who = 'light') {
     const gl = this.gl;
     const { light, rain } = this.places;
@@ -378,7 +380,10 @@ const GLCanvas = {
       gl.blitFramebuffer(0, 0, w, h, place.x, H - i * h, place.x + w, H - (i + 1) * h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
     });
     this.target = null;
-    return this.canvas;
+    if (!this.canvas.transferToImageBitmap) return this.canvas;
+    // the game's canvas had to copy all of it to draw it, waiting for the graphics card to be done
+    place.shown?.close();
+    return (place.shown = this.canvas.transferToImageBitmap());
   },
 
   // a sheet's px as a canvas gives them (tests)

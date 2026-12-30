@@ -7,7 +7,8 @@
 // and the ui go on afterwards, so they never change (drawScene() in sketch.js).
 //
 // how: what every colour turns into is worked out once, for a cube of GRADE_CUBE a side, and the graphics
-// card looks each px up in it. without a graphics card there's no grade, since every px would cost.
+// card looks each px up in it. without a graphics card a coarser one's looked up in javascript (drawPlain()), as long
+// as the world's drawn small enough (GRADE_MOST).
 //
 // a grade works in oklch, like MAP_COLOURS:
 //   hues    [hue, the hue it becomes, times how strong], blended in between and round the circle. this
@@ -53,6 +54,9 @@ const GRADE_DEFAULTS = {
 
 // where each colour in a grade's `colours` is round the wheel. in between they're blended
 const GRADE_COLOURS = { reds: 25, oranges: 60, yellows: 100, greens: 140, teals: 190, blues: 250, purples: 300, pinks: 350 };
+
+// the most px graded without a graphics card
+const GRADE_MOST = 600000;
 
 const MAP_GRADES = {};
 
@@ -236,9 +240,54 @@ const Grading = {
     gl.activeTexture(gl.TEXTURE0);
   },
 
-  // whether grades can be seen: there's a graphics card, and the atmosphere isn't hidden (Atmosphere.hidden())
+  // whether grades can be seen on the canvas being drawn on: there's a graphics card or it's small enough, and the
+  // atmosphere isn't hidden (Atmosphere.hidden())
   shows() {
-    return !Atmosphere.hidden() && LIGHTING.gpu && GLCanvas.on() && this.card !== false;
+    const { width, height } = drawingContext.canvas;
+    return !Atmosphere.hidden() && (this.onCard() || width * height <= GRADE_MOST);
+  },
+
+  onCard() {
+    return LIGHTING.gpu && GLCanvas.on() && this.card !== false;
+  },
+
+  // how much grade g changes each of 32 x 32 x 32 colours, 3 numbers each, red first. kept per grade
+  changes: new WeakMap(),
+  changesOf(g) {
+    if (!this.changes.has(g)) {
+      const all = new Float32Array(32 * 32 * 32 * 3);
+      for (let i = 0; i < 32768; i++) {
+        const from = [(i & 31) << 3, ((i >> 5) & 31) << 3, (i >> 10) << 3];
+        gradeColour(from, g).forEach((v, k) => { all[i * 3 + k] = v - from[k]; });
+      }
+      this.changes.set(g, all);
+    }
+    return this.changes.get(g);
+  },
+
+  // draw() without a graphics card: `amount` of grade g and `light` of what it is by day
+  drawPlain(g, amount, day, light) {
+    // worked out again as the hour changes, in steps too small to see
+    const [a, b] = [amount, light].map((v) => Math.round(v * 50) / 50);
+    const was = this.table;
+    if (was?.g !== g || was.a !== a || was.b !== b) {
+      const by = this.changesOf(g);
+      const byDay = this.changesOf(day || g);
+      const to = was?.to ?? new Uint32Array(32768);
+      // (up to 248, as the bits left over are added on)
+      const at = (i, k, from) => Math.max(0, Math.min(248, Math.round(from + by[i * 3 + k] * a + byDay[i * 3 + k] * b)));
+      for (let i = 0; i < 32768; i++) to[i] = (at(i, 0, (i & 31) << 3) | (at(i, 1, ((i >> 5) & 31) << 3) << 8) | (at(i, 2, (i >> 10) << 3) << 16)) >>> 0;
+      this.table = { g, a, b, to };
+    }
+    const { to } = this.table;
+    const ctx = drawingContext;
+    const image = ctx.getImageData(0, 0, ctx.canvas.width, ctx.canvas.height);
+    const px = new Uint32Array(image.data.buffer);
+    for (let i = 0; i < px.length; i++) {
+      const v = px[i];
+      px[i] = (to[((v >> 3) & 31) | ((v >> 6) & 992) | ((v >> 9) & 31744)] + (v & 0x070707)) | 0xff000000;
+    }
+    ctx.putImageData(image, 0, 0);
   },
 
   // grades what's been drawn so far on the canvas being drawn on (sketch.js).
@@ -252,6 +301,7 @@ const Grading = {
     if (amount <= 0) return;
     const day = sky && dayGrade(g);
     const light = day ? 1 - sky.dark : 0;
+    if (!this.onCard()) return this.drawPlain(g, amount * (1 - light), day, amount * light);
     if (this.card === null) this.start();
     if (!this.card) return;
     const { gl, canvas, scene } = this.card;

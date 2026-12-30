@@ -10,12 +10,14 @@ const GRAPHICS_LEVELS = {
   // shadowed, beams: the most lights with shadows, and beams, at once (LIGHTING.maxShadowed)
   // lightSharp: light map pixels across one light pixel, at most (Lighting.sharpness())
   // plain: no bounce, dark corners or rims (0 for these lightSettings)
-  // cast: everything casts its own shape as a shadow. without, only buildings do, and the rest have a
-  // round one at their feet (Lighting.footShadows())
+  // cast: everything casts its own shape as a shadow. without, only buildings do, and the rest just darken the
+  // ground round their feet (groundshade.js)
   // lightCell: light pixels are at least this big (world px)
-  // lightParts: the light's worked out over a few frames instead, all the time, so none of them is a long one
-  // people: characters are in the light, casting shadows. without, they're lit like the ground they're over, with
-  // a plain shadow at their feet (Lighting.peopleShadows()), so nothing trails after them however old the light is
+  // lightParts: the light's worked out over a few frames instead, so none of them is a long one, starting again
+  // lightEvery frames after the last was done, or sooner if the camera's moving
+  // people: characters and cars are in the light, casting shadows. without, they're lit like the ground they're over,
+  // with a plain shadow at their feet (Lighting.peopleShadows()), and glowing paint is drawn every frame (lightlive.js),
+  // so nothing trails after them however old the light is
   // waterEvery: liquids, and what's mirrored in them, are worked out again every this many frames (surface.js)
   // plants: how often the grass is drawn again, times its usual (PLANTS.draws)
   // particles: how much of the weather, smoke, sparks... that keep being made there is, times the usual (ParticleEmitters)
@@ -27,8 +29,8 @@ const GRAPHICS_LEVELS = {
   // picture takes no longer than a blurry one, so only these make it blurry
   high: { label: 'High', waterEvery: 1, lightParts: false, people: true, lightEvery: 1, lightCarried: 1, lightMargin: 0, shadowed: Infinity, beams: Infinity, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 4, worldDensity: null },
   medium: { label: 'Medium', waterEvery: 2, lightParts: false, people: true, lightEvery: 2, lightCarried: 1, lightMargin: 16, shadowed: 12, beams: 12, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 2, worldDensity: null },
-  low: { label: 'Low', waterEvery: 3, lightParts: false, people: true, lightEvery: 3, lightCarried: 2, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.5, particles: 0.7, poseEvery: 2, density: 2, worldDensity: 1, noCard: { lightSharp: 1, lightParts: true, people: false, density: 1, worldDensity: 0.5 } },
-  lowest: { label: 'Lowest', waterEvery: 4, lightParts: true, people: false, lightEvery: 4, lightCarried: 4, lightMargin: 48, shadowed: 0, beams: 0, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.4, particles: 0.5, poseEvery: 2, density: 2, worldDensity: 0.5, noCard: { lightSharp: 1, cast: false, lightCell: 4, density: 1 } },
+  low: { label: 'Low', waterEvery: 3, lightParts: false, people: true, lightEvery: 3, lightCarried: 2, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.5, particles: 0.7, poseEvery: 2, density: 2, worldDensity: 1, noCard: { lightSharp: 1, lightParts: true, people: false, lightEvery: 8, lightMargin: 64, density: 1, worldDensity: 0.5 } },
+  lowest: { label: 'Lowest', waterEvery: 4, lightParts: true, people: false, lightEvery: 4, lightCarried: 4, lightMargin: 64, shadowed: 0, beams: 4, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.4, particles: 0.5, poseEvery: 2, density: 2, worldDensity: 0.5, noCard: { lightSharp: 1, lightEvery: 12, beams: 0, cast: false, density: 1 } },
 };
 const GRAPHICS_PLAIN = { lightBounce: 0, lightCorners: 0, lightRim: 0 };
 

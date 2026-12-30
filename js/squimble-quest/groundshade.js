@@ -102,8 +102,12 @@ const GroundShade = {
     const objects = map.builtObjects();
     const at = `${area.col},${area.row},${w},${h}`;
     const { from } = this;
-    if (this.key && from && !moving.length && !this.loose.length && from.objects === objects && from.stamp === map.stamp && from.at === at && frameCount - from.frame < this.every && frameCount >= from.frame) return;
-    this.from = { objects, stamp: map.stamp, at, frame: frameCount };
+    // only what's moving is done again
+    if (this.key && from && from.objects === objects && from.stamp === map.stamp && from.at === at && frameCount - from.frame < this.every && frameCount >= from.frame) {
+      this.loose = moving.filter((obj) => this.near(obj, area, map)).map((obj) => this.shadeOf(obj, map, from.stages)).filter(Boolean);
+      return;
+    }
+    this.from = { objects, stamp: map.stamp, at, frame: frameCount, stages: [] };
     this.loose = [];
     if (w * h > GROUND_SHADE.largest) {
       this.canvas = null;
@@ -113,29 +117,25 @@ const GroundShade = {
 
     const all = objects.concat(moving);
     // only what's near it, a tile over for what hangs out past its own
-    const near = all.filter((obj) => {
-      const type = OBJECT_TYPES[obj.type];
-      return obj.col - 1 < area.right && obj.col + type.width + 1 > area.col && obj.row - 1 < area.bottom && obj.row + type.height + 1 > area.row && this.onGround(obj, map);
-    });
+    const near = all.filter((obj) => this.near(obj, area, map));
     // the whole map's as you get to it, so walking on doesn't stop to measure any
     this.measure((map === this.map ? near : all.filter((obj) => this.onGround(obj, map))).map((obj) => [this.artOf(obj), OBJECT_TYPES[obj.type]]));
     this.map = map;
     const stages = objects.filter((obj) => isStage(OBJECT_TYPES[obj.type])).map((obj) => ({ obj, ...toArtPx(map.objectBox(obj)) }));
+    this.from.stages = stages;
 
     const still = [];
     let key = at;
     for (const obj of near) {
-      const shade = this.shades.get(this.artOf(obj));
-      if (!shade?.w) continue;
-      const at = this.placeOf(obj, shade);
-      const { only, off } = this.keptTo(obj, shade, at, map, stages);
-      const one = { shade, x: at.x, y: at.y, only, off, cover: OBJECT_TYPES[obj.type].raised?.steps };
+      const one = this.shadeOf(obj, map, stages);
+      if (!one) continue;
+      const { shade, x, y, only, off } = one;
       if (moving.includes(obj)) {
         this.loose.push(one);
         continue;
       }
       still.push(one);
-      key += `;${shade.id},${at.x},${at.y}`;
+      key += `;${shade.id},${x},${y}`;
       for (const b of only ? [only, ...off] : off) key += `,${b.x0},${b.y0},${b.x1},${b.y1}`;
     }
     const hills = Cliffs.on(map);
@@ -147,6 +147,20 @@ const GroundShade = {
       this.area = area;
       this.canvas = still.length || hills ? this.picture(still, area.col * n, area.row * n, w, h, this.canvas ?? undefined, map) : null;
     }
+  },
+
+  near(obj, area, map) {
+    const type = OBJECT_TYPES[obj.type];
+    return obj.col - 1 < area.right && obj.col + type.width + 1 > area.col && obj.row - 1 < area.bottom && obj.row + type.height + 1 > area.row && this.onGround(obj, map);
+  },
+
+  // obj's shade where it is now, for picture(), or null if it's got none
+  shadeOf(obj, map, stages) {
+    const shade = this.shades.get(this.artOf(obj));
+    if (!shade?.w) return null;
+    const { x, y } = this.placeOf(obj, shade);
+    const { only, off } = this.keptTo(obj, shade, { x, y }, map, stages);
+    return { shade, x, y, only, off, cover: OBJECT_TYPES[obj.type].raised?.steps };
   },
 
   // where obj's shade can fall, art px boxes: only on `only` if it's on a stage, and never on `off`: stages it's not

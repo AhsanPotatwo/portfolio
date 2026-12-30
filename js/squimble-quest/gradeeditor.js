@@ -64,7 +64,7 @@ const GradeEditor = {
     const typed = () => cleanMapName(name.value); // mapfile.js
     // the other maps that change with it, or what else saving does
     const note = () => {
-      if (!Grading.shows()) return Atmosphere.hidden() ? "Hidden now: turn on View > Atmosphere to see it" : "Can't be seen now: it needs a graphics card";
+      if (!Grading.shows()) return Atmosphere.hidden() ? "Hidden now: turn on View > Atmosphere to see it" : "Can't be seen now: without a graphics card, only on Low and Lowest graphics";
       if (typed() !== grade && MAP_GRADES[typed()]) return `Saving replaces the ${typed()} there is`;
       const others = Object.keys(MAPS).filter((other) => other !== map.name && getMap(other).grade === typed()); // maps.js
       return !typed() ? 'Change something, or name it, to make a new one' : others.length > 0 ? `Also on: ${others.join(', ')}` : 'Only this map uses it';

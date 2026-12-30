@@ -1255,7 +1255,7 @@ Object.assign(Lighting, {
   },
 
   // step 3: sunlight over the light map, minus the shadows, sampled by the things on the way
-  drawSun(f, colour, angle, elevation, boxes, things, shade, world) {
+  *drawSun(f, colour, angle, elevation, boxes, things, shade, world) {
     const sun = this.canvases.sun;
     const mask = this.canvases.mask;
     for (const c of [sun, mask]) fitCanvas(c, f.cols, f.rows);
@@ -1326,6 +1326,7 @@ Object.assign(Lighting, {
       });
       this.flushSamples();
     }
+    yield;
     if (shade > 0) {
       let any = false;
       // on hills, each lands on the ground it's over (cliffs.js)
@@ -1357,6 +1358,7 @@ Object.assign(Lighting, {
       }
       this.frontsShaded(fronts, shade, f.cell, f);
     }
+    yield;
     // sampled a little towards the sun, past the thing's own shadow
     things.forEach((t, i) => {
       const n = this.nudged(t, toward, f.cell);

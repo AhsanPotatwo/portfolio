@@ -429,6 +429,17 @@ function placedLight(type, own) {
   return light;
 }
 
+// object obj's lights' settings, one for each of its spots. kept while playing, as only the editor changes them
+const objectLightsKept = new WeakMap();
+function objectLights(obj, spots) {
+  const type = OBJECT_TYPES[obj.type];
+  const was = objectLightsKept.get(obj);
+  if (was?.type === type && was.setting === type.light && was.own === obj.light && was.changes === Editor.changes && !Editor.active) return was.lights;
+  const lights = spots.map((spot) => placedLight(placedLight(LIGHT_TYPES[spot.light], spot), obj.light));
+  objectLightsKept.set(obj, { type, setting: type.light, own: obj.light, changes: Editor.changes, lights });
+  return lights;
+}
+
 // the settings of draft that differ from base (both kinds with x and y), for a map object's "light",
 // or undefined if none do
 function placedDiff(base, draft) {
@@ -557,45 +568,50 @@ function glowLevels(lights) {
   return levels;
 }
 
+// the lights of map object obj
+function lightsOfObject(obj) {
+  const type = OBJECT_TYPES[obj.type];
+  const spots = lightSpots(type?.light);
+  if (spots.length === 0) return [];
+  // a light on its own shines from the middle of its tile, and one changed in the editor (its own
+  // "light") from wherever it was moved to
+  const own = obj.light;
+  const x = (obj.col + type.width / 2) * TILE + placedNumber(own, 'x', 0);
+  const y = (obj.row + type.height) * TILE - (type.lightMarker ? TILE / 2 : 0) + placedNumber(own, 'y', 0);
+  // each spot's own settings over its kind's, then the placed one's over those
+  // its fire's lights flare and lean with the flames (fire.js)
+  const fire = type.fire ? Fires.lightOf(obj) : null;
+  // out while nobody's in, or at it (routines.js)
+  const lit = Routines.lit(obj);
+  // one somebody's lit is all the way on, not as dark as it's got
+  const dark = Routines.byHand(obj) ? 1 : undefined;
+  const kinds = objectLights(obj, spots);
+  return spots.map((spot, i) => {
+    const light = kinds[i];
+    const at = spotAt(obj, spot);
+    const l = lightFrom(light, x + at.x, y + at.y, { owner: obj, seed: lightHash(obj.col * 7 + obj.row * 13 + i * 5 + (spot.x ?? 0), 4), dark });
+    // a turning one turns to where its first light points now, swinging after you or spinning
+    if (lit < 1) {
+      l.rgb = l.rgb.map((c) => c * lit);
+      l.glow *= lit;
+      l.flicker *= lit;
+    }
+    if (type.turns && i === 0) Lighting.turned.set(obj, l.aim);
+    if (fire && light.flicker === 'fire') {
+      l.rgb = l.rgb.map((c) => c * fire.glow);
+      l.glow *= fire.glow;
+      l.x += fire.x;
+    }
+    return l;
+  });
+}
+
 // where lights come from, each giving back a list of lightFrom()s on the map in the view (its world
 // box, with margin). sketch.js's globals are fine here since it's only for show
 const LIGHT_SOURCES = {
-  // the map's objects and what its moving sound blocks carry (soundblocks.js)
-  objects: (map) => (map.builtObjects?.() ?? map.objects).concat(map.sounds ? SoundBlocks.carried(map) : []).flatMap((obj) => {
-    const type = OBJECT_TYPES[obj.type];
-    const spots = lightSpots(type?.light);
-    if (spots.length === 0) return [];
-    // a light on its own shines from the middle of its tile, and one changed in the editor (its own
-    // "light") from wherever it was moved to
-    const own = obj.light;
-    const x = (obj.col + type.width / 2) * TILE + placedNumber(own, 'x', 0);
-    const y = (obj.row + type.height) * TILE - (type.lightMarker ? TILE / 2 : 0) + placedNumber(own, 'y', 0);
-    // each spot's own settings over its kind's, then the placed one's over those
-    // its fire's lights flare and lean with the flames (fire.js)
-    const fire = type.fire ? Fires.lightOf(obj) : null;
-    // out while nobody's in, or at it (routines.js)
-    const lit = Routines.lit(obj);
-    // one somebody's lit is all the way on, not as dark as it's got
-    const dark = Routines.byHand(obj) ? 1 : undefined;
-    return spots.map((spot, i) => {
-      const light = placedLight(placedLight(LIGHT_TYPES[spot.light], spot), own);
-      const at = spotAt(obj, spot);
-      const l = lightFrom(light, x + at.x, y + at.y, { owner: obj, seed: lightHash(obj.col * 7 + obj.row * 13 + i * 5 + (spot.x ?? 0), 4), dark });
-      // a turning one turns to where its first light points now, swinging after you or spinning
-      if (lit < 1) {
-        l.rgb = l.rgb.map((c) => c * lit);
-        l.glow *= lit;
-        l.flicker *= lit;
-      }
-      if (type.turns && i === 0) Lighting.turned.set(obj, l.aim);
-      if (fire && light.flicker === 'fire') {
-        l.rgb = l.rgb.map((c) => c * fire.glow);
-        l.glow *= fire.glow;
-        l.x += fire.x;
-      }
-      return l;
-    });
-  }),
+  objects: (map) => (map.builtObjects?.() ?? map.objects).flatMap(lightsOfObject),
+  // what its moving sound blocks carry (soundblocks.js)
+  carried: (map) => (map.sounds ? SoundBlocks.carried(map).flatMap(lightsOfObject) : []),
   // little lamps afloat, from wherever they've drifted to (lilypads.js)
   afloat: () => LilyPads.shown.flatMap((p) => {
     const type = LIGHT_TYPES[PADS.kinds[p.kind]?.light];
