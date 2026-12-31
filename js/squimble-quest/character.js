@@ -1286,7 +1286,7 @@ class Character {
     const posed = typeof posedPicture !== 'undefined' && !turn ? posedPicture(this, squash) : null;
     const plain = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), state, time, posed: posed?.body, turn });
     // with the paint paintballs have left on it (guns.js)
-    const draw = this.paint ? () => drawPainted(this, plain) : plain;
+    const draw = this.paint ? () => drawPainted(this, plain, this.paintedLook(bottom, squash, state, time, posed, turn)) : plain;
     push();
     this.blink();
     // a gun aimed up the screen is behind them (drawHeld() draws it in front otherwise)
@@ -1299,6 +1299,15 @@ class Character {
     if (down) drawInLiquid(this.liquid, this.x, bottom, w, this.sink * h, down, draw, worldMap);
     else draw();
     pop();
+  }
+
+  // what drawPainted() (guns.js) needs to know about how it's drawn now
+  paintedLook(feet, { cols, rows }, state, time, posed, turn) {
+    const art = characterArt(this.settings, state);
+    const at = (art) => (art?.img ? `${pictureId(art.img)}.${artLoaded(art) ? artFrame(art, time) : 'loading'}` : `${this.settings.colour} ${this.hurtTimer > 0}`);
+    const worn = this.worn().map((type) => `${type.name} ${at(getArt(type.wornImage, 'item', type.name))}`);
+    const look = [posed ? pictureId(posed.body) : at(art), this.facing.x, this.facing.y, cols, rows, turn, worn].join(' ');
+    return { look, x: this.x, feet, odd: !posed && artLoaded(art) && (frameSize(art).w + cols) % 2 !== 0 };
   }
 
   // the blur of a roll's smeared back over where it's just been (roll.trail), fading as it lands

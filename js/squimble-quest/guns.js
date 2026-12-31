@@ -183,9 +183,10 @@ class Bullet extends Arrow {
     const down = feetBelowCentre(target.settings);
     const rgb = hexToRgb(this.colour);
     if (this.gun.hits && !this.inPreview) Particles.burst(this.gun.hits, this.x, target.y + down, { height: target.y + down - tipY, angle: this.angle, rgb });
-    // on the side it came from, but in from the very edge, or the splat's mostly off them
-    const dx = Math.max(-target.w * 0.3, Math.min(target.w * 0.3, this.x - target.x));
-    if (this.kind === 'paintball' && !target.dead) paintOn(target, dx, tipY - target.y, rgb);
+    // more on the side it came from, but in from the very edge, or the splat's mostly off them. shots all come in at the
+    // same height, so they're spread about, or they'd pile up on one spot
+    const side = Math.max(-0.15, Math.min(0.15, (this.x - target.x) / target.w));
+    if (this.kind === 'paintball' && !target.dead) paintOn(target, (side + randomBetween(-0.2, 0.2)) * target.w, tipY - target.y + randomBetween(-0.25, 0.2) * target.h, rgb);
   }
 
   // stopped by what stops an arrow, and by a solid object driving round the map (a car)
@@ -611,73 +612,93 @@ function paintOn(target, dx, dy, rgb) {
   if (target.paint.length > GUN.paintEach) target.paint.shift();
 }
 
-// a splat's art px from its middle, the same each time for the same seed
+// a splat's art px from its middle, [x, y, tone], the same each time for the same seed: a lumpy blob with a wet
+// shine on it (tone 1) and a thicker, darker lower edge (-1), a drop flung off it, and maybe a run down from it
 function splatPixels(seed) {
   let n = 0;
   const rnd = () => arrowHash(n++, seed);
   const px = [];
-  // at least 3 px across, so it's never a little plus
-  const size = 1.5 + rnd();
-  for (let dy = -3; dy <= 3; dy++) {
-    for (let dx = -3; dx <= 3; dx++) {
-      const d = Math.hypot(dx, dy);
-      if (d <= Math.max(size, 1.5) || (d <= size + 1.2 && rnd() < 0.35)) px.push([dx, dy, d > size - 0.5]);
+  const size = 2 + rnd() * 0.9;
+  const lumps = Array.from({ length: 6 }, () => 0.85 + rnd() * 0.35);
+  // round the blob the lumps ease into each other. never less than the 3 x 3 in the middle, so it's never a little plus
+  const inside = (x, y) => {
+    const at = (Math.atan2(y, x) / (Math.PI * 2) + 1) * 6;
+    const i = Math.floor(at);
+    const r = size * lerp(lumps[i % 6], lumps[(i + 1) % 6], at - i);
+    return Math.max(Math.abs(x), Math.abs(y)) <= 1 || Math.hypot(x, y) <= r;
+  };
+  for (let y = -4; y <= 4; y++) {
+    for (let x = -4; x <= 4; x++) {
+      if (inside(x, y)) px.push([x, y, x === -1 && y === -1 ? 1 : inside(x, y + 1) ? 0 : -1]);
     }
   }
-  // a drip or two running down them
-  for (let k = Math.floor(rnd() * 2); k >= 0; k--) {
-    const x = Math.round((rnd() - 0.5) * 2);
-    for (let y = 1; y <= 2 + Math.floor(rnd() * 3); y++) px.push([x, Math.ceil(size) + y - 1, true]);
+  const a = rnd() * (Math.PI * 2);
+  px.push([Math.round(Math.cos(a) * (size + 2)), Math.round(Math.sin(a) * (size + 2)), 0]);
+  if (rnd() < 0.5) {
+    const x = rnd() < 0.5 ? 0 : 1;
+    const from = Math.floor(size);
+    const run = 2 + Math.floor(rnd() * 3);
+    for (let y = 1; y <= run; y++) px.push([x, from + y, y === run ? -1 : 0]);
   }
   return px;
 }
 
-// a character drawn by draw() with its paint (paintOn()) on, only where it's drawn: it's drawn into
-// a spare picture the size it is on the canvas, the paint goes on over its px only, and that goes on
-// the canvas. world positions, not turned
+// a character drawn by draw() with its paint (paintOn()) on. painting it takes a while, so each picture of it
+// (`look`, everything that changes what draw() draws) is painted once, an art px to a px, and kept till it's hit
+// again. so are its px without the paint (PLAIN_PX), as reading them back off the graphics card is the slowest part. x, feet is the bottom middle of its body, world px, and odd whether its picture's an odd number of px wide
+const PAINTED = new Map();
+const PLAIN_PX = new Map();
 let PAINT_SCRATCH = null;
 
-function drawPainted(c, draw) {
-  const ctx = drawingContext;
-  const m = ctx.getTransform();
-  if (m.b || m.c || typeof createGraphics === 'undefined') return draw();
-  const reach = Math.max(c.w, c.h, characterDrawnSize(c.settings)?.w ?? 0, characterDrawnSize(c.settings)?.h ?? 0) + TILE;
-  const x0 = Math.floor(m.a * (c.x - reach) + m.e);
-  const y0 = Math.floor(m.d * (c.y - reach) + m.f);
-  const size = Math.ceil(Math.abs(m.a) * reach * 2) + 2;
-  if (!PAINT_SCRATCH || PAINT_SCRATCH.width < size) {
-    PAINT_SCRATCH?.remove();
-    PAINT_SCRATCH = createGraphics(size, size);
-    PAINT_SCRATCH.pixelDensity(1);
-  }
-  const g = PAINT_SCRATCH;
-  const gc = g.drawingContext;
-  gc.setTransform(1, 0, 0, 1, 0, 0);
-  gc.clearRect(0, 0, size, size);
-  gc.setTransform(m.a, 0, 0, m.d, m.e - x0, m.f - y0);
-  // sharp like the game canvas: a new canvas smooths pictures it scales, which blurred sprites
-  g.noSmooth();
-  gc.imageSmoothingEnabled = false;
-  drawingInto(g, draw); // lighting.js
-  gc.save();
-  gc.globalCompositeOperation = 'source-atop';
-  const cx = Math.round(c.x / ART_SCALE);
-  const cy = Math.round(c.y / ART_SCALE);
-  for (const splat of c.paint) {
-    const ax = cx + Math.round(splat.dx / ART_SCALE);
-    const ay = cy + Math.round(splat.dy / ART_SCALE);
-    const [r, gr, b] = splat.rgb;
-    for (const [dx, dy, edge] of splatPixels(splat.seed)) {
-      const k = edge ? 0.86 : 1;
-      gc.fillStyle = `rgb(${Math.round(r * k)}, ${Math.round(gr * k)}, ${Math.round(b * k)})`;
-      gc.fillRect((ax + dx) * ART_SCALE, (ay + dy) * ART_SCALE, ART_SCALE, ART_SCALE);
+function drawPainted(c, draw, { look, x, feet, odd }) {
+  if (typeof createGraphics === 'undefined') return draw();
+  const size = characterDrawnSize(c.settings);
+  // an art px round the middle each way, with room for hats and arms
+  const reach = Math.ceil((Math.max(c.w, c.h, size?.w ?? 0, size?.h ?? 0) + TILE) / ART_SCALE);
+  const below = TILE / ART_SCALE;
+  const left = Math.round(x) - (reach + (odd ? 0.5 : 0)) * ART_SCALE;
+  const top = Math.round(feet) - reach * ART_SCALE;
+  const [w, h] = [reach * 2 + 1, reach + below];
+  const plain = `${look} ${w} ${h}`;
+  const canvas = cached(PAINTED, `${plain} ${c.paint.map((s) => s.seed)}`, () => { // looks.js
+    const px = cached(PLAIN_PX, plain, () => {
+      if (!PAINT_SCRATCH || PAINT_SCRATCH.width < w || PAINT_SCRATCH.height < h) {
+        PAINT_SCRATCH?.remove();
+        PAINT_SCRATCH = createGraphics(w, h);
+        PAINT_SCRATCH.pixelDensity(1);
+        PAINT_SCRATCH.noSmooth();
+      }
+      const g = PAINT_SCRATCH.drawingContext;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, w, h);
+      g.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -left / ART_SCALE, -top / ART_SCALE);
+      drawingInto(PAINT_SCRATCH, draw); // lighting.js
+      return g.getImageData(0, 0, w, h).data;
+    }, 300).slice();
+    paintPixels(px, w, h, c.paint.map((s) => ({ ...s, x: reach + Math.round(s.dx / ART_SCALE), y: reach + Math.round((s.dy - c.h / 2) / ART_SCALE) })));
+    return poseCanvas(px, w, h); // poses.js
+  }, 300);
+  const box = snapBox(left, top, w * ART_SCALE, h * ART_SCALE);
+  drawingContext.drawImage(canvas, box.x, box.y, box.w, box.h);
+}
+
+// splats ({ x, y, rgb, seed }) onto a w x h picture's px (rgba bytes), the later ones on top. the paint's as light or dark
+// as what's under it, so its folds, stitches and face still show, and its outline's left alone
+function paintPixels(data, w, h, splats) {
+  const solid = (x, y) => x >= 0 && x < w && y >= 0 && y < h && data[(y * w + x) * 4 + 3] > 0;
+  const on = new Map();
+  for (const { x, y, rgb, seed } of splats) {
+    for (const [dx, dy, tone] of splatPixels(seed)) {
+      const [px, py] = [x + dx, y + dy];
+      if (solid(px, py) && solid(px - 1, py) && solid(px + 1, py) && solid(px, py - 1) && solid(px, py + 1)) on.set((py * w + px) * 4, { rgb, tone });
     }
   }
-  gc.restore();
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.drawImage(g.elt ?? g.canvas, 0, 0, size, size, x0, y0, size, size);
-  ctx.restore();
+  for (const [i, { rgb, tone }] of on) {
+    const under = (data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11) / 255;
+    // a few steps of it, like the art
+    const shade = (under < 0.25 ? 0.45 : under < 0.45 ? 0.74 : under < 0.62 ? 0.9 : 1) * (tone < 0 ? 0.82 : 1);
+    for (let k = 0; k < 3; k++) data[i + k] = Math.round(tone > 0 && shade === 1 ? lerp(rgb[k], 255, 0.5) : rgb[k] * shade);
+  }
 }
 
 // ---------- water ----------

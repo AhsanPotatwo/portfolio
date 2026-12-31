@@ -161,7 +161,7 @@ function remakePictures() {
   for (const art of ART_CACHE.values()) if (art) art.still = null;
   squashedPictures = new WeakMap();
   for (const made of [
-    LOOK_IMAGES, SPOILT_ART, HELD_PICTURES, GUN_SPRITES, ARROW_SPRITES, JUNK_PICTURES, HeldLights.hung, WordRings.made, folkFaces, critterPictures,
+    LOOK_IMAGES, SPOILT_ART, HELD_PICTURES, GUN_SPRITES, ARROW_SPRITES, JUNK_PICTURES, HeldLights.hung, WordRings.made, folkFaces, critterPictures, PAINTED, PLAIN_PX,
     AtmosphereTextures, AtmosphereEdges, AtmosphereMasks, LIGHT_GOBOS, TileCache.chunks,
   ]) made.clear();
   LOOKS_FOUND = new WeakMap();
@@ -362,6 +362,15 @@ function drawArtZoomed(art, x, y, zoom, options) {
   const drawn = drawArt(art, 0, 0, options);
   pop();
   return drawn;
+}
+
+// a number for a picture, always the same one, to tell which it is in the name something's kept under
+const PICTURE_IDS = new WeakMap();
+let picturesNamed = 0;
+
+function pictureId(img) {
+  if (!PICTURE_IDS.has(img)) PICTURE_IDS.set(img, ++picturesNamed);
+  return PICTURE_IDS.get(img);
 }
 
 // ---------- squashing ----------
