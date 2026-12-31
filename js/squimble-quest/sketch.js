@@ -30,6 +30,7 @@
 //   wakes.js      the V behind whoever wades through a liquid
 //   footprints.js the prints feet leave in sand and dirt, filling back in
 //   groundshade.js the shade on the floor round the foot of whatever stands on it
+//   bottom.js     the bottom of liquids seen through them: shelves, stones and weeds, a pool's tiles
 //   surface.js    liquids' surfaces a picture px at a time: foam at the shore, glints, wakes and ripples
 //   rain.js       rain on the ground: wet stone, puddles with the sky in them, neon in the wet road, dev mode's weather
 //   fire.js       fire: one sheet of it over the map, a cell a picture px, rising and spreading like a sand game

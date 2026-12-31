@@ -11,6 +11,8 @@
   ],
   "sink": 0.4,
   "clarity": 0.2,
+  "bottom": "tiles",
+  "bottomColour": "#6f8290",
   "surfaceColour": "#9adcf0",
   "reflects": 0.85,
   "waves": 1.5,

@@ -12,6 +12,8 @@
   "stepPitch": 0.95,
   "sink": 0.4,
   "clarity": 0.3,
+  "bottom": "sand",
+  "bottomColour": "#8a96a0",
   "surfaceColour": "#bff4f0",
   "waves": 1.5,
   "splashParticles": [

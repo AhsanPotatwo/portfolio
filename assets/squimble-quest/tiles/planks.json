@@ -1,6 +1,7 @@
 {
   "folder": "Ground",
   "colour": "#b98a55",
+  "overWater": true,
   "flammable": true,
   "fuel": 6,
   "stepSounds": [

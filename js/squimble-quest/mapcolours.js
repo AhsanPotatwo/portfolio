@@ -141,7 +141,7 @@ const MapColours = {
     for (const type of Object.values(TILE_TYPES)) this.dressTile(type); // tiles.js
     Plants.forgetColours(sameMap); // plants.js
     LilyPads.forgetColours(); // lilypads.js
-    Surface.shoreKey = null; // so the shallows are painted again, surface.js
+    Surface.shoreKey = null; // so the bottom is painted again, surface.js
   },
 
   // a colour as one number, r g b, in the colours being worn, the same way

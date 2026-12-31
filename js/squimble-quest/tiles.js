@@ -153,8 +153,12 @@ const TILE_DEFAULTS = {
   // how clearly whoever and whatever stands by it or in it is mirrored in it, 0 to 1 (surface.js's
   // SURFACE_MIRROR). 0 for none
   reflects: 0.6,
-  // how much lighter it is along the shore where it's shallow, 0 to 1 of the way to surfaceColour. 0 for none
-  shallows: 0,
+  // what its bottom's like, seen through it by its clarity and as deep as its sink (bottom.js): 'sand' for shelves going
+  // down with stones and weeds, 'tiles' for a built pool with straight walls, or null for none
+  bottom: null,
+  bottomColour: '#e0c48a',
+  // it's a deck over a liquid beside it (a boardwalk), so the bottom carries on under it rather than coming up to it
+  overWater: false,
   // how clear the strokes of light on its waves are (surface.js's SURFACE.waves). 1 is water, 0 for none
   waves: 0,
   // how clear its churning streaks of hotter and cooler melt are (surface.js's SURFACE.melt), for lava. 1 is lava, 0 for none

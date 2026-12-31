@@ -506,7 +506,7 @@ function tilePatch(type) {
     if (!type.liquid) return;
     // its waves and glints here and there, as it has on a map (surface.js)
     if (type.waves) {
-      const [tones] = waveTones(type);
+      const tones = waveTones(type).at(-1); // over its deepest
       waveStrokes(0, 0, n * px, n * px, 3, (x, y, tone) => {
         drawingContext.fillStyle = `rgb(${tones[tone].map(Math.round).join(', ')})`;
         drawingContext.fillRect(x, y, 1, 1);

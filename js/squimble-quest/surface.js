@@ -8,7 +8,8 @@
 //   - the bank's shade: the ground's edge cast a few px down onto the liquid below it, so it's always
 //     right up against the ground, round its corners too. seen through the moving surface, its edge
 //     wavers a px up and down
-//   - the shallows: lighter along the shore, in two steps with a wandering edge (Shallows on its tile)
+//   - the bottom, seen through it: shelves going down, stones and weeds, or a pool's tiles (bottom.js, Bottom on its
+//     tile), wavering a px, with the shade of what floats over it further down than what it's from
 //   - waves: little arches and squiggles of light here and there, each swelling up, rolling along, then parting
 //     in the middle and slipping away. more and longer ones where there's a breeze, hardly any where it's calm. only
 //     ever strokes, never filled in shapes, which look like oil (Waves and Wave speed on its tile). under
@@ -54,11 +55,6 @@ const SURFACE = {
   // tiles across a chunk of shore worked out at once (shoreChunk())
   chunk: 8,
   bankShade: 0.82,
-  // how far out from the ground the two steps of shallows reach, picture px, and how far in or out their edges
-  // wander, over about this many px of shore
-  shallows: [5, 11],
-  shallowsWander: 3,
-  shallowsOver: 9,
   // the waves: about one to every cell px across and down, anywhere in it. each lasts life seconds, is length px long
   // (these are all from, to), bends rise px up or down, and rolls this many px across and down in its life. the
   // breeze comes and goes over patches about breeze px across and down, blowing along at gust patches a second, and
@@ -214,7 +210,7 @@ const Surface = {
     const onWater = (picture) => ctx.drawImage(picture, left, top, x(2 * col1 + 2) - left, y(2 * row1 + 2) - top);
     // where the layer was when it was worked out
     const reflected = ([c0, r0, c1, r1]) => ctx.drawImage(this.mirrorCanvas, x(2 * c0), y(2 * r0), x(2 * c1 + 2) - x(2 * c0), y(2 * r1 + 2) - y(2 * r0));
-    if (this.shallowCanvas) onWater(this.shallowCanvas);
+    if (this.bottomShows) onWater(this.bottomShows);
     if (this.wavesShow) onWater(this.wavesShow);
     if (this.skyShows) onWater(this.skyShows);
     // and again over a sunset: their backs face the darker sky overhead, so they stay the water's own colour
@@ -266,6 +262,7 @@ const Surface = {
     }
 
     this.canvas.getContext('2d').putImageData(this.image, 0, 0);
+    this.bottomShows = this.bottom(map, now);
     this.wavesShow = this.waves(now);
     this.skyShows = this.sky(map);
   },
@@ -289,9 +286,6 @@ const Surface = {
     if (this.shoreKey?.length === key.length && this.shoreKey.every((k, i) => k === key[i])) return;
     this.shoreKey = key;
     this.findShore(map, col0, row0, cw, ch);
-    const canvas = this.shallowPx && document.createElement('canvas');
-    if (canvas) this.showShallows(canvas, this.shallowPx);
-    this.shallowCanvas = canvas;
   },
 
   // the chunks of the map's shore worked out so far, forgotten once a tile near them's changed, or all of them once
@@ -303,9 +297,9 @@ const Surface = {
     const size = [left, top, cols, rows].join();
     if (c?.map === map && c.size === size && this.shoreKey && kinds.length === c.kinds.length && kinds.every((k, i) => k === c.kinds[i])) {
       if (c.edits === map.edits) return;
-      // painting in the editor: a chunk reads a tile past its own edges, and those tiles' neighbours
+      // painting in the editor: a chunk reads WATERBED.reach tiles past its own edges, and those tiles' neighbours
       const n = SURFACE.chunk;
-      const reach = 2;
+      const reach = WATERBED.reach + 1;
       map.tiles.forEach((name, i) => {
         if (name === c.tiles[i]) return;
         const col = left + (i % cols);
@@ -322,43 +316,46 @@ const Surface = {
     this.shoreKey = [];
   },
 
-  // the shore in chunk cx, cy, SURFACE.chunk tiles square, worked out once: { size (px), water, quarters, depths,
-  // shallows (px, or null), kinds, banks and foams (findEdges(), as x, y and px since the ground in a row) }, or null
-  // with no liquid in it. a tile more all round goes into working it out, as far as anything on a shore reaches
+  // the shore in chunk cx, cy, SURFACE.chunk tiles square, worked out once: { size (px), water, quarters, bottomPx and
+  // bottomSteps (findBottom(), or null), kinds, banks and foams (findEdges(), as x, y and px since the ground in a
+  // row) }, or null with no liquid in it. WATERBED.reach tiles more all round go into working it out, as far as anything
+  // on a shore reaches
   shoreChunk(map, cx, cy) {
     const { done } = this.chunks;
     const at = cy * 65536 + cx;
     if (done.has(at)) return done.get(at);
     const n = SURFACE.chunk;
-    const box = [cx * n - 1, cy * n - 1, n + 2, n + 2];
+    const more = WATERBED.reach; // bottom.js
+    const box = [cx * n - more, cy * n - more, n + 2 * more, n + 2 * more];
     let wet = false;
     for (let i = 0; !wet && i < box[2] * box[3]; i++) wet = Boolean(map.get(box[0] + (i % box[2]), box[1] + Math.floor(i / box[2]))?.liquid);
     let chunk = null;
     if (wet) {
       const s = { __proto__: Surface, ox: box[0] * SURFACE_ART, oy: box[1] * SURFACE_ART, w: box[2] * SURFACE_ART, h: box[3] * SURFACE_ART };
-      s.findShore(map, ...box);
       const size = n * SURFACE_ART;
-      const cut = (from, wide, edge, across) => {
+      const edge = more * SURFACE_ART;
+      s.findShore(map, ...box, edge);
+      const cut = (from, wide, off, across) => {
         const to = new from.constructor(across * across);
-        for (let y = 0; y < across; y++) for (let x = 0; x < across; x++) to[y * across + x] = from[(y + edge) * wide + x + edge];
+        for (let y = 0; y < across; y++) for (let x = 0; x < across; x++) to[y * across + x] = from[(y + off) * wide + x + off];
         return to;
       };
       const px = (list) => {
         const inside = [];
         for (const [i, run] of list) {
-          const x = (i % s.w) - SURFACE_ART;
-          const y = Math.floor(i / s.w) - SURFACE_ART;
+          const x = (i % s.w) - edge;
+          const y = Math.floor(i / s.w) - edge;
           if (x >= 0 && y >= 0 && x < size && y < size) inside.push(x, y, run);
         }
         return inside;
       };
       const banks = [];
-      for (const edge of s.banks) for (let k = 0; k < edge.length; k += 2) banks.push([edge[k], edge[k + 1]]);
+      for (const bank of s.banks) for (let k = 0; k < bank.length; k += 2) banks.push([bank[k], bank[k + 1]]);
       chunk = {
         size, kinds: s.kinds, banks: px(banks),
-        water: cut(s.water, s.w, SURFACE_ART, size), depths: cut(s.depths, s.w, SURFACE_ART, size),
-        shallows: s.shallowPx && cut(s.shallowPx, s.w, SURFACE_ART, size),
-        quarters: cut(s.quarters, s.qw, 2, n * 2),
+        water: cut(s.water, s.w, edge, size),
+        bottomPx: s.bottomPx && cut(s.bottomPx, s.w, edge, size), bottomSteps: s.bottomPx && cut(s.bottomSteps, s.w, edge, size),
+        quarters: cut(s.quarters, s.qw, more * 2, n * 2),
         foams: s.foams.map((lines) => px(lines.flatMap((runs) => runs.flatMap((list, run) => list.map((i) => [i, run]))))),
       };
     }
@@ -375,11 +372,11 @@ const Surface = {
     this.qw = cw * 2;
     this.quarters = new Array(cw * 2 * ch * 2).fill(null);
     this.water = new Uint8Array(w * h);
-    this.depths = new Uint8Array(w * h);
+    this.bottomPx = null;
+    this.bottomSteps = new Uint8Array(w * h);
     this.banks = Array.from({ length: w }, () => []);
     this.foams = SURFACE_WAYS.map((way) => Array.from({ length: way.dx ? h : w }, () => []));
     const kinds = new Set();
-    let shallows = null;
     const n = SURFACE.chunk;
     for (let cy = Math.floor(row0 / n); cy * n < row0 + ch; cy++) {
       for (let cx = Math.floor(col0 / n); cx * n < col0 + cw; cx++) {
@@ -395,8 +392,10 @@ const Surface = {
           for (let y = Math.max(0, -y0); y < Math.min(across, tall - y0); y++) to.set(from.subarray(y * across + a, y * across + b), (y + y0) * wide + x0 + a);
         };
         lay(chunk.water, this.water, chunk.size, w, h, left, top);
-        lay(chunk.depths, this.depths, chunk.size, w, h, left, top);
-        if (chunk.shallows) lay(chunk.shallows, (shallows ??= new Uint32Array(w * h)), chunk.size, w, h, left, top);
+        if (chunk.bottomPx) {
+          lay(chunk.bottomPx, (this.bottomPx ??= new Uint32Array(w * h)), chunk.size, w, h, left, top);
+          lay(chunk.bottomSteps, this.bottomSteps, chunk.size, w, h, left, top);
+        }
         for (let y = 0; y < n * 2; y++) {
           for (let x = 0; x < n * 2; x++) {
             const qx = x + (cx * n - col0) * 2;
@@ -416,11 +415,6 @@ const Surface = {
       }
     }
     this.kinds = [...kinds];
-    this.shallowCanvas = null;
-    if (!shallows) return;
-    // the same canvas each time, as a new one's slow to start on the graphics card
-    this.shallowCanvas = this.joinedShallows ??= document.createElement('canvas');
-    this.showShallows(this.shallowCanvas, shallows);
   },
 
   // works out one chunk that's nearly on screen (the tiles from firstCol, firstRow to lastCol, lastRow), so there's
@@ -436,8 +430,8 @@ const Surface = {
     }
   },
 
-  // shore()'s working out, of any box
-  findShore(map, col0, row0, cw, ch) {
+  // shore()'s working out, of any box. only what's edge px in from its sides has to be right
+  findShore(map, col0, row0, cw, ch, edge = 0) {
     const half = SURFACE_ART / 2;
     this.qw = cw * 2;
     this.quarters = new Array(cw * 2 * ch * 2).fill(null);
@@ -496,78 +490,55 @@ const Surface = {
       }
     }
     this.findEdges();
+    const bottom = findBottom(this, map, col0, row0, edge); // bottom.js
+    this.bottomPx = bottom?.px ?? null;
+    this.bottomSteps = bottom?.steps ?? new Uint8Array(w * h);
     for (let i = 0; i < this.water.length; i++) if (this.water[i] === 2) this.water[i] = 0;
-    this.findShallows(map, col0, row0, cw, ch);
   },
 
-  // this.shallowPx: the lighter water along the shore, the size of the layer, or null with none. painted again
-  // only when the shore changes
-  findShallows(map, col0, row0, cw, ch) {
-    this.shallowPx = null;
-    this.depths = new Uint8Array(this.w * this.h);
-    if (!this.kinds.some((type) => type.shallows)) return;
-    const { w, h, water } = this;
-    const [near, far] = SURFACE.shallows;
-    const most = far + SURFACE.shallowsWander + 1;
-    // how far each px is from the ground, up to most: there and back over it, from its neighbours
-    const off = new Uint8Array(w * h).fill(most);
-    for (let i = 0; i < off.length; i++) if (!water[i]) off[i] = 0;
-    // the ground just outside the box counts too, or the shallows would jump in as it comes on screen
-    const dry = (col, row) => !map.get(col, row)?.liquid;
-    for (let y = 0; y < h; y++) {
-      const row = row0 + Math.floor(y / SURFACE_ART);
-      if (dry(col0 - 1, row)) off[y * w] = Math.min(off[y * w], 1);
-      if (dry(col0 + cw, row)) off[y * w + w - 1] = Math.min(off[y * w + w - 1], 1);
+  // the bottom (findBottom() in bottom.js) as it's seen now, the size of the layer, or null with none. painted again
+  // only when it's wavered or the shore's changed
+  bottom(map, now) {
+    if (!this.bottomPx) return null;
+    const tick = Math.floor(now / WATERBED.waver.frameTime);
+    if (this.bottomFor === this.bottomPx && this.bottomTick === tick) return this.bottomCanvas;
+    this.bottomFor = this.bottomPx;
+    this.bottomTick = tick;
+    const { w, h } = this;
+    // the same canvas each time, as a new one's slow to start on the graphics card
+    this.bottomCanvas ??= document.createElement('canvas');
+    if (this.bottomCanvas.width !== w || this.bottomCanvas.height !== h) {
+      Object.assign(this.bottomCanvas, { width: w, height: h });
+      this.bottomImage = new ImageData(w, h);
     }
-    for (let x = 0; x < w; x++) {
-      const col = col0 + Math.floor(x / SURFACE_ART);
-      if (dry(col, row0 - 1)) off[x] = Math.min(off[x], 1);
-      if (dry(col, row0 + ch)) off[(h - 1) * w + x] = Math.min(off[(h - 1) * w + x], 1);
-    }
-    for (let y = 0, i = 0; y < h; y++) {
-      for (let x = 0; x < w; x++, i++) {
-        let v = off[i];
-        if (x > 0 && off[i - 1] + 1 < v) v = off[i - 1] + 1;
-        if (y > 0 && off[i - w] + 1 < v) v = off[i - w] + 1;
-        off[i] = v;
-      }
-    }
-    for (let y = h - 1, i = w * h - 1; y >= 0; y--) {
-      for (let x = w - 1; x >= 0; x--, i--) {
-        let v = off[i];
-        if (x < w - 1 && off[i + 1] + 1 < v) v = off[i + 1] + 1;
-        if (y < h - 1 && off[i + w] + 1 < v) v = off[i + w] + 1;
-        off[i] = v;
-      }
-    }
-    const px = new Uint32Array(w * h);
-    const tones = new Map(this.kinds.map((type) => {
-      const base = hexToRgb(MapColours.hex(type.colour)); // particles.js, mapcolours.js
-      const top = hexToRgb(type.surfaceColour);
-      return [type, type.shallows ? SURFACE_SHALLOWS.map((k) => packColour(mixRgb(base, top, type.shallows * k))) : null];
-    }));
-    const wanders = (length, from, seed) => Float32Array.from({ length }, (_, n) => (surfaceNoise((from + n) / SURFACE.shallowsOver, seed) - 0.5) * SURFACE.shallowsWander);
-    const across = wanders(w, this.ox, 211);
-    const down = wanders(h, this.oy, 212);
-    this.eachWet((i, type) => {
-      if (off[i] >= most) return;
-      const tone = tones.get(type);
-      if (!tone) return;
-      const wander = across[i % w] + down[Math.floor(i / w)];
-      const step = off[i] <= near + wander ? 0 : off[i] <= far + wander ? 1 : -1;
-      if (step < 0) return;
-      px[i] = tone[step];
-      this.depths[i] = step + 1;
-    });
-    this.shallowPx = px;
-  },
-
-  // puts the shallows' px on canvas
-  showShallows(canvas, px) {
-    if (canvas.width !== this.w || canvas.height !== this.h) Object.assign(canvas, { width: this.w, height: this.h });
-    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer), this.w, this.h), 0, 0);
+    waverBottom(this.bottomPx, new Uint32Array(this.bottomImage.data.buffer), w, h, this.ox, this.oy, this.water, tick * WATERBED.waver.frameTime, this.shades(map));
+    this.bottomCanvas.getContext('2d').putImageData(this.bottomImage, 0, 0);
     // the same picture till there's a new one, so the graphics card keeps it (glcanvas.js)
-    canvas.stamp = (canvas.stamp ?? 0) + 1;
+    this.bottomCanvas.stamp = (this.bottomCanvas.stamp ?? 0) + 1;
+    return this.bottomCanvas;
+  },
+
+  // the shade on the bottom of what floats or swims on map, as ellipses, x, y, rx and ry in picture px from the layer's
+  // corner: as far down the screen from what it's from as the bottom is
+  shades(map) {
+    const list = [];
+    const add = (x, y, rx, ry) => {
+      const lx = x - this.ox;
+      const ly = y - this.oy;
+      const type = lx >= 0 && ly >= 0 && lx < this.w && ly < this.h && this.liquidAt(Math.floor(lx), Math.floor(ly));
+      const down = type ? bottomShelves(type)[this.bottomSteps[Math.floor(ly) * this.w + Math.floor(lx)]] : 0;
+      if (down) list.push({ x: lx + down * WATERBED.sun, y: ly + down, rx, ry });
+    };
+    for (const obj of map.standingObjects?.() ?? []) {
+      const type = OBJECT_TYPES[obj.type]; // objects.js
+      if (!type.floats) continue;
+      const size = artDrawnSize(getArt(map.pictureOf(obj), 'object', type.name)); // art.js
+      if (size) add(((obj.col + type.width / 2) * TILE) / ART_SCALE, ((obj.row + type.height) * TILE - size.h * 0.25) / ART_SCALE, (size.w * 0.45) / ART_SCALE, (size.h * 0.25) / ART_SCALE);
+    }
+    if (typeof worldMap === 'undefined' || map !== worldMap) return list;
+    for (const p of LilyPads.shown) if (!p.kind) add(p.x, p.y * PADS.flat, p.r, p.r * PADS.flat); // lilypads.js
+    for (const p of [...waders([player, ...enemies, ...npcs]), ...Ducks.wading()]) add(p.x / ART_SCALE, p.y / ART_SCALE, (p.r * 0.8) / ART_SCALE, (p.r * 0.4) / ART_SCALE);
+    return list;
   },
 
   // the waves on it now (SURFACE.waves), the size of the layer, or null with none. painted again only when
@@ -581,7 +552,7 @@ const Surface = {
     if (this.wavesFor === this.water && this.waveTick === tick) return this.waveCanvas;
     this.wavesFor = this.water;
     this.waveTick = tick;
-    const { w, h, water, depths } = this;
+    const { w, h, water, bottomSteps: on } = this;
     this.waveCanvas ??= document.createElement('canvas');
     if (this.waveCanvas.width !== w || this.waveCanvas.height !== h) {
       Object.assign(this.waveCanvas, { width: w, height: h });
@@ -601,7 +572,7 @@ const Surface = {
       if (type.waves) {
         const steps = waveTones(type).map((step) => step.map(packColour));
         waveStrokes(this.ox, this.oy, w, h, time, (x, y, tone) => {
-          if (onIt(x, y)) px[y * w + x] = steps[depths[y * w + x]][tone];
+          if (onIt(x, y)) px[y * w + x] = steps[on[y * w + x]][tone];
         });
       }
     }
@@ -1228,7 +1199,12 @@ const Surface = {
       if (!edge.length) continue;
       const waver = Math.round(SURFACE_LIGHT.waver * Math.sin(now * SURFACE_LIGHT.waverSpeed + (lx + this.ox) * 0.4));
       const deep = SURFACE.bank - (surfaceNoise((lx + this.ox) / 3, 5) < 0.4 ? 1 : 0) + waver;
-      for (let k = 0; k < edge.length; k += 2) if (edge[k + 1] <= deep) this.tint(edge[k], 'shade');
+      for (let k = 0; k < edge.length; k += 2) {
+        if (edge[k + 1] > deep) continue;
+        const i = edge[k];
+        if (this.bottomPx?.[i]) this.pixels[i] = inShade(this.bottomPx[i]); // bottom.js
+        else this.tint(i, 'shade');
+      }
     }
   },
 
@@ -1523,15 +1499,10 @@ const Surface = {
   },
 };
 
-// how much of a tile's Shallows each step of them has, the nearest the shore first
-const SURFACE_SHALLOWS = [1, 0.45];
-
-// a liquid's waves' colours, [underside, stroke, brightest] in the open and then on each step of shallows
+// a liquid's waves' colours, [underside, stroke, brightest] over each shelf of its bottom (bottomSteps() in bottom.js)
 function waveTones(type) {
-  const base = hexToRgb(MapColours.hex(type.colour)); // particles.js, mapcolours.js
   const top = hexToRgb(type.surfaceColour);
-  return [0, ...SURFACE_SHALLOWS].map((k) => {
-    const from = mixRgb(base, top, (type.shallows ?? 0) * k);
+  return bottomSteps(type).map((from) => {
     const range = Math.max(0.01, Math.abs(toOklab(top)[0] - toOklab(from)[0])); // mapcolours.js
     return SURFACE.waveTones.map((step) => mixRgb(from, top, Math.min(0.6, (step * type.waves) / range)));
   });

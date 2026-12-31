@@ -1,6 +1,7 @@
 {
   "folder": "Market",
   "colour": "#a2734a",
+  "overWater": true,
   "texture": "boardwalk.png",
   "variants": [
     "boardwalk-2.png",

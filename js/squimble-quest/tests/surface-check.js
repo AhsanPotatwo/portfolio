@@ -11,7 +11,7 @@ const { load, LIGHTING_FILES } = require('./load');
 
 let drawnImage = 0;
 let now = 0;
-const game = load(['config.js', 'mapcolours.js', 'surface.js'], {
+const game = load(['config.js', 'mapcolours.js', 'bottom.js', 'surface.js'], {
   millis: () => now,
   hexToRgb: (hex) => [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)],
   ImageData: class { constructor(w, h) { this.data = new Uint8ClampedArray(w * h * 4); } },
@@ -58,18 +58,50 @@ assert([...seen.entries()].some(([k, c]) => c === palette.shade && Number(k.spli
 
 // the waves (Surface.waves()): none unless the tile has them, never off the water, and only in their own few colours
 assert.strictEqual(Surface.waves(0), null, 'no waves without Waves');
-const wavy = { ...water, waves: 1, shallows: 0.2 };
+const wavy = { ...water, waves: 1, clarity: 0.45, bottom: 'sand', bottomColour: '#e0c48a' };
 Surface.draw(mapOf((col, row) => (map.get(col, row) === water ? wavy : map.get(col, row))), 0, 3, 0, 3, edge, edge);
 const wavePx = [...new Uint32Array(Surface.waveImage.data.buffer)];
 assert(wavePx.some(Boolean), 'some waves');
 assert(wavePx.every((c, i) => !c || Surface.water[i]), 'no waves off the water');
-assert(new Set(wavePx).size <= 10, 'waves are flat colours');
+assert(new Set(wavePx).size <= 16, 'waves are flat colours');
 // just as clear on any colour: a shape's step in lightness is the same on blue, sludge and near black
 for (const [colour, surfaceColour] of [['#3b7dd8', '#d6ecff'], ['#5a6b34', '#c9d28a'], ['#173040', '#9adcf0']]) {
-  const [[shape]] = game.waveTones({ ...wavy, colour, surfaceColour });
+  const [[shape]] = game.waveTones({ ...wavy, bottom: null, colour, surfaceColour });
   const lighter = game.toOklab(shape)[0] - game.toOklab(game.hexToRgb(colour))[0];
   assert(lighter > 0.02 && lighter < 0.05, `waves show on ${colour} but quietly (${lighter.toFixed(3)})`);
 }
+// the bottom (findBottom() in bottom.js)
+const { WATERBED } = game;
+const pool = { ...wavy, bottom: 'tiles' };
+const jetty = { speed: 1, overWater: true };
+const bottomOf = (get, col0, row0, cols, rows, edge = 0) => {
+  const s = { __proto__: Surface, ox: col0 * ART, oy: row0 * ART, w: cols * ART, h: rows * ART };
+  s.findShore(mapOf(get), col0, row0, cols, rows, edge * ART);
+  return s;
+};
+const lakeOf = (type) => (col, row) => (col >= 2 && col < 18 && row >= 2 && row < 14 ? (type !== pool && col === 9 && row < 6 ? jetty : type) : sand);
+for (const type of [wavy, pool]) {
+  const all = bottomOf(lakeOf(type), 0, 0, 20, 16);
+  assert(all.bottomPx.every((c, i) => Boolean(c) === Boolean(all.water[i])), `${type.bottom} is all over the bottom, and nowhere else`);
+  assert(all.bottomSteps.every((step) => step < game.bottomShelves(type).length), 'every step has a colour');
+  // chunks (Surface.shoreChunk()) have to meet with no seams
+  const more = WATERBED.reach;
+  const part = bottomOf(lakeOf(type), 7 - more, 6 - more, 4 + 2 * more, 4 + 2 * more, more);
+  let off = 0;
+  for (let y = 6 * ART; y < 10 * ART; y++) for (let x = 7 * ART; x < 11 * ART; x++) if (all.bottomPx[y * all.w + x] !== part.bottomPx[(y - part.oy) * part.w + x - part.ox]) off++;
+  assert.strictEqual(off, 0, `${type.bottom} is the same wherever the box starts (${off} px)`);
+}
+const sandy = bottomOf(lakeOf(wavy), 0, 0, 20, 16);
+const stepAt = (col, y) => sandy.bottomSteps[y * sandy.w + col * ART + 8];
+const last = WATERBED.shelves.length;
+assert.strictEqual(stepAt(13, 8 * ART), last, 'deepest in the middle');
+const width = (from, way) => { let n = 0; while (stepAt(13, from + n * way) < last) n++; return n; };
+assert(width(2 * ART, 1) > width(14 * ART - 1, -1) + 6, 'you see more of the far bank going down than the near one');
+assert.strictEqual(bottomOf(lakeOf(water), 0, 0, 20, 16).bottomPx, null, 'none without Bottom');
+// as deep as people sink, and further from the liquid's own colour the shallower it is
+const contrast = game.bottomSteps(wavy).map((rgb) => Math.abs(game.toOklab(rgb)[0] - game.toOklab(game.hexToRgb(wavy.colour))[0]));
+assert(contrast[0] > 0.06 && contrast.at(-1) < 0.05, `clear in the shallows, its own colour in the deep (${contrast.map((v) => v.toFixed(2))})`);
+
 // a big lake's waves: thin strokes covering a little of it, never filled in shapes (they look like oil), each px moving
 // on smoothly, and the same wherever the box they're drawn in starts, or they'd jump as the camera moves
 const wavesAt = (time, left = 0, top = 0, w = 300, h = 300) => {
@@ -141,7 +173,7 @@ assert.strictEqual(drawnImage, 0, 'mud you sink into is not a liquid, no layer')
 
 // ---------- light ----------
 let lightDrawn = 0;
-const lit = load(['config.js', ...LIGHTING_FILES, 'surface.js'], {
+const lit = load(['config.js', ...LIGHTING_FILES, 'bottom.js', 'surface.js'], {
   millis: () => now,
   hexToRgb: game.hexToRgb,
   radians: (d) => (d * Math.PI) / 180,
