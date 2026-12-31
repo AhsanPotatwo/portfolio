@@ -42,8 +42,8 @@ const MAGIC_DOOR = {
 
 // what's heard and felt: [seconds, sound, { rate, volume }, camera kick]
 const MAGIC_DOOR_CUES = {
-  1: [[0.06, 'magic-creak'], [MAGIC_DOOR.in.pull, 'magic-slurp'], [MAGIC_DOOR.in.shut, 'teleport-thud', {}, 6]],
-  [-1]: [[MAGIC_DOOR.out.opens, 'magic-pop', {}, 4], [MAGIC_DOOR.out.gone, 'teleport-thud', { rate: 1.3, volume: 0.6 }, 3], [MAGIC_DOOR.out.shuts, 'magic-creak', { rate: 0.85, volume: 0.6 }]],
+  1: [[0.06, 'magic-creak'], [MAGIC_DOOR.in.pull, 'magic-pull'], [MAGIC_DOOR.in.shut, 'magic-thud', {}, 6]],
+  [-1]: [[MAGIC_DOOR.out.opens, 'magic-pop', {}, 4], [MAGIC_DOOR.out.gone, 'magic-thud', { rate: 1.3, volume: 0.6 }, 3], [MAGIC_DOOR.out.shuts, 'magic-creak', { rate: 0.85, volume: 0.6 }]],
 };
 
 const MagicDoor = {

@@ -1,14 +1,10 @@
 {
-  "wave": "sine",
-  "pitch": 4100,
-  "slide": -95,
-  "sustain": 24,
-  "decay": 20,
-  "repeats": 13,
-  "gap": 26,
-  "reverb": 22,
-  "reverbSize": 45,
-  "volume": 26,
+  "wave": "file",
+  "file": "bird-trill.mp3",
+  "attack": 0,
+  "sustain": 1120,
+  "decay": 0,
+  "volume": 47,
   "range": 22,
   "doppler": 0
 }

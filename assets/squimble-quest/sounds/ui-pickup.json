@@ -1,12 +1,9 @@
 {
-  "wave": "string",
-  "pitch": 880,
+  "wave": "file",
+  "file": "ui-pickup.mp3",
   "attack": 0,
-  "sustain": 0,
-  "decay": 200,
-  "lowPass": 65,
-  "reverb": 12,
-  "reverbSize": 20,
-  "volume": 115,
+  "sustain": 210,
+  "decay": 0,
+  "volume": 78,
   "doppler": 0
 }

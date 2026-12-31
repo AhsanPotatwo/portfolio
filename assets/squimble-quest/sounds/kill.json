@@ -1,17 +1,10 @@
 {
-  "wave": "triangle",
-  "pitch": 210,
-  "slide": -12,
-  "drop": 16,
-  "dropTime": 34,
-  "attack": 1,
-  "sustain": 34,
-  "punch": 50,
-  "decay": 260,
-  "hiss": 88,
-  "lowPass": 76,
-  "highPass": 25,
-  "volume": 70,
+  "wave": "file",
+  "file": "kill.mp3",
+  "attack": 0,
+  "sustain": 420,
+  "decay": 0,
+  "volume": 46,
   "range": 14,
   "doppler": 0
 }

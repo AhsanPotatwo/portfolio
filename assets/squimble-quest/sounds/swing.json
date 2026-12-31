@@ -1,13 +1,10 @@
 {
-  "wave": "pink",
-  "pitch": 900,
-  "slide": 40,
-  "attack": 25,
-  "sustain": 20,
-  "decay": 110,
-  "lowPass": 75,
-  "highPass": 25,
-  "volume": 75,
+  "wave": "file",
+  "file": "swing.mp3",
+  "attack": 0,
+  "sustain": 190,
+  "decay": 0,
+  "volume": 28,
   "range": 10,
   "doppler": 0
 }

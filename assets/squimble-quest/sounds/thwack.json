@@ -1,16 +1,10 @@
 {
-  "wave": "triangle",
-  "pitch": 280,
-  "drop": 12,
-  "dropTime": 18,
-  "attack": 1,
-  "sustain": 16,
-  "punch": 45,
-  "decay": 120,
-  "hiss": 88,
-  "lowPass": 78,
-  "highPass": 25,
-  "volume": 57,
+  "wave": "file",
+  "file": "thwack.mp3",
+  "attack": 0,
+  "sustain": 220,
+  "decay": 0,
+  "volume": 45,
   "range": 12,
   "doppler": 0
 }

@@ -1,17 +1,9 @@
 {
-  "wave": "sine",
-  "pitch": 82,
-  "drop": 30,
-  "dropTime": 55,
-  "attack": 2,
-  "sustain": 120,
-  "punch": 60,
-  "decay": 480,
-  "hiss": 38,
-  "lowPass": 58,
-  "lowPassSweep": -45,
-  "reverb": 14,
-  "reverbSize": 35,
-  "volume": 78,
+  "wave": "file",
+  "file": "teleport-launch.mp3",
+  "attack": 0,
+  "sustain": 1440,
+  "decay": 0,
+  "volume": 95,
   "doppler": 0
 }

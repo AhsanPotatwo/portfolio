@@ -1,18 +1,9 @@
 {
-  "wave": "triangle",
-  "pitch": 74,
-  "drop": 22,
-  "dropTime": 22,
+  "wave": "file",
+  "file": "teleport-thud.mp3",
   "attack": 0,
-  "sustain": 35,
-  "punch": 80,
-  "decay": 210,
-  "hiss": 22,
-  "fm": 18,
-  "fmRatio": 1.41,
-  "lowPass": 42,
-  "reverb": 8,
-  "reverbSize": 20,
-  "volume": 95,
+  "sustain": 800,
+  "decay": 0,
+  "volume": 66,
   "doppler": 0
 }

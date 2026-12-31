@@ -66,7 +66,7 @@ for (; MagicDoor.now; frames++) {
 assert.strictEqual(trips, 1, 'changes map once');
 assert(free > 1.5 && free < 3.2, `short (${free} s)`);
 assert.strictEqual(MagicDoor.frame(door), undefined, 'and it is back to its own picture');
-for (const name of ['magic-slurp', 'magic-pop']) assert.strictEqual(sounds.filter((s) => s === name).length, 1, name);
+for (const name of ['magic-pull', 'magic-pop']) assert.strictEqual(sounds.filter((s) => s === name).length, 1, name);
 
 // head first: part way in, the top row's nearer the door than the bottom one
 game.worldMap = maps[0];

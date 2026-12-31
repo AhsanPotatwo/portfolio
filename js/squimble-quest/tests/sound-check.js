@@ -59,8 +59,8 @@ for (let i = 0; i < plain.samples.length; i += 401) quietest = Math.min(quietest
 assert(quietest > 0.5, 'a plain looped hum never dips in volume');
 
 // one-shots are as long as their timings say
-const alarm = SOUNDS.alarm;
-assert(Math.abs(game.renderSound(alarm).seconds - game.soundTimings(alarm).seconds) < 0.001, 'one-shots are the right length');
+const quack = SOUNDS.quack;
+assert(Math.abs(game.renderSound(quack).seconds - game.soundTimings(quack).seconds) < 0.001, 'one-shots are the right length');
 
 // bad settings get cleaned up
 const cleaned = game.soundSettings({ wave: 'kazoo', pitch: 99999, volume: 'loud', jump: -50 });
@@ -203,10 +203,10 @@ assert(said.samples.every((v) => !Number.isNaN(v)) && said.samples.some((v) => M
 assert(Math.abs(said.seconds - (24 / voice.talkSpeed + game.soundTimings(voice).beep)) < 0.001, 'talking takes as long as typing the words');
 
 // voices go in VOICES and sounds in SOUNDS, and changing a sound's kind moves it across
-assert(VOICES['villager-voice'] && !SOUNDS['villager-voice'] && SOUNDS.coin && !VOICES.coin, 'voices and sounds are kept apart');
-game.setSound('coin', { ...SOUNDS.coin, kind: 'voice' });
-assert(VOICES.coin && !SOUNDS.coin, 'a sound made a voice moves to VOICES');
-assert.strictEqual(game.findSound('coin'), VOICES.coin);
+assert(VOICES['villager-voice'] && !SOUNDS['villager-voice'] && SOUNDS.splash && !VOICES.splash, 'voices and sounds are kept apart');
+game.setSound('splash', { ...SOUNDS.splash, kind: 'voice' });
+assert(VOICES.splash && !SOUNDS.splash, 'a sound made a voice moves to VOICES');
+assert.strictEqual(game.findSound('splash'), VOICES.splash);
 
 // the doppler effect: coming closer is higher, going away lower, going across or round you the same,
 // you moving counts too, 0 is off, and it never goes past maxShift

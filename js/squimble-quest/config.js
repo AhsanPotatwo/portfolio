@@ -332,7 +332,7 @@ const ROLL = {
   smear: { count: 5, gap: 0.014, alpha: 0.3 },
   sound: ['swing', 1.2, 0.75],
   landSound: ['dirt-step', 1.25, 0.45],
-  dodgeSound: ['chime', 1.25, 0.6],
+  dodgeSound: ['dodge', 1.05, 1],
 };
 
 // ---------- who can use the dev tools ----------

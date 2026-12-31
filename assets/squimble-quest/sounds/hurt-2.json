@@ -1,0 +1,10 @@
+{
+  "wave": "file",
+  "file": "hurt-2.mp3",
+  "attack": 0,
+  "sustain": 300,
+  "decay": 0,
+  "volume": 112,
+  "range": 10,
+  "doppler": 0
+}

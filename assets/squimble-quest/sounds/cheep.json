@@ -1,16 +1,10 @@
 {
-  "wave": "sine",
-  "pitch": 3100,
-  "slide": 45,
-  "slideAccel": -900,
-  "pitchScatter": 0.8,
-  "attack": 6,
-  "sustain": 45,
-  "decay": 40,
-  "repeats": 3,
-  "gap": 110,
-  "scatter": 20,
-  "volume": 30,
+  "wave": "file",
+  "file": "cheep.mp3",
+  "attack": 0,
+  "sustain": 620,
+  "decay": 0,
+  "volume": 58,
   "range": 15,
   "doppler": 0
 }

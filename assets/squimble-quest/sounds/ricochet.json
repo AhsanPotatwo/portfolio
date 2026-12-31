@@ -1,13 +1,9 @@
 {
-  "wave": "sine",
-  "pitch": 2600,
-  "slide": -18,
-  "wander": 1.5,
-  "wanderSpeed": 30,
+  "wave": "file",
+  "file": "ricochet.mp3",
   "attack": 0,
-  "sustain": 60,
-  "decay": 260,
-  "hiss": 15,
-  "volume": 11,
+  "sustain": 340,
+  "decay": 0,
+  "volume": 81,
   "range": 12
 }

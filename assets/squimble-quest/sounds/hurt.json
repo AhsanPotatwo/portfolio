@@ -1,13 +1,10 @@
 {
-  "pitch": 330,
-  "slide": -70,
+  "wave": "file",
+  "file": "hurt.mp3",
   "attack": 0,
-  "sustain": 50,
-  "punch": 40,
-  "decay": 140,
-  "pulseWidth": 30,
-  "lowPass": 70,
-  "volume": 35,
+  "sustain": 300,
+  "decay": 0,
+  "volume": 76,
   "range": 10,
   "doppler": 0
 }

@@ -18,6 +18,7 @@
 // sound's file (with a row in the sound editor) would keep it with the sound
 
 const SOUND_CAPTIONS = {
+  dodge: '',
   'grass-step': 'Footsteps',
   'dirt-step': 'Footsteps',
   'grass-rustle': 'Rustling',
@@ -27,7 +28,7 @@ const SOUND_CAPTIONS = {
   'bird-call': '',
   'bird-warble': '',
   'bird-trill': '',
-  dove: '',
+  'bird-whistle': '',
   cricket: '',
   splash: 'Splash',
   'lava-splash': 'Lava splash',
@@ -40,8 +41,9 @@ const SOUND_CAPTIONS = {
   'teleport-thud': 'Thud',
   // magicdoor.js, backgrounds.js
   'magic-creak': 'Door creaks',
-  'magic-slurp': 'Slurp',
-  'magic-pop': 'Pop',
+  'magic-pull': 'Magic swirls',
+  'magic-pop': 'Magic chimes',
+  'magic-thud': 'Thud',
   'magic-step': '',
 };
 

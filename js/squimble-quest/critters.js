@@ -28,7 +28,7 @@ const CRITTERS = {
   // birdsong (sounds/): how many sing at once, what they sing, how loud, how many times one does before it stops,
   // the seconds between, and the seconds till another starts up somewhere else
   singers: 2,
-  songs: ['bird-call', 'bird-warble', 'bird-trill', 'dove'],
+  songs: ['bird-call', 'bird-warble', 'bird-trill', 'bird-whistle'],
   songVolume: 0.6,
   phrases: [2, 5],
   singEvery: [3, 6.5],

@@ -1,15 +1,10 @@
 {
-  "wave": "pink",
-  "pitch": 1800,
-  "slide": -40,
-  "drop": 12,
-  "dropTime": 30,
+  "wave": "file",
+  "file": "arrow-shot.mp3",
   "attack": 0,
-  "sustain": 10,
-  "punch": 70,
-  "decay": 140,
-  "highPass": 30,
-  "volume": 110,
+  "sustain": 210,
+  "decay": 0,
+  "volume": 88,
   "range": 12,
   "doppler": 0
 }

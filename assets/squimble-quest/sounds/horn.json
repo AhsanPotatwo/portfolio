@@ -1,9 +1,9 @@
 {
-  "pitch": 392,
-  "sustain": 380,
-  "decay": 60,
-  "lowPass": 40,
-  "resonance": 10,
-  "volume": 42,
+  "wave": "file",
+  "file": "horn.mp3",
+  "attack": 0,
+  "sustain": 440,
+  "decay": 0,
+  "volume": 72,
   "range": 18
 }

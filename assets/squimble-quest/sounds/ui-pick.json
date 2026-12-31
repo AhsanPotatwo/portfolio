@@ -1,11 +1,9 @@
 {
-  "wave": "pink",
-  "pitch": 2500,
-  "attack": 4,
-  "sustain": 0,
-  "decay": 35,
-  "lowPass": 85,
-  "highPass": 50,
-  "volume": 174,
+  "wave": "file",
+  "file": "ui-pick.mp3",
+  "attack": 0,
+  "sustain": 200,
+  "decay": 0,
+  "volume": 51,
   "doppler": 0
 }

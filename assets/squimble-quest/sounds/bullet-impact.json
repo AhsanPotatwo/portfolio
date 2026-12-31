@@ -1,14 +1,10 @@
 {
-  "wave": "noise",
-  "pitch": 1500,
-  "drop": 10,
+  "wave": "file",
+  "file": "bullet-impact.mp3",
   "attack": 0,
-  "sustain": 8,
-  "punch": 80,
-  "decay": 90,
-  "highPass": 25,
-  "crush": 20,
-  "volume": 28,
+  "sustain": 90,
+  "decay": 0,
+  "volume": 70,
   "range": 10,
   "doppler": 0
 }

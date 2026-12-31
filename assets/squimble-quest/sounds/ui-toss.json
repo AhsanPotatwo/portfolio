@@ -1,11 +1,9 @@
 {
-  "wave": "pink",
-  "pitch": 900,
-  "slide": 50,
-  "attack": 20,
-  "sustain": 25,
-  "decay": 90,
-  "highPass": 25,
-  "volume": 87,
+  "wave": "file",
+  "file": "ui-toss.mp3",
+  "attack": 0,
+  "sustain": 240,
+  "decay": 0,
+  "volume": 69,
   "doppler": 0
 }

@@ -1,16 +1,9 @@
 {
-  "wave": "sine",
-  "pitch": 900,
-  "slide": 60,
-  "pitchScatter": 4,
+  "wave": "file",
+  "file": "cave-drip.mp3",
   "attack": 0,
-  "sustain": 10,
-  "decay": 140,
-  "repeats": 3,
-  "gap": 1900,
-  "scatter": 80,
-  "reverb": 60,
-  "reverbSize": 85,
-  "volume": 40,
+  "sustain": 4510,
+  "decay": 0,
+  "volume": 141,
   "range": 7
 }

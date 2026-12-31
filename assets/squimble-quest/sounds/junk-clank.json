@@ -1,15 +1,10 @@
 {
-  "wave": "metal",
-  "pitch": 430,
-  "drop": 6,
-  "dropTime": 14,
+  "wave": "file",
+  "file": "junk-clank.mp3",
   "attack": 0,
-  "sustain": 8,
-  "punch": 60,
-  "decay": 130,
-  "lowPass": 70,
-  "highPass": 20,
-  "volume": 81,
+  "sustain": 180,
+  "decay": 0,
+  "volume": 88,
   "range": 11,
   "doppler": 0
 }

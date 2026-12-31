@@ -1,11 +1,9 @@
 {
-  "wave": "noise",
-  "pitch": 500,
+  "wave": "file",
+  "file": "storage-close.mp3",
   "attack": 0,
-  "sustain": 0,
-  "decay": 110,
-  "lowPass": 33,
-  "resonance": 65,
-  "volume": 183,
+  "sustain": 260,
+  "decay": 0,
+  "volume": 54,
   "doppler": 0
 }

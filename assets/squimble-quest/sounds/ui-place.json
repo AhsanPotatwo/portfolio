@@ -1,11 +1,9 @@
 {
-  "wave": "noise",
-  "pitch": 1200,
+  "wave": "file",
+  "file": "ui-place.mp3",
   "attack": 0,
-  "sustain": 0,
-  "decay": 40,
-  "lowPass": 55,
-  "resonance": 80,
-  "volume": 78,
+  "sustain": 230,
+  "decay": 0,
+  "volume": 116,
   "doppler": 0
 }

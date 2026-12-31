@@ -1,15 +1,9 @@
 {
-  "wave": "triangle",
-  "pitch": 420,
-  "drop": 8,
-  "dropTime": 6,
+  "wave": "file",
+  "file": "bat-ready.mp3",
   "attack": 0,
-  "sustain": 6,
-  "punch": 50,
-  "decay": 70,
-  "fm": 20,
-  "fmRatio": 2.4,
-  "lowPass": 66,
-  "volume": 50,
+  "sustain": 160,
+  "decay": 0,
+  "volume": 109,
   "doppler": 0
 }

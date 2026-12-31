@@ -1,15 +1,9 @@
 {
-  "wave": "triangle",
-  "pitch": 262,
-  "attack": 300,
-  "sustain": 250,
-  "decay": 1200,
-  "voices": 4,
-  "detune": 10,
-  "chord": 2,
-  "lowPass": 45,
-  "reverb": 35,
-  "reverbSize": 45,
-  "volume": 40,
+  "wave": "file",
+  "file": "ui-respawn.mp3",
+  "attack": 0,
+  "sustain": 1520,
+  "decay": 0,
+  "volume": 77,
   "doppler": 0
 }

@@ -1,14 +1,9 @@
 {
-  "wave": "noise",
-  "pitch": 800,
+  "wave": "file",
+  "file": "ui-deny.mp3",
   "attack": 0,
-  "sustain": 0,
-  "decay": 50,
-  "repeats": 2,
-  "gap": 75,
-  "scatter": 25,
-  "lowPass": 43,
-  "resonance": 75,
-  "volume": 99,
+  "sustain": 300,
+  "decay": 0,
+  "volume": 42,
   "doppler": 0
 }

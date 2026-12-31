@@ -1,11 +1,10 @@
 {
-  "wave": "sine",
-  "pitch": 4300,
-  "sustain": 13,
-  "decay": 14,
-  "repeats": 4,
-  "gap": 11,
-  "volume": 22,
+  "wave": "file",
+  "file": "cricket.mp3",
+  "attack": 0,
+  "sustain": 210,
+  "decay": 0,
+  "volume": 47,
   "range": 13,
   "doppler": 0
 }

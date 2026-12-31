@@ -68,7 +68,7 @@
 //       { "atmosphere": "graveyard", "col": 24, "row": -8, "cols": 16, "rows": 14, "shape": "box", "fade": 3, "strength": 100 }
 //     ],
 //     "sounds": [                           sound blocks (soundblocks.js), a sound's name.
-//       { "sound": "coin", "col": 2, "row": 4, "activate": "step" },    move, distance, speed and show
+//       { "sound": "splash", "col": 2, "row": 4, "activate": "step" },    move, distance, speed and show
 //       { "sound": "car", "col": 0, "row": 9, "activate": "loop", "move": "past", "distance": 40, "speed": 14 }
 //       { "sound": "car", "col": 0, "row": 9, "activate": "loop", "move": "past", "distance": 40, "speed": 14, "carries": "car-red-right" }
 //                                           carries: an object it takes along (soundblocks.js), only if moving

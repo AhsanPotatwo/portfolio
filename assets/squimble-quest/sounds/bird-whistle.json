@@ -1,0 +1,10 @@
+{
+  "wave": "file",
+  "file": "bird-whistle.mp3",
+  "attack": 0,
+  "sustain": 1720,
+  "decay": 0,
+  "volume": 69,
+  "range": 22,
+  "doppler": 0
+}

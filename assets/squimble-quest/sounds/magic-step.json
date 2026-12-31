@@ -1,12 +1,9 @@
 {
-  "wave": "sine",
-  "pitch": 196,
-  "attack": 25,
-  "sustain": 20,
-  "decay": 420,
-  "lowPass": 30,
-  "reverb": 25,
-  "reverbSize": 45,
-  "volume": 24,
+  "wave": "file",
+  "file": "magic-step.mp3",
+  "attack": 0,
+  "sustain": 2210,
+  "decay": 0,
+  "volume": 16,
   "doppler": 0
 }

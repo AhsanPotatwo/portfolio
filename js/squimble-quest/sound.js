@@ -68,7 +68,7 @@
 //
 // ---------- what happens when something plays a sound ----------
 //
-//   1. playSound('coin', { x, y, map }) looks the name up in SOUNDS
+//   1. playSound('splash', { x, y, map }) looks the name up in SOUNDS
 //   2. Sound.play() asks Sound.render() for the samples. it keeps the last 30 it worked out, so a
 //      sound that's played a lot is only worked out once. a loop's are worked out over a few frames
 //      first (Sound.ready()), and it starts once they're done
@@ -283,6 +283,10 @@ const SOUND_RATE = 44100;
 const SOUND_MAX_SECONDS = 20;
 // how long the crossfade is where a loop joins back to its start, in seconds
 const SOUND_LOOP_FADE = 0.03;
+
+// sounds heard over and over in a fight that were recorded more than once, and how many times: thwack, thwack-2 and
+// thwack-3. playSound() plays any one of them, so a flurry of hits isn't the same recording again and again
+const SOUND_TAKES = { hurt: 2, thwack: 3, kill: 2, swing: 3 };
 
 // the kinds of wave. shape(p, width) is how high the wave is (-1 to 1) at point p (0 to 1) through one
 // cycle, and width is the pulse width (0 to 1, only square uses it). the noises, metal and file don't
@@ -1277,7 +1281,8 @@ function soundVelocity(was, now, dt) {
 // say }, where say is some words for it to say (renderSpeech()), like an npc talking. gives back the
 // voice (Sound.stop() takes it), or null if it couldn't play
 function playSound(sound, at = null, key = null, options = {}) {
-  const settings = typeof sound === 'string' ? findSound(sound) : sound;
+  const take = Math.ceil(Math.random() * (SOUND_TAKES[sound] ?? 1));
+  const settings = typeof sound === 'string' ? (take > 1 && findSound(`${sound}-${take}`)) || findSound(sound) : sound;
   return settings ? Sound.play(settings, at, key, options) : null;
 }
 

@@ -1,16 +1,9 @@
 {
-  "wave": "string",
-  "pitch": 294,
-  "repeatPitch": 5,
-  "lastNote": 4,
+  "wave": "file",
+  "file": "ui-resume.mp3",
   "attack": 0,
-  "sustain": 0,
-  "decay": 70,
-  "repeats": 2,
-  "gap": 0,
-  "lowPass": 50,
-  "reverb": 18,
-  "reverbSize": 30,
-  "volume": 150,
+  "sustain": 190,
+  "decay": 0,
+  "volume": 108,
   "doppler": 0
 }

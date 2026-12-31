@@ -1,15 +1,9 @@
 {
-  "wave": "triangle",
-  "pitch": 196,
-  "drop": 14,
-  "dropTime": 8,
+  "wave": "file",
+  "file": "teleport-knock.mp3",
   "attack": 0,
-  "sustain": 8,
-  "punch": 60,
-  "decay": 120,
-  "fm": 30,
-  "fmRatio": 2.76,
-  "lowPass": 62,
-  "volume": 85,
+  "sustain": 350,
+  "decay": 0,
+  "volume": 80,
   "doppler": 0
 }

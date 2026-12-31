@@ -1,6 +1,6 @@
 # Sounds
 
-One file per sound (`coin.json` is the coin), listed in `index.json`. NPC voices work the same way in `voices/`, and a name can only be used once across both. Audio files (mp3, wav, ogg) go in `files/`.
+One file per sound (`splash.json` is the splash), listed in `index.json`. NPC voices work the same way in `voices/`, and a name can only be used once across both. Audio files (mp3, wav, ogg) go in `files/`.
 
 Sounds are made in the sound editor, a little synthesiser, so you shouldn't need to edit these files by hand.
 
@@ -26,6 +26,12 @@ Renaming or deleting is by hand (the file and `index.json`). Sound blocks using 
 ## Footsteps
 
 The `step-*` sounds are real footsteps, a few takes per surface, picked for each tile on the tile editor's Footsteps tab. They're cut, softened and mixed from recordings released into the public domain (CC0): Fantozzi's Footsteps (qubodup), Sound Effects Pack (OwlishMedia), Different steps on wood, stone, leaves, gravel and mud (TinyWorlds), Water Splash and sand footsteps (Peludo), 100 CC0 SFX #2 and 25 CC0 mud sfx (rubberduck), all on OpenGameArt, and Impact Sounds (Kenney).
+
+## Recorded effects
+
+The frying pan, the bag and menus, birds, crickets and drips are recordings too. Fights, the bow, dubloons, the teleporter and the magic door are designed: synth layers mixed with recordings, and saved as audio files. All the recordings are public domain (CC0) ones: RPG Audio and Impact Sounds (Kenney), 33 metal clang sounds from cast iron pans, 31 pings and metal filing sounds and Steam release sounds (bart), 40 wet towel sounds, 37 hits/punches, 35 wooden cracks/hits/destructions and Liquid Bottle Drink Set (qubodup), 80 CC0 RPG SFX and 100 CC0 metal and wood SFX (rubberduck), 10 Clicks and Switches and 12 Coin Sound Effects (StarNinjas), Fantasy Sound Effects (Vehicle), Door Lock Sounds (Cough-E), Forest bird sounds (pauliuw), Bird chirping sounds and cricket sounds (syncopika), Coin Drop (Vinrax), Pop sounds (EZduzziteh) and Car Sound Effects Pack (GGBotNet), all on OpenGameArt, the Versilian Community Sample Library, VSCO 2 Community Edition and Virtuosity Drums (Versilian Studios) and Body Percussion (sfzinstruments).
+
+`thwack`, `hurt`, `kill` and `swing` have a few takes each (`thwack-2`), and `SOUND_TAKES` in `sound.js` says how many. One is picked each time.
 
 ## Enemy cries
 

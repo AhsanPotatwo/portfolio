@@ -1,14 +1,8 @@
 {
-  "wave": "sine",
-  "pitch": 330,
-  "drop": 24,
-  "dropTime": 45,
-  "attack": 1,
-  "sustain": 30,
-  "punch": 60,
-  "decay": 120,
-  "hiss": 12,
-  "lowPass": 65,
-  "volume": 31,
+  "wave": "file",
+  "file": "magic-pop.mp3",
+  "attack": 0,
+  "sustain": 1340,
+  "decay": 0,
   "doppler": 0
 }

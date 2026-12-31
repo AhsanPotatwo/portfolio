@@ -1,0 +1,10 @@
+{
+  "wave": "file",
+  "file": "thwack-2.mp3",
+  "attack": 0,
+  "sustain": 230,
+  "decay": 0,
+  "volume": 54,
+  "range": 12,
+  "doppler": 0
+}

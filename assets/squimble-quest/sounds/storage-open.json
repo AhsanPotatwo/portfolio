@@ -1,17 +1,9 @@
 {
-  "wave": "sawtooth",
-  "pitch": 95,
-  "slide": 6,
-  "wander": 2,
-  "wanderSpeed": 40,
-  "attack": 30,
-  "sustain": 160,
-  "decay": 90,
-  "crackle": 60,
-  "crackleLength": 8,
-  "crackleDepth": 60,
-  "lowPass": 30,
-  "resonance": 40,
-  "volume": 101,
+  "wave": "file",
+  "file": "storage-open.mp3",
+  "attack": 0,
+  "sustain": 550,
+  "decay": 0,
+  "volume": 53,
   "doppler": 0
 }
