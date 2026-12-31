@@ -173,6 +173,10 @@ class Character {
     this.stagger = 0;
     // knocked flying, and not down again yet (fling() in weapons.js), or null
     this.flung = null;
+    // on the way down off a cliff (goOver() in cliffs.js), or null, and is it jumping off the next one it comes to
+    // (controls.hop, hopDown())?
+    this.fall = null;
+    this.hops = false;
     // is its attack button down (controls.charge)? keeps a swing held back (MeleeSwing.holdBack())
     this.holding = false;
     // seconds it's dazed for, and till it can be again (daze() in weapons.js)
@@ -229,6 +233,7 @@ class Character {
     // remembered first, so a click during a hit stop or just before the weapon's ready still counts
     if (controls.attack) this.attackBuffer = COMBAT.attackBuffer;
     this.holding = Boolean(controls.charge);
+    this.hops = Boolean(controls.hop);
     if (controls.roll) {
       this.rollBuffer = ROLL.buffer;
       if (this.breath < 1) this.outOfBreath();
@@ -246,24 +251,26 @@ class Character {
     if (staggered) this.roll = null;
     if (this.rollBuffer > 0 && this.canRoll(staggered)) this.startRoll(controls.move);
     // before walk(), which keeps the head on the map, and only walks what's left of a frame it lands in
-    const walkFor = this.roll ? this.rollOn(controls.move, dt, world) : dt;
-    const move = staggered || this.roll || this.pushedHard() ? STAND_STILL.move : controls.move;
-    this.walk(move, walkFor, world);
-    if (this.flung) flyOn(this, dt, world); // weapons.js
+    const falling = this.fall !== null;
+    const walkFor = this.roll && !falling ? this.rollOn(controls.move, dt, world) : dt;
+    const move = staggered || falling || this.roll || this.pushedHard() ? STAND_STILL.move : controls.move;
+    if (falling) fallOn(this, dt, world); // cliffs.js
+    else if (!this.fall) this.walk(move, walkFor, world);
+    if (this.flung && !falling && !this.fall) flyOn(this, dt, world); // weapons.js
     // it died landing
     if (this.dead) return;
     this.aimAt(controls.aim);
     this.turn(move);
     const weapon = this.currentWeapon();
     if (chargesUp(weapon)) {
-      this.updateCharge(controls, weapon, staggered || this.roll !== null, dt, world);
+      this.updateCharge(controls, weapon, staggered || this.roll !== null || this.fall !== null, dt, world);
     } else {
       this.stopDrawing();
       // changing weapon puts down a swing that's being held back
       if (this.swing?.charging && weapon !== this.comboWeapon) this.swing = null;
       // holding attack counts till it's ready, for one that can be held back
       const wants = this.attackBuffer > 0 || (holdsBack(weapon) && this.holding);
-      if (!staggered && !this.roll && !this.swing?.charging && wants) this.attack(world);
+      if (!staggered && !this.roll && !this.fall && !this.swing?.charging && wants) this.attack(world);
     }
 
     if (this.swing) {
@@ -277,7 +284,7 @@ class Character {
       this.follow = null;
     }
 
-    this.checkTile(world.map, dt);
+    if (!this.fall) this.checkTile(world.map, dt);
     // wading into a liquid washes paintballs' paint off (guns.js)
     if (this.paint && this.sink > 0.25) this.paint = null;
     // the trail waits for the hurt flash, then drains down. healing tops it straight up
@@ -361,6 +368,8 @@ class Character {
     if (shove.x || shove.y) {
       const want = { x: shove.x * dt, y: shove.y * dt };
       const pushed = this.moveBy(world, want.x, want.y);
+      // off a cliff, as fast as it was going (fallOn())
+      if (this.fall) return;
       // nothing slows it in the air
       const fade = this.flung && (this.flung.up > 0 || !this.flung.down) ? 0 : COMBAT.pushFade;
       let stopped = 0;
@@ -384,6 +393,7 @@ class Character {
   // slides along things it hits at an angle. for each one the map stops the feet at walls
   // (tilemap.js), and then other characters' feet can cut it shorter
   moveBy(world, dx, dy) {
+    const wanted = { x: dx, y: dy };
     const feet = this.feetBox();
     const x = this.stopAtOthers(world, feet, 'x', world.map.moveAlongX(feet, dx));
     // walking straight into the edge of a post steps round it instead of stopping dead (slipRound())
@@ -404,6 +414,11 @@ class Character {
     }
     this.x += x + slid;
     this.y += y;
+    // stopped at the edge of a cliff it's going too fast to stop at
+    if (typeof Cliffs !== 'undefined' && (this.roll || this.flung || this.hops || this.pushedHard())) {
+      const cut = { x: Math.abs(wanted.x - x) > 0.01 ? wanted.x : 0, y: Math.abs(wanted.y - y) > 0.01 ? wanted.y : 0 };
+      if (cut.x || cut.y) goOver(this, world, wanted.x, wanted.y) || goOver(this, world, cut.x, cut.y); // cliffs.js
+    }
     return { x: x + slid, y };
   }
 
@@ -504,7 +519,7 @@ class Character {
   // shoved hard or already rolling. a press that can't roll yet is remembered (rollBuffer)
   canRoll(staggered) {
     const swinging = this.swing && !this.swing.windingUp && this.swing.time < this.swing.weapon.swingTime * ROLL.swingOut;
-    return !this.roll && this.breath >= 1 && !swinging && !staggered && this.rollCooldown === 0 && !this.pushedHard();
+    return !this.roll && !this.fall && this.breath >= 1 && !swinging && !staggered && this.rollCooldown === 0 && !this.pushedHard();
   }
 
   // a roll (ROLL in config.js) the way it's walking, or the way it's facing if it's standing still
@@ -536,6 +551,8 @@ class Character {
     const step = far * (rollGone(time + dt) - rollGone(time));
     this.roll.trail.push({ x: this.x, y: this.y, time });
     this.moveBy(world, Math.cos(angle) * step, Math.sin(angle) * step);
+    // rolled off a cliff, it's a jump now
+    if (this.fall) return 0;
     this.roll.time += dt;
     const over = this.roll.time - ROLL.time;
     if (over < 0 && !(this.roll.strike && this.roll.time >= ROLL.attackFrom)) return dt;
@@ -579,14 +596,14 @@ class Character {
     this.freeze(ROLL.dodgeStop);
   }
 
-  // how high off the ground it is, px (Leap and fling() in weapons.js)
+  // how high off the ground it is, px (Leap and fling() in weapons.js, goOver() in cliffs.js)
   get air() {
-    return this.flung?.up ?? this.swing?.air ?? 0;
+    return this.fall?.up ?? this.flung?.up ?? this.swing?.air ?? 0;
   }
 
   // is it in the bit of a roll where attacks go through it?
   dodging() {
-    return !this.dead && this.roll !== null && this.roll.time < ROLL.invincible;
+    return !this.dead && this.roll !== null && !this.fall && this.roll.time < ROLL.invincible;
   }
 
   // how much of the usual wait for another roll, and for its breath, it has in what it's wearing (the quick charm)
@@ -639,7 +656,7 @@ class Character {
   // can attacks hit it? not once it's dead, in the invincible start of a roll (ROLL.invincible), or
   // just after a hit (its hitInvincible) or a respawn (safe), or up in the air. swings and arrows check this (weapons.js)
   hittable() {
-    return !this.dead && (this.flung !== null || this.air <= LEAP.over) && this.invincible === 0 && this.safe === 0 && !this.dodging();
+    return !this.dead && ((this.flung !== null && !this.fall) || this.air <= LEAP.over) && this.invincible === 0 && this.safe === 0 && !this.dodging();
   }
 
   // cuts down amount (movement along 'x' or 'y') so the feet stop right up against any living
@@ -1115,7 +1132,7 @@ class Character {
 
   // the gun it's holding (isGun() in guns.js), always drawn in its hands, or null. not once it's dead
   heldGun() {
-    const weapon = this.dead || this.rolling() || this.flung ? null : this.currentWeapon();
+    const weapon = this.dead || this.rolling() || this.flung || this.fall ? null : this.currentWeapon();
     return typeof isGun !== 'undefined' && isGun(weapon) ? weapon : null;
   }
 
@@ -1210,7 +1227,7 @@ class Character {
     const [w, h, gap] = [10, 4, 2];
     const shake = this.winded > 0 ? Math.round(Math.sin(this.winded * 60) * 2) : 0;
     const left = Math.round(this.x - (ROLL.breaths * (w + gap) - gap) / 2) + shake;
-    const y = Math.round(this.y - this.h / 2 + this.sink * this.h) - 18;
+    const y = Math.round(this.y - this.h / 2 + this.sink * this.h - this.air) - 18;
     noStroke();
     for (let i = 0; i < ROLL.breaths; i++) {
       const x = left + i * (w + gap);
@@ -1319,8 +1336,7 @@ class Character {
 
   // which way round it is, head over heels through the air (fling() in weapons.js), 0 to FRAME_TURNS (art.js). 0 is upright
   spun() {
-    if (!this.flung) return 0;
-    const turn = Math.round(this.flung.turned * FRAME_TURNS) % FRAME_TURNS;
+    const turn = Math.round((this.flung ?? this.fall)?.turned * FRAME_TURNS) % FRAME_TURNS || 0;
     return turn < 0 ? turn + FRAME_TURNS : turn;
   }
 

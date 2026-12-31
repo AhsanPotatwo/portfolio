@@ -16,6 +16,7 @@
 //            over the brink, landing its height further down the screen (sunShade()). a lamp lights nothing
 //            up on a hill it's below (lampShade()). it all goes by the rock as it's drawn (surface())
 //   shots    fly out over a cliff from the top of it, and stop at it from below (passes()). seeing's the same
+//   falling  walking stops at the drop, but rolling, being knocked back and being batted all go over it (goOver())
 //
 // the sheets (tiles/normal/cliff_*.png), CLIFF_PX px a tile. every piece fills its tile out to the edges, so cliffs line
 // up with the ground beside them like any other tile:
@@ -208,6 +209,66 @@ const Cliffs = {
       kept.set('all', this.shapes(map).cliffs.filter((b) => b.kind === 'side').map((b) => ({ x: b.way === 'right' ? b.x0 : b.x1 - CLIFF_RIM, y: b.y0, w: CLIFF_RIM, h: b.y1 - b.y0 })));
     }
     return kept.get('all');
+  },
+
+  // ---------- going over the edge ----------
+
+  // where feet (a box) come down if they carry on towards x, y over a drop, or null if there isn't one within
+  // CLIFF_FALL.brink px (or `look`), or nowhere clear to land. { x, y (px from here, as it looks: straight down the screen
+  // from the edge is still over the edge), height (px), clear (how far out they're past the rock, px), out }. they go as
+  // far out as they'd get in the time it takes, far(height) px, or less if there's something there
+  drop(map, feet, x, y, far, look = CLIFF_FALL.brink) {
+    const long = Math.hypot(x, y);
+    if (!map.forFrame || !this.on(map) || !long) return null;
+    const [middleX, middleY] = [feet.x + feet.w / 2, feet.y + feet.h / 2];
+    const on = this.kind(map, map.colAt(middleX), map.rowAt(middleY));
+    const from = this.level(map, middleX, middleY);
+    if (from <= 0 || on === 'steps' || on === 'front') return null;
+    // a look from far off is rougher, since every enemy up there does it every frame
+    const step = look > CLIFF_FALL.brink ? 8 : 2;
+    let spot = null;
+    for (let out = step; out <= (spot ? far(spot.height) : look); out += step) {
+      const over = { ...feet, x: feet.x + (x / long) * out, y: feet.y + (y / long) * out };
+      if (this.wallsOff(map, over, from)) break;
+      const height = this.under(map, over, from);
+      if (spot && height !== spot.height) break;
+      if (height) spot = { x: over.x - feet.x, y: over.y - feet.y, height, clear: spot?.clear ?? out, out };
+    }
+    return spot;
+  },
+
+  // the tiles a box touches, [col, row] each
+  tilesOf(map, box) {
+    const tiles = [];
+    for (let row = map.rowAt(box.y); row <= map.rowAt(box.y + box.h - 0.01); row++) {
+      for (let col = map.colAt(box.x); col <= map.colAt(box.x + box.w - 0.01); col++) tiles.push([col, row]);
+    }
+    return tiles;
+  },
+
+  // is there something in the way of a box that's from px up: higher ground, or anything solid on its own?
+  wallsOff(map, box, from) {
+    const level = (col, row) => this.level(map, (col + 0.5) * TILE, (row + 0.5) * TILE);
+    const stopped = this.tilesOf(map, box).some(([col, row]) => {
+      if (!map.get(col, row)) return true;
+      const up = level(col, row);
+      return up > from || (up === from && this.kind(map, col, row) !== 'front' && map.blocksFeet(col, row));
+    });
+    return stopped || (map.posts ?? []).some((post) => boxesOverlap(box, post) && level(map.colAt(post.x), map.rowAt(post.y)) === from);
+  },
+
+  // how far below a box from px up the ground is, px, or 0 if it can't land there. ground lower down is drawn that
+  // much further down the screen
+  under(map, box, from) {
+    for (let height = TILE; height <= from; height += TILE) {
+      const down = { ...box, y: box.y + height };
+      const clear = this.tilesOf(map, down).every(([col, row]) => {
+        const kind = this.kind(map, col, row);
+        return kind !== 'front' && kind !== 'steps' && !map.blocksFeet(col, row) && this.level(map, (col + 0.5) * TILE, (row + 0.5) * TILE) === from - height;
+      });
+      if (clear) return [...(map.posts ?? []), ...this.rims(map)].some((solid) => boxesOverlap(down, solid)) ? 0 : height;
+    }
+    return 0;
   },
 
   // a body's wider than its feet, so on steps with rock beside them its arms would go into it. how far to move
@@ -974,3 +1035,122 @@ const Terraces = Object.assign(Object.create(Cliffs), {
     return true;
   },
 });
+
+// ---------- falling ----------
+
+// going over a cliff, px, px/s and seconds. brink: how far past the edge there has to be somewhere to land. gravity: the
+// same as being batted's (FLING in weapons.js). a roll or a hop jumps off, up at `hop` and out at `carry`, and lands on
+// its feet. anyone knocked off keeps the speed they were going and goes head over heels.
+// hurts: the damage of being knocked off, for each tile down. stagger: how long they're down for, and from `dazes` tiles
+// up a daze (DAZE.least). then a jump coming down on someone: how close, and each tile's damage and the shove.
+// shake: px of it a tile, thud: the sound. look: how far off an enemy sees a way to jump down after you
+const CLIFF_FALL = {
+  brink: 64, gravity: 1400, hop: 190, carry: 250, hurts: 10, stagger: 0.5, dazes: 2,
+  stomp: 30, stompDamage: 8, stompKnockback: 260, shake: 1.5, shakeTime: 0.15, thud: ['club-slam', 1.6, 0.3], look: 220,
+};
+
+// takes who over the edge they've just been stopped at, headed x, y, and gives back whether there was one. their feet
+// are on the low ground from then on and it's how high up they are that changes, so shadows, sorting and what's in their way are
+// all the ground's they'll land on. fall: { x, y (where from), by (where to from there), clear (the part of it till they're
+// past the rock), jumped, rolled (how far through its roll it was), start, rise, lasts, time, up, turned }
+function goOver(who, world, x, y) {
+  const f = who.flung;
+  const jumped = !f && Boolean(who.roll || who.hops);
+  const speed = jumped ? CLIFF_FALL.carry : Math.hypot(who.pushVelocity.x, who.pushVelocity.y);
+  const start = f?.up ?? 0;
+  const rise = jumped ? CLIFF_FALL.hop : f && !f.down ? f.rise : 0;
+  const lasts = (height) => (rise + Math.sqrt(rise ** 2 + 2 * CLIFF_FALL.gravity * (start + height))) / CLIFF_FALL.gravity;
+  const spot = Cliffs.drop(world.map, who.feetBox(), x, y, (height) => speed * lasts(height));
+  if (!spot) return false;
+  const { height } = spot;
+  // dust off the edge, before their feet are down there
+  who.rollDust(Math.atan2(y, x));
+  who.y += height;
+  who.fall = { x: who.x, y: who.y, by: { x: spot.x, y: spot.y }, height, clear: spot.clear / spot.out, jumped, rolled: who.roll?.time ?? 0, start: start + height, rise, lasts: lasts(height), time: 0, up: start + height, turned: 0 };
+  who.swing = who.follow = null;
+  who.velocity = { x: 0, y: 0 };
+  if (who.roll) who.roll.trail = [];
+  if (f) {
+    f.down = f.hopping = false;
+    // the further down, the more times round
+    f.turns = Math.round(f.turned) + (Math.cos(f.angle) < 0 ? -1 : 1) * Math.max(Math.abs(f.turns - Math.round(f.turned)), Math.round(height / TILE / 2), 1);
+  }
+  if (!jumped) who.cry?.('launch'); // enemy.js
+  return true;
+}
+
+// moves someone falling, and lands them
+function fallOn(who, dt, world) {
+  const fall = who.fall;
+  const left = fall.lasts - fall.time;
+  fall.time = Math.min(fall.lasts, fall.time + dt);
+  const part = fall.time / fall.lasts;
+  who.x = fall.x + fall.by.x * part;
+  who.y = fall.y + fall.by.y * part;
+  fall.up = part < 1 ? Math.max(0, fall.start + fall.rise * fall.time - (CLIFF_FALL.gravity * fall.time ** 2) / 2) : 0;
+  if (who.roll) who.roll.time = lerp(fall.rolled, ROLL.time, part);
+  if (who.flung) {
+    who.flung.up = fall.up;
+    tumble(who, dt, left); // weapons.js
+  } else if (!fall.jumped) fall.turned = part * (fall.by.x < 0 ? -1 : 1);
+  if (part < 1) return;
+  who.fall = null;
+  // what it's landed on, for its dust
+  who.tile = world.map.footing(...feetTile(who, world.map)); // warps.js
+  who.squash = COMBAT.squashTime;
+  const tiles = fall.height / TILE;
+  who.camera?.shake(CLIFF_FALL.shake * tiles, CLIFF_FALL.shakeTime);
+  if (fall.jumped) return landJump(who, world, fall, tiles);
+  if (who.flung) {
+    who.flung.rise = 0;
+    touchDown(who, world); // weapons.js
+  } else {
+    who.pushVelocity = { x: 0, y: 0 };
+    who.pushLocked = false;
+    who.rollDust(undefined, 'slam-dust');
+    who.rollSound(CLIFF_FALL.thud);
+  }
+  const damage = CLIFF_FALL.hurts * tiles;
+  if (!who.inPreview) DamageNumbers.add(who, damage, Boolean(who.camera));
+  who.stagger = Math.max(who.stagger, CLIFF_FALL.stagger);
+  if (tiles >= CLIFF_FALL.dazes && !who.camera) daze(who, DAZE.least);
+  who.hurt(damage);
+}
+
+// on its feet off a jump. an attack asked for on the way down's a counter, and you land on whoever's under you
+function landJump(who, world, fall, tiles) {
+  if (!who.roll) {
+    who.rollDust();
+    who.rollSound(ROLL.landSound);
+  } else {
+    if (who.roll.strike) who.counter = ROLL.counterTime;
+    who.endRoll(Math.hypot(fall.by.x, fall.by.y) / fall.lasts);
+  }
+  // only the player's, an enemy coming down on you would be out of nowhere
+  if (!who.camera) return;
+  const feet = who.feetBox();
+  const at = { x: feet.x + feet.w / 2, y: feet.y + feet.h / 2 };
+  const stomp = { ...WEAPON_DEFAULTS, damage: CLIFF_FALL.stompDamage * tiles, knockback: CLIFF_FALL.stompKnockback, stagger: CLIFF_FALL.stagger, hitStop: 0.05 };
+  for (const t of who.targets(world)) {
+    if (t.hittable() && inSplash(t, at.x, at.y, CLIFF_FALL.stomp)) hitWith(who, t, stomp, Math.atan2(t.y - who.y, t.x - who.x));
+  }
+}
+
+// which way an enemy up on a hill goes to jump down after player, or null if that's no way to them (they're not below
+// it, there's no edge towards them, or it's worse to stand on down there). it'll hop off when it gets there
+function hopDown(enemy, map, player) {
+  if (!map.forFrame || !Cliffs.on(map)) return null;
+  const from = Cliffs.level(map, enemy.x, feetY(enemy)); // enemies.js
+  const to = Cliffs.level(map, player.x, feetY(player));
+  if (player.fall || to >= from) return null;
+  // where they'd be if they were up here
+  const [x, y] = [player.x - enemy.x, feetY(player) - (from - to) - feetY(enemy)];
+  const feet = enemy.feetBox();
+  for (const way of [towards(x, y), towards(x, 0), towards(0, y)]) {
+    const spot = Cliffs.drop(map, feet, way.x, way.y, () => 0, CLIFF_FALL.look);
+    if (!spot) continue;
+    const down = map.footing(map.colAt(enemy.x + spot.x), map.rowAt(feetY(enemy) + spot.y + spot.height));
+    if (tileHarm(down) <= tileHarm(enemy.tile)) return way; // pathfinding.js
+  }
+  return null;
+}

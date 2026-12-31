@@ -259,6 +259,13 @@ function huntAlongPath(enemy, world, dt, caution, style, leash) {
     }
   }
 
+  // straight down off a cliff after them, rather than all the way round by the steps (cliffs.js)
+  const down = typeof Cliffs !== 'undefined' && player && !friend && !tooFar && !isShooting(enemy) ? hopDown(enemy, map, player) : null;
+  if (down) {
+    enemy.plan = null;
+    return walked(enemy, { move: down, aim, attack: false, hop: true });
+  }
+
   // 3. being stuck, and giving way
   const stuck = checkStuck(enemy, world, dt, attack);
   // giving way (checkStuck()) ends once the one with right of way has moved on or died, or the wait's up

@@ -147,7 +147,7 @@ Object.assign(Lighting, {
       const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24) + (c.flung ? TILE : 0);
       const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24) + c.air;
       const shift = offGrid(c, cell, step);
-      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, top: 0, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift });
+      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, top: 0, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift, fall: c.fall });
       // and what's in its hands, only for its shadow: standing up from its feet like its body, so the two
       // make the one shape
       const reach = c.weaponReach();
@@ -428,6 +428,8 @@ Object.assign(Lighting, {
     const drove = (t) => Boolean(t.owner.carried) && (footOf(t.owner).x !== t.foot.x || footOf(t.owner).y !== t.foot.y);
     const moved = f.things.filter((t) => t.seen && t.slot && !t.held && (t.owner instanceof Character ? !still(t) : drove(t)));
     if (!moved.length) return false;
+    // someone's just gone over a cliff, or landed: their feet are somewhere else altogether (goOver() in cliffs.js)
+    if (moved.some((t) => t.owner instanceof Character && t.owner.fall !== t.fall)) return false;
     // where a thing's light and bloom go
     const box = (t) => {
       const x = t.box.x + Math.floor(t.shift.x / cell) * cell;
@@ -577,9 +579,9 @@ Object.assign(Lighting, {
   },
 
   // where sample() reads thing t's feet's light on a canvas whose top left is world ox, oy: its left
-  // column and row, light px
+  // column and row, light px. falling off a cliff that's the light up where they are, not down in its shade
   sampledAt(t, ox, oy, cell, nudgeX, nudgeY) {
-    const row = t.shadow === 'box' ? t.foot.y : t.foot.y - cell;
+    const row = t.shadow === 'box' ? t.foot.y : t.foot.y - cell - (t.fall?.up ?? 0);
     return { sx: (t.box.x - ox) / cell + nudgeX, sy: Math.floor((row - oy) / cell) + nudgeY };
   },
 

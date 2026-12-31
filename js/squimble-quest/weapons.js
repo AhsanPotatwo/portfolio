@@ -693,25 +693,30 @@ function flungSquash({ angle, since }) {
   return (Math.abs(Math.cos(angle)) > 0.7 ? -1 : 1) * FLING.squeeze * Math.cos(since * FLING.wobble) * Math.exp(-since * FLING.settle);
 }
 
-// moves someone flying up and down, into whoever's in the way, and lands them. walk() moves them along (character.js)
+// turns someone flying round by however much gets them upright again just as they land, in `left` seconds, with dust off
+// the back of them
+function tumble(who, dt, left) {
+  const f = who.flung;
+  f.turned += (f.turns - f.turned) * (f.down ? 1 : Math.min(1, dt / Math.max(left, dt)));
+  f.since += dt;
+  f.puff -= dt;
+  if (f.down || f.puff > 0) return;
+  f.puff = FLING.trail;
+  // a bit further up the screen so it's behind them
+  if (!who.inPreview) Particles.burst('fling-trail', who.x - Math.cos(f.angle) * who.w / 2, who.y + who.h / 2 - 4, { height: who.h / 2 + f.up });
+}
+
+// moves someone flying up and down, into whoever's in the way, and lands them. walk() moves them along (character.js),
+// or over a cliff fallOn() does it all (cliffs.js)
 function flyOn(who, dt, world) {
   const f = who.flung;
-  // round by however much gets it upright again just as it lands
-  const falling = (f.rise + Math.sqrt(f.rise ** 2 + 2 * FLING.gravity * f.up)) / FLING.gravity;
-  f.turned += (f.turns - f.turned) * (f.down ? 1 : Math.min(1, dt / Math.max(falling, dt)));
-  f.since += dt;
+  tumble(who, dt, (f.rise + Math.sqrt(f.rise ** 2 + 2 * FLING.gravity * f.up)) / FLING.gravity);
   f.rise -= FLING.gravity * dt;
   f.up = Math.max(0, f.up + f.rise * dt);
   if (f.up === 0 && !f.down) touchDown(who, world);
   else if (f.up === 0 && f.hopping) {
     f.hopping = false;
     who.rollDust(f.angle);
-  }
-  f.puff -= dt;
-  if (!f.down && f.puff <= 0) {
-    f.puff = FLING.trail;
-    // off the back of them, and a bit further up the screen so it's behind them
-    if (!who.inPreview) Particles.burst('fling-trail', who.x - Math.cos(f.angle) * who.w / 2, who.y + who.h / 2 - 4, { height: who.h / 2 + f.up });
   }
   const reach = roundFeet(who.feetBox());
   for (const other of f.attacker.targets(world)) {

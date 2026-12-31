@@ -594,7 +594,7 @@ function shockDebris(s, map, from) {
 
 // the shadow under someone air px up, smaller the higher they are. world positions
 function drawAirShadow(who, air) {
-  const wide = (who.w * (0.95 - 0.35 * (air / LEAP.height))) / 2;
+  const wide = (who.w * (0.95 - 0.35 * Math.min(1, air / LEAP.height))) / 2;
   const at = snapBox(Math.round(who.x), Math.round(who.y + feetBelowCentre(who.settings)), 0, 0); // art.js
   drawingContext.fillStyle = 'rgba(0, 0, 0, 0.34)';
   const rows = Math.round((wide * 0.42) / ART_SCALE);

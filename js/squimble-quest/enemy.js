@@ -126,12 +126,12 @@ class Enemy extends Character {
   updateCries(dt, world) {
     this.yelpIn -= dt;
     this.hush -= dt;
-    if (this.crying?.kind === 'launch' && (!this.flung || this.flung.down)) {
+    if (this.crying?.kind === 'launch' && !this.fall && (!this.flung || this.flung.down)) {
       Sound.stop(this.crying.voice);
       this.crying = null;
     }
     this.mutterIn -= dt * (this.chasing ? CRIES.riled : 1);
-    if (this.mutterIn > 0 || this.hush > 0 || this.dead || this.flung || this.stagger > 0) return;
+    if (this.mutterIn > 0 || this.hush > 0 || this.dead || this.flung || this.fall || this.stagger > 0) return;
     this.mutterIn = randomBetween(...CRIES.mutter);
     if (!this.cry(this.chasing ? 'angry' : 'idle')) return;
     for (const ally of world.enemies) ally.hush = randomBetween(...CRIES.gap);

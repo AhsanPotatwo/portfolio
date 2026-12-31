@@ -649,7 +649,9 @@ function drawScene() {
   for (const c of [player, ...enemies]) {
     if (c.dead) continue;
     c.swing?.drawFloor?.();
-    if (c.flung?.up > 0) drawAirShadow(c, c.flung.up); // swings.js
+    // off a cliff, once it's past the rock (cliffs.js)
+    const up = c.fall && c.fall.time < c.fall.lasts * c.fall.clear ? 0 : c.fall?.up ?? c.flung?.up;
+    if (up > 0) drawAirShadow(c, up); // swings.js
   }
   GroundShade.draw(worldMap, view); // groundshade.js
   Lighting.peopleShadows([player, ...enemies, ...npcs].filter((c) => !c.dead && c.x > view.left - TILE && c.x < view.right + TILE && c.y > view.top - TILE && c.y < view.bottom + TILE)); // lighting.js

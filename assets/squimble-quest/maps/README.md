@@ -118,6 +118,8 @@ Paint them with the three tiles in the Hills folder. The corners, edges, shadows
 - `cliff-side` is the left or right edge. Run it up the screen from the end of a face.
 - `cliff-steps` is the way up. Swap it for part of a face, one row longer at the bottom.
 
+Walking stops at the edge. Rolling jumps off it, and anyone knocked back or batted over it falls and gets hurt, more the higher it is (`CLIFF_FALL` in `cliffs.js`). Enemies jump down after you. Leave clear ground at the foot: with nowhere to land, or a fence along the top, the edge is as solid as a wall.
+
 A hill has no back, so it has to go on up to the top of the map or to a higher hill. **Map > Check for problems** says if the heights don't add up.
 
 ## File format
