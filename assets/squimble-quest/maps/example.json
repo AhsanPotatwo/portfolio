@@ -1092,9 +1092,7 @@
     { "type": "dummy", "col": 16, "row": 2, "id": "he0019" },
     { "type": "dummy", "col": 19, "row": 2, "id": "he001a" }
   ],
-  "npcs": [
-    { "type": "squimble-final", "col": 3, "row": -2, "id": "sqfin1" }
-  ],
+  "npcs": [],
   "warps": [
     { "name": "hut", "col": -16, "row": -9, "to": "hut", "toWarp": "exit", "activate": "interact", "enemies": true },
     { "name": "magic-door", "col": -5, "row": -9, "cols": 2, "to": "magic-room", "toWarp": "magic-door", "activate": "magic", "enemies": false },
