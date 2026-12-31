@@ -26,7 +26,7 @@
 //                          like a jingling cart. each spawn can pick its own. null is silent
 //   width, height          body size in px
 //   feetWidth, feetHeight  the bit at the bottom that bumps into walls
-//   printSize              how big its footprints are, times the squimble's, or null to go by feetWidth
+//   printSize              how big its footprints are, times the squimble's, 0 for none, or null to go by feetWidth
 //   speed                  px/s, if their ai walks
 //   colour, outline        placeholder colours
 //   image                  their picture standing still (art.js: a file, or a sheet of frames and

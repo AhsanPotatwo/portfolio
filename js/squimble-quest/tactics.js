@@ -55,6 +55,7 @@ const STYLES = {
   lancer: { engage: 7, ring: 14, strafe: 0.6, pace: 0.8, rush: 1, stalk: 0.4, blows: [1, 2], rest: [0.3, 0.7], back: [0.2, 0.4], dodge: 0.4, keep: 0.6, cost: 1 },
   crusher: { engage: 7, ring: 24, strafe: 0.3, pace: 0.75, rush: 1.15, stalk: 0.9, blows: [1, 2], rest: [0.4, 0.9], back: [0, 0], dodge: 0, charge: 1.6, cost: 1 },
   swarmer: { engage: 7, ring: 60, strafe: 1, pace: 1, rush: 1.3, stalk: 1.3, blows: [1, 1], rest: [0.3, 1.1], back: [0.35, 0.7], dodge: 0.15, cost: 0.5 },
+  crawler: { engage: 7, ring: 6, strafe: 0.1, pace: 0.9, rush: 1.3, stalk: 0.4, blows: [1, 1], rest: [0.3, 0.9], back: [0, 0], dodge: 0, cost: 1 },
   archer: { near: 0.4, far: 0.8, strafe: 0.8, pace: 0.8, blows: [1, 2], rest: [0.2, 0.6], dodge: 0.6, cost: 1 },
   gunner: { near: 0.35, far: 0.75, strafe: 1, pace: 0.9, blows: [2, 4], rest: [0.5, 1.1], dodge: 0.5, cost: 1 },
   lobber: { near: 0.5, far: 0.8, strafe: 0.35, pace: 0.7, blows: [1, 1], rest: [0.6, 1.5], dodge: 0, cost: 1 },

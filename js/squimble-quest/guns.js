@@ -509,6 +509,7 @@ const Marks = {
   // washes paint off round world x, y: an art px at a time, each by chance, so a stream wears it
   // away. up art px above it and down below (water runs down a wall)
   wash(map, x, y, up, down = up) {
+    Goo.wash(map, Math.round(x / ART_SCALE), Math.round(y / ART_SCALE), up, down); // goo.js
     const wet = this.washable.get(map);
     if (!wet?.size) return;
     const layer = Fires.scorchLayer(map);

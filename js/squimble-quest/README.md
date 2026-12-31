@@ -40,7 +40,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Maps, warps, ids | `maps.js`, `mapfile.js` (format), `tilemap.js`, `warps.js`, `teleport.js` (what a teleporter does to you), `magicdoor.js` (what the magic door does), `warpgraph.js` |
 | Tiles, dual grid, liquids | `tiles.js`, `tileeditor.js`, `dualgrid.js`, `cliffs.js` (hills and how high the ground is), `wakes.js`, `surface.js`, `footprints.js`, `rain.js` (wet ground, puddles), `mist.js` (low mist, set in a look) |
 | Plants (grass, flowers, shrubs) | `plants.js`, kinds are objects with a `plant` setting |
-| Trees | objects with `tree` on (objects.js): a few different trees on a sheet, blown about px by px in the grass's wind, `Plants.swayed()`. `shadowImage` is them cut across every so far up, which their shadows are laid from (`laySlices()`; carts, tables and stalls have one too, for their legs, wheels and awnings), `crown` shades the ground, `groundImage` is what's fallen under them, `Plants.shake()` when they're hit, `Plants.treeOpening()` while you're behind one |
+| Trees | objects with `tree` on (objects.js): a few different trees on a sheet, blown about px by px in the grass's wind, `Plants.swayed()`. `shadowImage` is them cut across every so far up, which their shadows are laid from (`laySlices()`; carts, tables and stalls have one too, for their legs, wheels and awnings, and so do enemies that lie along the floor, `lyingShape()`), `crown` shades the ground, `groundImage` is what's fallen under them, `Plants.shake()` when they're hit, `Plants.treeOpening()` while you're behind one |
 | Lily pads | `lilypads.js`, objects with a `pads` setting |
 | Butterflies, birds, birdsong, crickets | `critters.js`, on any outside map with plants |
 | Ducks | `ducks.js`, on the water by any `duck-house` |
@@ -52,7 +52,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | An NPC's day: where they go, when, doors, stalls opening and shutting, lit windows | `routines.js`, a `day` on the NPC in the map file. `dayplanner.js` is the editor's planner for it |
 | NPCs talking: the text box, and words floating over them | `dialogue.js`, `chatter.js`, an NPC's `dialogue`, `mutters` and `chats` |
 | Characters, AI | `character.js`, `behind.js` (the outline behind things), `player.js`, `enemies.js`, `npc.js`, `pathfinding.js`, `tactics.js` (fighting styles) |
-| Combat | `weapons.js`, `swings.js`, `batting.js`, `pan.js`, `poses.js`, `guns.js`, `weaponeditor.js`, `items.js`, `itemglow.js` |
+| Combat | `weapons.js`, `swings.js`, `batting.js`, `pan.js`, `poses.js`, `guns.js`, `goo.js` (what melting enemies leave on the floor), `weaponeditor.js`, `items.js`, `itemglow.js` |
 | Inventory, chests | `inventory.js`, `storageeditor.js`, `interact.js` |
 | Art and looks | `art.js`, `looks.js` |
 | Music over a whole map | `music.js`, songs in `assets/squimble-quest/music/`, picked by the map's look |

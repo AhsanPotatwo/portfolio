@@ -40,6 +40,7 @@
 //   ducks.js      ducks and ducklings on the water round a duck house (after critters.js)
 //   spacewindow.js  the view out of the training deck's big window: a planet, sun, moon and stars
 //   wordring.js   words that go round and round something that glows
+//   goo.js        what melting things leave on the floor: creeps, pools and dries to a stain
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
 //   junk.js       throwing junk: old boots, cans and tyres, lobbed by the sqwomp lobber
 //   heldlights.js flashlights, torches and lanterns in the hand, where their light shines from
@@ -844,6 +845,7 @@ function draw() {
   if (!WarpGraph.active && !SoundEditor.active && !paused) ParticleEmitters.update(dt, worldMap, gameCamera.view());
   // the map's fire burns and spreads, fed by everything burning (fire.js)
   if (!paused) Fires.update(dt, worldMap, gameCamera.view());
+  if (!paused) Goo.update(dt, worldMap); // goo.js
   // grass and the like sways, and feels everything that's just moved, swung, flown or burnt (plants.js)
   if (!paused) Plants.update(dt, worldMap, gameCamera.view());
   if (!paused) LilyPads.update(dt, worldMap, gameCamera.view()); // lilypads.js

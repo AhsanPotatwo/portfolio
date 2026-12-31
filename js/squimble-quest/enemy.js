@@ -100,6 +100,7 @@ class Enemy extends Character {
     const controls = this.following ? this.followThroughWarp(dt) : this.think(world, dt);
     super.update(controls, dt, world);
     if (this.type.cries) this.updateCries(dt, world);
+    if (this.type.oozes) Goo.ooze(this, this.type.oozes, dt, world.map); // goo.js
   }
 
   // makes one of its cries, over whatever it was saying. gives back whether it did: not if it's too far away to
@@ -154,6 +155,7 @@ class Enemy extends Character {
   // hit by attacker (hitWith() in weapons.js). it always notices (sensePlayer() in enemies.js)
   struck(attacker) {
     this.struckBy = attacker;
+    if (this.type.oozes && !this.inPreview) Goo.splash(worldMap, this.x, this.y + this.h / 4, Math.atan2(this.y - attacker.y, this.x - attacker.x));
     // still wailing through the air, unless that was a wall
     if (this.flung ? !this.flung.smacked : this.yelpIn > 0) return;
     if (this.cry('hurt')) this.yelpIn = randomBetween(...CRIES.rest);
@@ -233,6 +235,7 @@ class Enemy extends Character {
     if (this.health > 0) return;
     this.dead = true;
     this.burstParticles(this.deathParticles);
+    if (this.type.oozes) Goo.burst(worldMap, this.x, this.y + this.h / 2 - 8, this.w * 1.1, this.type.oozes);
     const down = feetBelowCentre(this.settings);
     Drops.spill(worldMap, this.x, this.y + down, down, this.type.dubloons);
     Remains.add(this);

@@ -88,9 +88,9 @@ let lying = [];
 const sand = { speed: 1, prints: 1 };
 const grass = { speed: 1, prints: 0 };
 const beach = { ...floor, get: (col) => (col < 10 ? sand : grass), colAt: (x) => Math.floor(x / 32), rowAt: (y) => Math.floor(y / 32), moveAlongX: (b, dx) => dx, moveAlongY: (b, dy) => dy, objectsAt: () => lying };
-function walkOn(x, controls, seconds) {
+function walkOn(x, controls, seconds, settings = {}) {
   Footprints.clear();
-  const c = new soft.Character(x, 0, { ...soft.PLAYER, weapon: null });
+  const c = new soft.Character(x, 0, { ...soft.PLAYER, weapon: null, ...settings });
   c.worn = () => [];
   for (let i = 0; i < Math.round(seconds * 60); i++) c.update(controls, 1 / 60, { map: beach, characters: [c], arrows: [] });
   return Footprints.list;
@@ -101,6 +101,7 @@ for (let i = 1; i < trail.length; i++) assert(trail[i].y !== trail[i - 1].y, 'le
 for (let i = 2; i < trail.length; i++) assert.strictEqual(trail[i].y, trail[i - 2].y, 'each foot keeps to its own line');
 Footprints.update(PRINTS.life + 0.01);
 assert.strictEqual(Footprints.list.length, 0, 'they fill in');
+assert.strictEqual(walkOn(-300, right, 2, { printSize: 0 }).length, 0, 'a size of 0 leaves none');
 const edge = walkOn(200, right, 2);
 assert(edge.length > 0 && edge.every((p) => (p.x + 14) * 2 <= 320), 'none reach onto the grass');
 lying = [{ type: 'tree' }];

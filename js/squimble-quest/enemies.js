@@ -15,7 +15,19 @@
 //   width, height          its hitbox in px, what attacks hit. a sprite can be any size over it
 //   feetWidth, feetHeight  the bit at the bottom that bumps into walls
 //   printSize              how big its footprints are, times the squimble's, or null to go by feetWidth
-//                          (footprints.js)
+//                          (footprints.js). 0 leaves none
+//   oozes                  how much goo it leaves on the floor wherever it goes, and bleeds and dies into (goo.js). 0
+//                          none, 1 plenty
+//   gait                   how fast each frame of its walkImage goes, times its speed, for one that hauls itself along
+//                          instead of walking evenly, like [0.3, 1.5, 2.1, 1.3, 0.5, 0.3]. about 1 on average. null is even
+//   stepSounds             what it sounds like moving, instead of the floor's footsteps, or null
+//   shadowImage            its shadow is normally its picture stood on edge, which is right for anyone upright. one that
+//                          lies along the floor needs its real shape: a sheet of it seen from straight above, cut across
+//                          every shadowEvery art px up. a row for each frame of its image, walkImage, attackImage,
+//                          hurtImage and deathImage (the ones it has), and across it all the cuts facing down, then left,
+//                          right and up, so frames is 4 times the cuts. each cut's bottom edge is its feet line
+//   shadowTall             with a shadowImage, how high off the floor it gets, px (its picture's height counts its length too)
+//   shadowBack             and how far back from its feet line it goes, px, facing [down, left, right, up]
 //   speed                  walking speed in px/s
 //   maxHealth              how much damage it takes to beat it
 //   weapon                 its weapon's settings, like the grunt's claws (weapons.js), or null if it
@@ -106,6 +118,13 @@ const ENEMY_DEFAULTS = {
   feetWidth: 24,
   feetHeight: 14,
   printSize: null,
+  oozes: 0,
+  gait: null,
+  stepSounds: null,
+  shadowImage: null,
+  shadowEvery: 4,
+  shadowTall: null,
+  shadowBack: [0, 0, 0, 0],
   speed: 100,
   maxHealth: 50,
   weapon: null,
@@ -466,6 +485,7 @@ const ENEMY_AIS = {
   lancer: pathfinder(0.15, { style: 'lancer' }),
   crusher: pathfinder(0.08, { style: 'crusher' }),
   swarmer: pathfinder(0.15, { style: 'swarmer' }),
+  crawler: pathfinder(0.08, { style: 'crawler' }),
   archer: pathfinder(0.3, { style: 'archer' }),
   gunner: pathfinder(0.3, { style: 'gunner' }),
   coward: pathfinder(0.5, { style: 'coward' }), // fetches its friends, and only fights when it's cornered

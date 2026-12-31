@@ -37,7 +37,8 @@
 //             top stays lit with the light behind it (facing()). 0 (normal) for flat upright things.
 //             round: that base is round, not a box, with a flat top (a barrel). peak: round, and it
 //             narrows as it goes up (a rock), so it stands half its base taller
-//   characters  always "sprite", from their silhouette
+//   characters  always "sprite", from their silhouette, or their real shape if they lie along the floor (shadowImage
+//             in enemies.js, lyingShape())
 // a building's picture is front wall at the bottom (shadowHeight px of it) and roof above, which is how
 // it knows to light the front by what reaches its base and the roof by the sky.
 // a standing object's front (a building's front wall, anything else's whole picture) stands at its base
@@ -468,14 +469,47 @@ function shadowTilts(along, tilt) {
 // along the ground at most (px, half that for bare branches), the most of them, and how much of the way up its leaves start
 const SLICE = { apart: 9, most: 48, leaves: 0.35 };
 
-// the row of thing t's cross-sections (shadowImage) that's for its picture now, and one's size, art px
+// what Lighting.things() has for a character that lies along the floor (shadowImage in enemies.js): its cross-sections,
+// how much of its picture is its length and not its height, how far back it goes, and how far off the floor it is now
+// (in the air, or sunk in a liquid)
+const LYING_STATES = ['idle', 'walk', 'attack', 'hurt', 'death'];
+
+function lyingShape(c, size) {
+  const s = c.settings;
+  if (!s.shadowImage || !size) return null;
+  const { state, time } = c.artState();
+  const shown = LYING_STATES.includes(state) && s[CHARACTER_STATES[state]] ? state : 'idle'; // character.js
+  let row = 0;
+  let rows = 0;
+  for (const name of LYING_STATES) {
+    if (name === shown) row = rows;
+    if (s[CHARACTER_STATES[name]]) rows += characterArt(s, name)?.frames ?? 0;
+  }
+  const art = characterArt(s, shown);
+  const way = art ? artRow({ directions: 4 }, c.facing) : 0; // art.js
+  return {
+    slices: getArt(s.shadowImage, 'shadow', s.name),
+    cut: { row: row + (art ? artFrame(art, time) : 0), rows, way, every: s.shadowEvery, raised: c.air - c.sunkBy(c.h) },
+    top: size.h - s.shadowTall,
+    depth: s.shadowBack[way],
+  };
+}
+
+// thing t's cross-sections (shadowImage) for its picture now: one's size, art px, which row they're on, the first
+// one's column, how many there are, how far up each is from the last and how far behind its feet line their middle is
 function sliceRow(t) {
+  if (t.cut) {
+    const { w } = frameSize(t.slices);
+    const h = t.slices.img.height / t.cut.rows;
+    const cuts = t.slices.frames / 4;
+    return { w, h, row: t.cut.row, first: t.cut.way * cuts, cuts, every: t.cut.every, under: h / 2 };
+  }
   const type = OBJECT_TYPES[t.owner.type];
   const sheet = getArt(type.image, 'object', type.name); // art.js
   // a row for each of the sheet's different trees, or a stall's open then shut
   const h = t.slices.img.height / (sheet.frames * (type.closedImage ? 2 : 1));
   const shut = type.closedImage && t.map.pictureOf(t.owner) === type.closedImage; // tilemap.js
-  return { w: frameSize(t.slices).w, h, row: (objectFrame(t.owner, sheet, t.map) ?? 0) + (shut ? sheet.frames : 0) };
+  return { w: frameSize(t.slices).w, h, row: (objectFrame(t.owner, sheet, t.map) ?? 0) + (shut ? sheet.frames : 0), first: 0, cuts: t.slices.frames, every: type.shadowEvery, under: GROUND_UNDER };
 }
 
 Object.assign(Lighting, {
@@ -763,19 +797,23 @@ Object.assign(Lighting, {
     const { canvas } = t.slices.img;
     canvas.stamp ??= 0; // (glcanvas.js)
     const obj = t.owner;
-    const type = OBJECT_TYPES[obj.type];
-    const { w, h, row } = sliceRow(t);
+    // nothing for a character
+    const type = t.cut ? {} : OBJECT_TYPES[obj.type];
+    const { w, h, row, first, cuts, every: rise, under: behind } = sliceRow(t);
+    const raised = t.cut?.raised ?? 0;
     const s = canvas.width / t.slices.img.width;
     const x = t.foot.x;
-    const y = t.foot.y - GROUND_UNDER * ART_SCALE;
+    const y = t.foot.y - (t.cut ? t.depth / 2 : GROUND_UNDER * ART_SCALE);
+    // how far the cuts' middle is from there
+    const down = t.foot.y - behind * ART_SCALE - y;
     const a = typeof along === 'function' ? along(x, y) : along;
     if (!a) return false;
     // from a lamp each is bigger the higher up it is, as it's nearer the lamp
     const from = along.light ? this.shadowFrom(along.light, t, a, x, y) : null;
     const sway = type.tree ? Plants.swayOf(obj, t.map) : null; // plants.js
     const pad = (LIGHTING.softness * 4 + 6) * cell;
-    const every = type.shadowEvery * ART_SCALE;
-    const tall = Math.min(t.height - (t.top || 0), t.slices.frames * every);
+    const every = rise * ART_SCALE;
+    const tall = Math.min(t.height - (t.top || 0), cuts * every);
     // a low light (a campfire) shines in under the leaves, so theirs starts behind the trunk, not all round it: how
     // far back that is
     const len = Math.hypot(a.x, a.y) || 1;
@@ -785,22 +823,24 @@ Object.assign(Lighting, {
     const reach = Math.hypot(w, h) * ART_SCALE * (from ? from.z / (from.z - tall) : 1) * 0.5 + pad;
     const [tx, ty] = [x + a.x * tall + (a.x / len) * back, y + a.y * tall + (a.y / len) * back];
     if (clip && (Math.min(x, tx) - reach > clip.x1 || Math.max(x, tx) + reach < clip.x0 || Math.min(y, ty) - reach > clip.y1 || Math.max(y, ty) + reach < clip.y0)) return false;
-    const n = Math.min(SLICE.most, Math.max(Math.ceil(t.slices.frames / 2), Math.ceil((len * tall + back) / (type.crown ? SLICE.apart : SLICE.apart / 2))));
+    const n = Math.min(SLICE.most, Math.max(Math.ceil(cuts / 2), Math.ceil((len * tall + back) / (type.crown ? SLICE.apart : SLICE.apart / 2))));
     const was = { op: ctx.globalCompositeOperation, alpha: ctx.globalAlpha };
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = 1;
     let any = false;
     for (let i = 0; i < n; i++) {
-      const up = ((i + 0.5) / n) * tall;
+      const at = ((i + 0.5) / n) * tall;
+      const up = at + raised;
+      if (up < 0) continue;
       const big = from ? from.z / (from.z - up) : 1;
       const over = sway ? Plants.leanAt(sway, up / t.height) * ART_SCALE : 0;
       const past = back * Math.min(1, up / (tall * SLICE.leaves)) ** 2;
       const sw = w * ART_SCALE * big;
       const sh = h * ART_SCALE * big;
       const left = (from ? from.x + (x + over - from.x) * big : x + over + a.x * up) + (a.x / len) * past - sw / 2;
-      const top = (from ? from.y + (y - from.y) * big : y + a.y * up) + (a.y / len) * past - sh / 2;
+      const top = (from ? from.y + (y + down - from.y) * big : y + down + a.y * up) + (a.y / len) * past - sh / 2;
       if (clip && (left - pad > clip.x1 || left + sw + pad < clip.x0 || top - pad > clip.y1 || top + sh + pad < clip.y0)) continue;
-      ctx.drawImage(canvas, s * Math.floor(up / every) * w, s * row * h, s * w, s * h, left, top, sw, sh);
+      ctx.drawImage(canvas, s * (first + Math.floor(at / every)) * w, s * row * h, s * w, s * h, left, top, sw, sh);
       any = true;
     }
     ctx.globalCompositeOperation = was.op;
@@ -910,6 +950,10 @@ Object.assign(Lighting, {
     for (const w of faces) {
       if (w.y1 > t.foot.y || w.x1 + margin < t.box.x - up * 2 - t.box.w * LIGHTING.widest || w.x0 - margin > t.box.x + t.box.w * (1 + LIGHTING.widest) + up * 2) continue;
       let c = null;
+      if (t.cut) {
+        any = this.layWallCuts(ctx, t, each, light, w, pastFace(w, faces, margin)) || any;
+        continue;
+      }
       for (let n = 0; n <= slices; n++) {
         const fy = t.foot.y - (slices ? (t.depth * n) / slices : 0);
         const a = slices ? each(ax, fy) : a0;
@@ -933,6 +977,55 @@ Object.assign(Lighting, {
     }
     ctx.globalCompositeOperation = was.op;
     ctx.globalAlpha = was.alpha;
+    return any;
+  },
+
+  // layWallShadow() on face w for someone lying along the floor (lyingShape()), only inside clip c: their far end can be
+  // against the wall and only a few px high while their head's as tall as they get, so each of their cuts goes up it
+  // on its own, in a few strips front to back, each px as high as the light passing over it is by the time it's there
+  layWallCuts(ctx, t, each, light, w, c) {
+    if (!artLoaded(t.slices)) return false;
+    const { canvas } = t.slices.img;
+    canvas.stamp ??= 0; // (glcanvas.js)
+    const cut = sliceRow(t);
+    const s = canvas.width / t.slices.img.width;
+    const x = t.foot.x;
+    const tall = Math.min(t.height - t.top, cut.cuts * cut.every * ART_SCALE);
+    const strips = Math.max(1, Math.round(t.depth / 24));
+    const deep = Math.ceil(t.depth / strips / ART_SCALE);
+    const n = Math.ceil(tall / 4);
+    let any = false;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(c.x0, c.y0, c.x1 - c.x0, c.y1 - c.y0);
+    ctx.clip();
+    const base = ctx.getTransform();
+    for (let k = 0; k < strips; k++) {
+      // art px of the cut from its bottom edge, the feet line, up to this strip's far side
+      const back = Math.min(cut.h, (k + 1) * deep);
+      const y = t.foot.y - (back - deep / 2) * ART_SCALE;
+      const a = y > w.y1 ? each(x, y) : null;
+      if (!a || a.y > -0.01) continue;
+      const from = light ? this.shadowFrom(light, t, a, x, y) : null;
+      if (light && (!from || from.y <= y)) continue;
+      // how much bigger it is on the wall, and how fast that changes going back
+      const big = from ? (from.y - w.y1) / (from.y - y) : 1;
+      const turn = from ? big / (from.y - y) : 0;
+      for (let i = 0; i < n; i++) {
+        const at = ((i + 0.5) / n) * tall;
+        const up = at + t.cut.raised;
+        if (up < 0) continue;
+        const high = from ? from.z + big * (up - from.z) : up - (y - w.y1) / -a.y;
+        const rise = from ? turn * (from.z - up) : 1 / -a.y;
+        // all of the strip's come down to the floor before it gets there
+        if (rise <= 0 || high + (rise * deep * ART_SCALE) / 2 <= 0) continue;
+        ctx.setTransform(base);
+        ctx.transform(big, 0, from ? turn * (x - from.x) : a.x / -a.y, rise, from ? from.x + big * (x - from.x) : x + (a.x * (y - w.y1)) / -a.y, w.y1 - high);
+        ctx.drawImage(canvas, s * (cut.first + Math.floor(at / (cut.every * ART_SCALE))) * cut.w, s * ((cut.row + 1) * cut.h - back), s * cut.w, s * deep, (-cut.w * ART_SCALE) / 2, (-deep * ART_SCALE) / 2, cut.w * ART_SCALE, deep * ART_SCALE);
+        any = true;
+      }
+    }
+    ctx.restore();
     return any;
   },
 
@@ -1291,7 +1384,7 @@ Object.assign(Lighting, {
     // how far each side of its line a shadow goes, and room for a tree's sway
     const wide = (t) => {
       const s = t.slices && artLoaded(t.slices) ? sliceRow(t) : null;
-      return s ? { x: (s.w * ART_SCALE) / 2 + 8, y: (s.h / 2 + GROUND_UNDER) * ART_SCALE + 8 } : { x: t.width / 2 + 8, y: Math.max(t.deep ?? 0, t.depth ?? 0) + 8 };
+      return s ? { x: (s.w * ART_SCALE) / 2 + 8, y: (s.h / 2 + s.under) * ART_SCALE + 8 } : { x: t.width / 2 + 8, y: Math.max(t.deep ?? 0, t.depth ?? 0) + 8 };
     };
     // (cut: only what's in clip shows, so nothing's laid for the softening round it)
     const spare = (LIGHTING.softness * 4 + 6) * f.cell;
@@ -1516,7 +1609,8 @@ Object.assign(Lighting, {
     const length = Math.hypot(dx, dy) || 1;
     const front = Math.max(up, (dy / length + 1) / 2);
     // a thing with a base (shadowDepth) shows its top too, which faces up whichever side the light is
-    const behind = t.depth ? Math.max(LIGHTING.behind, t.depth / t.height) : LIGHTING.behind;
+    // (a body's back is rounded, so only about half of it does)
+    const behind = t.depth ? Math.max(LIGHTING.behind, (t.depth / t.height) * (t.cut ? 0.5 : 1)) : LIGHTING.behind;
     return behind + (1 - behind) * front;
   },
 });

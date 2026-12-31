@@ -147,7 +147,7 @@ Object.assign(Lighting, {
       const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24) + (c.flung ? TILE : 0);
       const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24) + c.air;
       const shift = offGrid(c, cell, step);
-      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, top: 0, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift, fall: c.fall });
+      add(c, c.x, c.y + c.h / 2, w, h, 6, { height: size?.h ?? c.h, width: size?.w ?? c.w, top: 0, thick: LIGHTING.thickness, shadow: 'sprite', drawBody: () => c.drawBody(), drawGlow: null, flicker: 1, shift, fall: c.fall, ...lyingShape(c, size) }); // lightshadows.js
       // and what's in its hands, only for its shadow: standing up from its feet like its body, so the two
       // make the one shape
       const reach = c.weaponReach();

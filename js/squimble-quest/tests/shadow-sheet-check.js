@@ -52,5 +52,25 @@ for (const file of fs.readdirSync(folder).filter((name) => name.endsWith('.json'
   // no taller than its picture (one more for the last cross-section, part full)
   assert.ok((type.shadowImage.frames - 1) * (type.shadowEvery ?? 6) < picture.h, `${file}: its shadow's taller than it is`);
 }
+// an enemy's that lies along the floor (shadowImage in enemies.js): a row for every frame it has, all four ways across
+const enemies = path.join(root, 'assets/squimble-quest/enemies');
+let lying = 0;
+for (const file of fs.readdirSync(enemies).filter((name) => name.endsWith('.json') && name !== 'index.json')) {
+  const type = JSON.parse(fs.readFileSync(path.join(enemies, file), 'utf8'));
+  if (!type.shadowImage) continue;
+  lying++;
+  const sheet = sizeOf(type.shadowImage.image);
+  const image = sizeOf(type.image.image);
+  const rows = ['image', 'walkImage', 'attackImage', 'hurtImage', 'deathImage'].reduce((sum, key) => sum + (type[key] ? type[key].frames ?? 1 : 0), 0);
+  const { frames } = type.shadowImage;
+  assert.strictEqual(frames % 4, 0, `${file}: its cuts aren't the same each way`);
+  assert.strictEqual(sheet.w / frames, image.w / type.image.frames, `${file}: its cuts aren't as wide as its picture`);
+  assert.strictEqual(sheet.h % rows, 0, `${file}: ${sheet.h} px of rows don't go into ${rows} frames`);
+  assert.ok(sheet.w <= 4096 && sheet.h <= 4096, `${file}: too big for some graphics cards`);
+  const tall = image.h / 4;
+  assert.ok(type.shadowTall > 0 && type.shadowTall <= Math.min(tall * 2, (frames / 4) * type.shadowEvery * 2 || Infinity), `${file}: its shadow's taller than it is`);
+  assert.ok(type.shadowBack.length === 4 && type.shadowBack.every((px) => px > 0 && px <= (sheet.h / rows) * 2), `${file}: it goes back further than its cuts do`);
+}
+assert.ok(lying > 0);
 assert.ok(sheets > 30, `only ${sheets} found`);
 assert.ok(roofs > 5, `only ${roofs} roofs found`);

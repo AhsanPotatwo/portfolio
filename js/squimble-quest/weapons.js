@@ -122,6 +122,7 @@
 //               all the same. a weak bow shot twangs higher by this much too (heaviness())
 //   hitHeard    how loud your own hits are at least, 0 to 1, however far away they land, so you hear a
 //               bow shot land across the map. only for this computer's player (weaponSound())
+//   slash       false doesn't draw one, for a swing its owner's own picture shows (attackImage)
 //   swingImage  a swing's or jab's picture (art.js) instead of the drawn slash, with its left middle on
 //               the attacker, drawn pointing right and turned to the aim, flipped for every other
 //               swing (backhand). a sheet plays over the swing from when it sweeps, so make frames /
@@ -217,6 +218,7 @@ const WEAPON_DEFAULTS = {
   soundWobble: 0.09,
   soundWeight: 1,
   hitHeard: 0.5,
+  slash: true,
   swingImage: null,
   arrowImage: null,
 };

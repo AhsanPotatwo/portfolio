@@ -1,0 +1,17 @@
+{
+  "count": 9,
+  "speed": 90,
+  "spread": 120,
+  "jumpHeight": 18,
+  "bounce": 10,
+  "colour": "#8a4a50",
+  "colour2": "#4a2030",
+  "size": 5,
+  "lifetime": 1.4,
+  "fadeTime": 0.6,
+  "inLiquid": "dissolves",
+  "inHot": "sizzles",
+  "hotThen": "sizzle-steam",
+  "shade": 30,
+  "fadeStyle": "crumbles"
+}

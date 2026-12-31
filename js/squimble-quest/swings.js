@@ -909,6 +909,7 @@ function tuckedAbove(s, picture, pose) {
 // owner of a sweep's to draw, and pose its heldPose(). a swingImage isn't kept out of walls beside it
 function drawSlash(s, picture, behind, pose) {
   const { weapon, time, angle } = s;
+  if (weapon.slash === false) return;
   const jab = s instanceof Jab;
   if (!s.windingUp && time < weapon.swingTime && !(behind && !jab) && drawArt(getArt(weapon.swingImage, 'weapon', 'swingImage'), 0, 0, { anchor: 'start', angle, time, flipY: s.backhand && !jab })) return;
   if (weapon.swingImage && !s.windingUp) return;

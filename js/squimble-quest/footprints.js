@@ -96,6 +96,8 @@ const Footprints = {
 
   // character c puts foot side (1 its right, -1 its left) down, pointing the way it's facing like its picture
   step(c, map, side) {
+    // no feet to leave any with
+    if (c.settings.printSize === 0) return;
     const long = Math.hypot(c.facing.x, c.facing.y);
     const dir = { x: c.facing.x / long, y: c.facing.y / long };
     const feet = c.feetBox();

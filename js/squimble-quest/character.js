@@ -328,7 +328,8 @@ class Character {
     // and slower while drawing a shot (chargeSlow, weapons.js)
     const tile = this.tile;
     const carry = this.currentWeapon()?.carrySpeed ?? 1;
-    const speed = this.speed * (tile ? tile.speed : 1) * carry * (this.charge !== null ? this.chargeWeapon.chargeSlow : this.swing?.charging ? this.swing.weapon.chargeSlow : 1);
+    const gait = this.gait();
+    const speed = this.speed * gait * (tile ? tile.speed : 1) * carry * (this.charge !== null ? this.chargeWeapon.chargeSlow : this.swing?.charging ? this.swing.weapon.chargeSlow : 1);
 
     // the velocity it wants plus any push from the tile (pushSpeed is in tiles)
     const push = PUSH_DIRECTIONS[tile?.pushDirection];
@@ -355,7 +356,7 @@ class Character {
     if (this.walking) {
       const walked = Math.hypot(moved.x, moved.y);
       if (!this.walkTime) this.walkTime = 1 / this.walkArt().fps;
-      this.walkTime += Math.min(dt, walked / this.speed);
+      this.walkTime += Math.min(dt, walked / (this.speed * gait));
       this.footstep(map, walked);
     } else {
       this.walkTime = this.landed = 0;
@@ -387,6 +388,12 @@ class Character {
     const edges = map.bounds();
     const headLimit = edges.top + this.h / 2;
     if (edges.bottom - edges.top >= this.h && this.y < headLimit) this.y = headLimit;
+  }
+
+  // how fast it's going for this bit of its walk, times its speed (gait in enemies.js)
+  gait() {
+    const { gait } = this.settings;
+    return gait ? gait[Math.floor(this.walkTime * this.walkArt().fps) % gait.length] : 1;
   }
 
   // moves it by dx, dy px as far as it can go, and gives back how far it went. x and then y, so it
@@ -466,9 +473,11 @@ class Character {
     if (!tile || this.inPreview) return;
     this.stepSide = side;
     if (tile.prints > 0) Footprints.step(this, map, this.stepSide); // footprints.js
+    if (typeof Goo !== 'undefined') Goo.tread(this, map); // goo.js
     this.kickUp(tile.stepParticles);
-    if (!tile.stepSounds?.length) return;
-    const choices = tile.stepSounds.length > 1 ? tile.stepSounds.filter((name) => name !== this.lastStep) : tile.stepSounds;
+    const sounds = this.settings.stepSounds ?? tile.stepSounds;
+    if (!sounds?.length) return;
+    const choices = sounds.length > 1 ? sounds.filter((name) => name !== this.lastStep) : sounds;
     const name = choices[Math.floor(Math.random() * choices.length)];
     this.lastStep = name;
     const sound = SOUNDS[name]; // sound.js

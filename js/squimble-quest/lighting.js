@@ -1430,6 +1430,17 @@ const Lighting = {
     for (const c of people) {
       const x = onArtGrid(c.x);
       const y = onArtGrid(c.y + c.h / 2);
+      // one lying along the floor has its own shape under it: its second cut up, about its belly (lightshadows.js)
+      const lying = lyingShape(c, characterDrawnSize(c.settings));
+      if (lying && artLoaded(lying.slices)) {
+        const { w, h, row, first } = sliceRow(lying);
+        const { canvas, width } = lying.slices.img;
+        const s = canvas.width / width;
+        drawingContext.globalAlpha = 0.3;
+        drawingContext.drawImage(canvas, s * (first + 1) * w, s * row * h, s * w, s * h, x - (w * px) / 2, y - h * px, w * px, h * px);
+        drawingContext.globalAlpha = 1;
+        continue;
+      }
       const half = Math.round(((characterDrawnSize(c.settings)?.w ?? c.w) * 0.35) / px) * px;
       drawingContext.fillRect(x - half + 2 * px, y - 2 * px, 2 * half - 4 * px, px);
       drawingContext.fillRect(x - half, y - px, 2 * half, 2 * px);
