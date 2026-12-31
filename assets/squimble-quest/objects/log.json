@@ -7,10 +7,21 @@
   "image": {
     "image": "assets/squimble-quest/objects/nature/log.png"
   },
-  "shadowDepth": 14,
-  "hitbox": [80, 22],
+  "shadowImage": {
+    "image": "assets/squimble-quest/objects/nature/log-shadow.png",
+    "frames": 5,
+    "fps": 0
+  },
+  "shadowEvery": 5,
+  "shadowDepth": 44,
+  "posts": [
+    [-32, 0, 28, 22],
+    [-9, 8, 18, 22],
+    [9, 14, 18, 20],
+    [30, 20, 24, 14]
+  ],
   "visit": [
-    [-18, 8, "down", "sit", 5],
-    [18, 8, "down", "sit", 5]
+    [-20, 3, "down", "sit", 7],
+    [18, 1, "down", "sit", 9]
   ]
 }

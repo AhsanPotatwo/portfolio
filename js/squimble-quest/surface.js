@@ -519,7 +519,7 @@ const Surface = {
   },
 
   // the shade on the bottom of what floats or swims on map, as ellipses, x, y, rx and ry in picture px from the layer's
-  // corner: as far down the screen from what it's from as the bottom is
+  // corner: as far down the screen from what it's from as the bottom is (down)
   shades(map) {
     const list = [];
     const add = (x, y, rx, ry) => {
@@ -527,7 +527,7 @@ const Surface = {
       const ly = y - this.oy;
       const type = lx >= 0 && ly >= 0 && lx < this.w && ly < this.h && this.liquidAt(Math.floor(lx), Math.floor(ly));
       const down = type ? bottomShelves(type)[this.bottomSteps[Math.floor(ly) * this.w + Math.floor(lx)]] : 0;
-      if (down) list.push({ x: lx + down * WATERBED.sun, y: ly + down, rx, ry });
+      if (down) list.push({ x: lx + down * WATERBED.sun, y: ly + down, rx, ry, down });
     };
     for (const obj of map.standingObjects?.() ?? []) {
       const type = OBJECT_TYPES[obj.type]; // objects.js

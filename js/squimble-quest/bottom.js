@@ -50,6 +50,9 @@ const WATERBED = {
   waver: { run: 24, speed: 1.5, frameTime: 0.15 },
   // where the shade of what floats lands, picture px across for each px down
   sun: 0.4,
+  // that shade: its tones from its edge in, as parts of what's under it, and how many px further out (and in) its edge
+  // spreads for each px down, as light scatters in water. so small or deep ones never get to the darkest
+  shade: { tones: [0.96, 0.92, 0.88], soft: 0.25 },
 };
 
 // how many picture px down a liquid's bottom is, 0 with none
@@ -261,16 +264,19 @@ function wanders(w, h, ox, oy, far, n) {
   };
 }
 
-// a packed colour (packColour()) three sixteenths darker
-function inShade(colour) {
-  const v = colour & 0xffffff;
-  return (0xff000000 | (v - ((v >>> 3) & 0x1f1f1f) - ((v >>> 4) & 0x0f0f0f))) >>> 0;
+// a packed colour (packColour()) in shade, part (0 to 1) as bright
+function inShade(colour, part = 0.81) {
+  const m = Math.round(part * 256);
+  return (0xff000000 | ((((colour & 0xff00ff) * m) >>> 8) & 0xff00ff) | ((((colour & 0xff00) * m) >>> 8) & 0xff00)) >>> 0;
 }
 
 // px as it's seen at now (seconds) through the moving surface, onto out: runs of it a px to one side or the other, and
-// the shade of what floats over it (shades: x, y, rx, ry, picture px from the box's corner). only where there's water
+// the shade of what floats over it (shades: x, y, rx, ry, picture px from the box's corner, and how far down it lands).
+// only where there's water
 function waverBottom(px, out, w, h, ox, oy, water, now, shades) {
   const { run, speed } = WATERBED.waver;
+  const dark = shadeSteps(w, h, shades);
+  const { tones } = WATERBED.shade;
   for (let y = 0; y < h; y++) {
     const ay = y + oy;
     for (let c = Math.floor(ox / run); c * run < ox + w; c++) {
@@ -279,20 +285,36 @@ function waverBottom(px, out, w, h, ox, oy, water, now, shades) {
       const to = Math.min(w, (c + 1) * run - ox);
       for (let i = y * w + from, x = from; x < to; x++, i++) {
         if (!water[i]) out[i] = 0;
-        else out[i] = (x + shift >= 0 && x + shift < w && px[i + shift]) || px[i];
+        else {
+          const at = x + shift >= 0 && x + shift < w && px[i + shift] ? i + shift : i;
+          out[i] = dark?.[at] ? inShade(px[at], tones[dark[at] - 1]) : px[at];
+        }
       }
     }
   }
-  const dark = new Uint8Array(shades.length ? w * h : 0);
-  for (const { x, y, rx, ry } of shades) {
-    for (let sy = Math.max(0, Math.ceil(y - ry)); sy <= Math.min(h - 1, y + ry); sy++) {
-      const half = rx * Math.sqrt(Math.max(0, 1 - ((sy - y) / ry) ** 2));
-      for (let sx = Math.max(0, Math.ceil(x - half)); sx <= Math.min(w - 1, x + half); sx++) {
-        const i = sy * w + sx;
-        if (!out[i] || dark[i]) continue;
-        dark[i] = 1;
-        out[i] = inShade(out[i]);
+}
+
+// how far into the shade each px of a box w x h is: 0 out of it, then 1 and up for each of WATERBED.shade's tones. where
+// two meet it's the darker, never both. null with no shades
+function shadeSteps(w, h, shades) {
+  if (!shades.length) return null;
+  const { tones, soft } = WATERBED.shade;
+  const dark = new Uint8Array(w * h);
+  for (const { x, y, rx, ry, down } of shades) {
+    for (let step = 0; step < tones.length; step++) {
+      // from its edge spread out to its edge spread in, half as much up and down as it's lying flat
+      const out = down * soft * (1 - (2 * step) / (tones.length - 1));
+      const a = rx + out;
+      const b = ry + out / 2;
+      if (a <= 0 || b <= 0) break;
+      for (let sy = Math.max(0, Math.ceil(y - b)); sy <= Math.min(h - 1, y + b); sy++) {
+        const half = a * Math.sqrt(Math.max(0, 1 - ((sy - y) / b) ** 2));
+        for (let sx = Math.max(0, Math.ceil(x - half)); sx <= Math.min(w - 1, x + half); sx++) {
+          const i = sy * w + sx;
+          if (dark[i] <= step) dark[i] = step + 1;
+        }
       }
     }
   }
+  return dark;
 }
