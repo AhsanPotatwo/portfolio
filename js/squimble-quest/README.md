@@ -10,7 +10,7 @@ Maps load with `fetch`, so serve the portfolio root, e.g. `py -m http.server 876
 
 ## Keys
 
-- on the title screen, click a button, or **up / down** then **Enter**. **B** and **`** skip it (`TITLE.show` in `titlescreen.js` turns it off)
+- on the title screen, click a button, or **up / down** then **Enter**. **B** and **`** skip it (`TITLE.show` in `titlescreen.js` turns it off). **Test**, in its corner, looks down at the bed for the character creator to come, and back
 - **Esc** pause menu (volumes, sound/screen/assist settings, key changes, saved in `sq-settings`, and **Main menu** back to the title screen, where Play carries on)
 - **E / I** inventory, **Q** drop, **Space** or **Shift** dodge roll, **F** full screen
 - in the inventory: drag a stack to move it all, right drag for half, **Shift** drag for one, and the wheel while dragging for more or fewer. **Shift** click sends a thing to the open chest and back, on or off you, or between the hotbar and the bag

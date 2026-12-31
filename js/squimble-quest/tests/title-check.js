@@ -1,7 +1,7 @@
 // checks the title screen (titlescreen.js): every picture it asks for is there, the buttons
 // are as big as their pictures and apart, nothing's stuck over them or the logo, it waits to be clicked, its
 // stars fade and light up again, and Play gives the game its ui back, again
-// after coming back to it from the pause menu. run it with
+// after coming back to it from the pause menu. and that Test looks down to the bed and back. run it with
 // node js/squimble-quest/tests/title-check.js
 // no output means it all passed
 const fs = require('fs');
@@ -23,7 +23,7 @@ const game = load(['config.js', 'utils.js', 'falling.js', 'titlescreen.js'], {
   Button, onArtGrid: (v) => Math.round(v / 2) * 2, UI: { elements: gameUi, add(el) { this.elements.push(el); return el; }, draw: nothing, hovered: null }, VOICES: {}, hudMessage: null,
   PauseMenu: { active: false }, Music: { update: nothing }, Sound: { loops: 1, stopAll: nothing }, setPace: nothing,
   drawingContext: {}, player: { x: 100, y: 100, h: 40, can: () => false }, gameCamera: { x: 100, y: 100 }, playSound: nothing, uiSound: nothing, getArt: (art) => { asked.push(art); return null; },
-  artLoaded: () => false, OBJECT_TYPES: {}, drawCrosshair: nothing, lerp: (a, b, t) => a + (b - a) * t, noStroke: nothing, fill: nothing, rect: nothing, background: nothing,
+  artLoaded: () => false, OBJECT_TYPES: {}, drawCrosshair: nothing, lerp: (a, b, t) => a + (b - a) * t, noStroke: nothing, fill: nothing, rect: nothing, push: nothing, translate: nothing, pop: nothing, background: nothing,
   constrain: (v, low, high) => Math.min(high, Math.max(low, v)),
   Input: { focused: false, mouse: { x: null, y: null, inside: false }, wasPressed: () => false, mouseHeld: () => false },
 });
@@ -39,7 +39,7 @@ for (const art of asked) {
 
 TITLE.buttons.slice(1).forEach((b, i) => assert(b.y >= TITLE.buttons[i].y + TITLE.buttonHeight, "the buttons don't touch"));
 const [first, last] = [TITLE.buttons[0], TITLE.buttons.at(-1)];
-for (const { name, w } of [...TITLE.buttons, TITLE.click]) {
+for (const { name, w } of [...TITLE.buttons, TITLE.click, TITLE.test]) {
   const art = readPng(`${ASSETS}title/button-${name}.png`);
   assert.deepStrictEqual([art.w / 2, art.h], [w + TITLE.buttonRoom * 2, TITLE.buttonHeight + TITLE.buttonRoom * 2], `"${name}" is as big as its picture`);
 }
@@ -111,6 +111,32 @@ assert(TitleScreen.light.x > stars[0].x + 1 && TitleScreen.light.x < stars[7].x 
 Input.mouse.inside = false;
 run(1);
 assert(TitleScreen.light.on === 0, "and goes off once the mouse has gone");
+// down to the bed: the menu's out of the way, then the bubble comes, and it all goes back
+{
+  const { bed } = TITLE;
+  const room = readPng(`${ASSETS}title/room.png`);
+  assert(bed.top + room.h >= bed.down + 270, "the room goes as far down as it looks");
+  // the last row of the ceiling's picture and the first of the room's are the same wall
+  const back = readPng(`${ASSETS}title/back.png`);
+  for (const x of [5, 30, 100, 146, 400, 475]) assert(back.rgb(x, 269).every((v, k) => Math.abs(v - room.rgb(x, 0)[k]) <= 2), `the wall carries on at ${x}`);
+  assert(TitleScreen.down() === 0, 'it starts on the ceiling');
+  Input.mouse.inside = true;
+  TitleScreen.test.click();
+  let was = 0;
+  for (let t = 0; t < bed.lookDown + 0.1; t += 1 / 60) {
+    TitleScreen.frame(1 / 60);
+    assert(TitleScreen.down() >= was && TitleScreen.down() - was < 6, 'it goes down smoothly');
+    was = TitleScreen.down();
+  }
+  assert(was === bed.down && TitleScreen.light.on === 0, 'all the way, with the torch off');
+  assert(TitleScreen.buttons.every((b) => !b.interactive) && TitleScreen.test.interactive, 'only Test can be clicked');
+  run(2);
+  assert(TitleScreen.active && TitleScreen.dreaming > bed.dream.from + bed.dream.grown * bed.dream.each, "they're dreaming");
+  TitleScreen.test.click();
+  run(bed.lookUp + 0.6);
+  assert(TitleScreen.down() === 0 && TitleScreen.dreaming === 0 && TitleScreen.buttons[0].interactive, 'and back to the menu');
+  Input.mouse.inside = false;
+}
 TitleScreen.buttons[0].click();
 // the face is as wide in every row, and the same both sides like a squimble's
 const { TITLE_HEAD } = game;
@@ -143,7 +169,7 @@ run(0.1);
 assert(TitleScreen.arriving > 0 && TitleScreen.buttonsIn() === 0 && !TitleScreen.buttons[0].interactive, "the buttons aren't there yet");
 run(2);
 assert(TitleScreen.arriving === null && TitleScreen.buttonsIn() === 1, 'then they are');
-assert(TitleScreen.active && TitleScreen.buttons.length === TITLE.buttons.length && UI.elements.length === TITLE.buttons.length + 1, 'it opens again with one of each button');
+assert(TitleScreen.active && TitleScreen.buttons.length === TITLE.buttons.length && UI.elements.length === TITLE.buttons.length + 2, 'it opens again with one of each button');
 run(0.1);
 assert(TitleScreen.active && TitleScreen.at === 0 && TitleScreen.buttons[0].visible, 'and waits there, on Play');
 TitleScreen.buttons[0].click();

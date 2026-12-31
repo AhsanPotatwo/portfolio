@@ -10,6 +10,11 @@
 // the buttons are pictures with their words on, in the logo's family of letters (Jersey 10), since live text is
 // blurry that close to pixel art. a new one needs a button-<name>.png: two frames, plain and then picked
 //
+// under the ceiling there's the rest of the room (room.png), for the character creator, which isn't made yet: the
+// Test button looks down it to whoever's asleep in the bed, all under the covers, and then their dream comes
+// out in a thought bubble. it's what the creator goes in. Test again looks back up. TITLE.bed has its settings, and
+// TitleScreen.lookDown() and drawBed() do it
+//
 // sketch.js opens it once the maps are in, and while it's active draws frame() here instead of the game. the
 // mouse works it, or up and down and Enter. to start straight in the game (while working on it), set
 // TITLE.show to false, or press B or ` on it, which go to the game with the editor or dev mode open
@@ -61,6 +66,28 @@ const TITLE = {
     { name: 'exit', y: 172, w: 108, pick: () => document.exitFullscreen?.() },
   ],
   click: { name: 'click-to-play', y: 128, w: 130 },
+  // looks down at the bed, and back up. in the top corner, and stays there
+  test: { name: 'test', x: 430, y: 6, w: 44 },
+  // the rest of the room, all in art px from the top of the ceiling, so with 270 more than on the screen
+  bed: {
+    // where room.png goes, how far down it looks, and how long that takes, down and back up (seconds)
+    top: 270,
+    down: 350,
+    lookDown: 1.8,
+    lookUp: 1.2,
+    // how many drawings a second everything in it's held for, the same as walking (BEAT in swings.js)
+    beat: 8,
+    // the covers going up and down: a breath in, one out, and the rest before the next (seconds)
+    sleeper: { x: 156, y: 466, frames: 6 },
+    breath: [1.5, 1.9, 0.9],
+    // two little puffs once it's stopped, then the bubble, popping out as quick as an attack (16 drawings a second).
+    // it's grown at `grown`, and after that swells with their breathing
+    trail: { x: 128, y: 452, frames: 3, from: 0.1, each: 1 / 16 },
+    dream: { x: 84, y: 354, frames: 10, grown: 7, from: 0.3, each: 1 / 16 },
+    // something under the bed looks out now and then: which picture (open, half shut, shut) from when, over and
+    // over. null is nothing there
+    eyes: { x: 296, y: 578, frames: 3, every: 13, looks: [[0, null], [5, 2], [5.25, 1], [5.5, 0], [7.5, 2], [7.75, 0], [9.5, 1], [9.75, 2], [10, null]] },
+  },
   // the room round one in its picture, for its shade
   buttonRoom: 2,
   // leaving it (seconds): the screen shuts to a face, which looks at you, then shuts to black. after a moment
@@ -188,8 +215,8 @@ const TITLE_ART = new Map();
 
 // one of the buttons, which turns gold when it's picked
 class TitleButton extends Button {
-  constructor({ name, y, w, pick }) {
-    super({ x: Math.floor(GAME_W / ART_SCALE / 2 - w / 2) * ART_SCALE, y: y * ART_SCALE, w: w * ART_SCALE, h: TITLE.buttonHeight * ART_SCALE, onClick: pick });
+  constructor({ name, y, w, x = Math.floor(GAME_W / ART_SCALE / 2 - w / 2), pick }) {
+    super({ x: x * ART_SCALE, y: y * ART_SCALE, w: w * ART_SCALE, h: TITLE.buttonHeight * ART_SCALE, onClick: pick });
     this.name = name;
     this.picked = false;
   }
@@ -203,7 +230,9 @@ class TitleButton extends Button {
     // pushed in a px while it's held
     const down = this.pressed && this.hovered ? 1 : 0;
     drawingContext.globalAlpha = TitleScreen.buttonsIn();
-    drawTitleArt(TITLE_ART.get(`button-${this.name}`), this.x / ART_SCALE - TITLE.buttonRoom, this.y / ART_SCALE - TITLE.buttonRoom + down, this.picked ? 1 : 0);
+    // the menu's goes up with the ceiling
+    const up = TitleScreen.buttons.includes(this) ? TitleScreen.down() : 0;
+    drawTitleArt(TITLE_ART.get(`button-${this.name}`), this.x / ART_SCALE - TITLE.buttonRoom, this.y / ART_SCALE - TITLE.buttonRoom + down - up, this.picked ? 1 : 0);
     drawingContext.globalAlpha = 1;
   }
 }
@@ -223,6 +252,13 @@ const TitleScreen = {
   lit: null,
   shades: null,
   litFor: '',
+  // the Test button, if it's looking at the bed (or on its way), how much of the way down it is, 0 to 1, how long
+  // it's been all the way down, and how long they've been asleep (seconds)
+  test: null,
+  toBed: false,
+  looked: 0,
+  dreaming: 0,
+  asleep: 0,
   // seconds since Play was picked, and since the game started till the hole's open, or null
   leaving: null,
   opening: null,
@@ -237,7 +273,10 @@ const TitleScreen = {
   loadArt() {
     for (const name of ['back', 'logo', ...FALL.skies.map((sky) => sky.name)]) titleArt(name);
     for (const [name] of TITLE.stars) TITLE_ART.set(name, titleArt(name, TITLE.starFrames));
-    for (const { name } of [...TITLE.buttons, TITLE.click]) TITLE_ART.set(`button-${name}`, titleArt(`button-${name}`, 2));
+    for (const { name } of [...TITLE.buttons, TITLE.click, TITLE.test]) TITLE_ART.set(`button-${name}`, titleArt(`button-${name}`, 2));
+    const { sleeper, trail, dream, eyes } = TITLE.bed;
+    titleArt('room');
+    for (const [name, { frames }] of Object.entries({ sleeper, 'dream-trail': trail, dream, eyes })) TITLE_ART.set(name, titleArt(name, frames));
   },
 
   // from loadGame() (sketch.js), once everything's loaded, and once the game's shut (drawHole())
@@ -253,6 +292,9 @@ const TitleScreen = {
     this.buttons[0].picked = true;
     this.clickMe = UI.add(new TitleButton(TITLE.click));
     this.clickMe.picked = true;
+    this.test = UI.add(new TitleButton({ ...TITLE.test, pick: () => { this.toBed = !this.toBed; } }));
+    this.toBed = false;
+    this.looked = this.dreaming = this.asleep = 0;
   },
 
   // the pause menu's Main menu
@@ -300,14 +342,19 @@ const TitleScreen = {
     // nothing but the sky behind the face it shuts to
     for (const b of this.buttons) b.visible = here && this.leaving === null;
     this.clickMe.visible = !here;
-    for (const b of [...this.buttons, this.clickMe]) b.interactive = this.arriving === null;
+    for (const b of [...this.buttons, this.clickMe, this.test]) b.interactive = this.arriving === null;
+    this.test.visible = here && this.leaving === null;
+    this.test.picked = this.test.hovered || this.toBed;
+    this.lookDown(dt);
+    const up = !this.toBed && !this.looked;
+    if (!up) for (const b of this.buttons) b.interactive = false;
 
     this.shine(dt);
 
     if (this.leaving !== null) {
       this.leaving += dt;
       if (this.leaving > TITLE.shut + TITLE.stare + TITLE.blink) this.start();
-    } else if (here && this.arriving === null) this.menu();
+    } else if (here && this.arriving === null && up) this.menu();
   },
 
   menu() {
@@ -327,11 +374,31 @@ const TitleScreen = {
     uiSound('ui-tick');
   },
 
+  // down to the bed, or back up. the dream goes back in first
+  lookDown(dt) {
+    const { lookDown, lookUp, dream } = TITLE.bed;
+    this.asleep += dt;
+    if (this.toBed) {
+      this.looked = Math.min(1, this.looked + dt / lookDown);
+      if (this.looked === 1) this.dreaming += dt;
+    } else if (this.dreaming) {
+      this.dreaming = Math.max(0, Math.min(this.dreaming, dream.from + dream.grown * dream.each) - dt * 2);
+    } else this.looked = Math.max(0, this.looked - dt / lookUp);
+  },
+
+  // how far down the room it's looking, in art px. slow to start and to stop, and even between
+  down() {
+    const t = this.looked;
+    return t * t * (3 - 2 * t) * TITLE.bed.down;
+  },
+
   // the torch swings after the mouse, and the stars fade, but for the ones in its light
   shine(dt) {
     const { lag, warmUp, fade, fill } = TITLE;
     const { light } = this;
-    const { x, y, inside } = Input.mouse;
+    const { x, y } = Input.mouse;
+    // they're asleep, not pointing it about
+    const inside = Input.mouse.inside && !this.toBed && !this.looked;
     if (inside) {
       // it comes on already pointed there
       const share = light.on ? 1 - Math.exp(-dt / lag) : 1;
@@ -374,10 +441,36 @@ const TitleScreen = {
   // ---------- drawing ----------
 
   draw() {
-    drawTitleArt(titleArt('back'), 0, 0);
-    this.drawLight();
-    for (const s of this.stars) drawTitleStar(s.name, s.x, s.y, s.lit);
-    drawTitleArt(titleArt('logo'), ...TITLE.logo);
+    const down = this.down();
+    push();
+    translate(0, -down * ART_SCALE);
+    if (down < TITLE.bed.top) {
+      drawTitleArt(titleArt('back'), 0, 0);
+      this.drawLight();
+      for (const s of this.stars) drawTitleStar(s.name, s.x, s.y, s.lit);
+      drawTitleArt(titleArt('logo'), ...TITLE.logo);
+    }
+    if (down) this.drawBed();
+    pop();
+  },
+
+  // the room under the ceiling, and whoever's asleep in it
+  drawBed() {
+    const { top, beat, breath: [breatheIn, out, rest], sleeper, trail, dream, eyes } = TITLE.bed;
+    const put = (name, { x, y }, frame) => drawTitleArt(TITLE_ART.get(name), x, y, frame);
+    drawTitleArt(titleArt('room'), 0, top);
+    // held drawings, like everything else that moves
+    const now = Math.floor(this.asleep * beat) / beat;
+    const t = now % (breatheIn + out + rest);
+    const full = t < breatheIn ? easeInOut(t / breatheIn) : easeInOut(Math.max(0, 1 - (t - breatheIn) / out));
+    put('sleeper', sleeper, Math.round(full * (sleeper.frames - 1)));
+    const look = eyes.looks.findLast(([from]) => now % eyes.every >= from)[1];
+    if (look !== null) put('eyes', eyes, look);
+    // which drawing each has got to
+    const got = ({ from, each }) => Math.floor((this.dreaming - from) / each);
+    if (got(trail) >= 0) put('dream-trail', trail, Math.min(got(trail), trail.frames - 1));
+    const grown = got(dream);
+    if (grown >= 0) put('dream', dream, grown <= dream.grown ? grown : dream.grown + Math.round(full * (dream.frames - 1 - dream.grown)));
   },
 
   // the torch's beam, up from under the bottom of the screen, and its spot. it's the room's own px painted again
