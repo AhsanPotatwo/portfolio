@@ -59,6 +59,51 @@ const DOWN = { x: 0, y: 1 };
 const LEFT = { x: -1, y: 0 };
 const RIGHT = { x: 1, y: 0 };
 
+// thrown junk (junk.js) never ends up lying on the rock or half over an edge: thrown every way off the top, at the hill
+// from below, and dropped at the edges. it lies on one level, and only what goes over the edge falls
+{
+  const map = hill();
+  const lob = { ...game.WEAPON_DEFAULTS, ...asset('enemies/sqwomp-lobber.json').weapon };
+  const world = { map, characters: [], arrows: [], enemies: [], npcs: [] };
+  const settle = (junk, about) => {
+    let fell = false;
+    for (let t = 0; !(junk.loose?.still > 1.5); t += dt) {
+      const [x, y, spot] = [junk.x, junk.y - junk.height, junk.y];
+      assert.ok(junk.update(dt, world) && t < 10, `${about}: it comes to rest`);
+      assert.ok(Math.hypot(junk.x - x, junk.y - junk.height - y) < 24, `${about}: it never jumps`);
+      fell ||= junk.y - spot >= TILE;
+    }
+    assert.strictEqual(junk.height, 0, `${about}: it's on the ground`);
+    assert.notStrictEqual(Cliffs.kind(map, map.colAt(junk.x), map.rowAt(junk.y)), 'front', `${about}: not on the rock`);
+    const levels = [-1, 0, 1].map((d) => Cliffs.level(map, junk.x + (d * (junk.wide - 4)) / 2, junk.y));
+    assert.ok(levels.every((h) => h === levels[0]), `${about}: not half over an edge (${levels})`);
+    return { fell, level: levels[1] };
+  };
+  let falls = 0;
+  for (const [col, row] of [[11, 8], [9, 5], [14, 5], [11, 15], [5, 5], [18, 5]]) {
+    for (const junk of Object.keys(game.JUNK)) {
+      for (let turn = 0; turn < 16; turn++) {
+        for (let reach = 190; reach <= 380; reach += 19) {
+          const owner = Object.assign(someone(col, row), { junk });
+          const angle = (turn * Math.PI) / 8;
+          const { fell, level } = settle(new game.Thrown(owner, { ...lob, reach }, angle), `${junk} from ${col},${row}, ${turn}/16 round, ${reach} px`);
+          falls += fell;
+          if (row === 15 || col === 5 || col === 18) assert.strictEqual(level, 0, 'none gets up the cliff from below');
+        }
+      }
+    }
+  }
+  assert.ok(falls > 50, 'some of it goes over');
+  // dropped right by the edge
+  for (const [col, row] of [[8, 5], [15, 5], [11, 9]]) {
+    for (let i = 0; i < 30; i++) {
+      const dropped = new game.Thrown(someone(col, row), { ...lob, reach: 100 }, 0);
+      dropped.tumble(i * 6 - 90, 60, 0);
+      settle(dropped, `dropped at ${col},${row}`);
+    }
+  }
+}
+
 for (const [name, move, col, row] of [['front', DOWN, 11, 8], ['left', LEFT, 9, 5], ['right', RIGHT, 14, 5], ['corner', { x: 1, y: 1 }, 14, 9]]) {
   // walking stops at it
   const map = hill();

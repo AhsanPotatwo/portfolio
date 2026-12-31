@@ -109,8 +109,8 @@ const JUNK = {
 // spot on the floor has to come to someone's, over half their width and up and down, and head: how much of
 // their height it can hit. gravity, slide (how much of its speed along the floor it keeps each bounce), knock: how
 // fast it comes back off who it hit, and up. still: the slowest it bounces, and lies: how long it's there after,
-// breaking up over the last fade
-const THROW = { up: [44, 0.32], turn: [0.09, 0.16], reach: [6, 16], head: 0.8, gravity: 1100, slide: 0.45, knock: [70, 170], still: 45, lies: 2.2, fade: 0.5 };
+// breaking up over the last fade. tips: how fast it slides off the edge of a cliff it's half over
+const THROW = { up: [44, 0.32], turn: [0.09, 0.16], reach: [6, 16], head: 0.8, gravity: 1100, slide: 0.45, knock: [70, 170], still: 45, lies: 2.2, fade: 0.5, tips: 70 };
 
 // where the junk goes in a throw's sheet of 5 frames (attackImage: digging, up, back, thrown, after), in art px from
 // the middle of its feet to the middle of the junk: how far behind it, and up. ones without a sheet hold it over
@@ -245,14 +245,17 @@ class Thrown extends Arrow {
     this.tumble(-Math.cos(this.angle) * THROW.knock[0], -Math.sin(this.angle) * THROW.knock[0], 0);
   }
 
-  // down on the floor, or gone with a splash
+  // down on the floor, gone with a splash, or past the edge of a cliff and still on its way down
   land(map) {
     this.height = 0;
+    const down = (4 * this.peak + this.startHeight) * (this.weapon.arrowSpeed / this.weapon.reach);
+    this.from = this.levelAt(map, this.x, this.y);
+    this.offEdge(map);
+    if (this.height > 0) return this.tumble(Math.cos(this.angle) * this.weapon.arrowSpeed, Math.sin(this.angle) * this.weapon.arrowSpeed, -down);
     if (this.splashed(map)) return;
     this.clatter();
     const { bounce } = JUNK[this.junk];
     const speed = this.weapon.arrowSpeed * THROW.slide * bounce;
-    const down = (4 * this.peak + this.startHeight) * (this.weapon.arrowSpeed / this.weapon.reach);
     this.tumble(Math.cos(this.angle) * speed, Math.sin(this.angle) * speed, down * bounce);
   }
 
@@ -264,8 +267,18 @@ class Thrown extends Arrow {
   bounce(dt, map) {
     const l = this.loose;
     if (l.sunk) return false;
+    // it was going by where it's seen till now, so the ground it's over is what it's seen on
+    if (!l.started) this.from = this.levelAt(map, this.x, this.y);
+    l.started = true;
+    this.offEdge(map);
     if (l.up === 0 && this.height === 0) {
       l.still += dt;
+      l.x = this.leaning(map) * THROW.tips;
+      l.y = 0;
+      if (l.x && !this.blocked(map, this.x + l.x * dt, this.y)) {
+        this.x += l.x * dt;
+        this.turned += dt * 0.5;
+      }
       return l.still < THROW.lies;
     }
     this.turned += dt * 0.7;
@@ -278,6 +291,9 @@ class Thrown extends Arrow {
     this.height += l.up * dt;
     if (this.height > 0) return true;
     this.height = 0;
+    this.offEdge(map);
+    if (this.height > 0) return true;
+    this.from = this.levelAt(map, this.x, this.y);
     if (this.splashed(map)) return true;
     const { bounce } = JUNK[this.junk];
     const up = -l.up * bounce;
@@ -286,6 +302,29 @@ class Thrown extends Arrow {
     l.x *= THROW.slide;
     l.y *= THROW.slide;
     return true;
+  }
+
+  // over a cliff's face, or past the edge at its side, it's the ground below it's over, which is drawn as much further down
+  // the screen as it's lower. so its spot goes down there and it's that much higher up, and looks to be where it was
+  offEdge(map) {
+    if (!this.from) return;
+    const kind = Cliffs.kind(map, map.colAt(this.x), map.rowAt(this.y)); // cliffs.js
+    if (kind === 'steps' || (kind !== 'front' && this.levelAt(map, this.x, this.y) >= this.from)) return;
+    for (let down = TILE; down <= this.from; down += TILE) {
+      const y = this.y + down;
+      const on = Cliffs.kind(map, map.colAt(this.x), map.rowAt(y));
+      if (on === 'front' || on === 'steps' || this.levelAt(map, this.x, y) !== this.from - down) continue;
+      this.y = y;
+      this.height += down;
+      this.from -= down;
+      return;
+    }
+  }
+
+  // which way it slides, lying half over the edge at a cliff's side or up against one: -1, 1, or 0 if it's flat
+  leaning(map) {
+    const [left, right] = [-1, 1].map((d) => this.levelAt(map, this.x + (d * this.wide) / 2, this.y));
+    return Math.abs(left - right) < TILE / 2 || Math.min(left, right) > this.from ? 0 : Math.sign(left - right);
   }
 
   // into a liquid

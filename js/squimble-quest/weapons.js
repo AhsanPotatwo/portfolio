@@ -1456,7 +1456,7 @@ class Arrow {
     }
     const map = world.map;
     // how high the ground it was shot from is, px
-    this.from ??= typeof Cliffs === 'undefined' || !map.forFrame ? 0 : Cliffs.level(map, this.x, this.y);
+    this.from ??= this.levelAt(map, this.x, this.y);
     this.dripping(dt);
     let left = Math.min(this.weapon.arrowSpeed * dt, this.weapon.reach - this.travelled);
     // after them till it's nearly there, so it doesn't turn back if it misses
@@ -1513,6 +1513,11 @@ class Arrow {
     }
     if (this.travelled >= this.weapon.reach) this.land(map);
     return true;
+  }
+
+  // how high the ground is at world x, y, px (cliffs.js)
+  levelAt(map, x, y) {
+    return typeof Cliffs === 'undefined' || !map.forFrame ? 0 : Cliffs.level(map, x, y);
   }
 
   // does it fly on once it's hit target? a full draw goes through its pierce of them first, and one that's been sent back
