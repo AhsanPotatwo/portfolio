@@ -39,11 +39,15 @@ const RAIN = {
   // coming up, how many tiles past the screen that is, and how many frames the screen takes to get wetter or drier
   warm: 2,
   ahead: 3,
+  // ms a frame the ground further out gets after that, for when the camera zooms out (Camera.nextView())
+  idle: 0.7,
+  // blocks of tiles a frame filled in ahead of the camera zooming out (settle())
+  blocks: 8,
   spread: 5,
   // frames between doing the sky and glows in the wet again on a slow computer (paint())
   slow: 16,
   // no more tiles than this, zoomed right out they'd be specks
-  maxTiles: 2600,
+  maxTiles: 3400,
   // rings a second on the puddles on screen in full rain
   rings: 60,
   // px walked through a puddle for each splash
@@ -186,6 +190,8 @@ const Rain = {
   grown: 0,
   // warm()'s: the box it's done, the map whose pictures it's done, and whether the rain's held up for it
   warmed: null,
+  // boxes of tiles still to do since the box was a new size (settle()), from col, row to col, row on the map
+  toFill: [],
   warmedArt: null,
   waiting: false,
   // no time to do things bit by bit: it's wet from the start
@@ -609,15 +615,15 @@ const Rain = {
   // works out what's coming up, a little a frame: the ground in the box and round it, then how what stands there and
   // glows shows in it. gives back whether the box itself is done
   warm(map, col0, row0, cw, ch) {
-    const until = this.hurry ? Infinity : performance.now() + RAIN.warm;
+    let until = this.hurry ? Infinity : performance.now() + RAIN.warm;
     this.hurry = false;
     const late = () => performance.now() > until;
     // the ground was worked out before a stage on it had loaded
     if (this.deckless && this.decksOf(map) && !this.deckless) this.forget();
     // the fields in the box and so far round it. false if there wasn't time
-    const ground = (ahead) => {
-      for (let r = row0 - ahead; r < row0 + ch + ahead; r++) {
-        for (let c = col0 - ahead; c < col0 + cw + ahead; c++) {
+    const ground = (ahead, [c0, r0, wide, tall] = [col0, row0, cw, ch]) => {
+      for (let r = r0 - ahead; r < r0 + tall + ahead; r++) {
+        for (let c = c0 - ahead; c < c0 + wide + ahead; c++) {
           if (this.fields.has(r * 65536 + c)) continue;
           if (late()) return false;
           this.field(map, c, r);
@@ -657,12 +663,19 @@ const Rain = {
       }
     }
     if (!missing) this.warmedArt = map;
+    if (this.furthest !== box && !Graphics.far) {
+      until = performance.now() + RAIN.idle;
+      const { left, right, top, bottom } = gameCamera.nextView();
+      const [c, r] = [Math.floor(left / TILE), Math.floor(top / TILE)];
+      if (ground(2, [c, r, Math.ceil(right / TILE) - c, Math.ceil(bottom / TILE) - r])) this.furthest = box;
+    }
     return true;
   },
 
   // works out this.water and the plates for the box. only what's come into it when it's moved, and as it gets wetter
-  // or drier a few rows of tiles at a time
-  settle(map, col0, row0, cw, ch) {
+  // or drier a few rows of tiles at a time, and so does what isn't in view yet when
+  // the box is a new size (toFill)
+  settle(map, col0, row0, cw, ch, view = null) {
     // the tiles can change under it in the editor
     if (Editor.active && frameCount % 30 === 0) this.recheck(map);
     const step = (v) => Math.ceil(v * 80) / 80;
@@ -675,6 +688,9 @@ const Rain = {
     const [dx, dy] = this.box ? [col0 - this.box[0], row0 - this.box[1]] : [0, 0];
     // boxes of tiles to do: from col, row to col, row
     const todo = [];
+    // the last box, if all of it's as wet as it's going to be
+    const keep = this.box && this.key === key && !this.toFill.length && this.rowLook.every((was) => was === key) ? [...this.box, this.rowWide, this.rowLook.length] : null;
+    const before = { plates: this.plates, water: this.water, mirrors: this.mirrors, box: this.box };
     if (this.plates?.damp.width !== w || this.plates.damp.height !== h || !this.key || Math.abs(dx) >= cw || Math.abs(dy) >= ch) {
       if (this.plates?.damp.width !== w || this.plates.damp.height !== h) {
         this.plates = Object.fromEntries(['damp', 'heaven', 'shine', 'part0', 'part1', 'part2', 'part3', 'rims'].map((name) => [name, new RainPlate(w, h, name !== 'damp' && name !== 'rims')]));
@@ -682,12 +698,24 @@ const Rain = {
         this.water = new Uint8Array(w * h);
         this.mirrors = new Uint8Array(w * h);
       }
-      this.has = [false, false, false, false];
       // the first spots come in a few rows at a time, as they're hardly there yet
       const dry = !this.damp && this.spots < 0.1;
+      if (dry) this.has = [false, false, false, false];
       if (dry) for (const px of [this.water, this.mirrors, ...Object.values(this.plates).map((p) => p.px)]) px.fill(0);
       this.rowLook = Array(ch).fill(dry ? '' : key);
-      if (!dry) todo.push([0, 0, cw, ch]);
+      this.toFill = [];
+      if (!dry) {
+        // what was in the last box is still right, if it was as wet
+        const kept = keep && this.carryOver(before, col0, row0) ? keep : null;
+        if (!kept) for (const px of [this.water, this.mirrors, ...Object.values(this.plates).map((p) => p.px)]) px.fill(0);
+        for (let r = row0; r < row0 + ch; r += 4) {
+          for (let c = col0; c < col0 + cw; c += 4) {
+            const [right, bottom] = [Math.min(c + 4, col0 + cw), Math.min(r + 4, row0 + ch)];
+            if (!kept || c < kept[0] || r < kept[1] || right > kept[0] + kept[2] || bottom > kept[1] + kept[3]) this.toFill.push([c, r, right, bottom]);
+          }
+        }
+        if (!kept) this.has = [false, false, false, false];
+      }
     } else {
       if (dx || dy) {
         const by = (dy * w + dx) * S;
@@ -703,6 +731,17 @@ const Rain = {
         for (let r = 0; r < ch; r++) for (let c = 0; c < cw; c++) if (this.field(map, col0 + c, row0 + r).shore) todo.push([c, r, c + 1, r + 1]);
       }
     }
+    if (this.toFill.length) {
+      // all that's in view, and a few of the nearest to it
+      const v = view ?? { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
+      const out = ([c, r, right, bottom]) => Math.max(0, v.left - right * TILE, c * TILE - v.right, v.top - bottom * TILE, r * TILE - v.bottom);
+      this.toFill.sort((p, q) => out(p) - out(q));
+      const some = Math.max(RAIN.blocks, this.toFill.filter((b) => out(b) < TILE).length);
+      for (const [c, r, right, bottom] of this.toFill.splice(0, some)) {
+        const box = [Math.max(0, c - col0), Math.max(0, r - row0), Math.min(cw, right - col0), Math.min(ch, bottom - row0)];
+        if (box[0] < box[2] && box[1] < box[3]) todo.push(box);
+      }
+    }
     if (this.rowLook.some((was) => was !== key)) {
       let rows = Math.ceil(ch / RAIN.spread);
       for (let n = 0; n < ch && rows > 0; n++) {
@@ -714,6 +753,7 @@ const Rain = {
       }
     }
     this.key = key;
+    this.rowWide = cw;
     this.box = [col0, row0];
     this.liquid = liquid;
     if (!todo.length) return;
@@ -723,6 +763,21 @@ const Rain = {
     for (const plate of Object.values(this.plates)) plate.changed(...rows);
     // (Surface.lightUp())
     if (this.pool) this.glowFor = null;
+  },
+
+  // the plates' px that are in both the last box (before) and the new one from col0, row0, onto the new ones
+  carryOver({ plates, water, mirrors, box }, col0, row0) {
+    if (!plates || plates === this.plates) return false;
+    const S = SURFACE_ART;
+    const [wide, tall] = [plates.damp.width, plates.damp.height];
+    const [dx, dy] = [(box[0] - col0) * S, (box[1] - row0) * S];
+    const [x0, x1] = [Math.max(0, -dx), Math.min(wide, this.w - dx)];
+    if (x1 <= x0) return false;
+    const pairs = [[water, this.water], [mirrors, this.mirrors], ...Object.keys(plates).map((name) => [plates[name].px, this.plates[name].px])];
+    for (let y = Math.max(0, -dy); y < Math.min(tall, this.h - dy); y++) {
+      for (const [from, to] of pairs) to.set(from.subarray(y * wide + x0, y * wide + x1), (y + dy) * this.w + x0 + dx);
+    }
+    return true;
   },
 
   // how wet the box's tiles from c0, r0 to c1, r1 are, and how much shows in them, apart from in puddles
@@ -1073,7 +1128,8 @@ const Rain = {
   // ---------- drawing ----------
 
   // on the ground, under everything that's on it (sketch.js), in world positions
-  draw(map, view) {
+  // wide is what's nearly in view as well (Camera.wideView())
+  draw(map, view, wide = view) {
     this.drawn = null;
     this.showing = this.waiting = false;
     if (!(this.spots || this.damp || this.pool) || !PLACES[placeOf(map)].weather) {
@@ -1081,10 +1137,10 @@ const Rain = {
       return;
     }
     const ctx = drawingContext;
-    const col0 = Math.floor(view.left / TILE);
-    const row0 = Math.floor(view.top / TILE);
+    const col0 = Math.floor(wide.left / TILE);
+    const row0 = Math.floor(wide.top / TILE);
     // (the same wherever the view is, and in twos so zooming doesn't start it all again for each tile)
-    const [cw, ch] = [view.right - view.left, view.bottom - view.top].map((v) => Math.ceil((v / TILE + 1) / 2) * 2);
+    const [cw, ch] = [wide.right - wide.left, wide.bottom - wide.top].map((v) => Math.ceil((v / TILE + 1) / 2) * 2);
     if (cw * ch <= RAIN.maxTiles) {
       // the first spots wait for it
       this.waiting = !this.warm(map, col0, row0, cw, ch) && !this.damp;
@@ -1144,7 +1200,7 @@ const Rain = {
     this.ox = col0 * SURFACE_ART;
     this.oy = row0 * SURFACE_ART;
     const was = this.plates?.damp.stamp;
-    this.settle(map, col0, row0, cw, ch);
+    this.settle(map, col0, row0, cw, ch, view);
     // starting off it's the wet ground, then the sky and glows in it, then what's mirrored, a frame each, as all at
     // once was a stutter
     this.stage = Math.min(3, this.stage + 1);

@@ -212,6 +212,9 @@ const CAMERA = {
   zoomSpeed: 10,
   // 1 is normal, 2 is twice as big, 0.5 is half size (so you see twice as much)
   minZoom: 0.25,
+  // what's round the screen is got ready for zooming out this far, so it's smooth. further still works, but may
+  // stutter on the way
+  readyZoom: 0.5,
   maxZoom: 3,
   // seconds a kick (Camera.kick(), a gun firing) takes to mostly spring back, and the most px kicks
   // add up to when they come quickly

@@ -360,8 +360,10 @@ const GLCanvas = {
     const { light, rain } = this.places;
     const place = this.places[who];
     if (place.w < w || place.h < h * sheets.length) {
-      place.w = Math.max(place.w, w);
-      place.h = Math.max(place.h, h * sheets.length);
+      // (the rain's are made for where the zoom's going already)
+      const grow = who === 'light' ? grownTo : (v) => v;
+      if (place.w < w) place.w = grow(w);
+      if (place.h < h * sheets.length) place.h = grow(h) * sheets.length;
       rain.x = light.w;
       this.canvas.width = light.w + rain.w;
       this.canvas.height = Math.max(light.h, rain.h);
@@ -694,10 +696,21 @@ const GL_BLENDS = {
   multiply: ['FUNC_ADD', 'DST_COLOR', 'ONE_MINUS_SRC_ALPHA', 'ONE', 'ONE_MINUS_SRC_ALPHA'],
 };
 
+// how big to make something that has to grow to v px: all it'll need once the camera's zoomed out as far as it's ready
+// for (CAMERA.readyZoom, only with a graphics card, as it's slow without) or further if it's going there, and a bit over. growing a little every frame wiped the light and the wet ground each time, and any
+// one of those could wait half a second for the graphics card
+function grownTo(v) {
+  const camera = typeof gameCamera === 'undefined' ? null : gameCamera;
+  const room = camera ? Math.max(1, camera.zoom / Math.min(camera.widest, GLCanvas.on() ? CAMERA.readyZoom : 1)) : 1;
+  return Math.ceil((v * room) / 64) * 64;
+}
+
 // adds box b to list, less what's in there already: what's in two of them gets drawn on once
 function addBox(list, b) {
   let parts = [b];
   for (const o of list) {
+    // (most don't touch, and there's a list of them for everyone moving on screen)
+    if (b[0] >= o[2] || b[2] <= o[0] || b[1] >= o[3] || b[3] <= o[1]) continue;
     parts = parts.flatMap((p) => {
       if (p[0] >= o[2] || p[2] <= o[0] || p[1] >= o[3] || p[3] <= o[1]) return [p];
       const y0 = Math.max(p[1], o[1]);
@@ -1097,6 +1110,14 @@ class GLContext {
     const { path } = this;
     if (rule === 'evenodd' || !path.length || !path.every((p) => p.rect)) return this.cutter(path, rule);
     const own = this.clips;
+    // the light map's layers are each cut to the same boxes, one after another
+    const { w, h } = this.canvas;
+    const last = GLCanvas.lastClip;
+    const again = !own && last?.w === w && last.h === h && last.path.length === path.length && path.every((p, i) => [0, 1, 4, 5].every((k) => p[k] === last.path[i][k]));
+    if (again) {
+      this.clips = last.clips;
+      return;
+    }
     const next = [];
     for (const p of path) {
       const x0 = Math.max(0, Math.floor(Math.min(p[0], p[4]) + 0.5));
@@ -1113,6 +1134,7 @@ class GLContext {
       }
     }
     this.clips = next;
+    if (!own) GLCanvas.lastClip = { w, h, path: path.slice(), clips: next };
   }
 
   cutter(path, rule) {

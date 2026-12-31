@@ -448,8 +448,8 @@ function lightCanvas() {
 
 function fitCanvas(c, w, h) {
   if (c.canvas.width >= w && c.canvas.height >= h) return;
-  c.canvas.width = Math.max(c.canvas.width, Math.ceil(w));
-  c.canvas.height = Math.max(c.canvas.height, Math.ceil(h));
+  if (c.canvas.width < w) c.canvas.width = grownTo(w); // glcanvas.js
+  if (c.canvas.height < h) c.canvas.height = grownTo(h);
 }
 
 // a p5 graphics that things can be drawn into with their own drawing code (drawingInto())
@@ -1388,7 +1388,7 @@ const Lighting = {
   // takes the sky's light lost round the foot of what's standing on the ground (GroundShade in groundshade.js) off
   // the light map, leaving what's come from anything else
   shadeGround(f, ambient, sun, corners, world) {
-    if (!GroundShade.canvas && !GroundShade.loose.length) return;
+    if (!GroundShade.shown.length && !GroundShade.loose.length) return;
     const { ground, groundLost } = this.canvases;
     for (const sheet of [ground, groundLost]) {
       fitCanvas(sheet, f.cols, f.rows);

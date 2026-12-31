@@ -643,9 +643,11 @@ function drawScene() {
   // particles lying on the floor go under everything (particles.js). wakes and ripples are on
   // liquids' surfaces, with the tiles (surface.js)
   const view = gameCamera.view();
+  // for what's kept in pictures as big as the view (camera.js)
+  const wide = gameCamera.wideView();
   // burnt ground, on the tiles under everything else (fire.js)
   Fires.drawScorch(view, worldMap);
-  Rain.draw(worldMap, view); // rain.js
+  Rain.draw(worldMap, view, wide); // rain.js
   Footprints.draw(view); // footprints.js
   // shockwaves, and shadows under who's leaping or knocked flying (weapons.js)
   for (const c of [player, ...enemies]) {
@@ -658,7 +660,7 @@ function drawScene() {
   GroundShade.draw(worldMap, view); // groundshade.js
   Lighting.peopleShadows([player, ...enemies, ...npcs].filter((c) => !c.dead && c.x > view.left - TILE && c.x < view.right + TILE && c.y > view.top - TILE && c.y < view.bottom + TILE)); // lighting.js
   // the shade under plants, which also draws them ready for their bands to be sorted in below (plants.js)
-  Plants.drawFloor(view, worldMap);
+  Plants.drawFloor(wide, worldMap);
   Particles.drawFloor(view, worldMap);
   // sort by feet so whatever's lower on screen is in front. drops sort by their shadow (even while
   // they're being thrown), and so do arrows and flying particles. drops show in the editor too,
@@ -730,7 +732,7 @@ function drawScene() {
     ...LilyPads.things(),
     ...Critters.things(view),
     ...Ducks.things(view),
-    ...Mist.things(worldMap, view),
+    ...Mist.things(worldMap, wide, view),
   ];
   things.sort((a, b) => a.y - b.y);
   Particles.drawFlyingWith(Mist.join(things), view, worldMap);
@@ -848,7 +850,7 @@ function draw() {
   if (!paused) Fires.update(dt, worldMap, gameCamera.view());
   if (!paused) Goo.update(dt, worldMap); // goo.js
   // grass and the like sways, and feels everything that's just moved, swung, flown or burnt (plants.js)
-  if (!paused) Plants.update(dt, worldMap, gameCamera.view());
+  if (!paused) Plants.update(dt, worldMap, gameCamera.wideView());
   if (!paused) LilyPads.update(dt, worldMap, gameCamera.view()); // lilypads.js
   if (!paused) Critters.update(dt, worldMap, gameCamera.view()); // critters.js
   if (!paused) Ducks.update(dt, worldMap); // ducks.js

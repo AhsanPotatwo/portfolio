@@ -14,6 +14,8 @@ class Camera {
     // point like { x: 100, y: 50 }), or null to stay where it is
     this.target = null;
     this.targetZoom = 1;
+    // the furthest out it's been or is going since it last stood still (wideView())
+    this.widest = Infinity;
     // how far above the target it looks, world px (a look's lookUp, atmosphere.js)
     this.lookUp = 0;
     // world px it looks ahead of the target (Character.lead)
@@ -142,7 +144,7 @@ class Camera {
       this.y = this.target.y - this.lookUp;
       this.gazed = this.still = 0;
     }
-    this.zoom = this.targetZoom;
+    this.zoom = this.widest = this.targetZoom;
     this.keepInBounds();
   }
 
@@ -160,7 +162,15 @@ class Camera {
       }
     }
     this.keepInBounds();
+    this.updateWidest();
     this.updateShake(dt);
+  }
+
+  // zooming either way it's the wider end, till it's there
+  updateWidest() {
+    const to = this.glide?.toZoom ?? this.targetZoom;
+    const there = Math.abs(this.zoom / to - 1) < 0.001;
+    this.widest = there ? this.zoom : Math.min(this.widest, this.zoom, to);
   }
 
   // looking up at something too tall for the view: slowly, after standing still for CAMERA.gazeWait, and
@@ -280,12 +290,33 @@ class Camera {
 
   // the part of the world you can see, so drawing can skip anything off screen (world.js)
   view() {
-    const half = this.halfView();
-    return {
-      left: this.x - half.w,
-      right: this.x + half.w,
-      top: this.y - half.h,
-      bottom: this.y + half.h,
-    };
+    return this.viewFrom(this.x, this.y, this.zoom);
+  }
+
+  viewFrom(x, y, zoom) {
+    const w = GAME_W / 2 / zoom;
+    const h = GAME_H / 2 / zoom;
+    return { left: x - w, right: x + w, top: y - h, bottom: y + h };
+  }
+
+  // view(), or all it's about to be while the camera's zooming. pictures that are kept (the wet ground, mist, grass...)
+  // are made this big, so a zoom makes them once, not again on every frame of it
+  wideView() {
+    return this.widest >= this.zoom ? this.view() : this.viewAt(this.widest);
+  }
+
+  // what it'd see from here at another zoom, kept in the world's edges
+  viewAt(zoom) {
+    let { x, y } = this;
+    if (this.bounds) {
+      x = this.clampAxis(x, GAME_W / 2 / zoom, this.bounds.left, this.bounds.right);
+      y = this.clampAxis(y, GAME_H / 2 / zoom, this.bounds.top, this.bounds.bottom);
+    }
+    return this.viewFrom(x, y, zoom);
+  }
+
+  // what's worth getting ready while there's time, in case it zooms out: a bit a frame of tiles, shade, shore...
+  nextView() {
+    return this.viewAt(Math.min(this.zoom, CAMERA.readyZoom));
   }
 }

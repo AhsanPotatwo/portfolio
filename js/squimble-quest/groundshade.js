@@ -39,31 +39,26 @@ const GROUND_SHADE = {
   slant: 1.5,
   // a picture with more empty rows than this under it isn't on the ground
   blank: 6,
-  // the picture of it goes this many tiles past the screen, so walking doesn't make another all the time
-  margin: 8,
-  // the most px in it. only the editor zoomed right out needs more, where it's too small to see
-  // shortcut: none at all past this, chunks like TileCache's if it's ever missed
-  largest: 4e6,
+  // it's kept in pictures this many tiles square, so walking and zooming out only make the new ones
+  chunk: 16,
+  // how many are kept, the ones seen longest ago go first
+  kept: 96,
 };
 
 const GroundShade = {
   // each picture's shade (shadeOf()), by art, and how many there've been
   shades: new WeakMap(),
   made: 0,
-  canvas: null,
-  // what the canvas shows: its area in tiles, and the things in it
-  key: '',
-  // the cliffs it has the shade of (Cliffs.surface())
-  cliffs: null,
-  // the map it was last drawn for
-  map: null,
-
-  // the canvas's area in tiles, and the ones that move, drawn on their own
-  area: null,
+  // the chunks by where they are, each { col, row, key (what's in it), cliffs (the ones it has the shade of,
+  // Cliffs.surface()), canvas (null for none), from, made (what it was made from), used (frame) }, and the ones on screen
+  chunks: new Map(),
+  shown: [],
+  // the ones that move, drawn on their own
   loose: [],
 
-  // what the canvas was last made from ({ objects, stamp, at (its area), frame }), and how many frames till it looks
-  // again anyway, for a picture that's only just loaded
+  // what the chunks were last made from, { map, objects, stamp, ground (the ones stood on the ground), stages }, and how many
+  // frames till they're looked for again anyway, for a picture that's only just loaded. missing: some hadn't yet
+  missing: false,
   from: null,
   every: 30,
 
@@ -79,10 +74,8 @@ const GroundShade = {
   // draws it as see-through black onto ctx in world px, how dark it is right up against things
   put(ctx, strength) {
     ctx.globalAlpha = strength;
-    if (this.canvas) {
-      const { col, row, right, bottom } = this.area;
-      ctx.drawImage(this.canvas, col * TILE, row * TILE, (right - col) * TILE, (bottom - row) * TILE);
-    }
+    const size = GROUND_SHADE.chunk * TILE;
+    for (const { canvas, col, row } of this.shown) ctx.drawImage(canvas, col * TILE, row * TILE, size, size);
     for (const { shade, x, y } of this.loose) {
       shade.canvas ??= this.picture([{ shade, x: 0, y: 0, only: null, off: [] }], 0, 0, shade.w, shade.h);
       ctx.drawImage(shade.canvas, x * ART_SCALE, y * ART_SCALE, shade.w * ART_SCALE, shade.h * ART_SCALE);
@@ -90,68 +83,104 @@ const GroundShade = {
     ctx.globalAlpha = 1;
   },
 
-  // makes the canvas over again if what's in view has changed
+  // brings the chunks in view up to date, and one of those round it a frame, so there's nothing to do when they're
+  // on screen
   update(map, view) {
-    const n = TILE / ART_SCALE;
-    const m = GROUND_SHADE.margin;
-    const snap = (v, by) => (Math.floor(v / TILE / m) + by) * m;
-    const area = { col: snap(view.left, -1), row: snap(view.top, -1), right: snap(view.right, 2), bottom: snap(view.bottom, 2) };
-    const w = (area.right - area.col) * n;
-    const h = (area.bottom - area.row) * n;
+    const n = GROUND_SHADE.chunk;
     const moving = SoundBlocks.carried(map);
     const objects = map.builtObjects();
-    const at = `${area.col},${area.row},${w},${h}`;
-    const { from } = this;
-    // only what's moving is done again
-    if (this.key && from && from.objects === objects && from.stamp === map.stamp && from.at === at && frameCount - from.frame < this.every && frameCount >= from.frame) {
-      this.loose = moving.filter((obj) => this.near(obj, area, map)).map((obj) => this.shadeOf(obj, map, from.stages)).filter(Boolean);
-      return;
+    if (map !== this.from?.map) this.chunks.clear();
+    if (map !== this.from?.map || objects !== this.from.objects || map.stamp !== this.from.stamp) {
+      const stages = objects.filter((obj) => isStage(OBJECT_TYPES[obj.type])).map((obj) => ({ obj, ...toArtPx(map.objectBox(obj)) }));
+      this.from = { map, objects, stamp: map.stamp, stages, ground: [], found: -Infinity };
     }
-    this.from = { objects, stamp: map.stamp, at, frame: frameCount, stages: [] };
-    this.loose = [];
-    if (w * h > GROUND_SHADE.largest) {
-      this.canvas = null;
-      this.key = '';
-      return;
+    // the whole map's as you get to it, so walking on doesn't stop to measure any. and now and then again, as their
+    // pictures load
+    if (frameCount - this.from.found >= (this.missing ? 4 : this.every) || frameCount < this.from.found) {
+      const ground = objects.filter((obj) => !moving.includes(obj) && this.onGround(obj, map)).map((obj) => ({ obj, art: this.artOf(obj) }));
+      this.measure([...ground, ...moving.map((obj) => ({ obj, art: this.artOf(obj) }))].map(({ obj, art }) => [art, OBJECT_TYPES[obj.type]]));
+      Object.assign(this.from, { ground, found: frameCount });
     }
+    this.loose = moving.filter((obj) => this.near(obj, view, map)).map((obj) => this.shadeOf(obj, map, this.from.stages)).filter(Boolean);
 
-    const all = objects.concat(moving);
-    // only what's near it, a tile over for what hangs out past its own
-    const near = all.filter((obj) => this.near(obj, area, map));
-    // the whole map's as you get to it, so walking on doesn't stop to measure any
-    this.measure((map === this.map ? near : all.filter((obj) => this.onGround(obj, map))).map((obj) => [this.artOf(obj), OBJECT_TYPES[obj.type]]));
-    this.map = map;
-    const stages = objects.filter((obj) => isStage(OBJECT_TYPES[obj.type])).map((obj) => ({ obj, ...toArtPx(map.objectBox(obj)) }));
-    this.from.stages = stages;
-
-    const still = [];
-    let key = at;
-    for (const obj of near) {
-      const one = this.shadeOf(obj, map, stages);
-      if (!one) continue;
-      const { shade, x, y, only, off } = one;
-      if (moving.includes(obj)) {
-        this.loose.push(one);
-        continue;
+    const [left, right, top, bottom] = [view.left, view.right, view.top, view.bottom].map((v) => Math.floor(v / TILE / n));
+    this.shown = [];
+    this.hills = Cliffs.on(map) ? Cliffs.surface(map) : null;
+    for (let r = top; r <= bottom; r++) {
+      for (let c = left; c <= right; c++) {
+        const chunk = this.chunkAt(c * n, r * n);
+        if (this.old(chunk)) this.refresh(map, chunk);
+        if (chunk.canvas) this.shown.push(chunk);
       }
+    }
+    this.ahead(map, left, right, top, bottom);
+    if (this.chunks.size > GROUND_SHADE.kept) {
+      const old = [...this.chunks].filter(([, c]) => c.used !== frameCount).sort((p, q) => p[1].used - q[1].used);
+      for (const [key] of old.slice(0, this.chunks.size - GROUND_SHADE.kept)) this.chunks.delete(key);
+    }
+  },
+
+  // makes one chunk that's just off the screen, or would be zoomed out (Camera.nextView())
+  ahead(map, left, right, top, bottom) {
+    const n = GROUND_SHADE.chunk;
+    const next = gameCamera.nextView();
+    const at = (v) => Math.floor(v / TILE / n);
+    for (let r = Math.min(top, at(next.top)) - 1; r <= Math.max(bottom, at(next.bottom)) + 1; r++) {
+      for (let c = Math.min(left, at(next.left)) - 1; c <= Math.max(right, at(next.right)) + 1; c++) {
+        if ((c + 1) * n <= map.left || (r + 1) * n <= map.top || c * n >= map.left + map.cols || r * n >= map.top + map.rows) continue;
+        const chunk = this.chunkAt(c * n, r * n);
+        if (this.old(chunk)) return this.refresh(map, chunk);
+      }
+    }
+  },
+
+  // the chunk whose top left tile is col, row, seen this frame
+  chunkAt(col, row) {
+    const at = `${col},${row}`;
+    let chunk = this.chunks.get(at);
+    if (!chunk) this.chunks.set(at, (chunk = { col, row, key: '', cliffs: null, canvas: null, from: null, made: 0, used: 0 }));
+    chunk.used = frameCount;
+    return chunk;
+  },
+
+  // could what's in chunk have changed? it's got new things, a shade that's only just measured or other cliffs
+  old(chunk) {
+    return chunk.from !== this.from || chunk.made !== this.made || chunk.cliffs !== this.hills;
+  },
+
+  // makes a chunk's picture over again if what's in it has changed
+  refresh(map, chunk) {
+    const { ground, stages } = this.from;
+    chunk.from = this.from;
+    chunk.made = this.made;
+    const size = (GROUND_SHADE.chunk * TILE) / ART_SCALE;
+    const x0 = (chunk.col * TILE) / ART_SCALE;
+    const y0 = (chunk.row * TILE) / ART_SCALE;
+    const still = [];
+    let key = '';
+    for (const { obj, art } of ground) {
+      const has = this.shades.get(art);
+      if (!has?.w) continue;
+      const at = this.placeOf(obj, has);
+      if (at.x >= x0 + size || at.x + has.w <= x0 || at.y >= y0 + size || at.y + has.h <= y0) continue;
+      const one = this.shadeOf(obj, map, stages);
+      const { shade, x, y, only, off } = one;
       still.push(one);
       key += `;${shade.id},${x},${y}`;
       for (const b of only ? [only, ...off] : off) key += `,${b.x0},${b.y0},${b.x1},${b.y1}`;
     }
-    const hills = Cliffs.on(map);
     // cliffs.js, whose shade is in here too
-    const cliffs = hills ? Cliffs.surface(map) : null;
-    if (key !== this.key || cliffs !== this.cliffs) {
-      this.cliffs = cliffs;
-      this.key = key;
-      this.area = area;
-      this.canvas = still.length || hills ? this.picture(still, area.col * n, area.row * n, w, h, this.canvas ?? undefined, map) : null;
-    }
+    const cliffs = this.hills;
+    if (key === chunk.key && cliffs === chunk.cliffs) return;
+    chunk.key = key;
+    chunk.cliffs = cliffs;
+    chunk.canvas = still.length || cliffs ? this.picture(still, x0, y0, size, size, chunk.canvas ?? undefined, map) : null;
   },
 
-  near(obj, area, map) {
-    const type = OBJECT_TYPES[obj.type];
-    return obj.col - 1 < area.right && obj.col + type.width + 1 > area.col && obj.row - 1 < area.bottom && obj.row + type.height + 1 > area.row && this.onGround(obj, map);
+  // is obj, on the ground, in view (world px)?
+  near(obj, view, map) {
+    const { width, height } = OBJECT_TYPES[obj.type];
+    return (obj.col - 1) * TILE < view.right && (obj.col + width + 1) * TILE > view.left && (obj.row - 1) * TILE < view.bottom && (obj.row + height + 1) * TILE > view.top && this.onGround(obj, map);
   },
 
   // obj's shade where it is now, for picture(), or null if it's got none
@@ -232,12 +261,16 @@ const GroundShade = {
     const news = new Map();
     let w = 0;
     let h = 0;
+    this.missing = list.some(([art]) => !artLoaded(art));
     for (const [art, type] of list) {
       const depth = baseDepth(type);
       if (!artLoaded(art) || news.has(art) || this.shades.get(art)?.depth === depth) continue;
       // a tree's are nearly all leaves, and its roots are in its picture
       const cuts = type.shadowImage && !type.crown ? getArt(type.shadowImage, 'shadow', type.name) : null;
-      if (cuts && !artLoaded(cuts)) continue;
+      if (cuts && !artLoaded(cuts)) {
+        this.missing = true;
+        continue;
+      }
       const size = frameSize(art);
       const cut = cuts && { w: frameSize(cuts).w, h: cuts.img.height / (art.frames * (type.closedImage ? 2 : 1)) };
       // enough to see what's held up over it as well, or all its cross-sections could be on

@@ -418,8 +418,8 @@ const Surface = {
   },
 
   // works out one chunk that's nearly on screen (the tiles from firstCol, firstRow to lastCol, lastRow), so there's
-  // nothing to do when it is
-  warmShore(map, firstCol, lastCol, firstRow, lastRow) {
+  // nothing to do when it is. then further out, for when the camera zooms out
+  warmShore(map, firstCol, lastCol, firstRow, lastRow, further = true) {
     const n = SURFACE.chunk;
     for (let cy = Math.floor(firstRow / n) - 1; cy <= Math.floor(lastRow / n) + 1; cy++) {
       for (let cx = Math.floor(firstCol / n) - 1; cx <= Math.floor(lastCol / n) + 1; cx++) {
@@ -428,6 +428,9 @@ const Surface = {
         if (this.shoreChunk(map, cx, cy)) return;
       }
     }
+    if (!further) return;
+    const v = gameCamera.nextView(); // camera.js
+    this.warmShore(map, Math.max(map.left, map.colAt(v.left)), Math.min(map.left + map.cols, map.colAt(v.right)), Math.max(map.top, map.rowAt(v.top)), Math.min(map.top + map.rows, map.rowAt(v.bottom)), false);
   },
 
   // shore()'s working out, of any box. only what's edge px in from its sides has to be right
@@ -1017,7 +1020,8 @@ const Surface = {
     let frames = this.glowPics.get(art);
     if (!frames) this.glowPics.set(art, (frames = []));
     if (frames[frame]) return frames[frame];
-    const source = art.img.canvas;
+    // not off the graphics card, which stopped the game for up to 160 ms
+    const source = art.img && MapColours.painted(art.img); // mapcolours.js
     if (!source) return null;
     const { w: fw, h: fh } = frameSize(art);
     const w = Math.max(1, Math.round((fw * art.scale) / ART_SCALE));

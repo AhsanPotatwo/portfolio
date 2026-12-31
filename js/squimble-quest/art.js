@@ -174,7 +174,8 @@ function remakePictures() {
   Plants.drawnAt = -1;
   Mist.slots = [];
   GroundShade.shades = new WeakMap();
-  GroundShade.key = '';
+  GroundShade.chunks.clear();
+  GroundShade.from = null;
   Cliffs.made = null;
   LilyPads.forgetColours();
   Surface.shoreKey = null;

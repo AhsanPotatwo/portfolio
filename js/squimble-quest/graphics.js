@@ -32,6 +32,11 @@ const GRAPHICS_LEVELS = {
   low: { label: 'Low', waterEvery: 3, lightParts: false, people: true, lightEvery: 3, lightCarried: 2, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.5, particles: 0.7, poseEvery: 2, density: 2, worldDensity: 1, noCard: { lightSharp: 1, lightParts: true, people: false, lightEvery: 8, lightMargin: 64, density: 1, worldDensity: 0.5 } },
   lowest: { label: 'Lowest', waterEvery: 4, lightParts: true, people: false, lightEvery: 4, lightCarried: 4, lightMargin: 64, shadowed: 0, beams: 4, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.4, particles: 0.5, poseEvery: 2, density: 2, worldDensity: 0.5, noCard: { lightSharp: 1, lightEvery: 12, beams: 0, cast: false, density: 1 } },
 };
+// with the camera zoomed out there's a lot more to draw, but everything on it moves fewer px of the screen, so
+// things that move by themselves are worked out less often, whatever the level (Graphics.now). under `below` zoom
+// it's at least these, as in the levels above, and the plants, trees and mist slow down with the zoom to `plants` of
+// their usual
+const GRAPHICS_FAR = { below: 0.8, waterEvery: 2, lightEvery: 2, lightCarried: 2, lightMargin: 32, poseEvery: 2, plants: 0.5 };
 const GRAPHICS_PLAIN = { lightBounce: 0, lightCorners: 0, lightRim: 0 };
 
 // on Automatic: it starts on `noGpu` at best without a graphics card (GLCanvas.start()), and goes down a
@@ -53,9 +58,25 @@ const Graphics = {
   // going down didn't help, so it's stopped trying
   settled: false,
 
+  // the level it's drawn at now, zoom and all
   get now() {
-    const level = GRAPHICS_LEVELS[GAME_SETTINGS.graphics] ?? GRAPHICS_LEVELS[this.found];
-    return level.noCard && !(LIGHTING.gpu && GLCanvas.on()) ? { ...level, ...level.noCard } : level;
+    const set = GRAPHICS_LEVELS[GAME_SETTINGS.graphics] ?? GRAPHICS_LEVELS[this.found];
+    const level = set.noCard && !(LIGHTING.gpu && GLCanvas.on()) ? { ...set, ...set.noCard } : set;
+    return this.far ? this.from(level, gameCamera.zoom) : level;
+  },
+
+  // is the camera zoomed out, or on its way there or back? (sketch.js, which the tests go without)
+  get far() {
+    return typeof gameCamera !== 'undefined' && Math.min(gameCamera?.zoom, gameCamera?.widest) < GRAPHICS_FAR.below;
+  },
+
+  // a level from as far off as zoom is
+  from(level, zoom) {
+    const far = { ...level, plants: level.plants * Math.max(GRAPHICS_FAR.plants, zoom) };
+    for (const key of ['waterEvery', 'lightEvery', 'lightCarried', 'lightMargin', 'poseEvery']) far[key] = Math.max(level[key], GRAPHICS_FAR[key]);
+    // light px smaller than the screen's can't be seen
+    if ((LIGHTING.cell * zoom * pixelDensity()) / level.lightSharp < 1) far.lightSharp = 1;
+    return far;
   },
 
   // starts a level up from where it ended up last time, in case that was a busy moment

@@ -694,7 +694,8 @@ class TileMap {
       }
       // out to every 4th tile, as it works the shore out again whenever these change
       const back = (v) => Math.floor(v / 4) * 4;
-      Surface.draw(this, Math.max(this.left, back(firstCol)), Math.min(this.left + this.cols - 1, back(lastCol) + 3), Math.max(this.top, back(firstRow)), Math.min(this.top + this.rows - 1, back(lastRow) + 3), sx, sy); // surface.js
+      const wide = camera.wideView?.() ?? view; // camera.js
+      Surface.draw(this, Math.max(this.left, back(this.colAt(wide.left))), Math.min(this.left + this.cols - 1, back(this.colAt(wide.right)) + 3), Math.max(this.top, back(this.rowAt(wide.top))), Math.min(this.top + this.rows - 1, back(this.rowAt(wide.bottom)) + 3), sx, sy); // surface.js
       TileCache.drawLayer(chunks, 'pieces', sx, sy);
       for (const c of chunks) drawFieldWind(this, c.blown, firstCol, lastCol + 1, firstRow, lastRow + 1, x, y); // dualgrid.js
       pop();
@@ -1307,6 +1308,15 @@ const TileCache = {
       for (let col = left - n; col <= right + n; col += n) {
         if (row >= top && row <= bottom && col >= left && col <= right) continue;
         if (col + n <= map.left || row + n <= map.top || col >= map.left + map.cols || row >= map.top + map.rows) continue;
+        if (this.refresh(map, this.chunkAt(col, row))) return;
+      }
+    }
+    // then the same for zoomed out (Camera.nextView()), now and then as there's no hurry
+    if (this.frame % 4) return;
+    const next = gameCamera.nextView();
+    const first = (v) => Math.floor((Math.floor(v / TILE) - 1) / n) * n;
+    for (let row = Math.max(first(next.top) - n, first(map.top * TILE)); row <= Math.min(map.top + map.rows, next.bottom / TILE + n); row += n) {
+      for (let col = Math.max(first(next.left) - n, first(map.left * TILE)); col <= Math.min(map.left + map.cols, next.right / TILE + n); col += n) {
         if (this.refresh(map, this.chunkAt(col, row))) return;
       }
     }

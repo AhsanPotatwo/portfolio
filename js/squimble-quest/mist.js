@@ -21,6 +21,8 @@ const MIST = {
   redraws: 12,
   // world px worked out past each side of the screen, so walking doesn't uncover its end
   margin: 48,
+  // rows a frame made ready before they're in sight, when the camera's zooming out
+  ready: 12,
   // the noise: world px before each repeats, across and down (flatter than they're wide, as the ground's seen at
   // an angle), and how fast it goes downwind, times the look's speed
   banks: { across: 1190, down: 430, speed: 0.6 },
@@ -34,6 +36,9 @@ const MIST = {
   gap: 26,
   closes: 5,
   heap: 0.22,
+  // zoomed out (GRAPHICS_FAR in graphics.js) how thick it is gets worked out every this many px along a row, and
+  // blended between. the noise is far smoother than that, so it looks the same
+  far: 4,
   // how strongly it shows over the light too, so the night's sky catches it and it isn't lost in the dark
   glow: 0.3,
   // slower than this (px/s) hardly stirs it, so it closes round you when you stand still
@@ -209,7 +214,8 @@ const Mist = {
   },
 
   // its rows on screen, each { y, mist } to be sorted in with the things on the map and then put together (join(), sketch.js)
-  things(map, view) {
+  // seen is what's in view right now, if view's what's nearly in it as well (Camera.wideView())
+  things(map, view, seen = view) {
     const wanted = [];
     for (const { a, area, strength } of this.on(map)) {
       const box = area ? areaBox(area) : map.bounds();
@@ -219,7 +225,7 @@ const Mist = {
       const x1 = Math.min(box.right, view.right + MIST.margin);
       const last = Math.min(box.bottom, view.bottom + a.mistHeight);
       if (x1 <= x0) continue;
-      for (let row = Math.ceil(Math.max(box.top, view.top) / MIST.apart); row * MIST.apart < last; row++) wanted.push({ map, a, area, strength, row, x0, x1 });
+      for (let row = Math.ceil(Math.max(box.top, view.top) / MIST.apart); row * MIST.apart < last; row++) wanted.push({ map, a, area, strength, row, x0, x1, left: Math.max(box.left, view.left) });
     }
     if (!wanted.length) return (this.shown = []);
     // as many px as the biggest needs, with a clear one round each so they don't blur into each other
@@ -237,28 +243,30 @@ const Mist = {
       this.slots = [];
     }
     const every = 1 / (MIST.redraws * Graphics.now.plants);
+    let ready = MIST.ready;
     return (this.shown = wanted.map((band) => {
       const slot = looks.indexOf(band.area) * count + ((band.row % count) + count) % count;
       let was = this.slots[slot];
       const same = was && was.row === band.row && was.area === band.area;
       // its end is about to show
-      const short = same && (Math.max(band.area ? areaBox(band.area).left : -Infinity, view.left) < was.x0 || Math.min(band.x1, view.right) > was.x1);
+      const short = same && (band.left < was.x0 || Math.min(band.x1, view.right) > was.x1);
+      const y = band.row * MIST.apart;
+      if (!same && (y < seen.top || y - band.a.mistHeight > seen.bottom) && ready-- <= 0) return null;
       if (!same || short || this.clock - was.at >= every) {
         this.paint(band, slot, w, h);
         // the first time, as if some of the way to the next, so they take turns after
         was = this.slots[slot] = { row: band.row, area: band.area, x0: band.x0, x1: band.x1, at: same ? this.clock : this.clock - every * ((band.row * 0.618) % 1) };
       }
-      const y = band.row * MIST.apart;
       return { y, mist: { row: band.row, slot, w, h, x: was.x0 - MIST.cell, alpha: (band.a.mistAmount / 100) * band.strength } };
-    }));
+    }).filter(Boolean));
   },
 
   // works out one row's picture and puts it in its slot
   paint({ map, a, area, row, x0, x1 }, slot, w, h) {
     const ctx = this.canvas.getContext('2d');
     if (this.pixels?.width !== w || this.pixels.height !== h) this.pixels = ctx.createImageData(w, h);
-    const data = this.pixels.data;
-    data.fill(0);
+    const px = new Uint32Array(this.pixels.data.buffer);
+    px.fill(0);
     const [r, g, b] = hexToRgb(a.mistColour); // particles.js
     const { lumps } = MIST;
     const noise = atmosphereField('patches');
@@ -267,26 +275,45 @@ const Mist = {
     const y = row * MIST.apart;
     const cols = Math.min(w - 2, Math.ceil((x1 - x0) / MIST.cell));
     const tileRow = map.rowAt(y);
+    // paler at the top of a hump, where the sky gets to it, and darker down in it
+    const rgb = new Uint8ClampedArray(h * 4);
+    // how solid it is that far up: its foot thins out, or the rows would show as lines
+    const foot = [];
+    for (let up = 0; up < h; up++) {
+      const pale = 0.72 + 0.28 * Math.min(1, up / (tall * 0.6));
+      rgb.set([r * pale, g * pale, b * (0.8 + 0.2 * pale)], up * 4);
+      foot[up] = 255 * MIST.solid * Math.min(1, (up + 1) / 5);
+    }
+    const colours = new Uint32Array(rgb.buffer);
+    const soft = tall * 0.35;
+    // how thick it is and how high its billows are, at col and the next one it's worked out at
+    const every = Graphics.far ? MIST.far : 1;
+    const lumpAt = (x) => mistNoise(noise, (x - gone) / lumps.across, y / lumps.down + this.clock * 0.02);
+    const xOf = (col) => x0 + (col + 0.5) * MIST.cell;
+    let [thick1, lump1] = [this.thickness(a, area, xOf(0), y), lumpAt(xOf(0))];
+    let [thick0, lump0] = [thick1, lump1];
     for (let col = 0; col < cols; col++) {
-      const x = x0 + (col + 0.5) * MIST.cell;
-      const thick = this.thickness(a, area, x, y);
+      const x = xOf(col);
+      const part = (col % every) / every;
+      if (part === 0) {
+        [thick0, lump0] = [thick1, lump1];
+        [thick1, lump1] = [this.thickness(a, area, xOf(col + every), y), lumpAt(xOf(col + every))];
+      }
+      const thick = thick0 + (thick1 - thick0) * part;
       if (thick <= 0) continue;
       const tile = map.get(map.colAt(x), tileRow);
       if (tile?.solid && !tile.liquid) continue;
       // billows along the top, each its own height
-      const lump = mistNoise(noise, (x - gone) / lumps.across, y / lumps.down + this.clock * 0.02);
+      const lump = lump0 + (lump1 - lump0) * part;
       const top = (0.4 + 0.6 * thick) * tall * (1 - lumps.much + lumps.much * lump);
-      for (let up = 0; up < Math.min(h - 2, top + 1); up++) {
-        // thins out towards its top, its foot (or the rows would show as lines) and where there's hardly any
-        const left = Math.max(0, Math.min(1, (top - up) / (tall * 0.35)));
-        const solid = left * left * (3 - 2 * left) * Math.min(1, (up + 1) / 5) * Math.min(1, thick * 1.8);
-        // paler at the top of a hump, where the sky gets to it, and darker down in it
-        const pale = 0.72 + 0.28 * Math.min(1, up / (tall * 0.6));
-        const i = ((h - 2 - up) * w + col + 1) * 4;
-        data[i] = r * pale;
-        data[i + 1] = g * pale;
-        data[i + 2] = b * (0.8 + 0.2 * pale);
-        data[i + 3] = 255 * MIST.solid * solid;
+      // thins out towards its top and where there's hardly any
+      const much = Math.min(1, thick * 1.8);
+      const ups = Math.min(h - 2, top);
+      let i = (h - 2) * w + col + 1;
+      for (let up = 0; up < ups; up++, i -= w) {
+        const left = (top - up) / soft;
+        const solid = foot[up] * much * (left >= 1 ? 1 : left * left * (3 - 2 * left));
+        px[i] = colours[up] | (Math.round(solid) << 24);
       }
     }
     ctx.putImageData(this.pixels, 0, slot * h);
