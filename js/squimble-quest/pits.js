@@ -26,7 +26,7 @@ const PIT = {
   grace: 0.09, clear: 0.14, carry: 0.12, gravity: 1400, deep: 260, dark: 120, turns: 1.6, wait: 0.35, toss: 0.6, from: 60, high: 70,
   hurts: 20, hurtsBig: 0.08, safe: 1, look: 7,
   pop: { every: 0.12, from: 110, high: [30, 50], gravity: 800, hops: [[1, 9], [0.22, 2], [0.05, 0]], scatter: 26, rest: 0.8 },
-  fallSound: ['swing', 0.55, 0.8], tossSound: ['swing-2', 0.8, 0.8], thud: ['club-slam', 1.6, 0.3], coinSound: 'ui-toss',
+  fallSound: ['slide-whistle', 1, 1], tossSound: ['swing-2', 0.8, 0.8], thud: ['club-slam', 1.6, 0.3], coinSound: 'ui-toss',
 };
 // the sheet (tiles/normal/pit_rock.png), art px: how big a tile is, and how many of the far wall join up across and down. after
 // those across come the same ending on the left, on the right, and ones a tile wide. under them, from row edges, is what goes on

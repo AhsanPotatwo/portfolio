@@ -1,0 +1,10 @@
+{
+  "wave": "file",
+  "file": "slide-whistle.mp3",
+  "attack": 0,
+  "sustain": 1220,
+  "decay": 0,
+  "volume": 16,
+  "range": 12,
+  "doppler": 0
+}
