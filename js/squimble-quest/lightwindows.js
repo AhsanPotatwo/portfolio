@@ -182,9 +182,10 @@ function openTiles(map, area) {
 }
 
 // how bright a beam in the air is s of the way from where it leaves (0) to the floor (1): brightest by
-// the glass or lens, where it's thickest with light, thinning as it goes down
-function shaftFade(s) {
-  return 0.2 + 0.8 * (1 - s) ** 1.4;
+// the glass or lens, where it's thickest with light, thinning as it goes down to `end`. a spotlight's goes to
+// nothing: what was left past someone standing in it stuck up either side of their head like horns
+function shaftFade(s, end = 0.2) {
+  return end + (1 - end) * (1 - s) ** 1.4;
 }
 
 // slice m (goboAt()) in frame f's light px: x = a u + c v + e and y = b u + d v + h for gobo px u, v,
@@ -271,9 +272,10 @@ function shaftSlice(image, mask, m, g, tint, f, box, blocks = null, along = 0) {
 // width, its base's depth (or LIGHTING.thickness) and its height above that. null when none is in its
 // way, or { w, h, data (Uint8Array, 255 for never stopped), at(u, v) (gobo px, 0 to 1) }, over the
 // gobo at most LIGHTING.shaftBlocks px a side. kept from frame to frame while nothing in it moves
-// shortcut: boxes, not silhouettes (a ray past a squimble's ear stops too), and walls (low ones)
-// don't stop them
-function shaftBlocks(l, g, at, things) {
+// walls (shadowBoxes()) behind a spotlight's floor stop its beam at their faces, where its pool goes up them
+// (poolUpFace()).
+// shortcut: boxes, not silhouettes (a ray past a squimble's ear stops too), and walls don't stop a window's
+function shaftBlocks(l, g, at, things, walls = []) {
   const m0 = at(0);
   const m1 = at(1);
   const point = (m, u, v) => [m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]];
@@ -303,6 +305,9 @@ function shaftBlocks(l, g, at, things) {
     const up = t.height - (t.top || 0);
     const near = Math.min(1, up / lowest) * longest;
     if (up > 0 && t.foot.x + half > x0 - near && t.foot.x - half < x1 + near && t.foot.y > y0 - near && back < y1 + near) boxes.push(t.foot.x - half, t.foot.x + half, back, t.foot.y, up);
+  }
+  for (const b of l.pool ? walls : []) {
+    if (b.tile && b.y1 < l.y - LIGHTING.lens && b.y1 > y0 && b.x1 > Math.min(x0, l.x) && b.x0 < Math.max(x1, l.x)) boxes.push(b.x0, b.x1, b.back, b.y1, Math.max(b.h, b.y1 - b.face));
   }
   if (!boxes.length) return null;
   // the same as last frame (nothing moved in it, nor the light more than a light px, as the sun through
@@ -725,7 +730,7 @@ Object.assign(Lighting, {
       const g = lightGobo(l);
       const colour = l.pool ? l.rgb : l.sun;
       const at = (t) => goboAt(l, g, p, t);
-      const blocks = shaftBlocks(l, g, at, things);
+      const blocks = shaftBlocks(l, g, at, things, f.boxes);
       if (l.kind.shaft > 0) {
         // each level's colour, as a canvas would round it, 0 to 255
         const tints = Array.from({ length: levels }, (_, q) => colour.map((v) => Math.max(0, Math.min(255, Math.round(v * l.kind.shaft * ((q + 1) / levels) * 255)))));
@@ -743,7 +748,8 @@ Object.assign(Lighting, {
           const slices = [];
           for (let k = 0; k <= count; k++) {
             const t = k / count;
-            slices.push({ m: at(t), tint: tints[Math.max(0, Math.min(levels - 1, Math.round(shaftFade(t) * levels) - 1))], s: t });
+            const level = Math.round(shaftFade(t, l.pool ? 0 : undefined) * levels) - 1;
+            if (level >= 0) slices.push({ m: at(t), tint: tints[Math.min(levels - 1, level)], s: t });
           }
           beams.push({ g, room: this.roomOf(l), box, slices, blocks });
         }

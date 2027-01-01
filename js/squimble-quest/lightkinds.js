@@ -548,7 +548,7 @@ function poolFrom(l, type, random) {
   const dy = ty - l.y;
   const along = Math.hypot(dx, dy);
   if (along > 1) l.aim = Math.atan2(dy, dx);
-  const stretch = Math.min(LIGHTING.poolStretch, Math.hypot(l.z, along) / Math.max(1, l.z));
+  const stretch = Math.min(type.follow ? LIGHTING.followStretch : LIGHTING.poolStretch, Math.hypot(l.z, along) / Math.max(1, l.z));
   l.pool = { x: tx, y: ty, r: type.pool / 2, stretch };
   l.radius = Math.max(type.radius, along + (type.pool / 2) * stretch + 8);
   l.cone = null;

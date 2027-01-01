@@ -123,12 +123,13 @@ Object.assign(Lighting, {
         const y0 = Math.max(b.face, s.y0);
         const y1 = Math.min(shownTo(b), bottom);
         if (x0 >= x1 || y0 >= y1) continue;
-        if (!b.raised && s.l.x >= b.x0 && s.l.x <= b.x1 && s.l.y >= solidFrom(b, b.face) && s.l.y <= b.y1) continue;
+        if (!s.l.pool && !b.raised && s.l.x >= b.x0 && s.l.x <= b.x1 && s.l.y >= solidFrom(b, b.face) && s.l.y <= b.y1) continue;
         const px = (x) => s.sx + Math.round((x - s.x0) / cell);
         const py = (y) => s.sy + Math.round((y - s.y0) / cell);
         ctx.clearRect(px(x0), py(y0), px(x1) - px(x0), py(y1) - py(y0));
         // past the square, the floor at its foot is past the light's reach
-        if (b.y1 + cell <= bottom) ctx.drawImage(unlit.canvas, px(x0), py(b.y1), px(x1) - px(x0), 1, px(x0), py(y0), px(x1) - px(x0), py(y1) - py(y0));
+        if (s.l.pool) this.poolUpFace(ctx, s, b, { x0, x1, y0, y1, px, py }, cell, unlit);
+        else if (b.y1 + cell <= bottom) ctx.drawImage(unlit.canvas, px(x0), py(b.y1), px(x1) - px(x0), 1, px(x0), py(y0), px(x1) - px(x0), py(y1) - py(y0));
         done.push({ s, b, x0, x1, y0, y1, px, py });
       }
     }
@@ -211,6 +212,35 @@ Object.assign(Lighting, {
     this.lampsUpFaces(ctx, done, cell);
     ctx.globalCompositeOperation = 'source-over';
     ctx.imageSmoothingEnabled = smooth;
+  },
+
+  // a spotlight's pool up face b (its part x0 to x1, y0 to y1, drawn at px(), py()), as its beam lands on it: each
+  // row gets the floor the light through it would have gone on to behind the wall, which is nearer the lamp's width
+  // and further back the higher it is. its foot's light stretched up like a lamp's was a lit block to the ceiling.
+  // a pool kept from stretching (LIGHTING.poolStretch) is one from a higher lamp, so it goes up the wall as that
+  // one's would, as round as it is on the floor: from its real height it only got to your knees
+  poolUpFace(ctx, s, b, { x0, x1, y0, y1, px, py }, cell, unlit) {
+    const { l } = s;
+    const back = Math.max(0, l.y - b.y1);
+    const top = s.sy;
+    const { stretch } = l.pool;
+    const high = Math.max(l.z, Math.hypot(l.pool.x - l.x, l.pool.y - l.y) / Math.sqrt(Math.max(1e-6, stretch ** 2 - 1)));
+    for (let y = py(y1) - 1; y >= py(y0); y--) {
+      const z = b.y1 - (s.y0 + (y - s.sy + 0.5) * cell);
+      if (z >= high) break;
+      const on = high / (high - z);
+      const from = py(b.y1 - back * (on - 1));
+      if (from < top) break;
+      if (from >= s.sy + s.size) continue;
+      // the part of that row in the square, and where it lands on the face
+      const left = Math.max(s.sx, px(l.x + (x0 - l.x) * on));
+      const right = Math.min(s.sx + s.size, px(l.x + (x1 - l.x) * on));
+      if (left >= right) continue;
+      const at = (p) => px(l.x + (s.x0 + (p - s.sx) * cell - l.x) / on);
+      const to = Math.max(px(x0), at(left));
+      const end = Math.min(px(x1), at(right));
+      if (to < end) ctx.drawImage(unlit.canvas, left, from, right - left, 1, to, y, end - to, 1);
+    }
   },
 
   // a beam spreads up a face as it spreads across the floor: from the foot up to the light's height,
@@ -368,6 +398,14 @@ Object.assign(Lighting, {
     }
     if (walls) this.cutShadows(oc, mask, all, 1, 0, 0, cell, softAreas(LIGHTING.wallSoftness), LIGHTING.wallSoftness);
     this.faceLight(oc, squares, boxes, cell, unlit);
+    oc.setTransform(1, 0, 0, 1, 0, 0);
+    for (const s of pools) {
+      const square = { x0: s.x0, y0: s.y0, x1: s.x0 + s.size * cell, y1: s.y0 + s.size * cell };
+      for (const b of this.tallTops) {
+        const r = this.lightRect(square, s.x0, s.y0, s.sx, s.sy, cell, b.x0, b.y0, b.x1, b.face);
+        if (r) oc.clearRect(r.x, r.y, r.w, r.h);
+      }
+    }
     this.climbedLight(oc, squares, boxes, cell);
     const sc = this.stripsCtx;
     // the fronts their shadows climb and beams shine on get their light from here on (frontsLit())

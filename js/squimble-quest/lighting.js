@@ -298,10 +298,14 @@ const LIGHTING = {
   // how far past grazing the sun must come in, and how bright it must be (0 to 1), for a window's
   // spill shadows to go wholly the sun's way (awayFrom())
   windowSunFull: 0.3,
-  // spotlights: the most a low one's pool stretches, how fast one that follows catches up (bigger is
+  // spotlights: the most a low one's pool stretches (one that follows less, so it's a round spot you stand in,
+  // not slivers of light down either side of your shadow), how fast one that follows catches up (bigger is
   // quicker), and how big the lens its beam leaves from is, px
   poolStretch: 3,
+  followStretch: 2,
   followSpeed: 2.5,
+  // how far up you one that follows points, px: at your feet, its light stopped at your knees on a wall behind you
+  followUp: 12,
   lens: 5,
   // beams in the air: how bright the dust is, and the most slices a beam's drawn in
   dustBright: 0.9,
@@ -823,7 +827,9 @@ const Lighting = {
   // someone's turning would
   followed(key, l, x, y) {
     const you = typeof player !== 'undefined' && player && !player.dead ? { x: player.x, y: player.y + player.h / 2 } : null;
-    const want = you && Math.hypot(you.x - l.x, you.y - l.y) < l.kind.radius ? you : { x, y };
+    // through your middle, so it lands that much further on
+    const on = l.z / Math.max(1, l.z - LIGHTING.followUp);
+    const want = you && Math.hypot(you.x - l.x, you.y - l.y) < l.kind.radius ? { x: l.x + (you.x - l.x) * on, y: l.y + (you.y - l.y) * on } : { x, y };
     let aim = this.aims.get(key);
     if (!aim) this.aims.set(key, (aim = { ...want, t: this.time }));
     const dt = Math.max(0, Math.min(0.1, this.time - aim.t));
@@ -840,6 +846,9 @@ const Lighting = {
     if (this.broken || this.off || !map) return null;
     return Atmosphere.current(map);
   },
+
+  // the tops of this frame's map's tall walls, indoors (build())
+  tallTops: [],
 
   // how many light maps there have been. a preview's is on the same canvases as the game's
   built: 0,
@@ -1148,6 +1157,9 @@ const Lighting = {
     ];
     const plain = lights.filter((l) => !own.includes(l));
     const boxes = shadowBoxes(map, reach);
+    f.boxes = boxes;
+    // indoors, the tops of tall walls: a spotlight's floor pool going on under one isn't up on it
+    this.tallTops = placeOf(map) === 'inside' ? boxes.filter((b) => b.tile && b.h >= WALL_HEIGHT && b.face > b.y0) : []; // atmosphere.js, tiles.js
     // the map this light's on, for its cliffs
     this.on = map;
     f.carried = own.filter((l) => l.shadows && l.owner instanceof Character).map(({ owner }) => ({ owner, x: owner.x, y: owner.y }));
@@ -1460,7 +1472,26 @@ const Lighting = {
   // (a bar's from its whole length). a beam that isn't on its own canvas (other lights are on that canvas) is a few
   // narrower and narrower ones, so its sides aren't a hard line. on its own (own) they're left for cutBeam() to fade softly
   drawLight(ctx, l, own) {
-    if (l.pool) return this.drawPool(ctx, l);
+    if (l.pool) {
+      // (without going up walls as on its own canvas, poolUpFace())
+      ctx.save();
+      if (this.tallTops.length) {
+        const reach = l.radius * 2;
+        ctx.beginPath();
+        ctx.rect(l.x - reach, l.y - reach, reach * 2, reach * 2);
+        for (const b of this.tallTops) {
+          const x0 = Math.max(b.x0, l.x - reach);
+          const x1 = Math.min(b.x1, l.x + reach);
+          const y0 = Math.max(b.y0, l.y - reach);
+          const y1 = Math.min(b.face, l.y + reach);
+          if (x0 < x1 && y0 < y1) ctx.rect(x0, y0, x1 - x0, y1 - y0);
+        }
+        ctx.clip('evenodd');
+      }
+      this.drawPool(ctx, l);
+      ctx.restore();
+      return;
+    }
     if (l.cone !== null && !own && !l.part) {
       // (not as many on the graphics card, where the dots it hides its steps with add up)
       const parts = this.onGpu && !l.live ? 5 : 10;

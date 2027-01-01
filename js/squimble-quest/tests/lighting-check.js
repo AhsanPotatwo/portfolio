@@ -372,3 +372,16 @@ const stormy = withWeather({ ...WORLD_DEFAULTS, flashes: 9, weather: ['snow'] },
 assert.strictEqual(JSON.stringify([stormy.weather, stormy.flashes]), JSON.stringify([['rain'], 0]), 'a kind of weather replaces all of the weather before it');
 assert.strictEqual(placeOf({ place: 'cellar' }), 'outside', "a place it doesn't know is outside");
 assert.strictEqual(placeOf({ place: 'inside', placeDraft: 'underground' }), 'underground', "the box's draft wins");
+
+// a spotlight's pool goes up a wall only as far as its beam does, narrower and from further behind the wall the
+// higher it is (poolUpFace()), not stretched up it from its foot to the ceiling
+{
+  const drawn = [];
+  const square = { l: { x: 100, y: 200, z: 100, pool: { x: 100, y: 110, r: 30, stretch: 1.35 } }, x0: 0, y0: 0, size: 200, sx: 0, sy: 0 };
+  const face = { x0: 0, x1: 200, y0: 20, y1: 100, px: (x) => Math.round(x / 2), py: (y) => Math.round(y / 2) };
+  game.Lighting.poolUpFace({ clearRect() {}, drawImage: (c, sx, sy, sw, sh, x, y, w) => drawn.push({ sy, sw, y, w }) }, { ...square, size: 100 }, { y0: 0, y1: 100, face: 20 }, face, 2, {});
+  assert(drawn.length > 0 && drawn[0].y === 49 && drawn[0].sy >= 49, 'it starts at the wall\'s foot');
+  assert(drawn.every((d, i) => !i || d.sy <= drawn[i - 1].sy), 'higher up is from further back');
+  assert(drawn.at(-1).y > 24, 'light that lands within the square stops half way up at most');
+  assert(drawn.every((d) => d.w <= d.sw), 'and is narrower up the wall than behind it');
+}
