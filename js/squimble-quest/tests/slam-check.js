@@ -99,3 +99,12 @@ for (let i = 0; i < 200; i++) {
   const strokes = game.slamStrokes(0, club.impact);
   assert(strokes.length > 1 && strokes.reduce((sum, { long }) => sum + long, 0) < Math.PI * 1.2);
 }
+
+// in a wall, with no room to tip it over either way (stood on a hill's edge was, and it crashed drawing it)
+{
+  const c = Object.assign(someone(TILE * 1.5, 0), { map: walled });
+  const stuck = new game.Slam(c, club, 0);
+  for (stuck.time = -club.windup; stuck.time < club.swingTime; stuck.time += dt) {
+    for (const [key, value] of Object.entries(game.slamPose(stuck, 54))) assert(!Number.isNaN(value), `${key} in a wall`);
+  }
+}

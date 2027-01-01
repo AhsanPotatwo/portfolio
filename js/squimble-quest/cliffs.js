@@ -16,7 +16,8 @@
 //            over the brink, landing its height further down the screen (sunShade()). a lamp lights nothing
 //            up on a hill it's below (lampShade()), and lights a face as the upright thing it is, stone by stone
 //            (lampFaces()). it all goes by the rock as it's drawn (surface())
-//   shots    fly out over a cliff from the top of it, and stop at it from below (passes()). seeing's the same
+//   shots    fly out over a cliff from the top of it, and stop at it from below (passes()). seeing's the same, and so's
+//            swinging a weapon (clearFloor() in swings.js), but a slam comes down on the brink (brink())
 //   falling  walking stops at the drop, but rolling, being knocked back and being batted all go over it (goOver())
 //
 // the sheets (tiles/normal/cliff_*.png), CLIFF_PX px a tile. every piece fills its tile out to the edges, so cliffs line
@@ -234,6 +235,20 @@ const Cliffs = {
       kept.set('all', this.shapes(map).cliffs.filter((b) => b.kind === 'side').map((b) => ({ x: b.way === 'right' ? b.x0 : b.x1 - CLIFF_RIM, y: b.y0, w: CLIFF_RIM, h: b.y1 - b.y0 })));
     }
     return kept.get('all');
+  },
+
+  // how many times x, y (a step about a px long) it is from feetX, feetY to the edge of a drop, or Infinity with none
+  // within far. down steps isn't one
+  brink(map, feetX, feetY, x, y, far) {
+    if (!map.forFrame || !this.on(map)) return Infinity;
+    let was = this.level(map, feetX, feetY);
+    for (let out = 1; out <= far; out++) {
+      const [px, py] = [feetX + x * out, feetY + y * out];
+      const now = this.level(map, px, py);
+      if (this.kind(map, map.colAt(px), map.rowAt(py)) === 'front' || was - now > TILE / 2) return out;
+      was = now;
+    }
+    return Infinity;
   },
 
   // ---------- going over the edge ----------

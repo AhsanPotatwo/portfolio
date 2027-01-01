@@ -256,13 +256,15 @@ function findRoom(owner, reach, flat) {
   return far;
 }
 
-// px of floor from owner's feet before a wall along each of angles (radians), up to reach
+// px of floor from owner's feet before a wall along each of angles (radians), up to reach. from up on a cliff it's open
+// out over the drop, and from below the cliff's a wall (Arrow.wall() in weapons.js)
 function clearFloor(owner, reach, flat, angles) {
   const { map, x } = owner;
   if (!map) return angles.map(() => reach);
   const y = owner.y + feetBelowCentre(owner.settings); // character.js
   const solid = tallThings(map, x, y, reach);
-  const stops = (px, py) => Arrow.prototype.ground(map, px, py) || solid.some((b) => px >= b.x0 && px < b.x1 && py >= b.y0 && py < b.y1);
+  const level = Object.create(Arrow.prototype, { from: { value: Arrow.prototype.levelAt(map, x, y) } });
+  const stops = (px, py) => level.ground(map, px, py) || solid.some((b) => px >= b.x0 && px < b.x1 && py >= b.y0 && py < b.y1);
   // mostly there's nothing near, so look at each tile round them first
   let near = solid.length > 0;
   for (let py = y - reach; !near && py < y + reach + TILE; py += TILE) {
@@ -455,9 +457,15 @@ function jabPose(s, length) {
 
 // ---------- slams ----------
 
-// px along the floor from its owner that slam s comes down: short of its reach by its impact, or of a wall
+// px along the floor from its owner that slam s comes down: short of its reach by its impact, or of a wall, or on the
+// brink of a cliff, since there's no ground to hit past it
 function slamOut(s) {
-  return Math.max(0, Math.min(s.weapon.reach - s.weapon.impact, roomAt(s, toFloor(s.angle)) - ROOM.bladeGap));
+  const { owner, weapon } = s;
+  const aim = toFloor(s.angle);
+  const out = Math.min(weapon.reach - weapon.impact, roomAt(s, aim) - ROOM.bladeGap);
+  const feet = owner.y + feetBelowCentre(owner.settings); // character.js
+  const brink = owner.map && typeof Cliffs !== 'undefined' ? Cliffs.brink(owner.map, owner.x, feet, Math.cos(aim), Math.sin(aim) * SWING.flat, out + ROOM.bladeGap) : Infinity;
+  return Math.max(0, Math.min(out, brink - ROOM.bladeGap));
 }
 
 // swingPose() and heldPose() of a slam: tilt is how far up from level it's pointing (radians, past a quarter turn is
@@ -489,7 +497,7 @@ function slamPose(s, length) {
     tilt = land + radians(SLAMMING.bounce) * Math.abs(Math.sin(since * 1.6)) * Math.exp(-since);
   }
   // out to their side the further up it is, clear of their head, so it comes down in one curve across them
-  const up = constrain((tilt - land) / (top - land), 0, 1);
+  const up = constrain((tilt - land) / (top - land || 1), 0, 1);
   const side = SLAMMING.aside * Math.abs(Math.sin(aim)) - SLAMMING.asideFlat * Math.cos(aim);
   const aside = Math.sign(side) * Math.min(Math.abs(side) * up, room(aim + (Math.sign(side) * Math.PI) / 2));
   const size = Math.hypot(1, aside);
@@ -540,7 +548,7 @@ function slamStrokes(angle, impact) {
 function slamDebris(s, map) {
   const { owner, landed, weapon } = s;
   if (owner.inPreview) return;
-  const tile = map.get(map.colAt(landed.x), map.rowAt(landed.y));
+  const tile = map.footing(map.colAt(landed.x), map.rowAt(landed.y));
   // water has its own splashes
   if (!tile || tile.sink || tile.solid) return;
   const angle = toFloor(s.angle);

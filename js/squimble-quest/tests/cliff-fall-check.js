@@ -196,3 +196,32 @@ for (const [name, move, col, row] of [['front', DOWN, 11, 8], ['left', LEFT, 9, 
     assert.strictEqual(game.hopDown(prey, map, someone(...at)), null, 'not up');
   }
 }
+
+// a cliff's only a wall to a weapon from below: up on it there's nothing in the way out over the drop, and a slam comes
+// down on the brink. walls up there still stop it
+{
+  const map = hill({ '12,7': '#' });
+  const room = (c, deg) => game.clearFloor(c, 60, game.SWING.flat, [(deg * Math.PI) / 180])[0];
+  const by = (col, row, y = 0) => {
+    const c = Object.assign(someone(col, row), { map });
+    c.y += y;
+    return c;
+  };
+  assert.strictEqual(room(by(11, 9, 12), 90), 60, 'out over the front');
+  assert.strictEqual(room(by(8, 5), 180), 60, 'out over the left edge');
+  assert.strictEqual(room(by(15, 5), 0), 60, 'and the right');
+  assert(room(by(11, 12, -12), 270) < TILE, 'not into the rock from the foot of it');
+  assert(room(by(7, 5), 0) < TILE, 'nor up onto the side');
+  assert(room(by(11, 7), 0) < TILE, "nor into a wall that's up there");
+
+  const club = game.makeWeapon(asset('items/wooden-club.json').weapon, 'wooden-club');
+  const slam = (c, deg) => game.slamOut(new game.Slam(c, club, (deg * Math.PI) / 180));
+  const open = slam(by(11, 4), 180);
+  assert.strictEqual(open, club.reach - club.impact);
+  for (const [c, deg] of [[by(11, 9, 12), 90], [by(8, 5), 180], [by(15, 5), 0]]) {
+    const out = slam(c, deg);
+    const x = c.x + Math.cos((deg * Math.PI) / 180) * out;
+    const y = feet(c) + Math.sin((deg * Math.PI) / 180) * out * game.SWING.flat;
+    assert(out < open && Cliffs.kind(map, map.colAt(x), map.rowAt(y)) !== 'front' && Cliffs.level(map, x, y) === 2 * TILE, `a slam lands on the brink, aimed ${deg}`);
+  }
+}
