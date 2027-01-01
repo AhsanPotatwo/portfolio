@@ -216,12 +216,13 @@ archer.step({ attack: true, charge: true });
 archer.step({ charge: true }, frames(ROLL.attackFrom));
 assert(archer.charge >= archer.currentWeapon().chargeTime * ROLL.drawn, 'half drawn');
 
-// an enemy's swing winds up first. rolling through it: no damage, the enemy stumbles, the roll's back
+// an enemy's swing winds up first. rolling into it as it comes: no damage, the enemy stumbles, the roll's back
 // straight away with no landing, and the next hit's a counter, once
 const claws = game.makeWeapon(asset('enemies/grunt.json').weapon, 'claws');
 const fight = (rollAt, held = sword) => {
   const foe = character(claws, { x: 40, settings: { ...PLAYER, tell: 0.32 } });
   const me = character(held, { foes: [foe] });
+  foe.world = me.world;
   me.breath = 1;
   foe.aimAngle = Math.PI;
   foe.targets = () => [me];
@@ -243,7 +244,7 @@ assert.strictEqual(me.health, PLAYER.maxHealth);
 assert(me.counter > 0 && me.rollCooldown === 0 && me.breath >= 1 && foe.stagger > 0 && said.at(-1) === 'Dodged', 'dodged it');
 me.step({}, frames(ROLL.time));
 assert.strictEqual(me.health, PLAYER.maxHealth, 'and it never catches them after');
-assert(me.x > foe.x, 'rolled right through to behind it');
+assert(me.x + PLAYER.feetWidth / 2 <= foe.x - PLAYER.feetWidth / 2 + 0.01, 'and stopped up against it, not through it');
 me.step({}, frames(ROLL.attackWindow));
 me.step({ attack: true });
 assert.strictEqual(me.swing.weapon.damage, sword.damage * ROLL.counter);
@@ -251,7 +252,22 @@ me.step({}, frames(sword.cooldown));
 me.step({ attack: true });
 assert.strictEqual(me.swing.weapon.damage, sword.damage, 'only the next hit');
 
-// turning round and clicking gets back to whoever it rolled past, straight away or a moment after
+// nobody rolls through anybody, from any side, on however slow a frame, or from already overlapping them
+for (const fps of [8, 30, 60, 144]) {
+  for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    for (const gap of [45, 10]) {
+      const foe = character(claws);
+      const me = character(sword, { foes: [foe] });
+      me.x = -x * gap;
+      me.y = -y * gap;
+      me.update({ ...STAND_STILL, move: { x, y }, roll: true }, 1 / fps, me.world);
+      while (me.roll) me.update(STAND_STILL, 1 / fps, me.world);
+      assert((me.x - foe.x) * x + (me.y - foe.y) * y < 0, `no rolling through at ${fps} a second going ${x}, ${y} from ${gap} px`);
+    }
+  }
+}
+
+// turning round and clicking gets back to whoever it rolled at, straight away or a moment after
 for (const name of ['sword', 'axe', 'spear']) {
   for (const wait of [0, 12, 24]) {
     const { me, foe } = fight(15, weapon(name));

@@ -49,7 +49,7 @@ const WAKE = {
   // seen at the game's angle, like the ring round them (LIQUID.ringSquash, config.js)
   squash: 0.6,
   // px/s that's a full strength wake, about the player's wading speed. slower is fainter, and faster
-  // (rolling) is stronger up to maxStrength. under minSpeed there's none
+  // (just out of a roll) is stronger up to maxStrength. under minSpeed there's none
   fullSpeed: 100,
   maxStrength: 1.3,
   minSpeed: 8,

@@ -113,6 +113,8 @@ class Character {
     // towards the tile's. the liquid it's in, or was last in while it's still coming out, and the
     // seconds until it next ripples (checkTile()). only for drawing and effects
     this.sink = 0;
+    // was it in the air off a roll last frame? (checkTile())
+    this.jumping = false;
     this.liquid = null;
     this.rippleIn = 0;
     // on fire: { effect, left, damage, tick, field (its own sheet of fire) } (Burning in fire.js), or null
@@ -545,8 +547,9 @@ class Character {
     this.rollDust(angle + Math.PI);
   }
 
-  // moves it along its roll until ROLL.time is up, or it's attacked out of it. slower on the same tiles and
-  // with the same weapons walking is (walk()). it bends round towards move, the way it's being steered.
+  // moves it along its roll until ROLL.time is up, or it's attacked out of it. it's a jump, over whatever's
+  // on the ground (checkTile()), so it's only shorter setting off from the same tiles and
+  // with the same weapons walking is slower with (walk()). it bends round towards move, the way it's being steered.
   // gives back how much of dt walk() still has to do, all of it until the frame it lands in
   rollOn(move, dt, world) {
     const { time } = this.roll;
@@ -564,7 +567,12 @@ class Character {
     if (this.fall) return 0;
     this.roll.time += dt;
     const over = this.roll.time - ROLL.time;
-    if (over < 0 && !(this.roll.strike && this.roll.time >= ROLL.attackFrom)) return dt;
+    const under = world.map.footing(...this.tileUnder(world.map));
+    // an attack doesn't drop it short onto something that hurts
+    const clear = !(under?.damagePerStep || under?.damagePerSecond);
+    if (over < 0 && !(this.roll.strike && this.roll.time >= ROLL.attackFrom && clear)) return dt;
+    // what it's landed on, for its dust
+    this.tile = under;
     // how fast it's going, from the last hundredth of a second of it
     const now = Math.min(this.roll.time, ROLL.time);
     this.endRoll((far * (rollGone(now) - rollGone(now - 0.01))) / 0.01);
@@ -687,24 +695,25 @@ class Character {
       if (theirs[side] >= body[side] + body[across] || theirs[side] + theirs[across] <= body[side]) return;
       // already overlapping (like if one got teleported onto the other, or a car drove into it): let
       // them walk apart instead of both getting stuck
-      // (out of one that stays where it is, only the way that's nearer: never on through it)
+      // (out of one that stays where it is, or rolling, only the way that's nearer: never on through it)
       if (boxesOverlap(body, theirs)) {
         const deeper = theirs[axis] + theirs[size] / 2 - (body[axis] + body[size] / 2);
         if (still && deeper * amount > 0) amount = 0;
         return;
       }
-      const moved = { ...body, [axis]: body[axis] + amount };
-      if (!boxesOverlap(moved, theirs)) return;
+      // everywhere it goes on the way, so a roll on a slow frame can't skip over someone
+      const swept = { ...body, [axis]: body[axis] + Math.min(0, amount), [size]: body[size] + Math.abs(amount) };
+      if (!boxesOverlap(swept, theirs)) return;
       // put our front edge on their near edge
       amount = amount > 0
         ? theirs[axis] - (feet[axis] + feet[size])
         : (theirs[axis] + theirs[size]) - feet[axis];
     };
-    // nobody bumps into townsfolk (passes, npcs.js), and a roll goes through whoever it's fighting, and a leap over them.
+    // nobody bumps into townsfolk (passes, npcs.js), and a leap goes over whoever it's fighting. a roll doesn't.
     // someone flying knocks into people instead (flyOn() in weapons.js)
-    const through = this.flung ? world.characters : this.roll || this.air > 0 ? this.targets(world) : [];
+    const through = this.flung ? world.characters : this.air > 0 ? this.targets(world) : [];
     for (const other of this.passes() ? [] : world.characters) {
-      if (other !== this && !other.dead && !other.passes() && !through.includes(other)) stopAt(other.feetBox());
+      if (other !== this && !other.dead && !other.passes() && !through.includes(other)) stopAt(other.feetBox(), this.roll !== null);
     }
     // and solid things moving round the map, like cars (TileMap.movingSolids())
     for (const box of world.map.movingSolids?.() ?? []) stopAt(box);
@@ -745,17 +754,29 @@ class Character {
     this.y = centre.y;
   }
 
+  // the col and row of the tile under the middle of the feet
+  tileUnder(map) {
+    const feet = this.feetBox();
+    return [map.colAt(feet.x + feet.w / 2), map.rowAt(feet.y + feet.h / 2)];
+  }
+
   // keeps track of the tile under the middle of the feet and applies its damage or healing
   // (damagePerStep, damagePerSecond, healPerSecond in tiles.js). it's the same for everyone, so lava
-  // hurts enemies too. then sinks it into a liquid it's in (inLiquid())
+  // hurts enemies too. then sinks it into a liquid it's in (inLiquid()). none of it while rolling, which
+  // jumps over it all, till it lands
   checkTile(map, dt) {
-    const feet = this.feetBox();
-    const col = map.colAt(feet.x + feet.w / 2);
-    const row = map.rowAt(feet.y + feet.h / 2);
+    const landed = this.jumping && !this.roll;
+    this.jumping = this.roll !== null;
+    if (this.jumping) {
+      this.sink = approach(this.sink, 0, LIQUID.riseSpeed, dt); // utils.js
+      if (typeof Burning !== 'undefined') Burning.check(this, map, dt);
+      return;
+    }
+    const [col, row] = this.tileUnder(map);
 
-    // just stepped onto a new tile
+    // just stepped onto a new tile, or come down on one
     const was = this.tile;
-    if (col !== this.tileCol || row !== this.tileRow) {
+    if (landed || col !== this.tileCol || row !== this.tileRow) {
       this.tileCol = col;
       this.tileRow = row;
       this.tile = map.footing(col, row);
@@ -764,16 +785,16 @@ class Character {
 
     if (this.tile?.damagePerSecond) this.hurt(this.tile.damagePerSecond * dt);
     if (this.tile?.healPerSecond) this.heal(this.tile.healPerSecond * dt);
-    this.inLiquid(was, map, dt);
+    this.inLiquid(was, map, dt, landed);
     // catching fire, and burning (fire.js)
     if (typeof Burning !== 'undefined') Burning.check(this, map, dt);
   }
 
   // sinking into liquids and coming out (sink, LIQUID in config.js): a splash on stepping in from
-  // anything else (warping in too), a wake behind it while it moves (wakes.js) and ripples while it
+  // anything else (warping in too) or landing in it, a wake behind it while it moves (wakes.js) and ripples while it
   // stands. one that starts in a liquid (its first update, so spawning there) is already in, without
   // a splash. only for show, so the rules never read it
-  inLiquid(was, map, dt) {
+  inLiquid(was, map, dt, landed) {
     const tile = this.tile;
     if (tile?.sink) this.liquid = tile;
     const depth = this.depthAt(map);
@@ -783,7 +804,7 @@ class Character {
     if (!tile?.sink) return;
     const feet = this.y + this.h / 2;
     // was is last frame's tile, so wading from one tile of water to the next isn't stepping in
-    if (was !== null && tile !== was) {
+    if (was !== null && (landed || tile !== was)) {
       // just in front of the feet, so the drops are drawn over the body
       for (const effect of tile.splashParticles ?? []) Particles.burst(effect, this.x, feet + 1); // particles.js
       const sounds = tile.splashSounds ?? [];

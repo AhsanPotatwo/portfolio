@@ -1400,13 +1400,14 @@ const Burning = {
       c.soaked -= dt;
       for (let i = burstsIn(FIRE.drips * Math.min(1, c.soaked), dt); i > 0; i--) Particles.burst('drips', c.x + randomBetween(-c.w / 3, c.w / 3), feet.y, { height: randomBetween(c.h * 0.3, c.h * 0.8) });
     }
-    if (tile?.setsAlight) this.setAlight(c, tile.burnFire, tile.alightFor, tile.burnDamage);
+    // rolling, it's jumping over what's on the ground
+    if (tile?.setsAlight && !c.roll) this.setAlight(c, tile.burnFire, tile.alightFor, tile.burnDamage);
     // ground burning anywhere under their feet (none to look through on a map that's never burnt)
     let ground = null;
-    if (map && this.anyGround(map)) for (let x = feet.x - c.w / 3; x <= feet.x + c.w / 3 && !ground; x += ART_SCALE) for (let y = feet.y - 4; y <= feet.y + 2 && !ground; y += ART_SCALE) ground = Fires.burningAt(map, x, y);
+    if (map && !c.roll && this.anyGround(map)) for (let x = feet.x - c.w / 3; x <= feet.x + c.w / 3 && !ground; x += ART_SCALE) for (let y = feet.y - 4; y <= feet.y + 2 && !ground; y += ART_SCALE) ground = Fires.burningAt(map, x, y);
     if (ground?.setsAlight) this.setAlight(c, ground, ground.alightFor, ground.burnDamage);
     c.burnGrace = Math.max(0, (c.burnGrace ?? 0) - dt);
-    if (!c.burning && !c.burnGrace) {
+    if (!c.burning && !c.burnGrace && !c.roll) {
       const e = this.touching(c, feet);
       if (e) this.setAlight(c, e, e.alightFor, e.burnDamage);
     }

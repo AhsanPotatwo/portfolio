@@ -260,8 +260,9 @@ const COMBAT = {
 const SLIP_ROUND = 14;
 
 // the dodge roll (Character.startRoll()), whatever's in your hand. it goes where you're walking, or
-// towards the mouse if you're standing still, and right through enemies, so it gets you behind one or out
-// of a crowd. it's for fighting, not for getting about:
+// towards the mouse if you're standing still. it's for fighting, not for getting about:
+//   - it's a jump: nothing on the ground it goes over counts (lava, spikes, water, fire), only what it lands
+//     on. walls and people still stop it, so you go round them
 //   - it pushes off, keeps its speed through the air, bends the way you steer and eases down into a walk
 //   - each one takes a breath, and with none left you can't. they're the bars over your head
 //     (Character.drawBreath()), gone when they're all full. fighting's what fills them: hurting things,
