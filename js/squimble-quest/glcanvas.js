@@ -170,6 +170,9 @@ const GLCanvas = {
     this.stamp++;
     for (const [canvas, node] of this.sent) {
       if (this.stamp - node.used < 600) continue;
+      // sheets with something of it still to draw do that first, or it would come out blank
+      for (const r of node.readers) r.flush();
+      this.drawWaiting();
       this.bound.forEach((tex, unit) => tex === node.tex && this.bind(unit, this.blank));
       this.gl.activeTexture(this.gl.TEXTURE0);
       this.gl.deleteTexture(node.tex);

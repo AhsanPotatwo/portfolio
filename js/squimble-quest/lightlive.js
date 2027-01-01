@@ -84,7 +84,7 @@ Object.assign(Lighting, {
     const { headroom } = this;
     this.headroom = 1;
     try {
-      for (const l of f.live) this.drawLight(c, l, false);
+      for (const l of f.live) this.drawUnshadowed(c, l, f.map, f.cell, 'live', lightCanvas);
     } finally {
       this.headroom = headroom;
     }

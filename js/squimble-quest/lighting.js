@@ -1196,7 +1196,7 @@ const Lighting = {
       lc.globalCompositeOperation = 'lighter';
       if (gpu || level.people || !list.length) {
         world(lc);
-        for (const l of list) this.drawLight(lc, l, false);
+        for (const l of list) this.drawUnshadowed(lc, l, map, cell, 'plain', this.sheet);
       } else {
         // at half size, a quarter of the px: they're smooth, so it doesn't show
         const small = (this.canvases.small ??= lightCanvas());
@@ -1210,7 +1210,7 @@ const Lighting = {
         sc.fillRect(0, 0, small.canvas.width, small.canvas.height);
         sc.globalCompositeOperation = 'lighter';
         sc.setTransform(0.5 / cell, 0, 0, 0.5 / cell, (-ox * 0.5) / cell, (-oy * 0.5) / cell);
-        for (const l of list) this.drawLight(sc, l, false);
+        for (const l of list) this.drawUnshadowed(sc, l, map, cell, 'plain', this.sheet);
         lc.setTransform(1, 0, 0, 1, 0, 0);
         lc.imageSmoothingEnabled = true;
         lc.drawImage(small.canvas, 0, 0, w, h, 0, 0, w * 2, h * 2);

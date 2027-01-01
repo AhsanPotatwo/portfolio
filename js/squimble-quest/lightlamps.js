@@ -25,6 +25,51 @@ Object.assign(Lighting, {
     packSlots(squares, gap, (batch) => this.drawOwnBatch(f, batch, boxes, things, shade));
   },
 
+  // light l onto ctx (in world positions) without its shadows, as drawLight() does, but still stopped by hills and lighting
+  // their faces (cliffs.js): for lights past what the graphics level shadows, and ones drawn live (lightlive.js).
+  // made on canvases named for `name`, from sheet()
+  drawUnshadowed(ctx, l, map, cell, name, sheet) {
+    if (!l.shadows || l.pool || l.window || l.length > 0 || !Cliffs.meets(map, l)) {
+      this.drawLight(ctx, l, false);
+      return;
+    }
+    const [one, mask, spare] = ['One', 'Mask', 'Spare'].map((part) => (this.canvases[name + part] ??= sheet()));
+    const size = Math.ceil((l.radius * 2) / cell) + 2;
+    const s = { l, x0: Math.floor((l.x - l.radius) / cell) * cell, y0: Math.floor((l.y - l.radius) / cell) * cell, size, sx: 0, sy: 0 };
+    for (const on of [one, mask]) {
+      fitCanvas(on, size, size);
+      const { canvas, ctx: c } = on;
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      c.globalAlpha = 1;
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      c.setTransform(1 / cell, 0, 0, 1 / cell, -s.x0 / cell, -s.y0 / cell);
+    }
+    this.drawLight(one.ctx, l, true);
+    if (l.cone !== null) this.cutBeam(one.ctx, l, null);
+    Cliffs.lampFaces(one.ctx, spare, [s], cell, map);
+    Cliffs.lampShade(mask.ctx, map, l);
+    one.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    one.ctx.globalCompositeOperation = 'destination-out';
+    one.ctx.drawImage(mask.canvas, 0, 0, size, size, 0, 0, size, size);
+    // drawn live it's over whoever's holding it too, so what it lights behind them was on their back
+    if (l.live && l.cone !== null && l.owner instanceof Character) {
+      const c = l.owner;
+      const wide = TILE * 4;
+      const body = (this.canvases.liveBody ??= { g: lightGraphics(wide, wide) });
+      if (body.g.canvas.width < wide) body.g = lightGraphics(wide, wide);
+      drawingInto(body.g, () => {
+        drawingContext.setTransform(1, 0, 0, 1, 0, 0);
+        drawingContext.clearRect(0, 0, wide, wide);
+        drawingContext.setTransform(1, 0, 0, 1, wide / 2 - c.x, wide / 2 - c.y);
+        c.drawBody();
+      });
+      one.ctx.drawImage(body.g.canvas, 0, 0, wide, wide, (c.x - wide / 2 - s.x0) / cell, (c.y - wide / 2 - s.y0) / cell, wide / cell, wide / cell);
+    }
+    one.ctx.globalCompositeOperation = 'source-over';
+    ctx.drawImage(one.canvas, 0, 0, size, size, s.x0, s.y0, size * cell, size * cell);
+  },
+
   // light px rect { x, y, w, h } of a canvas whose (sx, sy) is world (x0, y0), of world box x0..x1,
   // y0..y1 cut to world box `within`, or null if none of it's in it
   lightRect(within, x0, y0, sx, sy, cell, left, top, right, bottom) {
@@ -450,7 +495,9 @@ Object.assign(Lighting, {
         sprites.ctx.restore();
       }
       const box = (s) => ({ x0: s.x0, y0: s.y0, x1: s.x0 + s.size * cell, y1: s.y0 + s.size * cell });
-      const faces = new Map(lit.map((s) => [s, this.faceRects(boxes, box(s), s.x0, s.y0, s.sx, s.sy, cell)]));
+      // (and cliffs' faces, cliffs.js)
+      const standing = new Map(lit.map((s) => [s, [...boxes, ...Cliffs.faces(this.on, s.l)]]));
+      const faces = new Map(lit.map((s) => [s, this.faceRects(standing.get(s), box(s), s.x0, s.y0, s.sx, s.sy, cell)]));
       const tops = lit.flatMap((s) => this.wallTops(boxes, box(s), s.x0, s.y0, s.sx, s.sy, cell));
       if (any) this.cutShadows(oc, sprites.done(), all, shade, 0, 0, cell, softAreas(LIGHTING.softness), LIGHTING.softness, [...tops, ...[...faces.values()].flat()]);
       // and up the faces they reach, cut into each light's faces that got any. on the mask itself: a few
@@ -460,7 +507,7 @@ Object.assign(Lighting, {
       for (const s of lit) {
         if (!faces.get(s).length) continue;
         const b = box(s);
-        const walls = boxes.filter((o) => o.tile && o.face < o.y1 && o.x1 > b.x0 && o.x0 < b.x1 && o.y1 > b.y0 && o.face < b.y1);
+        const walls = standing.get(s).filter((o) => o.tile && o.face < o.y1 && o.x1 > b.x0 && o.x0 < b.x1 && o.y1 > b.y0 && o.face < b.y1);
         let got = false;
         const margin = Math.ceil((s.soft ?? LIGHTING.softness) * 4 + 1) * cell;
         into(onWalls.ctx, s);

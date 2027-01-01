@@ -246,14 +246,38 @@ if (Cliffs.on(hub)) {
   const two = drawn('.....', '.FFF.', '.FFF.', '.....', '.FFF.', '.FFF.', '.....');
   const shapes = { levels: [0, 64, 128], ground: [], cliffs: [[64, 128, 1], [0, 64, 4]].map(([low, high, row]) => ({ kind: 'front', low, high, x0: 32, x1: 128, y0: row * 32, y1: (row + 2) * 32, base: (row + 2) * 32 })) };
   const lamps = Object.assign(Object.create(Cliffs), {
-    on: () => true, shapes: () => shapes, lampAt: () => ({ y: 210, from: 0 }),
+    on: () => true, shapes: () => shapes, lampAt: () => ({ x: 80, y: 210, from: 0, see: 26, deep: 210 }),
     surface: () => ({}), put: (on, surface, name, b) => (dark[`${name} ${b.y0}`] = on.globalAlpha),
   });
   const dark = {};
-  const ctx = { globalAlpha: 1, fillRect() {} };
+  const ctx = { globalAlpha: 1, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, rect() {}, fill() {}, save() {}, restore() {}, clip() {} };
   lamps.lampShade(ctx, two, { x: 80, y: 210, z: 26, radius: 440 });
   assert(['face', 'upper', 'lower'].every((name) => dark[`${name} 32`] === 1), `all of a cliff far above a lamp is dark: ${JSON.stringify(dark)}`);
   assert(dark['upper 128'] === 1 && !dark['face 128'] && !dark['rock 128'] && !dark['lower 128'], `a face in front of it isn't: ${JSON.stringify(dark)}`);
+  // a face with its side right at the end of the light's reach, and a hill between, once had this going round forever
+  const front = { x0: 32, x1: 128, y0: 64, y1: 128, low: 0, high: 64, deep: 128 };
+  lamps.solids = () => ({ solids: [{ x0: 0, x1: 900, y0: 150, y1: 180, h: 64 }], fronts: [front] });
+  for (let x = 124; x < 132; x += 0.5) {
+    const at = { x: x + 440 * 1.6, y: 210 };
+    lamps.lampAt = () => ({ ...at, from: 0, see: 26, deep: 210 });
+    lamps.lampShade(ctx, two, { ...at, z: 26, radius: 440 });
+  }
+}
+
+// a lamp's stopped by a hill between, sees over one it's higher than but not down behind its brink, and lights a face from
+// in front but not skimming along it
+{
+  const hill = { x0: 0, x1: 96, y0: -500, y1: 100, h: 64 };
+  const low = { x: 200, deep: 90, see: 26 };
+  assert(Cliffs.hides(low, -50, 60, [hill]) > 64, 'a hill between hides all of a face past it');
+  assert(Cliffs.hides(low, 150, 60, [hill]) === -Infinity, 'one not between hides nothing');
+  assert(Cliffs.hides({ x: 50, deep: 200, see: 26 }, 50, 100, [hill]) === -Infinity, "a hill doesn't hide its own face");
+  const back = Cliffs.hides({ x: 50, deep: 60, see: 90 }, 50, 180, [hill]);
+  const edge = Cliffs.hides({ x: 50, deep: 99, see: 90 }, 50, 180, [hill]);
+  assert(back > 0 && edge < 0, `low ground's hidden from back on a hill, not from its brink: ${back} ${edge}`);
+  const beam = { cone: 1 };
+  assert(Cliffs.facing(beam, 40, 0) === 1 && Cliffs.facing(beam, 40, 30) > 0.9, 'a face is lit from in front');
+  assert(Cliffs.facing(beam, 2, 90) === 0 && Cliffs.facing(beam, -10, 0) === 0, 'but not along it, or from behind');
 }
 
 // a beam lights what's in front of it, wider further off, and nothing behind it
