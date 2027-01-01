@@ -1389,6 +1389,7 @@ class Character {
     const plain = () => drawCharacter(this.settings, this.x, bottom - h / 2, { w, h, facing: this.facing, hurt: this.hurtTimer > 0, worn: this.worn(), state, time, posed: posed?.body, turn });
     // with the paint paintballs have left on it (guns.js)
     const draw = this.paint ? () => drawPainted(this, plain, this.paintedLook(bottom, squash, state, time, posed, turn)) : plain;
+    const lit = () => this.drawWarmth(draw, bottom);
     push();
     this.blink();
     // a gun aimed up the screen is behind them (drawHeld() draws it in front otherwise)
@@ -1398,9 +1399,14 @@ class Character {
     if (light?.behind) this.drawLightHeld(light);
     // worldMap is the game's (sketch.js), fine for drawing since that's only ever this computer's
     const down = this.sunkBy(h);
-    if (down) drawInLiquid(this.liquid, this.x, bottom, w, this.sink * h, down, draw, worldMap);
-    else draw();
+    if (down) drawInLiquid(this.liquid, this.x, bottom, w, this.sink * h, down, lit, worldMap);
+    else lit();
     pop();
+  }
+
+  // the player's lights up after a potion (player.js)
+  drawWarmth(draw) {
+    draw();
   }
 
   // what drawPainted() (guns.js) needs to know about how it's drawn now

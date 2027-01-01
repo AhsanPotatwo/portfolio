@@ -279,6 +279,33 @@ const HARM = {
   },
 };
 
+// healing from a potion (Player.drink()). the health itself comes straight away, and the rest is for show:
+//   hearts  each one that comes off them (the healing and healing-small effects, particles/): seconds after the
+//           drink, px across from the middle, px up from it, and whether it's a small one. by hand, so they take
+//           turns either side of the face and never land on each other
+//   gulp    they duck at each swallow (at, the same as the drink sound's), then spring up tall and settle: how
+//           much (0.1 is 10% shorter), how fast it springs, and how fast that dies away (Player.coiled())
+//   warmth  a band of light up through them from the feet (Player.drawWarmth()): when it starts, how long it
+//           takes, how many art px tall it is, and its colour, which lights the fur up and leaves the outlines dark
+//   light   what it gives off, so the hearts show in the dark (Player.healLights()): its colour, how strong, how
+//           far it reaches and how high up it is, px, and the seconds it takes to come up, stays, and dies away
+//   chime   seconds until its sound, once some of it's gone down
+//   fill    the share of max health a second the hud's vial fills up by
+const HEAL = {
+  hearts: [
+    { at: 0.1, x: -25, up: 8 },
+    { at: 0.24, x: 24, up: 12 },
+    { at: 0.46, x: -33, up: 0, small: true },
+    { at: 0.6, x: 32, up: 2, small: true },
+    { at: 0.68, x: -2, up: 36 },
+  ],
+  gulp: { at: [0, 0.3, 0.58], by: 0.16, spring: 22, dies: 8 },
+  warmth: { at: 0.1, time: 0.5, tall: 9, colour: '#70543c' },
+  light: { colour: '#ffb896', strength: 0.8, radius: 110, height: 30, rise: 0.25, stay: 0.7, fall: 0.6 },
+  chime: 0.2,
+  fill: 0.6,
+};
+
 // px: walking straight into a post (an object with a hitbox, like a lamp post) that the feet only
 // catch this much of steps round it instead of stopping (Character.slipRound())
 const SLIP_ROUND = 14;

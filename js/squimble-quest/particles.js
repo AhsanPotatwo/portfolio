@@ -401,8 +401,9 @@ class ParticleSystem {
   //   angle   radians the fan points (spread), like away from whoever hit it. leave it out for all round
   //   img     a p5 image the picture and bits shapes use if the effect hasn't got its own picture
   //   rgb     [r, g, b] for the parent colour mode (the particle a trail or then came out of)
+  //   along   { x, y } px/s they're already going at along the floor, like whoever they came off
   //   depth   how many effects made this one (update() counts it up, up to PARTICLE_CHAIN_DEPTH)
-  burst(effect, x, y, { height = 0, angle, img = null, rgb = null, depth = 0 } = {}) {
+  burst(effect, x, y, { height = 0, angle, img = null, rgb = null, along = null, depth = 0 } = {}) {
     const e = typeof effect === 'string' ? PARTICLE_EFFECTS[effect] : effect;
     if (!e) return;
     const picture = e.shape === 'picture' || e.shape === 'bits' ? (e.picture ? PARTICLE_PICTURES[e.picture] : img) : null;
@@ -435,8 +436,8 @@ class ParticleSystem {
         x: px,
         y: py,
         z: height + e.startHeight,
-        vx: Math.cos(heading) * speed * flat,
-        vy: Math.sin(heading) * speed * flat,
+        vx: Math.cos(heading) * speed * flat + (along?.x ?? 0),
+        vy: Math.sin(heading) * speed * flat + (along?.y ?? 0),
         vz: jump + up * speed,
         ox: x,
         oy: y,

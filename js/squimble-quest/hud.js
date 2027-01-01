@@ -60,19 +60,21 @@ function hudBox({ anchor, x, y, w, h }) {
 
 // the player's health: a gold locket with the heart in it, clasped onto the left end of a corked glass
 // vial of health, marked along its bottom every piece.segment like a measuring glass, the health just
-// lost draining away (trailHealth, character.js), and the numbers in the ui's pixel digits (UI_LETTERS,
+// lost draining away (trailHealth, character.js) and the health a potion just gave filling up (healthShown, player.js), and the numbers in the ui's pixel digits (UI_LETTERS,
 // uilook.js). below piece.low the heart beats. it's kept as a
 // picture till something about it changes (keptPiece()). h is odd in ui pixels, so the heart sits in the middle
 // of the locket and the vial has as much room above it as below. UI_ART's playerHealth (the locket, vial
 // and cork), playerHealthBack and playerHealthFill replace the drawn ones
 function drawHealthPiece(box, piece, p) {
-  const beat = p.health > 0 && p.health <= p.maxHealth * piece.low && (millis() / 1000) % piece.beat < 0.12;
+  // lit up as it fills too
+  const filling = p.healthShown < p.health;
+  const beat = filling || (p.health > 0 && p.health <= p.maxHealth * piece.low && (millis() / 1000) % piece.beat < 0.12);
   const draw = () => drawHealth(box, piece, p, beat);
   // its own art can move, so that's drawn every frame
   if (['playerHealth', 'playerHealthBack', 'playerHealthFill'].some((name) => uiArt(name))) return draw();
   // the bar's filled to whole ui px (share() in drawHealth()), so it's the same picture between two
   const px = (health) => Math.round(((box.w - box.h - UI_PX * 8) * Math.max(0, health / p.maxHealth)) / UI_PX);
-  keptPiece('health', box, UI_PX * 2, [GAME_SETTINGS.uiColours, p.maxHealth, Math.ceil(p.health), p.health > 0, px(p.health), px(p.trailHealth), p.trailHealth > 0, beat].join(), draw);
+  keptPiece('health', box, UI_PX * 2, [GAME_SETTINGS.uiColours, p.maxHealth, Math.ceil(p.health), p.health > 0, px(p.healthShown), Math.ceil(p.healthShown), px(p.trailHealth), p.trailHealth > 0, beat].join(), draw);
 }
 
 function drawHealth({ x, y, w, h }, piece, p, beat) {
@@ -105,9 +107,9 @@ function drawHealth({ x, y, w, h }, piece, p, beat) {
     fill(c.healthBack);
     rect(inner.x, inner.y, inner.w, inner.h);
   }
-  fill(piece.trailColour);
+  fill(p.healthShown < p.health ? c.healthLight : piece.trailColour);
   if (p.trailHealth > 0) rect(inner.x, inner.y, from - inner.x + share(p.trailHealth), inner.h);
-  const left = p.health > 0 ? from - inner.x + share(p.health) : 0;
+  const left = p.health > 0 ? from - inner.x + share(p.healthShown) : 0;
   if (!drawArtBox(uiArt('playerHealthFill'), inner.x, inner.y, left, inner.h)) {
     // lit along its top, deeper along its bottom, with a couple of bubbles near its end
     fill(c.health);
@@ -143,7 +145,7 @@ function drawHealth({ x, y, w, h }, piece, p, beat) {
 
   if (!piece.numbers) return;
   // the health out of the most, a ui pixel between letters, in the middle of the vial's height
-  const words = `${Math.ceil(Math.max(0, p.health))}/${p.maxHealth}`;
+  const words = `${Math.ceil(Math.max(0, p.healthShown))}/${p.maxHealth}`;
   const top = inner.y + snap((inner.h - bitsSize(UI_LETTERS[0]).h) / 2);
   let at = bar.x + u * 3;
   for (const letter of words) {

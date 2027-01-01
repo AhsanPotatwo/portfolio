@@ -17,6 +17,10 @@ class Player extends Character {
     this.dubloonNote = 0;
     // what they've just picked up, for the hud's tags (noticePickup())
     this.pickups = [];
+    // seconds since they drank a potion (HEAL in config.js), and the health the hud's vial shows, which fills up
+    // to what they've really got
+    this.sinceDrink = Infinity;
+    this.healthShown = this.maxHealth;
     // [col, row] of the tile under the feet the last time step triggers checked (Warps.checkStep() in
     // warps.js), so step warps and step sound blocks only go off when you step onto them. it's on the
     // player so each player's steps are tracked separately
@@ -89,6 +93,20 @@ class Player extends Character {
     else super.attack(world, ...shot);
   }
 
+  update(input, dt, world) {
+    super.update(input, dt, world);
+    this.healthShown = Math.min(this.health, this.healthShown + this.maxHealth * HEAL.fill * dt);
+    const before = this.sinceDrink;
+    this.sinceDrink += dt;
+    const now = (at) => before < at && this.sinceDrink >= at;
+    if (now(HEAL.chime)) uiSound('heal'); // sound.js
+    // from just in front of the feet, so they rise over the body and not behind
+    const down = feetBelowCentre(this.settings) + 24;
+    for (const { at, x, up, small } of HEAL.hearts) {
+      if (now(at)) Particles.burst(small ? 'healing-small' : 'healing', this.x + x, this.y + down, { height: down + up, along: this.velocity }); // particles.js
+    }
+  }
+
   // uses up one of the held potion for its health (heal in items.js). not at full health, so none get wasted
   drink() {
     if (this.attackCooldown > 0) return;
@@ -105,9 +123,7 @@ class Player extends Character {
     item.count--;
     if (!item.count) this.inventory.take(this.inventory.selected);
     uiSound('drink');
-    // just in front of the feet, so the hearts rise over them and not behind
-    const down = feetBelowCentre(this.settings) + 24;
-    Particles.burst('healing', this.x, this.y + down, { height: down }); // particles.js
+    this.sinceDrink = 0; // the rest's in update()
     DamageNumbers.say(this, `+${Math.ceil(this.health - before)}`, DAMAGE_NUMBER.bigSize, PLAYER.healthBarColour); // weapons.js
   }
 
@@ -166,10 +182,13 @@ class Player extends Character {
     return this.inventory.held()?.type ?? null;
   }
 
-  // dying is Character's die(): dead is set, and they stay where they fell until the death screen's
-  // Respawn (deathscreen.js, which lists everything that's different while dead). anything else dying
-  // should do (dropping items, losing money) goes here:
-  //   die() { super.die(); ... }
+  // dead is set, and they stay where they fell until the death screen's Respawn (deathscreen.js, which lists
+  // everything that's different while dead). anything else dying should do (dropping items, losing money) goes here
+  die() {
+    super.die();
+    // a potion stops working, or its light would stay on
+    this.sinceDrink = Infinity;
+  }
 
   // back to full health somewhere safe, from the death screen (deathscreen.js).
   //
@@ -188,7 +207,7 @@ class Player extends Character {
   respawn() {
     this.dead = false;
     this.health = this.maxHealth;
-    this.trailHealth = this.maxHealth;
+    this.trailHealth = this.healthShown = this.maxHealth;
     // a fresh start: nothing from the fight that killed them carries on (placeAt() does the shoves)
     this.swing = null;
     this.follow = null;
@@ -224,6 +243,63 @@ class Player extends Character {
 
   drawBody() {
     MagicDoor.cut(this, () => Teleport.cut(this, () => super.drawBody()), true);
+  }
+
+  // ducking as a potion goes down, and springing back up (HEAL.gulp)
+  coiled() {
+    const { at, by, spring, dies } = HEAL.gulp;
+    const t = this.sinceDrink - at.findLast((swallow) => swallow <= this.sinceDrink);
+    return super.coiled() + (t < 1 ? by * Math.sin(t * spring) * Math.exp(-t * dies) : 0);
+  }
+
+  // the light a potion gives off as it works (HEAL.light), for LIGHT_SOURCES in lightkinds.js
+  healLights() {
+    const { colour, strength, radius, height, rise, stay, fall } = HEAL.light;
+    const t = this.sinceDrink;
+    const level = strength * Math.min(1, t / rise, (rise + stay + fall - t) / fall);
+    if (!(level > 0)) return [];
+    const down = feetBelowCentre(this.settings);
+    return [{ x: this.x, y: this.y + down, z: height, rgb: hexToRgb(colour).map((v) => (v / 255) * level), flicker: 1, radius, length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 }];
+  }
+
+  // draw() draws the body, with a potion's warmth going up through it if they've just had one (HEAL.warmth)
+  drawWarmth(draw, bottom) {
+    draw();
+    const { at, time, tall, colour } = HEAL.warmth;
+    const t = (this.sinceDrink - at) / time;
+    if (!(t > 0 && t < 1)) return;
+    // the body by itself at an art px to a px, so the light only lands on it
+    const reach = TILE * 2 / ART_SCALE;
+    const size = reach * 2;
+    if (!Player.warm) {
+      Player.warm = createGraphics(size, size);
+      Player.warm.pixelDensity(1);
+      Player.warm.noSmooth();
+    }
+    const left = Math.round(this.x / ART_SCALE) * ART_SCALE - TILE * 2;
+    const top = Math.round(bottom / ART_SCALE) * ART_SCALE - TILE * 3;
+    const g = Player.warm.drawingContext;
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.globalCompositeOperation = 'source-over';
+    g.clearRect(0, 0, size, size);
+    g.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -left / ART_SCALE, -top / ART_SCALE);
+    drawingInto(Player.warm, draw); // lighting.js
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    // the band, fainter along its edges, and nothing of the body outside it
+    g.globalCompositeOperation = 'source-in';
+    const feet = (TILE * 3) / ART_SCALE;
+    const body = this.h / ART_SCALE + tall * 2;
+    const y = Math.round(feet + tall - t * body);
+    const band = g.createLinearGradient(0, y - tall, 0, y + tall);
+    for (const [stop, solid] of [[0, 0], [0.2, 0], [0.2, 0.4], [0.4, 0.4], [0.4, 1], [0.6, 1], [0.6, 0.5], [0.8, 0.5], [0.8, 0.25], [1, 0.25], [1, 0]]) {
+      band.addColorStop(stop, rgbText(hexToRgb(colour).map((v) => v / 255), solid));
+    }
+    g.fillStyle = band;
+    g.fillRect(0, 0, size, size);
+    const blend = drawingContext.globalCompositeOperation;
+    drawingContext.globalCompositeOperation = 'color-dodge';
+    drawingContext.drawImage(Player.warm.canvas, left, top, size * ART_SCALE, size * ART_SCALE);
+    drawingContext.globalCompositeOperation = blend;
   }
 
   drawHeld() {

@@ -516,7 +516,7 @@ function spawnCharacters() {
 // multiplayer: like opening the editor, it resets the map for everyone on it
 function restartFights() {
   spawnCharacters();
-  player.health = player.trailHealth = player.maxHealth;
+  player.health = player.trailHealth = player.healthShown = player.maxHealth;
   player.breath = ROLL.breaths;
   player.fighting = 0;
   player.checkpoint = { map: worldMap, x: player.x, y: player.y };

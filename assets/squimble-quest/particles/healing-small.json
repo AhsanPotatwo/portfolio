@@ -1,0 +1,20 @@
+{
+  "count": 1,
+  "countRandom": 0,
+  "area": 0,
+  "speed": 0,
+  "jumpHeight": 34,
+  "jumpRandom": 15,
+  "gravity": -20,
+  "airDrag": 2.2,
+  "sway": 7,
+  "hitsWalls": false,
+  "shape": "picture",
+  "picture": "heart-small.png",
+  "size": 16,
+  "sizeRandom": 0,
+  "lifetime": 0.8,
+  "lifetimeRandom": 10,
+  "fadeTime": 0.25,
+  "shadow": false
+}
