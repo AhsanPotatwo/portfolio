@@ -28,9 +28,12 @@ const PIT = {
   pop: { every: 0.12, from: 110, high: [30, 50], gravity: 800, hops: [[1, 9], [0.22, 2], [0.05, 0]], scatter: 26, rest: 0.8 },
   fallSound: ['swing', 0.55, 0.8], tossSound: ['swing-2', 0.8, 0.8], thud: ['club-slam', 1.6, 0.3], coinSound: 'ui-toss',
 };
-// the sheet (tiles/normal/pit_rock.png), art px: how big a tile is, how many of the far wall join up across and down, then
-// the left and right edges
-const PIT_SHEET = { px: 16, across: 8, down: 2 };
+// the sheet (tiles/normal/pit_rock.png), art px: how big a tile is, and how many of the far wall join up across and down. after
+// those across come the same ending on the left, on the right, and ones a tile wide. under them, from row edges, is what goes on
+// the ground round a pit, in quarters: a corner that sticks out, sides, top and bottom, a corner that pokes in. then those with
+// grass on, for ground with this field, and the rock in a pit's own corners. worn: how much is off a corner that sticks out,
+// a row at a time
+const PIT_SHEET = { px: 16, across: 8, down: 2, edges: 2, grassy: 6, corners: 10, grass: 'grass_field.png', worn: [4, 2, 1, 1] };
 // sun, lamp: how much of their light gets all through a pit, off its sides, however it's shaded (arrows and coins over one
 // are lit by this too). deep: how far down a wall light shining
 // right on it gets, px. lowest: lamps count as at least this high, or one on the floor would only catch the edge
@@ -252,7 +255,8 @@ const Pits = {
   // ---------- light ----------
 
   // what light has to go by, worked out once till a tile changes, world px boxes { x0, y0, x1, y1 }:
-  //   holes  all that's over nothing, right up to the ground (leaving any of it lit as ground is a bright line round it)
+  //   holes  all that's over nothing, right up to the ground and its worn corners (leaving any of it lit as ground is a
+  //          bright line round it)
   //   walls  the far walls you can see, y0 the edge they go down from
   shapes(map) {
     const kept = map.forFrame('pitShapes');
@@ -274,9 +278,28 @@ const Pits = {
         if (!up || up.pit || up.overWater) return null;
         return [row * TILE, (row + (pit(col, row + 1) ? PIT_SHEET.down : 1)) * TILE];
       }, all.walls);
+      for (let col = map.left; col < map.left + map.cols; col++) if (this.hasEdge(map.get(col, row))) all.holes.push(...this.wornOff(pit, col, row));
     }
     kept.set('all', all);
     return all;
+  },
+
+  // what's worn off the corners of ground tile col, row (PIT_SHEET.worn), as world px boxes. pit(col, row): is that one a pit?
+  wornOff(pit, col, row) {
+    const { px, worn } = PIT_SHEET;
+    const art = TILE / px;
+    const boxes = [];
+    for (let i = 0; i < 4; i++) {
+      const [right, low] = [i % 2 === 1, i > 1];
+      if (!pit(col + (right ? 1 : -1), row) || !pit(col, row + (low ? 1 : -1))) continue;
+      for (let j = 0, end; j < worn.length; j = end) {
+        for (end = j + 1; worn[end] === worn[j]; end++);
+        const x0 = (col + (right ? 1 : 0)) * TILE - (right ? worn[j] * art : 0);
+        const y0 = (row + (low ? 1 : 0)) * TILE + (low ? -end : j) * art;
+        boxes.push({ x0, x1: x0 + worn[j] * art, y0, y1: y0 + (end - j) * art });
+      }
+    }
+    return boxes;
   },
 
   // where the light on a far wall `down` px below its edge came in, level with the ground: { y, parts: [{ x0, x1 (along the
@@ -417,35 +440,92 @@ const Pits = {
 
   // ---------- drawing ----------
 
-  // the pits in a box of tiles, with x(half) and y(half) where half tile edges land, over the normal tiles (paintTiles()
-  // in tilemap.js). a bridge has no wall under it
+  // the pits in a box of tiles and the edge of the ground round them, with x(half) and y(half) where half tile edges land,
+  // over the ground (drawTiles() in tilemap.js). a bridge has no wall under it
   draw(map, firstCol, lastCol, firstRow, lastRow, x, y) {
-    const { px, across, down } = PIT_SHEET;
+    if (map.forFrame && !this.on(map)) return;
     for (let row = firstRow; row <= lastRow; row++) {
       for (let col = firstCol; col <= lastCol; col++) {
         const type = map.get(col, row);
-        if (!type?.pit) continue;
-        const left = x(2 * col);
-        const top = y(2 * row);
-        const w = x(2 * col + 2) - left;
-        const h = y(2 * row + 2) - top;
-        fill(type.fill);
-        rect(left, top, w, h);
-        const img = type.pitImg;
-        if (!img) continue;
-        const rock = (c, r) => {
-          const other = map.get(c, r);
-          return other && !other.pit && !other.overWater;
-        };
-        const put = (sx, sy) => image(img, left, top, w, h, sx * px, sy * px, px, px);
-        let under = 0;
-        while (under < down && map.get(col, row - 1 - under)?.pit) under++;
-        if (under < down && rock(col, row - 1 - under)) put(((col % across) + across) % across, under);
-        const turn = ((row % down) + down) % down;
-        if (rock(col - 1, row)) put(across, turn);
-        if (rock(col + 1, row)) put(across + 1, turn);
+        if (type?.pit) this.drawHole(map, type, col, row, x, y);
+        else if (this.hasEdge(type)) this.drawEdge(map, type, col, row, x, y);
       }
     }
+  },
+
+  // does the rock show where a pit meets a tile of this type?
+  ground(type) {
+    return Boolean(type) && !type.pit && !type.overWater;
+  },
+
+  // and does this ground end in a rim of rock there? not a wall or a cliff, they've their own
+  hasEdge(type) {
+    return this.ground(type) && !type.solid && !type.cliff;
+  },
+
+  // part of the sheet (tile sx, sy of it) on tile col, row: all of it, or quarter i (0 to 3, up left first)
+  put(img, sx, sy, col, row, x, y, i = null) {
+    const { px } = PIT_SHEET;
+    const [across, down, wide] = i === null ? [0, 0, 2] : [i % 2, i >> 1, 1];
+    const left = x(2 * col + across);
+    const top = y(2 * row + down);
+    const size = (px / 2) * wide;
+    image(img, left, top, x(2 * col + across + wide) - left, y(2 * row + down + wide) - top, sx * px + (across * px) / 2, sy * px + (down * px) / 2, size, size);
+  },
+
+  drawHole(map, type, col, row, x, y) {
+    const { across, corners } = PIT_SHEET;
+    const left = x(2 * col);
+    const top = y(2 * row);
+    fill(type.fill);
+    rect(left, top, x(2 * col + 2) - left, y(2 * row + 2) - top);
+    const img = type.pitImg;
+    if (!img) return;
+    const wall = this.wallAt(map, col, row);
+    if (wall) this.put(img, ...wall, col, row, x, y);
+    const nth = ((col % across) + across) % across;
+    const rock = (c, r) => this.ground(map.get(c, r));
+    for (let i = 0; i < 4; i++) if (rock(col + (i % 2 ? 1 : -1), row) && rock(col, row + (i > 1 ? 1 : -1))) this.put(img, nth, corners, col, row, x, y, i);
+  },
+
+  // the tile of the sheet with the far wall at tile col, row, [x, y], or null if it's too far down to see or there isn't one
+  wallAt(map, col, row) {
+    const { across, down } = PIT_SHEET;
+    let under = 0;
+    while (under < down && map.get(col, row - 1 - under)?.pit) under++;
+    const edge = row - 1 - under;
+    if (under === down || !this.ground(map.get(col, edge))) return null;
+    // which sides the ground it goes down from ends on
+    const ends = (map.get(col - 1, edge)?.pit ? 1 : 0) + (map.get(col + 1, edge)?.pit ? 2 : 0);
+    return [ends * across + (ends === 3 ? tileHash(col, edge) : ((col % across) + across)) % across, under];
+  },
+
+  // the rim of rock the ground ends in, and its worn corners, on the ground tile beside a pit
+  drawEdge(map, type, col, row, x, y) {
+    const pit = (c, r) => (map.get(c, r)?.pit ? map.get(c, r) : null);
+    const { across, edges, grassy, grass } = PIT_SHEET;
+    for (let i = 0; i < 4; i++) {
+      const [c, r] = [col + (i % 2 ? 1 : -1), row + (i > 1 ? 1 : -1)];
+      const side = pit(c, row);
+      const end = pit(col, r);
+      const hole = side ?? end ?? pit(c, r);
+      if (!hole?.pitImg) continue;
+      const kind = side && end ? 0 : side ? 1 : end ? 2 : 3;
+      this.put(hole.pitImg, tileHash(col, row) % across, (type.field === grass ? grassy : edges) + kind, col, row, x, y, i);
+      // the far wall shows past a worn corner at the back
+      const wall = kind === 0 && i < 2 && this.wallAt(map, col, row);
+      if (wall) this.behindCorner(hole.pitImg, wall, col, row, x, y, i);
+    }
+  },
+
+  behindCorner(img, [sx, sy], col, row, x, y, i) {
+    const { px, worn } = PIT_SHEET;
+    const [x0, y0] = [x(2 * col), y(2 * row)];
+    const [w, h] = [(x(2 * col + 2) - x0) / px, (y(2 * row + 2) - y0) / px];
+    worn.forEach((n, j) => {
+      const from = i ? px - n : 0;
+      image(img, x0 + from * w, y0 + j * h, n * w, h, sx * px + from, sy * px + j, n, 1);
+    });
   },
 
   // draws something in a pit, `down` px below its edge with its foot over world x, y, hidden by the edge in front of it

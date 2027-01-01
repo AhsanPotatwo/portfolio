@@ -1,6 +1,7 @@
 {
   "folder": "Ground",
-  "colour": "#16111d",
+  "colour": "#0d0a13",
+  "blendsWith": [],
   "texture": "pit.png",
   "pit": "pit_rock.png"
 }

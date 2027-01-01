@@ -708,11 +708,11 @@ class TileMap {
     for (let row = firstRow; row <= lastRow + 1; row++) {
       for (let col = firstCol; col <= lastCol + 1; col++) drawDualCorner(this, col, row, x, y, null, 'under');
     }
-    Pits.draw(this, firstCol, lastCol, firstRow, lastRow, x, y); // pits.js
     Surface.draw(this, firstCol, lastCol, firstRow, lastRow, x, y); // surface.js
     for (let row = firstRow; row <= lastRow + 1; row++) {
       for (let col = firstCol; col <= lastCol + 1; col++) drawDualCorner(this, col, row, x, y, null, 'pieces');
     }
+    Pits.draw(this, firstCol, lastCol, firstRow, lastRow, x, y); // pits.js
     Cliffs.draw(this, firstCol, lastCol, firstRow, lastRow, x, y); // cliffs.js
     pop();
   }
@@ -1376,7 +1376,7 @@ const TileCache = {
         for (let row = top; row <= bottom + 1; row++) {
           for (let col = left; col <= right + 1; col++) drawDualCorner(map, col, row, x, y, null, layer === 'base' ? 'under' : 'pieces');
         }
-        if (layer === 'base') Pits.draw(map, firstCol, lastCol, firstRow, lastRow, x, y); // pits.js
+        if (layer === 'pieces') Pits.draw(map, firstCol, lastCol, firstRow, lastRow, x, y); // pits.js
         if (layer === 'pieces') Cliffs.draw(map, firstCol, lastCol, firstRow, lastRow, x, y); // cliffs.js
         pop();
       }); // lighting.js

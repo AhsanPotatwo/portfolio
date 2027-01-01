@@ -112,7 +112,7 @@ Every map is lit, by its look and its world's time of day. **Help > Lights and b
 
 ## Holes and ravines
 
-Paint them with `pit`, in the Ground folder, any shape. The rock and edges work themselves out, and `planks` across one is a bridge.
+Paint them with `pit`, in the Ground folder, any shape. The rock and edges work themselves out, and `planks` across one is a bridge. Ground left on its own inside one, even a single tile, stands on a pillar of rock.
 
 A roll clears 3 tiles easily and 4 from right at the edge, but not 5. Walking in costs 20 health and throws you back where you last stood (`PIT` in `pits.js`). Enemies walk round, but anything knocked in is gone, and its dubloons pop back out on your side. Big lungers like brutes can be tricked into charging in.
 

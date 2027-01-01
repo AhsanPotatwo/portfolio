@@ -11,10 +11,11 @@ const game = loadFighting({
   feetTile: (c, map) => [map.colAt(c.x), map.rowAt(c.y + game.feetBelowCentre(c.settings))],
   feetY: (c) => c.y + game.feetBelowCentre(c.settings),
   tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
+  tileHash: (col, row) => Math.abs(col * 7 + row * 13),
   tileHarm: (tile) => (tile?.pit ? Infinity : tile?.damagePerSecond ?? 0),
   Drops: { clearest: (map, gap, spot) => spot(), landing: (map, x, y) => ({ x, y }) }, DUBLOONS: { gap: 10 },
 }, ['tilemap.js', 'art.js', 'cliffs.js', 'pits.js']);
-const { Character, PLAYER, STAND_STILL, TILE, TileMap, Pits, PIT } = game;
+const { Character, PLAYER, STAND_STILL, TILE, TileMap, Pits, PIT, PIT_SHEET } = game;
 for (const type of Object.values(game.TILE_TYPES)) Object.assign(type, { speed: type.speed ?? 1, damagePerStep: 0, stepSounds: null, prints: 0 });
 TileMap.prototype.movingSolids = () => [];
 game.Particles ??= { burst() {} };
@@ -114,6 +115,23 @@ for (const row of [1, 5, 13, 19]) {
     if (last && last.height > 0 && now.height < 1.5) assert.ok(!Pits.over(map, now.x, now.y + (row < 8 ? -4 : 4)), 'nothing bounces on thin air');
     last = now;
   }
+}
+
+// the ground on its own in one is a pillar, with its own rock all the way down, and wider ground ends on each side
+{
+  const map = ravine();
+  const { across, down } = PIT_SHEET;
+  const sort = (col, row) => { const at = Pits.wallAt(map, col, row); return at && [Math.floor(at[0] / across), at[1]]; };
+  assert.deepEqual([sort(5, 8), sort(5, 9), sort(5, 8 + down)], [[0, 0], [0, 1], null], 'the far wall, then the dark');
+  map.set(5, 8, 'grass');
+  assert.deepEqual([sort(5, 9), sort(5, 10)], [[3, 0], [3, 1]], 'a pillar');
+  assert.strictEqual(Pits.wallAt(map, 5, 9)[0], Pits.wallAt(map, 5, 10)[0], 'the same one all the way down');
+  // its worn corners are lit as the pit, all inside its own tile
+  const corners = Pits.shapes(map).holes.filter((b) => b.x1 - b.x0 < TILE && b.y1 - b.y0 < TILE);
+  assert.strictEqual(corners.length, 6, 'the two at the front, as there is ground behind it');
+  for (const b of corners) assert.ok(b.x0 >= 5 * TILE && b.x1 <= 6 * TILE && b.y0 >= 8 * TILE && b.y1 <= 9 * TILE);
+  map.set(6, 8, 'grass');
+  assert.deepEqual([sort(5, 9), sort(6, 9)], [[1, 0], [2, 0]], 'its left and right ends');
 }
 
 // light only gets to a far wall over the pit: none from behind it, and from in front the near edge shades it further down.
