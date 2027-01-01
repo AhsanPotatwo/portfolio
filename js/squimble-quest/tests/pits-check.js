@@ -1,6 +1,6 @@
 // checks pits (pits.js): a roll clears one and a late one still saves you, walking in hurts you and throws you back where
 // you stood, enemies won't walk in but can be shoved in, which kills them, a boss gets thrown back, and what goes in
-// comes back up on your side. run it with
+// comes back up on your side, and how light gets down one. run it with
 // node js/squimble-quest/tests/pits-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -114,4 +114,28 @@ for (const row of [1, 5, 13, 19]) {
     if (last && last.height > 0 && now.height < 1.5) assert.ok(!Pits.over(map, now.x, now.y + (row < 8 ? -4 : 4)), 'nothing bounces on thin air');
     last = now;
   }
+}
+
+// light only gets to a far wall over the pit: none from behind it, and from in front the near edge shades it further down.
+// a bridge across shades it too, and there's no wall under one
+{
+  const map = ravine();
+  const { holes, walls } = Pits.shapes(map);
+  assert.strictEqual(JSON.stringify(walls), JSON.stringify([{ x0: 0, x1: 20 * TILE, y0: 8 * TILE, y1: 10 * TILE }]));
+  assert.strictEqual(holes.length, 3);
+  const [wall] = walls;
+  // how much of the wall's lit this far down, with a px of height's shadow going this far up the screen
+  const lit = (down, slope, across = 0) => Pits.comesIn(map, wall, { x: -across * down, by: 1, y: wall.y0 + slope * down }).parts.reduce((sum, p) => sum + p.x1 - p.x0, 0);
+  const all = wall.x1 - wall.x0;
+  assert.strictEqual(lit(10, -1), 0, 'none from behind');
+  assert.strictEqual(lit(10, 1), all);
+  assert.ok(lit(40, 2) === all && lit(60, 2) === 0, 'the near edge shades it from 48 px down');
+  assert.ok(lit(30, 1, 2) < all, 'and so do its sides');
+  for (let row = 8; row < 11; row++) map.set(5, row, 'planks');
+  map.frames = {};
+  for (const name of ['pitShapes', 'pitsOn']) map.forFrame(name).clear();
+  assert.strictEqual(Pits.shapes(map).walls.length, 2);
+  const beside = Pits.shapes(map).walls[1];
+  const parts = Pits.comesIn(map, beside, { x: -20, by: 1, y: beside.y0 + 10 }).parts;
+  assert.strictEqual(parts[0].x0, 6 * TILE + 20, 'the bridge shades what is beside it');
 }

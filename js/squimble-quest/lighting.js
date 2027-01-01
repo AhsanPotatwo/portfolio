@@ -1110,6 +1110,12 @@ const Lighting = {
         span.bottom = Math.max(span.bottom, (sy + 1) * cell);
       }
     }
+    // and as far as the sun comes from to get down a pit's far wall (pits.js)
+    if (Pits.on(map)) {
+      const { toward, elevation } = this.outside;
+      const per = shadowLength(1 / Math.tan(radians(elevation)), 0, sunLongest(sky.low)); // lightshadows.js
+      Pits.spread(map, view, span, { x: -toward.x * per, y: -toward.y * per });
+    }
     const ox = Math.floor(span.left / cell) * cell - cell;
     const oy = Math.floor(span.top / cell) * cell - cell;
     const cols = Math.ceil((span.right - ox) / cell) + 2;
@@ -1400,6 +1406,8 @@ const Lighting = {
     }
     world(ground.ctx);
     GroundShade.put(ground.ctx, GROUND_SHADE.sky);
+    // none on nothing (pits.js)
+    if (Pits.on(f.map)) for (const b of Pits.shapes(f.map).holes) ground.ctx.clearRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
     // as much of the sky's light as is lost, out of what the corners left. it's the colour of the sky and sun
     // together, as taking the blue sky's off a low sun's would leave a yellow glow
     const all = ambient.map((v, i) => v + (sun?.[i] ?? 0));

@@ -661,7 +661,7 @@ function drawScene() {
     if (up > 0 && !Pits.over(worldMap, c.x, feetY(c))) drawAirShadow(c, up); // swings.js
   }
   GroundShade.draw(worldMap, view); // groundshade.js
-  Lighting.peopleShadows([player, ...enemies, ...npcs].filter((c) => !c.dead && c.air >= 0 && c.x > view.left - TILE && c.x < view.right + TILE && c.y > view.top - TILE && c.y < view.bottom + TILE)); // lighting.js
+  Lighting.peopleShadows([player, ...enemies, ...npcs].filter((c) => !c.dead && c.air >= 0 && !Pits.over(worldMap, c.x, feetY(c)) && c.x > view.left - TILE && c.x < view.right + TILE && c.y > view.top - TILE && c.y < view.bottom + TILE)); // lighting.js
   // the shade under plants, which also draws them ready for their bands to be sorted in below (plants.js)
   Plants.drawFloor(wide, worldMap);
   Particles.drawFloor(view, worldMap);

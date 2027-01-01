@@ -434,6 +434,7 @@ Object.assign(Lighting, {
       if (up.length) this.cutShadows(oc, onWalls.done(), all, shade, 0, 0, cell, up.map((u) => ({ ...boundsOf(u.rects), soft: u.soft ?? undefined })), LIGHTING.softness, null, up.flatMap((u) => u.rects));
     }
     this.frontsShaded(fronts, shade, cell, f);
+    Pits.lampsIn(this.on, squares, one, this.canvases.unlit, this.canvases.drop, w, h, cell, into); // pits.js
     const lc = this.canvases.light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';

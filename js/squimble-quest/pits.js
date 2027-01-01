@@ -10,6 +10,9 @@
 //
 // seen from the front and above, like everything: there's the far wall going down into the dark, and hardly anything of
 // the sides. falling is down the screen, behind the near edge (drawIn()).
+//
+// shadows don't lie across one: they stop at the edge, and the far wall only has the light that comes in over the pit at the
+// angle it's at, shadows in it and all (sunIn(), lampsIn()).
 
 // px, px/s and seconds. grace: how long you can be walking over one before you drop, so a late roll still saves you.
 // clear: how long it takes to get clear of the edge, and carry how much of its speed it does that with. deep: how far
@@ -28,6 +31,10 @@ const PIT = {
 // the sheet (tiles/normal/pit_rock.png), art px: how big a tile is, how many of the far wall join up across and down, then
 // the left and right edges
 const PIT_SHEET = { px: 16, across: 8, down: 2 };
+// sun, lamp: how much of their light gets all through a pit, off its sides, however it's shaded (arrows and coins over one
+// are lit by this too). deep: how far down a wall light shining
+// right on it gets, px. lowest: lamps count as at least this high, or one on the floor would only catch the edge
+const PIT_LIGHT = { sun: 0.6, lamp: 0.25, deep: 72, lowest: 12 };
 
 const Pits = {
   // what's on its way back up: { map, item, x, y (where it went in), wait }
@@ -240,6 +247,172 @@ const Pits = {
       if (best) return best;
     }
     return { x, y };
+  },
+
+  // ---------- light ----------
+
+  // what light has to go by, worked out once till a tile changes, world px boxes { x0, y0, x1, y1 }:
+  //   holes  all that's over nothing, right up to the ground (leaving any of it lit as ground is a bright line round it)
+  //   walls  the far walls you can see, y0 the edge they go down from
+  shapes(map) {
+    const kept = map.forFrame('pitShapes');
+    if (kept.has('all')) return kept.get('all');
+    const all = { holes: [], walls: [] };
+    const pit = (col, row) => Boolean(map.get(col, row)?.pit);
+    for (let row = map.top; row < map.top + map.rows; row++) {
+      // runs of the same along the row: [the key, its box]
+      const runs = (what, list) => {
+        for (let col = map.left, end; col < map.left + map.cols; col = end) {
+          const is = pit(col, row) ? what(col) : null;
+          for (end = col + 1; end < map.left + map.cols && pit(end, row) && is && what(end)?.join() === is.join(); end++);
+          if (is) list.push({ x0: col * TILE, x1: end * TILE, y0: is[0], y1: is[1] });
+        }
+      };
+      runs(() => [row * TILE, (row + 1) * TILE], all.holes);
+      runs((col) => {
+        const up = map.get(col, row - 1);
+        if (!up || up.pit || up.overWater) return null;
+        return [row * TILE, (row + (pit(col, row + 1) ? PIT_SHEET.down : 1)) * TILE];
+      }, all.walls);
+    }
+    kept.set('all', all);
+    return all;
+  },
+
+  // where the light on a far wall `down` px below its edge came in, level with the ground: { y, parts: [{ x0, x1 (along the
+  // wall), from, to (along the ground) }] }, only the parts that came in over the pit and not through the ground.
+  // at: wall x to ground x, { y, x, by } (x + by times it)
+  // shortcut: only looks where it came in, so a thin strip of ground further in doesn't shade the wall
+  comesIn(map, wall, { y, x, by }) {
+    const parts = [];
+    const row = map.rowAt(y);
+    const [from, to] = [x + by * wall.x0, x + by * wall.x1];
+    for (let col = map.colAt(from), end; col * TILE < to; col = end) {
+      const open = Boolean(map.get(col, row)?.pit);
+      for (end = col + 1; end * TILE < to && Boolean(map.get(end, row)?.pit) === open; end++);
+      if (!open) continue;
+      const [a, b] = [Math.max(from, col * TILE), Math.min(to, end * TILE)];
+      if (b > a) parts.push({ x0: (a - x) / by, x1: (b - x) / by, from: a, to: b });
+    }
+    return { y, parts };
+  },
+
+  // puts the light that came in on the far walls, a light px row at a time. lit: what reaches the ground, shadows and
+  // all, a canvas with world ox, oy at its top left, the same as ctx's. ray(wall, down): comesIn()'s `at`, with much (how
+  // much of it gets there, 0 to 1)
+  lightWalls(ctx, lit, map, walls, { ox, oy, cell }, ray) {
+    const px = (v, o) => (v - o) / cell;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.imageSmoothingEnabled = false;
+    for (const wall of walls) {
+      for (let y = wall.y0; y < wall.y1; y += cell) {
+        const down = y + cell / 2 - wall.y0;
+        const at = ray(wall, down);
+        const much = at.much * (1 - down / PIT_LIGHT.deep);
+        if (much <= 0.01) continue;
+        ctx.globalAlpha = much;
+        const { parts } = this.comesIn(map, wall, at);
+        for (const p of parts) ctx.drawImage(lit, px(p.from, ox), Math.floor(px(at.y, oy)), (p.to - p.from) / cell, 1, px(p.x0, ox), px(y, oy), (p.x1 - p.x0) / cell, 1);
+      }
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  },
+
+  // the holes and walls in or near a world box
+  near(map, x0, y0, x1, y1) {
+    const { holes, walls } = this.shapes(map);
+    const inside = (b) => b.x0 < x1 && b.x1 > x0 && b.y0 < y1 && b.y1 > y0;
+    return { holes: holes.filter(inside), walls: walls.filter(inside) };
+  },
+
+  // makes span (a world box, { left, right, top, bottom }) big enough for all the sun on the far walls in view comes in by
+  spread(map, view, span, away) {
+    if (away.y >= 0) return;
+    for (const b of this.near(map, view.left, view.top, view.right, view.bottom).walls) {
+      const down = b.y1 - b.y0;
+      span.bottom = Math.max(span.bottom, b.y0 - away.y * down);
+      span.left = Math.min(span.left, Math.max(view.left, b.x0) - Math.max(0, away.x) * down);
+      span.right = Math.max(span.right, Math.min(view.right, b.x1) - Math.min(0, away.x) * down);
+    }
+  },
+
+  // the sun on frame f's sun canvas, once its shadows are down: none lie on nothing, and the far wall only has what comes
+  // in at the angle it's at, which for a sun behind it is none. away: how far along the ground a px of height's shadow goes
+  // spare: a canvas to copy it to
+  sunIn(f, sun, spare, colour, away) {
+    if (!this.on(f.map)) return;
+    const { holes, walls } = this.near(f.map, f.ox, f.oy, f.ox + f.cols * f.cell, f.oy + f.rows * f.cell);
+    if (!holes.length) return;
+    // people aren't in the light map on the lowest level, so what's behind them can't be darker than the ground
+    const { people } = Graphics.now;
+    const facing = Math.min(1, -away.y / (Math.hypot(away.x, away.y) || 1) / LIGHTING.frontFade);
+    const shines = people && facing > 0 && walls.length > 0;
+    if (shines) this.copy(sun, spare, f.cols, f.rows);
+    const c = sun.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+    c.globalAlpha = 1;
+    const box = (b) => [(b.x0 - f.ox) / f.cell, (b.y0 - f.oy) / f.cell, (b.x1 - b.x0) / f.cell, (b.y1 - b.y0) / f.cell];
+    for (const b of holes) c.clearRect(...box(b));
+    c.globalAlpha = people ? PIT_LIGHT.sun : 1;
+    c.fillStyle = colour;
+    for (const b of holes) c.fillRect(...box(b));
+    c.globalAlpha = 1;
+    if (shines) this.lightWalls(c, spare.canvas, f.map, walls, f, (wall, down) => ({ x: -away.x * down, by: 1, y: wall.y0 - away.y * down, much: facing * (1 - PIT_LIGHT.sun) }));
+  },
+
+  // the same for lamps with shadows, each on its own square of `one` (drawOwnBatch() in lightlamps.js). spare and flat:
+  // canvases to use, into(ctx, s): keeps ctx to a square, in world px
+  lampsIn(map, squares, one, spare, flat, w, h, cell, into) {
+    if (!this.on(map) || !Graphics.now.people) return;
+    const found = squares.map((s) => ({ s, ...this.near(map, s.x0, s.y0, s.x0 + s.size * cell, s.y0 + s.size * cell) })).filter((n) => n.holes.length);
+    if (!found.length) return;
+    this.copy(one, spare, w, h);
+    fitCanvas(flat, w, h);
+    flat.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    flat.ctx.globalAlpha = 1;
+    flat.ctx.globalCompositeOperation = 'source-over';
+    flat.ctx.clearRect(0, 0, w, h);
+    const c = one.ctx;
+    for (const { s, holes, walls } of found) {
+      const { l } = s;
+      // a beam's all where it's pointed
+      const loose = l.cone === null && !l.pool && PIT_LIGHT.lamp > 0;
+      if (loose) {
+        into(flat.ctx, s);
+        Lighting.drawLight(flat.ctx, l, true);
+        flat.ctx.restore();
+      }
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'source-over';
+      for (const b of holes) {
+        const x = Math.max(b.x0, s.x0);
+        const y = Math.max(b.y0, s.y0);
+        const box = [s.sx + (x - s.x0) / cell, s.sy + (y - s.y0) / cell, (Math.min(b.x1, s.x0 + s.size * cell) - x) / cell, (Math.min(b.y1, s.y0 + s.size * cell) - y) / cell];
+        c.globalAlpha = 1;
+        c.clearRect(...box);
+        c.globalAlpha = PIT_LIGHT.lamp;
+        if (loose) c.drawImage(flat.canvas, ...box, ...box);
+      }
+      const high = Math.max(l.z, PIT_LIGHT.lowest);
+      const kept = walls.map((b) => ({ ...b, x0: Math.max(b.x0, s.x0), x1: Math.min(b.x1, s.x0 + s.size * cell), y1: Math.min(b.y1, s.y0 + s.size * cell) })).filter((b) => b.y0 >= s.y0);
+      this.lightWalls(c, spare.canvas, map, kept, { ox: s.x0 - s.sx * cell, oy: s.y0 - s.sy * cell, cell }, (wall, down) => {
+        // on a line from the lamp, over the edge and down. it's spread thinner by the time it's there
+        const part = high / (high + down);
+        return { x: l.x * (1 - part), by: part, y: lerp(l.y, wall.y0, part), much: part ** 2 * constrain((l.y - wall.y0) / TILE, 0, 1) };
+      });
+    }
+  },
+
+  copy(from, to, w, h) {
+    fitCanvas(to, w, h);
+    to.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    to.ctx.globalAlpha = 1;
+    to.ctx.globalCompositeOperation = 'copy';
+    to.ctx.drawImage(from.canvas, 0, 0, w, h, 0, 0, w, h);
+    to.ctx.globalCompositeOperation = 'source-over';
   },
 
   // ---------- drawing ----------
