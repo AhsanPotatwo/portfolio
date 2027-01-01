@@ -6,7 +6,7 @@
 // the ones standing up, all of it as far back. light comes straight in, so on each part the glass is the same
 // shape moved, and one drawImage() with the right transform puts it there (partOnScreen()). then it's
 // cut to that part, less the shadows of whatever's nearer the window. what stands with the window behind it
-// is dimmer, with its edge on that side lit right up where the light passes it.
+// is dimmer and lit softly (softGobo()), with its edge on that side lit right up where the light passes it.
 // only on the graphics card, on levels that aren't plain. otherwise a thing's lit all over by what's at its
 // feet (sample())
 
@@ -29,7 +29,27 @@ const LANDING = {
   bounceUp: 72,
   // light from behind wraps all the way round something this wide (px), less and less till twice that
   wraps: 96,
+  // and it's this blurred (share of the glass's width), or the bars between the panes show on the side of
+  // you that's turned away from the window
+  soft: 0.25,
 };
+
+// gobo g blurred, with `pad` of its px more on every side for that to spread into
+function softGobo(g) {
+  return (g.soft ??= (() => {
+    const blur = Math.max(1, g.w * LANDING.soft);
+    const pad = Math.ceil(blur * 2);
+    const canvas = document.createElement('canvas');
+    canvas.width = g.w + pad * 2;
+    canvas.height = g.h + pad * 2;
+    const ctx = canvas.getContext('2d');
+    ctx.filter = `blur(${blur}px)`;
+    ctx.drawImage(g.canvas, pad, pad);
+    // it never changes, like goboFrom()'s
+    canvas.stamp = 0;
+    return { canvas, w: canvas.width, h: canvas.height, pad };
+  })());
+}
 
 // which part each px of a w x h picture is (0 on, a row at a time from the top), and the parts, each { up (faces up),
 // under (stands right under one that does, which shades it from anything behind), at (art px off the floor if it
@@ -212,7 +232,8 @@ Object.assign(Lighting, {
       const g = lightGobo(l);
       const m = goboAt(l, g, p, 1);
       const bounds = (xs, ys) => ({ x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) });
-      const corners = [[0, 0], [g.w, 0], [0, g.h], [g.w, g.h]];
+      const { pad } = softGobo(g);
+      const corners = [[-pad, -pad], [g.w + pad, -pad], [-pad, g.h + pad], [g.w + pad, g.h + pad]];
       const patch = bounds(corners.map(([i, j]) => m[0] * i + m[2] * j + m[4]), corners.map(([i, j]) => m[1] * i + m[3] * j + m[5]));
       const room = this.roomOf(l);
       const inRoom = (x, y) => !room || room.some((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h);
@@ -231,14 +252,15 @@ Object.assign(Lighting, {
     if (!falls.length) return;
     this.landShadows(f, falls, boxes, things);
 
-    // the glass in each one's colour, then on every part of every thing, a slot each
+    // the glass in each one's colour, sharp and soft, then on every part of every thing, a slot each
     const windows = new Map(falls.map((s) => [s.l, s]));
-    fitCanvas(this.canvases.tints, [...windows.values()].reduce((sum, s) => sum + s.g.w, 0), Math.max(...falls.map((s) => s.g.h)));
+    fitCanvas(this.canvases.tints, [...windows.values()].reduce((sum, s) => sum + s.g.w + softGobo(s.g).w, 0), Math.max(...falls.map((s) => softGobo(s.g).h)));
     let along = 0;
     for (const s of windows.values()) {
       s.at = along;
       this.tinted(s.g, [this.stored(s.l.sun)], s.at);
-      along += s.g.w;
+      this.tinted(softGobo(s.g), [this.stored(s.l.sun)], s.at + s.g.w);
+      along += s.g.w + softGobo(s.g).w;
     }
     const tints = this.canvases.tints.canvas;
     const rects = falls.flatMap((s) => {
@@ -248,7 +270,7 @@ Object.assign(Lighting, {
       const side = (1 - s.p.D.y) / 2;
       const under = Math.max(side, LIGHTING.behind * Math.min(1, Math.max(0, 2 - s.t.width / LANDING.wraps)));
       const front = LIGHTING.behind + (1 - LIGHTING.behind) * Math.max(up, side);
-      return parts.map((part, i) => ({ s, i, sheet, on: partOnScreen(part, s.t.foot.y, s.p), much: part.up ? 1 : part.under ? under : front, w: s.t.cols, h: s.t.rows })).filter((r) => r.on);
+      return parts.map((part, i) => ({ s, i, sheet, up: part.up, on: partOnScreen(part, s.t.foot.y, s.p), much: part.up ? 1 : part.under ? under : front, w: s.t.cols, h: s.t.rows })).filter((r) => r.on);
     });
     f.landed = (this.canvases.landed ??= this.sheet());
     fitCanvas(f.landed, this.atlas.width, this.atlasRows);
@@ -283,10 +305,15 @@ Object.assign(Lighting, {
         lc.transform(...r.on);
       };
       for (const r of batch) {
-        const { g, m, l } = r.s;
+        const { g, m, l, p } = r.s;
+        const { at } = windows.get(l);
         into(r);
         lc.transform(...m);
-        lc.drawImage(tints, windows.get(l).at, 0, g.w, g.h, 0, 0, g.w, g.h);
+        // what stands, with the light coming from behind it, only gets what wraps round
+        if (!r.up && p.D.y > 0) {
+          const { w: sw, h: sh, pad } = softGobo(g);
+          lc.drawImage(tints, at + g.w, 0, sw, sh, -pad, -pad, sw, sh);
+        } else lc.drawImage(tints, at, 0, g.w, g.h, 0, 0, g.w, g.h);
         lc.restore();
       }
       for (const r of batch) {
