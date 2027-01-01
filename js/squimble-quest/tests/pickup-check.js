@@ -8,6 +8,7 @@ const types = Object.fromEntries(['a', 'b', 'c', 'd', 'e', 'f'].map((name) => [n
 const { Drops, HUD, Player, pickupOut } = load(['config.js', 'utils.js', 'inventory.js', 'player.js', 'hud.js'], {
   UIElement: class {},
   Button: class {},
+  Pits: { over: () => false },
   Character: class { feetBox() { return { x: -12, y: -7, w: 24, h: 14 }; } },
   constrain: (n, low, high) => Math.max(low, Math.min(high, n)),
   uiSound: () => {},

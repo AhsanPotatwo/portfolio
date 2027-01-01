@@ -715,6 +715,9 @@ function flyOn(who, dt, world) {
   tumble(who, dt, (f.rise + Math.sqrt(f.rise ** 2 + 2 * FLING.gravity * f.up)) / FLING.gravity);
   f.rise -= FLING.gravity * dt;
   f.up = Math.max(0, f.up + f.rise * dt);
+  // down a pit, which Character.update() does next (pits.js)
+  const feet = who.feetBox();
+  if (f.up === 0 && typeof Pits !== 'undefined' && Pits.over(world.map, feet.x + feet.w / 2, feet.y + feet.h / 2)) return;
   if (f.up === 0 && !f.down) touchDown(who, world);
   else if (f.up === 0 && f.hopping) {
     f.hopping = false;
@@ -1595,7 +1598,8 @@ class Arrow {
   land(map) {
     const liquid = map.get(map.colAt(this.x), map.rowAt(this.y));
     if (!liquid?.liquid) {
-      this.stuck = 0;
+      // gone straight away down a pit (pits.js)
+      this.stuck = liquid?.pit ? ARROW.stickTime : 0;
       return;
     }
     this.sinking = { liquid, time: 0 };

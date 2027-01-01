@@ -143,6 +143,8 @@ Object.assign(Lighting, {
     for (const c of characters) {
       // townsfolk a long way off the screen (townsfolk.js)
       if (c.folk && !Townsfolk.seen(c)) continue;
+      // or down a pit (pits.js)
+      if (c.air < 0) continue;
       const size = characterDrawnSize(c.settings); // character.js
       const w = Math.max(LIGHTING.characterBox.w, (size?.w ?? 0) + 24) + (c.flung ? TILE : 0);
       const h = Math.max(LIGHTING.characterBox.h, (size?.h ?? 0) + 24) + c.air;

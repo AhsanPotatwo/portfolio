@@ -16,6 +16,7 @@
 //   tiles.js      tile kinds and what they do, from tiles/
 //   dualgrid.js   dual grid tiles: ground that blends into its neighbours
 //   cliffs.js     hills and cliffs: how high the ground is, which rock goes where, their shadows
+//   pits.js       holes and ravines: falling in, and what comes back up
 //   objects.js    object kinds (furniture, decorations...)
 //   pathfinding.js enemy routes round walls and harm, and dev mode's view of them
 //   tactics.js    how enemies fight, a style for each kind of weapon, and what they do when they aren't
@@ -596,6 +597,7 @@ function updatePlaying(dt, aim) {
   // multiplayer: only this computer's player picks things up, and it also moves drops through the air.
   // it'd go once per player, with the throw moving once per frame on its own (Drops in inventory.js)
   Drops.update(worldMap, player, dt);
+  Pits.update(dt); // pits.js
 
   for (const enemy of enemies) enemy.update(dt, world);
   // the map keeps this list when you leave, so defeated ones stay gone (loadMap())
@@ -655,10 +657,11 @@ function drawScene() {
     c.swing?.drawFloor?.();
     // off a cliff, once it's past the rock (cliffs.js)
     const up = c.fall && c.fall.time < c.fall.lasts * c.fall.clear ? 0 : c.fall?.up ?? c.flung?.up;
-    if (up > 0) drawAirShadow(c, up); // swings.js
+    // none over a pit, there's no floor for it
+    if (up > 0 && !Pits.over(worldMap, c.x, feetY(c))) drawAirShadow(c, up); // swings.js
   }
   GroundShade.draw(worldMap, view); // groundshade.js
-  Lighting.peopleShadows([player, ...enemies, ...npcs].filter((c) => !c.dead && c.x > view.left - TILE && c.x < view.right + TILE && c.y > view.top - TILE && c.y < view.bottom + TILE)); // lighting.js
+  Lighting.peopleShadows([player, ...enemies, ...npcs].filter((c) => !c.dead && c.air >= 0 && c.x > view.left - TILE && c.x < view.right + TILE && c.y > view.top - TILE && c.y < view.bottom + TILE)); // lighting.js
   // the shade under plants, which also draws them ready for their bands to be sorted in below (plants.js)
   Plants.drawFloor(wide, worldMap);
   Particles.drawFloor(view, worldMap);
@@ -683,6 +686,8 @@ function drawScene() {
   const character = (c) => {
     const feet = c.y + c.h / 2;
     const r = c.drawnReach();
+    // down a pit (pits.js)
+    if (c.air < 0) return { y: feet, draw: () => Pits.drawIn(worldMap, c.x, feet, -c.air, r, () => c.drawBody()) };
     return { y: feet, draw: () => {
       if (!c.dead) c.drawBehind();
       c.drawBody();
@@ -900,7 +905,8 @@ const Steady = {
   loose(characters, spots, shape) {
     const spotOf = new Map(spots.map((spot) => [spot.c, spot]));
     return [
-      ...characters.map((c) => ({ c, x: c.x, y: c.y, r: c.drawnReach(), feet: c.y + c.h / 2, draw: () => {
+      // nobody down a pit's in front of anyone (pits.js)
+      ...characters.filter((c) => !(c.air < 0)).map((c) => ({ c, x: c.x, y: c.y, r: c.drawnReach(), feet: c.y + c.h / 2, draw: () => {
         // over and over while it's blinking see-through, as in behindOutlines() (behind.js)
         for (let i = c.invincible > 0 || c.safe > 0 ? 8 : 1; i > 0; i--) {
           const spot = spotOf.get(c);
@@ -1023,7 +1029,7 @@ function onTheGrid(draw) {
 // lit door without lighting the ground round them (npcs and the dead have none)
 function drawBars(characters, onTheWay) {
   const shown = characters.filter((c) => !c.dead && !(c === player && onTheWay));
-  for (const c of shown) if (c.trailHealth < c.maxHealth) c.drawHealthBar();
+  for (const c of shown) if (c.trailHealth < c.maxHealth && !(c.air < 0)) c.drawHealthBar();
   for (const c of shown) drawDazed(c); // weapons.js
   if (!shown.includes(player)) return;
   player.drawBreath();

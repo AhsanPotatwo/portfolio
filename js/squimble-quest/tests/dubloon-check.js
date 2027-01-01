@@ -9,6 +9,7 @@ const ITEM_TYPES = { dubloon: { name: 'dubloon', money: 1 }, sword: { name: 'swo
 const { Drops, DUBLOONS, HUD, Player } = load(['config.js', 'utils.js', 'inventory.js', 'player.js'], {
   UIElement: class {},
   Button: class {},
+  Pits: { over: () => false },
   Character: class { constructor(x, y) { this.x = x; this.y = y; } feetBox() { return { x: this.x - 12, y: this.y - 7, w: 24, h: 14 }; } },
   ITEM_TYPES,
   getArt: () => null,

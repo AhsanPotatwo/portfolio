@@ -178,6 +178,9 @@ class Character {
     // on the way down off a cliff (goOver() in cliffs.js), or null, and is it jumping off the next one it comes to
     // (controls.hop, hopDown())?
     this.fall = null;
+    // seconds it's been walking over nothing, and where it last had solid ground under it, { map, x, y } (pits.js)
+    this.overPit = 0;
+    this.stoodAt = null;
     this.hops = false;
     // is its attack button down (controls.charge)? keeps a swing held back (MeleeSwing.holdBack())
     this.holding = false;
@@ -259,6 +262,7 @@ class Character {
     if (falling) fallOn(this, dt, world); // cliffs.js
     else if (!this.fall) this.walk(move, walkFor, world);
     if (this.flung && !falling && !this.fall) flyOn(this, dt, world); // weapons.js
+    if (!this.fall && !this.roll && typeof Pits !== 'undefined') Pits.check(this, world.map, dt); // pits.js
     // it died landing
     if (this.dead) return;
     this.aimAt(controls.aim);
@@ -342,7 +346,10 @@ class Character {
     this.velocity.x = approach(this.velocity.x, dx * speed + (push ? push.x * pushSpeed : 0), grip, dt);
     this.velocity.y = approach(this.velocity.y, dy * speed + (push ? push.y * pushSpeed : 0), grip, dt);
 
-    const moved = this.moveBy(world, this.velocity.x * dt, this.velocity.y * dt);
+    const step = { dx: this.velocity.x * dt, dy: this.velocity.y * dt };
+    // it'll slide into a pit but not walk into one, unless it's you (pits.js)
+    const { dx: stepX, dy: stepY } = typeof Pits === 'undefined' || this.camera || push || tile?.slippery ? step : Pits.keepOff(this, map, step.dx, step.dy);
+    const moved = this.moveBy(world, stepX, stepY);
     // bumping into something stops you sliding that way
     if (dt > 0) {
       this.velocity.x = moved.x / dt;
@@ -370,7 +377,9 @@ class Character {
     const shove = this.pushVelocity;
     if (shove.x || shove.y) {
       const want = { x: shove.x * dt, y: shove.y * dt };
-      const pushed = this.moveBy(world, want.x, want.y);
+      // your own lunge stops at the edge of a pit. enemies lunge right in (pits.js)
+      const go = typeof Pits !== 'undefined' && this.camera && !this.pushLocked && !this.flung ? Pits.keepOff(this, map, want.x, want.y) : { dx: want.x, dy: want.y };
+      const pushed = this.moveBy(world, go.dx, go.dy);
       // off a cliff, as fast as it was going (fallOn())
       if (this.fall) return;
       // nothing slows it in the air
@@ -568,8 +577,8 @@ class Character {
     this.roll.time += dt;
     const over = this.roll.time - ROLL.time;
     const under = world.map.footing(...this.tileUnder(world.map));
-    // an attack doesn't drop it short onto something that hurts
-    const clear = !(under?.damagePerStep || under?.damagePerSecond);
+    // an attack doesn't drop it short onto something that hurts, or into a pit
+    const clear = !(under?.damagePerStep || under?.damagePerSecond || under?.pit);
     if (over < 0 && !(this.roll.strike && this.roll.time >= ROLL.attackFrom && clear)) return dt;
     // what it's landed on, for its dust
     this.tile = under;
@@ -613,7 +622,7 @@ class Character {
     this.freeze(ROLL.dodgeStop);
   }
 
-  // how high off the ground it is, px (Leap and fling() in weapons.js, goOver() in cliffs.js)
+  // how high off the ground it is, px (Leap and fling() in weapons.js, goOver() in cliffs.js), less than 0 down a pit (pits.js)
   get air() {
     return this.fall?.up ?? this.flung?.up ?? this.swing?.air ?? 0;
   }
@@ -673,7 +682,7 @@ class Character {
   // can attacks hit it? not once it's dead, in the invincible start of a roll (ROLL.invincible), or
   // just after a hit (its hitInvincible) or a respawn (safe), or up in the air. swings and arrows check this (weapons.js)
   hittable() {
-    return !this.dead && ((this.flung !== null && !this.fall) || this.air <= LEAP.over) && this.invincible === 0 && this.safe === 0 && !this.dodging();
+    return !this.dead && !this.fall?.pit && ((this.flung !== null && !this.fall) || this.air <= LEAP.over) && this.invincible === 0 && this.safe === 0 && !this.dodging();
   }
 
   // cuts down amount (movement along 'x' or 'y') so the feet stop right up against any living
@@ -713,7 +722,7 @@ class Character {
     // someone flying knocks into people instead (flyOn() in weapons.js)
     const through = this.flung ? world.characters : this.air > 0 ? this.targets(world) : [];
     for (const other of this.passes() ? [] : world.characters) {
-      if (other !== this && !other.dead && !other.passes() && !through.includes(other)) stopAt(other.feetBox(), this.roll !== null);
+      if (other !== this && !other.dead && !other.fall?.pit && !other.passes() && !through.includes(other)) stopAt(other.feetBox(), this.roll !== null);
     }
     // and solid things moving round the map, like cars (TileMap.movingSolids())
     for (const box of world.map.movingSolids?.() ?? []) stopAt(box);

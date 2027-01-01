@@ -1182,7 +1182,7 @@ const Townsfolk = {
     }
     const open = (col, row) => {
       const tile = map.footing(col, row);
-      return tile && !tile.liquid && !tile.damagePerSecond && !tile.damagePerStep && (!map.isSolid(col, row) || up.has(`${col},${row}`)) && !based.has((row - map.top) * cols + col - map.left);
+      return tile && !tile.liquid && !tile.pit && !tile.damagePerSecond && !tile.damagePerStep && (!map.isSolid(col, row) || up.has(`${col},${row}`)) && !based.has((row - map.top) * cols + col - map.left);
     };
     for (let i = 0; i < costs.length; i++) {
       const col = (i % cols) + map.left;

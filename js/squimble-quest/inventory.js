@@ -1157,8 +1157,8 @@ const Drops = {
     let best = null;
     for (let i = 0; i < 10; i++) {
       const spot = pick();
-      // Infinity if there's nothing else on the ground
-      spot.gap = Math.min(Infinity, ...map.drops.map((drop) => Math.hypot(drop.x - spot.x, drop.y - spot.y)));
+      // Infinity if there's nothing else on the ground. down a pit only if there's nowhere else (pits.js)
+      spot.gap = Pits.over(map, spot.x, spot.y) ? -1 : Math.min(Infinity, ...map.drops.map((drop) => Math.hypot(drop.x - spot.x, drop.y - spot.y)));
       if (!best || spot.gap > best.gap) best = spot;
       if (best.gap >= gap) break;
     }
@@ -1213,7 +1213,7 @@ const Drops = {
   // the player's middle to where it lands, arcing up by THROW_HEIGHT. money bounces once on the way (DUBLOONS)
   where(drop) {
     const t = drop.flight;
-    if (t >= 1) return { x: drop.x, y: drop.y, height: 0 };
+    if (t >= 1) return { x: drop.x, y: drop.y, height: drop.sunk ? -(PIT.gravity * drop.sunk ** 2) / 2 : 0 };
     const { bounceAt, bounce } = DUBLOONS;
     const bounced = drop.item.type.money && t > bounceAt;
     // how far through the arc, or the bounce after it
@@ -1221,7 +1221,7 @@ const Drops = {
     return {
       x: lerp(drop.from.x, drop.x, t),
       y: lerp(drop.from.y, drop.y, t),
-      height: (bounced ? 0 : lerp(drop.from.height, 0, up)) + 4 * (bounced ? bounce : THROW_HEIGHT) * up * (1 - up),
+      height: (bounced ? 0 : lerp(drop.from.height, 0, up)) + 4 * (bounced ? bounce : drop.high ?? THROW_HEIGHT) * up * (1 - up),
     };
   },
 
@@ -1239,9 +1239,16 @@ const Drops = {
     const fy = feet.y + feet.h / 2;
     map.drops = map.drops.filter((drop) => {
       if (drop.flight < 1) {
-        drop.flight = Math.min(1, drop.flight + dt / (drop.item.type.money ? DUBLOONS.time : THROW_TIME));
+        drop.flight = Math.min(1, drop.flight + dt / (drop.item.type.money || drop.high ? DUBLOONS.time : THROW_TIME));
         if (drop.flight >= 1) Object.assign(drop, this.inLiquid(map, drop.x, drop.y, false));
         return true;
+      }
+      // dropped down a pit, it's thrown back up (pits.js)
+      if (Pits.over(map, drop.x, drop.y)) {
+        drop.sunk = (drop.sunk ?? 0) + dt;
+        if (this.where(drop).height > -PIT.dark) return true;
+        Pits.owe(map, drop.item, drop.x, drop.y);
+        return false;
       }
       this.bubble(drop, dt);
       if (drop.item.type.money) return player.dead || !this.collect(map, drop, player, fx, fy, dt);
@@ -1345,7 +1352,7 @@ const Drops = {
   // money's shadows, as Lighting.layShots() takes them: each coin a disc stood on its edge, turned as far
   // round as its picture is
   shadowLines(map) {
-    return map.drops.filter((drop) => drop.item.type.money && !drop.liquid).map((drop) => {
+    return map.drops.filter((drop) => drop.item.type.money && !drop.liquid && this.where(drop).height >= 0).map((drop) => {
       const { x, y, up, size, time, art } = this.coin(drop);
       const angle = artLoaded(art) ? (artFrame(art, time) / art.frames) * Math.PI : 0;
       const turn = { x: (Math.cos(angle) * size) / 2, y: (Math.sin(angle) * size) / 2 };
@@ -1357,6 +1364,12 @@ const Drops = {
   // one gets drawn on its own so it can be sorted in front of or behind characters (sketch.js). world
   // positions (inside camera.begin/end). in a liquid it's drawInLiquid()
   draw(drop) {
+    const { x, y, height } = this.where(drop);
+    if (height < 0) Pits.drawIn(worldMap, x, y, -height, TILE, () => this.drawOut(drop)); // pits.js
+    else this.drawOut(drop);
+  },
+
+  drawOut(drop) {
     const size = dropSize(drop.item);
     const landed = drop.flight >= 1;
     if (landed && drop.liquid) {

@@ -331,8 +331,9 @@ function huntAlongPath(enemy, world, dt, caution, style, leash) {
   return walked(enemy, { move: { x: move.x * pace, y: move.y * pace }, aim, attack });
 }
 
-// how much a tile hurts (its tiles.js settings), for comparing tiles. 0 for off the map
+// how much a tile hurts (its tiles.js settings), for comparing tiles. 0 for off the map, and nothing's worse than a pit
 function tileHarm(tile) {
+  if (tile?.pit) return Infinity;
   return tile ? tile.damagePerStep + tile.damagePerSecond : 0;
 }
 
@@ -624,15 +625,16 @@ function spotCentre(col, row, size) {
   return [(col + size.cols / 2) * TILE, (row + size.rows / 2) * TILE];
 }
 
-// what standing on a spot is like: null if any of its tiles is solid, otherwise its worst tile (the
+// what standing on a spot is like: null if any of its tiles is solid or a pit, otherwise its worst tile (the
 // slowest speed and most hurt of them all, since the feet can be on any of them)
 function spotTile(map, col, row, size) {
-  if (size.cols === 1 && size.rows === 1) return map.isSolid(col, row) ? null : map.footing(col, row); // the same, quicker
+  if (size.cols === 1 && size.rows === 1) return map.isSolid(col, row) || map.get(col, row).pit ? null : map.footing(col, row); // the same, quicker
   const worst = { speed: Infinity, damagePerStep: 0, damagePerSecond: 0 };
   for (let r = row; r < row + size.rows; r++) {
     for (let c = col; c < col + size.cols; c++) {
       if (map.isSolid(c, r)) return null;
       const tile = map.footing(c, r);
+      if (tile.pit) return null;
       worst.speed = Math.min(worst.speed, tile.speed);
       worst.damagePerStep = Math.max(worst.damagePerStep, tile.damagePerStep);
       worst.damagePerSecond = Math.max(worst.damagePerSecond, tile.damagePerSecond);

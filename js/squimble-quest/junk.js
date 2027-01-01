@@ -327,11 +327,11 @@ class Thrown extends Arrow {
     return Math.abs(left - right) < TILE / 2 || Math.min(left, right) > this.from ? 0 : Math.sign(left - right);
   }
 
-  // into a liquid
+  // into a liquid, or down a pit
   splashed(map) {
     const tile = map.get(map.colAt(this.x), map.rowAt(this.y));
-    if (!tile?.liquid) return false;
-    if (typeof Surface !== 'undefined') Surface.plop(tile, this.x, this.y, this.wide / 2, map); // surface.js
+    if (!tile?.liquid && !tile?.pit) return false;
+    if (tile.liquid && typeof Surface !== 'undefined') Surface.plop(tile, this.x, this.y, this.wide / 2, map); // surface.js
     this.loose = { x: 0, y: 0, up: 0, still: 0, sunk: true };
     return true;
   }

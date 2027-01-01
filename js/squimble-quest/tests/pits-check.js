@@ -1,0 +1,107 @@
+// checks pits (pits.js): a roll clears one and a late one still saves you, walking in hurts you and throws you back where
+// you stood, enemies won't walk in but can be shoved in, which kills them, a boss gets thrown back, and what goes in
+// comes back up on your side. run it with
+// node js/squimble-quest/tests/pits-check.js
+// no output means it all passed
+const assert = require('assert');
+const { loadFighting, assetFolder } = require('./load');
+
+const game = loadFighting({
+  ENEMY_TYPES: {}, NPC_TYPES: {}, OBJECT_TYPES: {}, TWO_PI: Math.PI * 2, TILE_TYPES: Object.fromEntries(assetFolder('tiles')),
+  feetTile: (c, map) => [map.colAt(c.x), map.rowAt(c.y + game.feetBelowCentre(c.settings))],
+  feetY: (c) => c.y + game.feetBelowCentre(c.settings),
+  tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
+  tileHarm: (tile) => (tile?.pit ? Infinity : tile?.damagePerSecond ?? 0),
+  Drops: { clearest: (map, gap, spot) => spot(), landing: (map, x, y) => ({ x, y }) }, DUBLOONS: { gap: 10 },
+}, ['tilemap.js', 'art.js', 'cliffs.js', 'pits.js']);
+const { Character, PLAYER, STAND_STILL, TILE, TileMap, Pits, PIT } = game;
+for (const type of Object.values(game.TILE_TYPES)) Object.assign(type, { speed: type.speed ?? 1, damagePerStep: 0, stepSounds: null, prints: 0 });
+TileMap.prototype.movingSolids = () => [];
+game.Particles ??= { burst() {} };
+game.DamageNumbers = { add() {}, say() {} };
+const dt = 1 / 60;
+const DOWN = { x: 0, y: 1 };
+
+// a ravine 3 tiles across, rows 8 to 10
+function ravine() {
+  const map = new TileMap(0, 0, 20, 20, 'grass');
+  for (let row = 8; row < 11; row++) for (let col = 0; col < 20; col++) map.set(col, row, 'pit');
+  const kept = {};
+  map.forFrame = (name) => (kept[name] ??= new Map());
+  map.drops = [];
+  return map;
+}
+function someone(col, row, { you = true, ...settings } = {}) {
+  const c = new Character(0, 0, { ...PLAYER, hasLook: false, hitInvincible: 0, hitParticles: null, ...settings });
+  c.placeFeetOnTile(col, row);
+  if (you) c.camera = { shake() {} };
+  c.die = function () { this.dead = true; };
+  return Object.assign(c, { health: 100, maxHealth: 100, tile: { speed: 1 } });
+}
+const feetRow = (map, c) => map.rowAt(c.y + game.feetBelowCentre(c.settings));
+// runs it for that many seconds, or until done says so. whether it fell in
+function run(map, c, seconds, controls = {}, done = () => false) {
+  let fell = false;
+  for (let t = 0; t < seconds && !done() && !c.dead; t += dt) {
+    c.update({ ...STAND_STILL, ...controls }, dt, { map, characters: [c], arrows: [], enemies: [], npcs: [] });
+    fell ||= Boolean(c.fall);
+  }
+  return fell;
+}
+
+// a roll from the edge gets you over, and so does one a moment after you've walked off it
+for (const late of [false, true]) {
+  const map = ravine();
+  const c = someone(10, 7);
+  run(map, c, 2, { move: DOWN }, () => (late ? c.overPit > 0 : feetRow(map, c) === 7 && c.y > someone(10, 7).y + 6));
+  assert.ok(!c.fall, 'not in yet');
+  run(map, c, dt, { move: DOWN, roll: true });
+  assert.ok(!run(map, c, 1.5), `a roll clears it${late ? ', just in time' : ''}`);
+  assert.ok(feetRow(map, c) > 10, 'and lands on the far side');
+}
+
+// walking in hurts and puts you back on the side you came from
+{
+  const map = ravine();
+  const c = someone(10, 7);
+  assert.ok(run(map, c, 1, { move: DOWN }), 'walking in is a fall');
+  run(map, c, 2.5);
+  assert.ok(!c.fall && feetRow(map, c) === 7 && c.air === 0, 'thrown back to where it stood');
+  assert.strictEqual(c.health, 100 - PIT.hurts);
+}
+
+// your own lunge stops at the edge, but knockback doesn't
+for (const knocked of [false, true]) {
+  const map = ravine();
+  const c = someone(10, 7);
+  run(map, c, dt);
+  c.pushTowards(Math.PI / 2, 420, knocked);
+  assert.strictEqual(run(map, c, 0.6), knocked);
+}
+
+// enemies stop at the edge however long they walk at it, and a shove is the end of them
+{
+  const map = ravine();
+  const c = someone(10, 7, { you: false });
+  assert.ok(!run(map, c, 2, { move: DOWN }), 'nobody else walks in');
+  c.pushTowards(Math.PI / 2, 300, true);
+  assert.ok(run(map, c, 3) && c.dead, 'a shove kills it');
+  const boss = someone(10, 7, { you: false, title: 'Boss' });
+  run(map, boss, dt);
+  boss.pushTowards(Math.PI / 2, 500, true);
+  run(map, boss, 3);
+  assert.ok(!boss.dead && !boss.fall && feetRow(map, boss) === 7, 'a boss is thrown back');
+  assert.strictEqual(boss.health, 100 - Math.round(100 * PIT.hurtsBig));
+}
+
+// what goes in comes back up once, on solid ground, on the side you're on
+for (const row of [5, 13]) {
+  const map = ravine();
+  game.worldMap = map;
+  game.player = someone(10, row);
+  Pits.owe(map, 'coin', 10.5 * TILE, 9.5 * TILE);
+  for (let t = 0; t < 1; t += dt) Pits.update(dt);
+  assert.strictEqual(map.drops.length, 1);
+  const at = map.rowAt(map.drops[0].y);
+  assert.ok(row < 8 ? at < 8 : at > 10, `on your side (row ${at}, you on ${row})`);
+}

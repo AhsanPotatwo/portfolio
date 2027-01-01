@@ -217,6 +217,9 @@ const TILE_DEFAULTS = {
   cliff: null,
   cliffGround: 'grass',
   cliffSheet: null,
+  // a hole with no bottom, that whoever walks or is knocked over it falls down (pits.js): the sheet of its rock
+  // (TILE_IMAGE_FOLDER), like "pit_rock.png". its texture's only for the editor. null for not a hole
+  pit: null,
   // part of the drop between two streets, for the sun's shadows (Terraces in cliffs.js): "face", the wall and what
   // tops it, or "steps", stairs and what's down their sides, which climb `rise` tiles a row
   terrace: null,
@@ -293,6 +296,7 @@ const SLIPPERY_GRIP = 10;
 //   frameImgs   the frames' pictures that loaded, maybe none
 //   dualTiles   a dual grid tileset cut into pieces (dualgrid.js), or null
 //   cliffImg    a cliff's sheet of pieces (cliffs.js), or null
+//   pitImg      a pit's sheet of rock (pits.js), or null
 //   fieldArt    a dual grid tile's field (cutField() in dualgrid.js), or null
 //   waiting     its pictures haven't been asked for yet (Regions in falling.js)
 // without an img or dualTiles (no texture, or it hasn't loaded) it's drawn in its colour
@@ -320,7 +324,7 @@ function defineTile(settings) {
   TILE_TYPES[type.name] = type;
   type.fill = color(MapColours.hex(type.colour)); // mapcolours.js
   // just its colour for now
-  Object.assign(type, { waiting: true, textureImg: null, img: null, dualTiles: null, variantImgs: [], frameImgs: [], cliffImg: null, fieldArt: null });
+  Object.assign(type, { waiting: true, textureImg: null, img: null, dualTiles: null, variantImgs: [], frameImgs: [], cliffImg: null, pitImg: null, fieldArt: null });
   return type;
 }
 
@@ -360,6 +364,13 @@ function useExtraPictures(type) {
   if (sheet) {
     loads.push(tilePicture(sheet, type.name).then((img) => {
       if (type.cliff && type.cliffSheet === sheet) type.cliffImg = img;
+    }));
+  }
+  type.pitImg = null;
+  const { pit } = type;
+  if (pit) {
+    loads.push(tilePicture(pit, type.name).then((img) => {
+      if (type.pit === pit) type.pitImg = img;
     }));
   }
   return Promise.all(loads);

@@ -708,6 +708,7 @@ class TileMap {
     for (let row = firstRow; row <= lastRow + 1; row++) {
       for (let col = firstCol; col <= lastCol + 1; col++) drawDualCorner(this, col, row, x, y, null, 'under');
     }
+    Pits.draw(this, firstCol, lastCol, firstRow, lastRow, x, y); // pits.js
     Surface.draw(this, firstCol, lastCol, firstRow, lastRow, x, y); // surface.js
     for (let row = firstRow; row <= lastRow + 1; row++) {
       for (let col = firstCol; col <= lastCol + 1; col++) drawDualCorner(this, col, row, x, y, null, 'pieces');
@@ -731,7 +732,7 @@ class TileMap {
       for (let col = firstCol; col <= lastCol; col++) {
         const type = typeAt(col);
         // empty tiles show the background, and dual grid tiles come later
-        if (!type || type.dualTiles || type.cliffImg || type.rises) continue; // cliffs.js, backgrounds.js
+        if (!type || type.dualTiles || type.cliffImg || type.pit || type.rises) continue; // cliffs.js, pits.js, backgrounds.js
         const left = x(2 * col);
         if (type.img) {
           if (animated && type.frameImgs.length > 0) {
@@ -1199,7 +1200,7 @@ const TileCache = {
     for (const name of kinds.keys()) {
       const type = TILE_TYPES[name];
       if (!type) continue;
-      const now = [type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.worn, type.fieldArt, type.variantImgs, type.frameImgs, type.cliffImg, type.rises];
+      const now = [type.layer, type.img, type.dualTiles, type.fill, type.blendsWith, type.worn, type.fieldArt, type.variantImgs, type.frameImgs, type.cliffImg, type.pitImg, type.rises];
       const was = this.seen.get(name);
       if (was && now.every((v, i) => v === was[i])) continue;
       this.seen.set(name, now);
@@ -1375,6 +1376,7 @@ const TileCache = {
         for (let row = top; row <= bottom + 1; row++) {
           for (let col = left; col <= right + 1; col++) drawDualCorner(map, col, row, x, y, null, layer === 'base' ? 'under' : 'pieces');
         }
+        if (layer === 'base') Pits.draw(map, firstCol, lastCol, firstRow, lastRow, x, y); // pits.js
         if (layer === 'pieces') Cliffs.draw(map, firstCol, lastCol, firstRow, lastRow, x, y); // cliffs.js
         pop();
       }); // lighting.js

@@ -217,7 +217,7 @@ const Critters = {
       const row = map.rowAt(to.y);
       const tile = map.get(col, row);
       // short grass or bare ground, not anything that would hide them
-      if (!tile || tile.liquid || map.isSolid(col, row) || plants.some((p) => p.col === col && p.row === row && OBJECT_TYPES[p.type].plant.height[1] > CRITTERS.hides)) continue;
+      if (!tile || tile.liquid || tile.pit || map.isSolid(col, row) || plants.some((p) => p.col === col && p.row === row && OBJECT_TYPES[p.type].plant.height[1] > CRITTERS.hides)) continue;
       this.birds.push({ x: to.x, y: to.y, z: 190, to, way, state: 'down', left: 1 + i * 0.12, t: i * 0.07, hop: 0, pecks: 0, next: 1, nerve: randomBetween(0, 0.25), colours });
     }
   },

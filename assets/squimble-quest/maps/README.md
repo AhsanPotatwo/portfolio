@@ -110,6 +110,12 @@ Every map is lit, by its look and its world's time of day. **Help > Lights and b
 - The boxes have a preview: a little world lit like the map, with night, dusk, day or cave, **just the light**, and someone to drag about to see their shadow.
 - **Indoors**: inside and underground maps get no sky, only their own light. **Light > Bounce and corners** for light bouncing about and darker corners. A light's **Window** tab makes it a window to the sky outside (the sun, moon and lightning come through as a patch shaped like its glass), its **Spot** tab a spotlight throwing a pool or a picture, with its beam showing in the air. `light-lodge`, `light-castle` and `light-playhouse` show each of these.
 
+## Holes and ravines
+
+Paint them with `pit`, in the Ground folder, any shape. The rock and edges work themselves out, and `planks` across one is a bridge.
+
+A roll clears 3 tiles easily and 4 from right at the edge, but not 5. Walking in costs 20 health and throws you back where you last stood (`PIT` in `pits.js`). Enemies walk round, but anything knocked in is gone, and its dubloons pop back out on your side. Big lungers like brutes can be tricked into charging in.
+
 ## Hills
 
 Paint them with the three tiles in the Hills folder. The corners, edges, shadows and heights work themselves out.

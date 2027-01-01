@@ -481,18 +481,22 @@ function safeBlow(enemy, map, target, stalk = 0) {
   const { hit } = nextBlow(enemy, enemy.currentWeapon());
   const angle = Math.atan2(target.y - enemy.y, target.x - enemy.x);
   const lunge = hit.attack === 'leap' ? Math.hypot(target.x - enemy.x, target.y - enemy.y) : hit.lunge / COMBAT.pushFade + enemy.speed * stalk * hit.windup;
-  return !harmAhead(enemy, map, angle, lunge) && !(hit.recoil && harmAhead(enemy, map, angle + Math.PI, hit.recoil / COMBAT.pushFade));
+  // it only thinks about a pit as far as its target, so one behind you is how to get rid of it: roll out of the way
+  const reach = Math.hypot(target.x - enemy.x, target.y - enemy.y) - TILE / 2;
+  return !harmAhead(enemy, map, angle, lunge, reach) && !(hit.recoil && harmAhead(enemy, map, angle + Math.PI, hit.recoil / COMBAT.pushFade));
 }
 
-// is there anything that hurts more than what it's on within px of its feet that way? not past a wall
-function harmAhead(enemy, map, angle, px) {
+// is there anything that hurts more than what it's on within px of its feet that way? not past a wall, nor a pit further
+// than pitPx
+function harmAhead(enemy, map, angle, px, pitPx = Infinity) {
   const y = feetY(enemy); // enemies.js
   const harm = tileHarm(enemy.tile);
   // small steps, or a lunge cuts the corner of a tile between two of them
   for (let far = 2; px > 0 && far < px + TILE / 2; far += 2) {
     const [col, row] = [map.colAt(enemy.x + Math.cos(angle) * far), map.rowAt(y + Math.sin(angle) * far)];
     if (map.isSolid(col, row)) return false;
-    if (tileHarm(map.footing(col, row)) > harm) return true;
+    const tile = map.footing(col, row);
+    if (tileHarm(tile) > harm && !(tile.pit && far > pitPx)) return true;
   }
   return false;
 }

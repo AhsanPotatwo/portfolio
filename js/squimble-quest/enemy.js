@@ -235,9 +235,15 @@ class Enemy extends Character {
     if (this.type.onDeath) ENEMY_DEATHS[this.type.onDeath](this);
     if (this.health > 0) return;
     this.dead = true;
+    const down = feetBelowCentre(this.settings);
+    // down a pit there's nothing left to see, only its dubloons coming back up (pits.js)
+    if (this.fall?.pit) {
+      if (this.struckBy?.camera) this.struckBy.gainBreath(ROLL.killBreath);
+      for (let i = 0; i < (this.type.dubloons ?? 0); i++) Pits.owe(this.fall.map, createItem('dubloon'), this.x, this.y + down, i);
+      return;
+    }
     this.burstParticles(this.deathParticles);
     if (this.type.oozes) Goo.burst(worldMap, this.x, this.y + this.h / 2 - 8, this.w * 1.1, this.type.oozes);
-    const down = feetBelowCentre(this.settings);
     Drops.spill(worldMap, this.x, this.y + down, down, this.type.dubloons);
     Remains.add(this);
   }

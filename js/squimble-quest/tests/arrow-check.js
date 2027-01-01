@@ -173,6 +173,7 @@ const drops = load(['tilemap.js', 'inventory.js'], {
   TILE_TYPES: { floor: { speed: 1 }, water, mud },
   tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
   ITEM_TYPES,
+  Pits: { over: () => false },
   createItem: (name) => ({ type: ITEM_TYPES[name] }),
   randomBetween: (a, b) => a + Math.random() * (b - a),
   lerp: (a, b, t) => a + (b - a) * t,

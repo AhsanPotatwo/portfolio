@@ -222,6 +222,7 @@ class Bullet extends Arrow {
     if (this.inPreview) return;
     const tile = map.get(map.colAt(this.x), map.rowAt(this.y));
     const rgb = hexToRgb(this.colour);
+    if (tile?.pit) return; // pits.js
     if (this.kind === 'water') return Water.floor(map, this.x, this.y, tile);
     if (tile?.liquid) {
       if (typeof Surface !== 'undefined') Surface.plop(tile, this.x, this.y, ART_SCALE * 3, map); // surface.js

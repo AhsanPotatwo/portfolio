@@ -478,7 +478,9 @@ class ParticleSystem {
     const e = p.effect;
     if (!map || e.onLiquid) return false;
     const liquid = map.get(map.colAt(p.x), map.rowAt(p.y));
-    if (!liquid?.liquid) return false;
+    // down a pit it's gone (pits.js)
+    if (liquid?.pit) p.age = p.life;
+    if (!liquid?.liquid) return Boolean(liquid?.pit);
     const hot = liquid.hot && e.inHot !== 'same';
     const way = hot ? e.inHot : e.inLiquid;
     for (const name of liquid.landParticles ?? []) chain.push([name, p]);

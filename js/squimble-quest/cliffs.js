@@ -1082,6 +1082,7 @@ function goOver(who, world, x, y) {
 // moves someone falling, and lands them
 function fallOn(who, dt, world) {
   const fall = who.fall;
+  if (fall.pit) return Pits.fallOn(who, dt); // pits.js
   const left = fall.lasts - fall.time;
   fall.time = Math.min(fall.lasts, fall.time + dt);
   const part = fall.time / fall.lasts;

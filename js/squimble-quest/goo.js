@@ -71,7 +71,7 @@ const Goo = {
       const x = (col + 0.5) * TILE;
       const y = (row + 0.5) * TILE;
       const kind = map.get(col, row);
-      const open = Boolean(kind) && !kind.liquid && !kind.cliff && !Arrow.prototype.wall(map, x, y); // weapons.js
+      const open = Boolean(kind) && !kind.liquid && !kind.pit && !kind.cliff && !Arrow.prototype.wall(map, x, y); // weapons.js
       sheet.tiles.set(key, t = { col, row, open, deep: new Float32Array(n * n), dries: new Float32Array(n * n), tone: new Array(n * n).fill(null), stirred: true, look: 0 });
       t.shore = open ? this.shore(map, col, row) : null;
     }
