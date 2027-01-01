@@ -46,8 +46,10 @@ const STEP_DEEP = TILE / 2;
 const CLIFF_LIGHT = {
   // how much of a shadow's darkness a face has with the sun right behind it, 0 to 1
   face: 0.4,
-  // how far the foot of the rock is up from the bottom of its tile, about, art px (its shadow starts there)
+  // how far the foot of the rock is up from the bottom of its tile, about, art px (the sun's shadow of it starts there)
   inset: 3,
+  // how far up from its foot a front's sides are straight, past where its corners are cut round, art px
+  round: 6,
   // how far down a front's top tile the grass standing up behind its brink comes, art px
   blades: 3,
   // how far shadows on the ground run on under the edge of the rock, art px, so softening them leaves no
@@ -513,6 +515,7 @@ const Cliffs = {
   // the cliffs px by px, read off the pictures of their pieces so light goes by the rock you see. null till
   // they've loaded. everything's w x h art px from left, top:
   //   what                    0 for ground, 1 rock, 2 steps
+  //   tall                    how high the ground is there, or the top of the rock, tiles. -1 if there's none
   //   contact                 how dark the shade round the foot of the rock is, 0 to 255
   //   rock, upper, lower      canvases, solid where there's rock, and ground on top of a cliff and at the foot of it
   //   face, notFace           the rock and the grass standing up at its brink, and the rest of the cliffs' tiles
@@ -567,6 +570,9 @@ const Cliffs = {
     const lawn = new Set();
     const blades = new Set();
     const brinks = new Set();
+    // and of the line of grass round the rock, with how high the ground it's part of is, tiles: the low ground at its foot and
+    // past its ends, or the lawn beside it
+    const line = new Map();
     // which of CLIFF_SIDES each px of the fronts is, from 1
     const sides = new Uint8Array(w * h);
     for (let r = 0; r < rows; r++) {
@@ -625,6 +631,10 @@ const Cliffs = {
               what[at + y * w + x] = p.sheet.cliff === 'steps' ? 2 : 1;
               tall[at + y * w + x] = span.high;
               const [red, green, blue] = [px & 255, (px >> 8) & 255, (px >> 16) & 255];
+              const grass = p.sheet.cliff === 'front' && green > red;
+              // (the line round the lawn beside it goes with that)
+              if (grass && end >= 5 && end <= 8 && (end % 2 ? x : n - 1 - x) <= CLIFF_LAWN) line.set(at + y * w + x, span.high);
+              else if (grass && ((end >= 1 && end <= 4 && x === (end % 2 ? 0 : n - 1)) || (y >= n - CLIFF_LIGHT.round && this.kind(map, col, row + 1) !== 'front'))) line.set(at + y * w + x, span.low);
               // (grass has no sides)
               if (p.sheet.cliff === 'front' && green <= red) sides[at + y * w + x] = 1 + CLIFF_SIDES.findIndex((side) => red * 0.3 + green * 0.59 + blue * 0.11 >= side.from);
             }
@@ -691,6 +701,13 @@ const Cliffs = {
       }
     }
 
+    // the line's in the same light as the ground, or it's lit up the side of a face with all dark past it. (it's only now, so
+    // the shade still goes out from it)
+    for (const [i, low] of line) {
+      what[i] = 0;
+      tall[i] = low;
+    }
+
     // a canvas solid where is(i, its tile's { low, high }) in the cliffs' tiles, or as solid as it says, 0 to 1
     const canvas = (is) => {
       const made = Object.assign(document.createElement('canvas'), { width: w, height: h, stamp: 1 });
@@ -717,7 +734,7 @@ const Cliffs = {
       return false;
     };
     return {
-      left: col0 * n, top: row0 * n, w, h, what, contact,
+      left: col0 * n, top: row0 * n, w, h, what, tall, contact,
       rock: canvas((i) => what[i] === 1),
       upper: canvas((i, { high: up }) => !what[i] && tall[i] === up && !brinks.has(i)),
       lower: canvas((i, { low }) => !what[i] && tall[i] === low),
@@ -729,6 +746,33 @@ const Cliffs = {
       exceptHigh: canvas((i, { high: up }) => !ground(i, up)),
       exceptSteps: canvas((i) => what[i] !== 2),
     };
+  },
+
+  // where front f's rock (solids()) is drawn to, which is a bit inside its tiles: { foot, left, right (how far in from the
+  // bottom and the ends of them, px), leftTop, rightTop (where the low ground that shows past an end starts, world px) }.
+  // read off the picture, so shadows start from the rock whatever's drawn
+  drawnEdges(surface, f) {
+    const { what, tall, w, left, top } = surface;
+    const [x0, x1, y0, y1] = [f.x0 / ART_SCALE - left, f.x1 / ART_SCALE - left, f.y0 / ART_SCALE - top, f.y1 / ART_SCALE - top];
+    const feet = [];
+    for (let x = x0; x < x1; x++) {
+      let up = 0;
+      while (up < CLIFF_PX && !what[(y1 - 1 - up) * w + x]) up++;
+      feet.push(up);
+    }
+    const foot = feet.sort((a, b) => a - b)[feet.length >> 1];
+    const isLow = (x, y) => !what[y * w + x] && tall[y * w + x] === f.low / TILE;
+    // (from above where its corners are cut round)
+    const from = y1 - foot - CLIFF_LIGHT.round;
+    const end = (x, step) => {
+      let over = 0;
+      while (over < CLIFF_PX / 2 && isLow(x + over * step, from)) over++;
+      let y = from;
+      while (over && y > y0 && isLow(x, y - 1)) y--;
+      return [over * ART_SCALE, (y + top) * ART_SCALE];
+    };
+    const [[inLeft, leftTop], [inRight, rightTop]] = [end(x0, 1), end(x1 - 1, -1)];
+    return { foot: foot * ART_SCALE, left: inLeft, right: inRight, leftTop, rightTop };
   },
 
   // draws box b's part of one of surface()'s canvases on ctx, in world px
@@ -795,6 +839,7 @@ const Cliffs = {
     const each = Math.min(CLIFF_LIGHT.step, (STEP_DEEP * (1 - 1 / CLIFF_LIGHT.stretch)) / Math.max(0.01, 1 + away.y));
     const c = scratch.ctx;
     const inset = CLIFF_LIGHT.inset * ART_SCALE;
+    const { edges } = this.solids(map);
     const add = (alpha) => {
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = alpha;
@@ -852,7 +897,8 @@ const Cliffs = {
       for (const b of cliffs) {
         if (b.high <= g || b.kind === 'steps') continue;
         const down = b.low - g;
-        const box = { x0: b.x0, y0: b.y0 + down, x1: b.x1, y1: b.y1 + down - (b.foot ? inset : 0), h: b.high - g };
+        const { left = 0, right = 0 } = edges.get(b) ?? {};
+        const box = { x0: b.x0 + left, y0: b.y0 + down, x1: b.x1 - right, y1: b.y1 + down - (b.foot ? inset : 0), h: b.high - g };
         if (!near(box, LIGHTING.longestShadow)) continue;
         boxShadow(box, null, away).forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
         c.closePath();
@@ -967,33 +1013,54 @@ const Cliffs = {
   // what stands in a lamp's way, worked out once till a tile changes:
   //   solids  the ground as boxes from the bottom up, { x0, x1, y0, y1 (how far forward: lampAt()), h (px), flight (the
   //           steps it's part of) }
-  //   fronts  each front's face in one piece, { x0, x1, y0, y1 (its foot), low, high (px), deep }
+  //   fronts  each front's face in one piece, { x0, x1, y0, y1 (the bottom of its tiles), low, high (px), deep, edges
+  //           (drawnEdges()) }
+  //   edges   the same by shapes()' boxes of them
+  //   back    how far back the ground's been moved for that, px
+  // they're as far forward and as wide as the rock's drawn, not its tiles, or shadows start off to the side of it
   solids(map) {
     const kept = map.forFrame('cliffSolids');
     if (kept.has('all')) return kept.get('all');
     const { ground, cliffs } = this.shapes(map);
     const solids = ground.map((g) => ({ x0: g.x0, x1: g.x1, y0: g.y0 + g.h, y1: g.y1 + g.h, h: g.h }));
     const fronts = [];
+    const tiles = new Map();
     for (const b of cliffs) {
       if (b.kind === 'front') {
-        const above = fronts.find((f) => f.x0 === b.x0 && f.x1 === b.x1 && f.y1 === b.y0 && f.base === b.base);
-        if (above) above.y1 = b.y1;
-        else fronts.push({ ...b, deep: b.base + b.low });
+        let front = fronts.find((f) => f.x0 === b.x0 && f.x1 === b.x1 && f.y1 === b.y0 && f.base === b.base);
+        if (front) front.y1 = b.y1;
+        else fronts.push((front = { ...b, deep: b.base + b.low }));
+        tiles.set(b, front);
       } else if (b.kind === 'side') {
         const above = solids.find((s) => s.side && s.x0 === b.x0 && s.x1 === b.x1 && s.y1 === b.y0 + b.high && s.h === b.high);
         if (above) above.y1 += TILE;
         else solids.push({ side: true, x0: b.x0, x1: b.x1, y0: b.y0 + b.high, y1: b.y1 + b.high, h: b.high });
       }
     }
-    // steps go back a tile in all, however high they go
+    const surface = this.surface(map);
+    const ends = new Map();
+    let back = 0;
+    for (const f of fronts) {
+      f.edges = this.drawnEdges(surface, f);
+      back = Math.max(back, f.edges.foot);
+      const { left, right } = f.edges;
+      for (const [key, by] of [[`${f.deep},${f.x0},left`, left], [`${f.deep},${f.x1},right`, right]]) ends.set(key, by);
+      f.deep -= f.edges.foot;
+    }
+    // all of the ground goes back by the same, so there are no gaps in it for light to get in by
+    for (const b of solids) {
+      const [x0, x1] = [b.x0 + (ends.get(`${b.y1},${b.x0},left`) ?? 0), b.x1 - (ends.get(`${b.y1},${b.x1},right`) ?? 0)];
+      Object.assign(b, { x0, x1, y0: b.y0 - back, y1: b.y1 - back });
+    }
+    // steps go back a tile in all, however high they go, and the last on to the ground behind
     const parts = 4;
     for (const flight of this.flights(map)) {
       for (let i = 0; i < parts; i++) {
         const y1 = flight.y1 + flight.low - (i * TILE) / parts;
-        solids.push({ flight, x0: flight.x0, x1: flight.x1, y0: y1 - TILE / parts, y1, h: lerp(flight.low, flight.high, (i + 0.5) / parts) });
+        solids.push({ flight, x0: flight.x0, x1: flight.x1, y0: y1 - TILE / parts - (i === parts - 1 ? back : 0), y1, h: lerp(flight.low, flight.high, (i + 0.5) / parts) });
       }
     }
-    const all = { solids, fronts };
+    const all = { solids, fronts, back, edges: new Map([...tiles].map(([b, front]) => [b, front.edges])) };
     kept.set('all', all);
     return all;
   },
@@ -1028,7 +1095,7 @@ const Cliffs = {
     const surface = this.on(map) && this.surface(map);
     if (!surface) return false;
     const { ground, cliffs } = this.shapes(map);
-    const { solids, fronts } = this.solids(map);
+    const { solids, fronts, back } = this.solids(map);
     const at = this.lampAt(map, l);
     const { from, see } = at;
     const reach = l.radius * 1.6;
@@ -1062,31 +1129,49 @@ const Cliffs = {
     // the strip of it along a front's foot only goes by its height: it's in the hill's own shadow, drawn inside it as it is,
     // and what other hills hide of it goes with the face, below
     for (const f of fronts) if (near(f)) shade(1 - over(f.low), () => ctx.fillRect(f.x0, f.y1 - band, f.x1 - f.x0, band));
+    // and the ground that shows in fronts' tiles, along their foot and past their ends, or at the top with the lamp up there
+    // (their rock's dark then)
+    const edges = new Map();
+    for (const f of fronts) {
+      if (!near(f)) continue;
+      const { foot, left, right, leftTop, rightTop } = f.edges;
+      const y = f.y1 - foot;
+      const at = from >= f.high ? f.high : f.low;
+      const bits = from >= f.high ? [f] : [
+        { x0: f.x0, x1: f.x1, y0: y, y1: f.y1 },
+        { x0: f.x0, x1: f.x0 + left, y0: leftTop, y1: y },
+        { x0: f.x1 - right, x1: f.x1, y0: rightTop, y1: y },
+      ];
+      (edges.get(at) ?? edges.set(at, []).get(at)).push(...bits.filter((b) => b.x1 > b.x0 && b.y1 > b.y0));
+    }
     for (const [h, boxes] of levels) {
       const lit = over(h);
-      const all = () => {
+      const fill = (list) => {
         ctx.beginPath();
-        boxes.forEach(rect);
+        list.forEach(rect);
         ctx.fill();
       };
-      shade(1 - lit, all);
+      shade(1 - lit, () => fill(boxes));
       if (!lit) continue;
       const taller = about.filter((b) => b.h > h);
       if (!taller.length) continue;
-      const under = taller.filter((b) => at.x >= b.x0 && at.x <= b.x1 && at.deep >= b.y0 && at.deep <= b.y1);
+      const all = [...boxes, ...(edges.get(h) ?? [])];
+      // (up on the hill it's as far from the brink as it was before that moved)
+      const deep = h < from ? at.deep - back : at.deep;
+      const under = taller.filter((b) => at.x >= b.x0 && at.x <= b.x1 && deep >= b.y0 && deep <= b.y1);
       ctx.globalAlpha = 1;
       // too low to see over the brink from
       if (under.some((b) => see < b.h + LIGHTING.overWall)) {
-        all();
+        fill(all);
         continue;
       }
       ctx.save();
       ctx.beginPath();
-      boxes.forEach(rect);
+      all.forEach(rect);
       ctx.clip();
       ctx.beginPath();
       for (const b of taller) {
-        const points = boxShadow({ x0: b.x0, x1: b.x1, y0: b.y0 - h, y1: b.y1 - h, h: b.h - h }, { x: at.x, y: at.deep - h, z: see - h, radius: l.radius }, null);
+        const points = boxShadow({ x0: b.x0, x1: b.x1, y0: b.y0 - h, y1: b.y1 - h, h: b.h - h }, { x: at.x, y: deep - h, z: see - h, radius: l.radius }, null);
         points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
         ctx.closePath();
       }
@@ -1120,7 +1205,7 @@ const Cliffs = {
       for (let x = start; ; x += wide) {
         const up = x >= end ? null : !gets(x + wide / 2, at.deep - f.deep) ? 0 : Math.round(Math.min(f.high - f.low, Math.max(0, this.hides(at, x + wide / 2, f.deep, between) - f.low)) / wide) * wide;
         if (up === last) continue;
-        if (last) ctx.rect(start, f.y1 - last, x - start, last);
+        if (last) ctx.rect(start, f.y1 - f.edges.foot - last, x - start, last);
         if (up === null) break;
         start = x;
         last = up;
@@ -1152,12 +1237,11 @@ const Cliffs = {
   // the faces lamp l stands on the ground in front of as walls' boxes (shadowBoxes() in lightshadows.js), for shadows to go up
   // (layWallShadow()). steps are part of the one they go up
   faces(map, l) {
-    if (!this.on(map)) return [];
+    if (!this.on(map) || !this.surface(map)) return [];
     const { from, flight } = this.lampAt(map, l);
-    const inset = CLIFF_LIGHT.inset * ART_SCALE;
     return [
-      ...this.solids(map).fronts.map((f) => ({ ...f, y1: f.y1 - inset })),
-      ...this.flights(map).filter((f) => f !== flight).map((f) => ({ ...f, y1: f.y1 - TILE - inset })),
+      ...this.solids(map).fronts.map((f) => ({ ...f, y1: f.y1 - f.edges.foot })),
+      ...this.flights(map).filter((f) => f !== flight).map((f) => ({ ...f, y1: f.y1 - TILE - CLIFF_LIGHT.inset * ART_SCALE })),
     ].filter((f) => f.low === from).map((f) => ({ tile: true, x0: f.x0, x1: f.x1, y0: f.y0, face: f.y0, y1: f.y1, h: f.high - f.low }));
   },
 

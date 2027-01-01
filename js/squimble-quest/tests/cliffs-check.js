@@ -176,12 +176,30 @@ assert.deepStrictEqual(size(TILE_TYPES['cliff-steps'].cliffSheet), [4, 3]);
   assert.deepStrictEqual(TILE_TYPES['cliff-steps'].blendsWith, []);
 }
 
+// shadows start from the rock as it's drawn: 2 art px up from the bottom of its tiles and 1 in from its left end here, where the
+// low ground shows from halfway down, and right at the edge on its right, and with lighting to match
+{
+  const [w, h] = [48, 48];
+  const what = new Uint8Array(w * h);
+  const tall = new Int8Array(w * h);
+  for (let y = 0; y < 30; y++) for (let x = y < 16 ? 0 : 1; x < 32; x++) [what[y * w + x], tall[y * w + x]] = [1, 2];
+  // (a tuft standing up in front of it)
+  what[29 * w + 9] = what[28 * w + 9] = 0;
+  const front = { kind: 'front', low: 0, high: 64, x0: 0, x1: 64, y0: 0, y1: 64, base: 64 };
+  const surface = { what, tall, w, h, left: 0, top: 0 };
+  assert.deepStrictEqual({ ...Cliffs.drawnEdges(surface, front) }, { foot: 4, left: 2, right: 0, leftTop: 32, rightTop: 48 }, 'the edges are read off the picture');
+  const hill = Object.assign(Object.create(Cliffs), { surface: () => surface, flights: () => [], shapes: () => ({ ground: [{ x0: 0, x1: 64, y0: -64, y1: 0, h: 64 }], cliffs: [front] }) });
+  const { solids, fronts, edges } = hill.solids(drawn('.'));
+  assert.deepStrictEqual({ ...solids[0] }, { x0: 2, x1: 64, y0: -4, y1: 60, h: 64 }, 'and what blocks light ends there');
+  assert(fronts[0].deep === 60 && edges.get(front).left === 2, 'its face too, and its shadow from the sun');
+}
+
 // a shadow going down steps doesn't jump as what casts it steps onto them: how far it's moved on each step and on the
 // ground at the bottom is the same a px either side of the top, and nothing's dropped the whole cliff there too
 {
   const [flight] = Cliffs.flights(hill);
   assert.deepStrictEqual([flight.x0, flight.y0, flight.x1, flight.y1, flight.low, flight.high, flight.count], [96, 96, 160, 192, 0, 64, 6]);
-  Object.assign(Cliffs, { surface: () => ({}), put: () => {} });
+  Object.assign(Cliffs, { surface: () => ({}), put: () => {}, drawnEdges: () => ({ foot: 4, left: 2, right: 2, leftTop: 0, rightTop: 0 }) });
   const moved = (y) => {
     const got = [];
     let at = [0, 0, 'all'];
@@ -247,16 +265,17 @@ if (Cliffs.on(hub)) {
   const shapes = { levels: [0, 64, 128], ground: [], cliffs: [[64, 128, 1], [0, 64, 4]].map(([low, high, row]) => ({ kind: 'front', low, high, x0: 32, x1: 128, y0: row * 32, y1: (row + 2) * 32, base: (row + 2) * 32 })) };
   const lamps = Object.assign(Object.create(Cliffs), {
     on: () => true, shapes: () => shapes, lampAt: () => ({ x: 80, y: 210, from: 0, see: 26, deep: 210 }),
-    surface: () => ({}), put: (on, surface, name, b) => (dark[`${name} ${b.y0}`] = on.globalAlpha),
+    surface: () => ({}), drawnEdges: () => edges, put: (on, surface, name, b) => (dark[`${name} ${b.y0}`] = on.globalAlpha),
   });
+  const edges = { foot: 4, left: 2, right: 0, leftTop: 64, rightTop: 64 };
   const dark = {};
   const ctx = { globalAlpha: 1, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, rect() {}, fill() {}, save() {}, restore() {}, clip() {} };
   lamps.lampShade(ctx, two, { x: 80, y: 210, z: 26, radius: 440 });
   assert(['face', 'upper', 'lower'].every((name) => dark[`${name} 32`] === 1), `all of a cliff far above a lamp is dark: ${JSON.stringify(dark)}`);
   assert(dark['upper 128'] === 1 && !dark['face 128'] && !dark['rock 128'] && !dark['lower 128'], `a face in front of it isn't: ${JSON.stringify(dark)}`);
   // a face with its side right at the end of the light's reach, and a hill between, once had this going round forever
-  const front = { x0: 32, x1: 128, y0: 64, y1: 128, low: 0, high: 64, deep: 128 };
-  lamps.solids = () => ({ solids: [{ x0: 0, x1: 900, y0: 150, y1: 180, h: 64 }], fronts: [front] });
+  const front = { x0: 32, x1: 128, y0: 64, y1: 128, low: 0, high: 64, deep: 128, edges };
+  lamps.solids = () => ({ solids: [{ x0: 0, x1: 900, y0: 150, y1: 180, h: 64 }], fronts: [front], back: 4 });
   for (let x = 124; x < 132; x += 0.5) {
     const at = { x: x + 440 * 1.6, y: 210 };
     lamps.lampAt = () => ({ ...at, from: 0, see: 26, deep: 210 });
