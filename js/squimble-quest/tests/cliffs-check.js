@@ -1,6 +1,6 @@
 // checks hills (cliffs.js): how high the ground is worked out to be from the tiles painted, up fronts and
 // steps, which way sides face, which pieces of the sheets go where, that shadows come down steps in one go, what
-// gets past a cliff from below and from on top, and that the hub's hill adds up and can be climbed. run it with
+// gets past a cliff from below and from on top, what a lamp lights of one, and that the hub's hill adds up and can be climbed. run it with
 // node js/squimble-quest/tests/cliffs-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -238,4 +238,30 @@ if (Cliffs.on(hub)) {
   assert(crosses(-50, 40, 100, -80) && crosses(30, 5, 0, 0) && crosses(-50, 5, 100, 0), 'a shadow over a step gets to it');
   assert(!crosses(-200, 100, 400, -100) && !crosses(30, 60, 0, -20) && !crosses(-200, 5, 100, 0), "and one that's past it, or short of it, doesn't");
   assert(up.every((h, i) => h > (up[i - 1] ?? -1) && h <= 4 * 32), `stairs climb all the way: ${up}`);
+}
+
+// a lamp on the low ground lights nothing of a cliff two up from it: not its rock, the ground on top, nor the strip of
+// ground that shows at its foot, which was left lit on its own. one it's at the foot of keeps its light
+{
+  const two = drawn('.....', '.FFF.', '.FFF.', '.....', '.FFF.', '.FFF.', '.....');
+  const shapes = { levels: [0, 64, 128], ground: [], cliffs: [[64, 128, 1], [0, 64, 4]].map(([low, high, row]) => ({ kind: 'front', low, high, x0: 32, x1: 128, y0: row * 32, y1: (row + 2) * 32, base: (row + 2) * 32 })) };
+  const lamps = Object.assign(Object.create(Cliffs), {
+    on: () => true, shapes: () => shapes, lampAt: () => ({ y: 210, from: 0 }),
+    surface: () => ({}), put: (on, surface, name, b) => (dark[`${name} ${b.y0}`] = on.globalAlpha),
+  });
+  const dark = {};
+  const ctx = { globalAlpha: 1, fillRect() {} };
+  lamps.lampShade(ctx, two, { x: 80, y: 210, z: 26, radius: 440 });
+  assert(['face', 'upper', 'lower'].every((name) => dark[`${name} 32`] === 1), `all of a cliff far above a lamp is dark: ${JSON.stringify(dark)}`);
+  assert(dark['upper 128'] === 1 && !dark['face 128'] && !dark['rock 128'] && !dark['lower 128'], `a face in front of it isn't: ${JSON.stringify(dark)}`);
+}
+
+// a beam lights what's in front of it, wider further off, and nothing behind it
+{
+  game.radians = (deg) => (deg * Math.PI) / 180;
+  const beam = { cone: Math.PI / 4, aim: -Math.PI / 2 };
+  const [near, far] = [Cliffs.beamAt(beam, 0, -20), Cliffs.beamAt(beam, 0, -120)];
+  assert(near.aside < 0.01 && far.aside < 0.01 && far.wide > near.wide && near.wide > 16, 'a beam spreads as it goes, and is never a dot');
+  assert(Cliffs.beamAt(beam, 150, -60).aside >= 1, 'what is off to the side of a beam is dark');
+  for (const dy of [0, 20, 60, 200]) assert(Cliffs.beamAt(beam, 0, dy).aside >= 1, `what is ${dy} px behind a beam is dark`);
 }

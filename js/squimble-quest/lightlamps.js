@@ -357,6 +357,7 @@ Object.assign(Lighting, {
       this.cutBeam(oc, s.l, { canvas: this.canvases.beams?.canvas, x: s.sx, y: s.sy, w: s.size, h: s.size });
       oc.restore();
     }
+    if (Cliffs.on(this.on)) Cliffs.lampFaces(oc, (this.canvases.cliffs ??= this.sheet()), squares, cell, this.on); // cliffs.js
     // faces start from the light at their foot before any shadows (faceLight())
     const unlit = this.canvases.unlit;
     if (boxes.some((b) => b.tile && b.face < b.y1)) {
