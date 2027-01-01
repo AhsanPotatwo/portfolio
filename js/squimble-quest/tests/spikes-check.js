@@ -70,7 +70,8 @@ assert(map.colAt(over.x) >= 5 && over.took === 0, `over lava unhurt, took ${over
 assert(Math.abs(over.x - 1.5 * TILE - ROLL.distance) < 12, 'and as far as on grass');
 assert(leap(1, { attack: true }).took === 0, "attacking doesn't drop it in");
 map.set(5, 4, 'lava');
-const short = leap(0);
+// long enough for the first beat of it (HARM in config.js)
+const short = leap(0, {}, 12);
 assert(short.inAir === 0 && short.took > 0, 'landing in it hurts');
 for (let col = 2; col < 6; col++) map.set(col, 4, 'grass');
 for (let col = 2; col < 5; col++) map.objects.push({ type: 'spikes', col, row: 4 });

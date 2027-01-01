@@ -897,12 +897,12 @@ const DamageNumbers = {
   list: [],
 
   // amount is the hit's damage, mine is whether it hit this computer's player, and counter whether it's a
-  // hit back after a dodge (Character.dodged())
-  add(target, amount, mine, counter = false) {
+  // hit back after a dodge (Character.dodged()). colour's for mine, if not playerColour (HARM in config.js)
+  add(target, amount, mine, counter = false, colour = DAMAGE_NUMBER.playerColour) {
     const shown = Math.round(amount);
     if (shown <= 0) return;
     const size = shown < DAMAGE_NUMBER.big ? DAMAGE_NUMBER.size : DAMAGE_NUMBER.bigSize;
-    this.say(target, String(shown), size, mine ? DAMAGE_NUMBER.playerColour : counter ? ROLL.counterColour : DAMAGE_NUMBER.colour);
+    this.say(target, String(shown), size, mine ? colour : counter ? ROLL.counterColour : DAMAGE_NUMBER.colour);
   },
 
   // words popping up off someone the same way

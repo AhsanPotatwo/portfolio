@@ -1330,10 +1330,9 @@ function fallOn(who, dt, world) {
     who.rollSound(CLIFF_FALL.thud);
   }
   const damage = CLIFF_FALL.hurts * tiles;
-  if (!who.inPreview) DamageNumbers.add(who, damage, Boolean(who.camera));
   who.stagger = Math.max(who.stagger, CLIFF_FALL.stagger);
   if (tiles >= CLIFF_FALL.dazes && !who.camera) daze(who, DAZE.least);
-  who.hurt(damage);
+  who.harm(damage, 'fall');
 }
 
 // on its feet off a jump. an attack asked for on the way down's a counter, and you land on whoever's under you

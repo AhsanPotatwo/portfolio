@@ -191,6 +191,14 @@ class Character {
     // squashed (COMBAT.squashTime)
     this.invincible = 0;
     this.squash = 0;
+    // hurt by something that isn't an attack (HARM in config.js): damage by the second that hasn't come off yet,
+    // its kind, whether there was more this frame, and seconds till it can come off again (smart()). then the kind
+    // that last hurt it and how long its glow has left, and seconds till it can say ouch again (harm())
+    this.sore = { damage: 0, kind: null, more: false };
+    this.soreIn = 0;
+    this.harmed = null;
+    this.glowFor = 0;
+    this.ouchIn = 0;
     // how charged up its next held back swing starts, 0 to 1, for sending people flying into each other, and seconds
     // that lasts (crashInto() in weapons.js)
     this.warmth = this.warmFor = 0;
@@ -291,12 +299,13 @@ class Character {
     }
 
     if (!this.fall) this.checkTile(world.map, dt);
+    this.smart();
     // wading into a liquid washes paintballs' paint off (guns.js)
     if (this.paint && this.sink > 0.25) this.paint = null;
     // the trail waits for the hurt flash, then drains down. healing tops it straight up
     if (this.hurtTimer === 0) this.trailHealth = Math.max(this.health, this.trailHealth - this.maxHealth * COMBAT.healthDrain * dt);
     this.trailHealth = Math.max(this.trailHealth, this.health);
-    for (const timer of ['hurtTimer', 'attackCooldown', 'attackBuffer', 'comboLeft', 'stagger', 'dazed', 'dazeRest', 'rollCooldown', 'rollBuffer', 'gliding', 'gettingUp', 'fromRoll', 'counter', 'fighting', 'winded', 'invincible', 'safe', 'squash', 'warmFor', 'heatFor', 'leadFor']) {
+    for (const timer of ['hurtTimer', 'attackCooldown', 'attackBuffer', 'comboLeft', 'stagger', 'dazed', 'dazeRest', 'rollCooldown', 'rollBuffer', 'gliding', 'gettingUp', 'fromRoll', 'counter', 'fighting', 'winded', 'invincible', 'safe', 'squash', 'soreIn', 'glowFor', 'ouchIn', 'warmFor', 'heatFor', 'leadFor']) {
       // a roll asked for mid-swing waits for the end of it
       if (this.swing && timer === 'rollBuffer') continue;
       this[timer] = Math.max(0, this[timer] - dt);
@@ -789,10 +798,10 @@ class Character {
       this.tileCol = col;
       this.tileRow = row;
       this.tile = map.footing(col, row);
-      if (this.tile?.damagePerStep) this.hurt(this.tile.damagePerStep);
+      if (this.tile?.damagePerStep) this.harm(this.tile.damagePerStep, 'stab');
     }
 
-    if (this.tile?.damagePerSecond) this.hurt(this.tile.damagePerSecond * dt);
+    if (this.tile?.damagePerSecond) this.sear(this.tile.damagePerSecond * dt, this.tile.hot ? 'heat' : 'stab');
     if (this.tile?.healPerSecond) this.heal(this.tile.healPerSecond * dt);
     this.inLiquid(was, map, dt, landed);
     // catching fire, and burning (fire.js)
@@ -1004,9 +1013,56 @@ class Character {
 
   // ---------- health ----------
 
-  // anything can call this: weapons, tiles, traps...
+  // can nothing at all hurt it? the player's cheats count too (player.js)
+  unhurtable() {
+    return this.dead;
+  }
+
+  // hurt by something that isn't an attack, kind is a HARM.kinds name (config.js). all the show of it's here,
+  // and the damage goes last, like hitWith() (weapons.js)
+  harm(damage, kind) {
+    if (this.unhurtable()) return;
+    const how = HARM.kinds[kind];
+    if (!this.inPreview) DamageNumbers.add(this, damage, Boolean(this.camera), false, how.number); // weapons.js
+    if (how.bleeds) this.burstParticles(this.hitParticles);
+    for (const effect of how.particles) this.burstParticles(effect);
+    if (this.settings.squashes !== false) this.squash = COMBAT.squashTime;
+    this.freeze(how.stop);
+    if (how.shake) this.camera?.shake(...how.shake);
+    weaponSound(this, how.sound, how);
+    if (this.camera && this.ouchIn === 0) {
+      weaponSound(this, this.settings.hurtSound);
+      this.ouchIn = how.ouch;
+    }
+    this.harmed = how;
+    this.glowFor = how.glow.time;
+    this.hurt(damage);
+  }
+
+  // damage by the second, a frame's worth: it adds up till smart() takes it off
+  sear(damage, kind) {
+    this.sore.damage += damage;
+    this.sore.kind = kind;
+    this.sore.more = true;
+  }
+
+  // takes off what's added up, in whole numbers a beat apart (HARM), and whatever's left once it stops, so it
+  // comes to exactly the same in the end
+  smart() {
+    const { damage, kind, more } = this.sore;
+    this.sore.more = false;
+    if (damage === 0 || (more && (damage < HARM.least || this.soreIn > 0))) return;
+    const off = more ? Math.floor(damage) : damage;
+    this.sore.damage = damage - off;
+    this.soreIn = HARM.beat;
+    // too little left over to make a show of
+    if (off < 1) this.hurt(off);
+    else this.harm(off, kind);
+  }
+
+  // anything can call this. only the health: attacks go through hitWith() (weapons.js) and the rest harm()
   hurt(amount) {
-    if (this.dead) return;
+    if (this.unhurtable()) return;
     this.health -= amount;
     this.hurtTimer = this.settings.hurtFlashTime;
     if (this.health <= 0) {

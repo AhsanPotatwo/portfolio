@@ -110,10 +110,9 @@ const FIRE = {
   charCover: 0.42,
   ashCover: 0.72,
 
-  // people burning: seconds between damage ticks, how much faster rolling burns it out, seconds
+  // people burning: how much faster rolling burns it out, seconds
   // after going out that fire round them can't light them again (it's their own, cooling), their
   // chance a second of setting someone they bump into alight, or the ground under them
-  tick: 0.5,
   rollOut: 3,
   grace: 0.6,
   bump: 0.8,
@@ -1377,7 +1376,7 @@ const Burning = {
       c.burning.damage = Math.max(c.burning.damage, damage);
       return;
     }
-    c.burning = { effect: e, left: seconds, damage, tick: FIRE.tick };
+    c.burning = { effect: e, left: seconds, damage };
     if (e.fireSparks) Particles.burst(e.fireSparks, c.x, c.y + c.h / 2, { height: c.h / 2 });
   },
 
@@ -1387,7 +1386,7 @@ const Burning = {
   },
 
   // every frame, from the end of Character.checkTile() (character.js): catching fire from where it's
-  // standing, fire it walks into and whoever it bumps into, then burning: damage in ticks, burning out
+  // standing, fire it walks into and whoever it bumps into, then burning: damage (sear() in character.js), burning out
   // (faster rolling), going out in water, lighting flammable ground, embers and smoke
   check(c, map, dt) {
     if (c.dead) {
@@ -1424,11 +1423,7 @@ const Burning = {
       this.out(c);
       return;
     }
-    b.tick -= dt;
-    if (b.tick <= 0) {
-      b.tick += FIRE.tick;
-      if (b.damage > 0) c.hurt(b.damage * FIRE.tick);
-    }
+    if (b.damage > 0) c.sear(b.damage * dt, 'heat');
     // someone it bumps into might catch
     for (const other of [player, ...enemies, ...npcs]) {
       if (other === c || other.dead || other.burning || randomBetween(0, 1) > FIRE.bump * dt) continue;

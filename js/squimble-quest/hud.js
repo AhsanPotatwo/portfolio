@@ -328,12 +328,15 @@ function drawMessage() {
 // a red glow round the edges of the screen that fades fast after the player's hit, through the start of
 // their hitInvincible (config.js). the middle stays clear so you can still see the fight
 function drawHurtFlash(player) {
-  const left = player.invincible / (player.settings.hitInvincible || 1);
+  const hit = { ...HARM.kinds.stab.glow, left: player.invincible / (player.settings.hitInvincible || 1) };
+  // something that isn't an attack glows its own colour (HARM in config.js)
+  const harm = { ...player.harmed?.glow, left: player.harmed ? player.glowFor / player.harmed.glow.time : 0 };
+  const { rgb, strong, left } = harm.left > hit.left ? harm : hit;
   if (left <= 0) return;
   const glow = drawingContext.createRadialGradient(GAME_W / 2, GAME_H / 2, GAME_H * 0.3, GAME_W / 2, GAME_H / 2, GAME_W * 0.6);
-  glow.addColorStop(0, 'rgba(200, 20, 20, 0)');
+  glow.addColorStop(0, `rgba(${rgb}, 0)`);
   // dimmer or none with the pause menu's Flashes turned down
-  glow.addColorStop(1, `rgba(200, 20, 20, ${0.45 * left ** 3 * GAME_SETTINGS.flashes})`);
+  glow.addColorStop(1, `rgba(${rgb}, ${strong * left ** 3 * GAME_SETTINGS.flashes})`);
   drawingContext.fillStyle = glow;
   drawingContext.fillRect(0, 0, GAME_W, GAME_H);
 }

@@ -255,6 +255,30 @@ const COMBAT = {
   healthDrain: 0.6,
 };
 
+// being hurt by something that isn't an attack (Character.harm()): spikes, lava, being on fire, a fall.
+// damage by the second adds up and comes off in beats (Character.smart()), at least `beat` seconds apart and
+// once there's `least` of it, so each one can be seen and heard. no quicker than 3 a second, as the glow
+// pulses with it. then what each kind looks and sounds like:
+//   sound      (sounds/), with its soundPitch, soundVolume and soundWobble like a weapon's
+//   ouch       seconds before the player's own hurtSound can go again
+//   bleeds     bursts their hitParticles, like a weapon does
+//   particles  effects that burst off them (particles/)
+//   shake      the camera's px and seconds
+//   stop       a hit stop, seconds
+//   number     the colour of the player's damage numbers, if not the usual red (which can't be read on lava)
+//   glow       the glow round the player's screen (drawHurtFlash() in hud.js): r, g, b, how strong and its seconds
+const HARM = {
+  beat: 0.4,
+  least: 3,
+  kinds: {
+    stab: { sound: 'thwack', soundPitch: 1.35, soundVolume: 0.8, soundWobble: 0.08, ouch: 0.5, bleeds: true, particles: [], shake: [4, 0.15], stop: 0.05, glow: { rgb: '200, 20, 20', strong: 0.45, time: 0.6 } },
+    // lasts longer than a beat, so it throbs while they're in it rather than blinking
+    heat: { sound: 'pan-sizzle', soundPitch: 0.85, soundVolume: 0.7, soundWobble: 0.12, ouch: 1.6, bleeds: false, particles: ['burn-smoke', 'embers', 'embers', 'embers'], shake: [2, 0.12], stop: 0, glow: { rgb: '255, 60, 10', strong: 0.5, time: 1.2 }, number: '#fff1a8' },
+    // landing has its own thud, dust and shake (land() in cliffs.js, comeUp() in pits.js)
+    fall: { sound: null, ouch: 0, bleeds: false, particles: [], shake: null, stop: 0, glow: { rgb: '200, 20, 20', strong: 0.45, time: 0.6 } },
+  },
+};
+
 // px: walking straight into a post (an object with a hitbox, like a lamp post) that the feet only
 // catch this much of steps round it instead of stopping (Character.slipRound())
 const SLIP_ROUND = 14;

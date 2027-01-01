@@ -165,9 +165,8 @@ const Pits = {
     who.rollDust(undefined, 'slam-dust');
     who.rollSound(PIT.thud);
     const damage = who.camera ? PIT.hurts : Math.round(who.maxHealth * PIT.hurtsBig);
-    if (!who.inPreview) DamageNumbers.add(who, damage, Boolean(who.camera)); // weapons.js
     who.stagger = Math.max(who.stagger, CLIFF_FALL.stagger);
-    who.hurt(damage);
+    who.harm(damage, 'fall');
     if (who.camera) who.safe = Math.max(who.safe, PIT.safe);
   },
 

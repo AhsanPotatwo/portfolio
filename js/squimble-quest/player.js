@@ -122,8 +122,8 @@ class Player extends Character {
   }
 
   // nothing does on the way somewhere new either (falling.js)
-  hurt(amount) {
-    if (!this.cheating('unhurt') && !Falling.leaving) super.hurt(amount);
+  unhurtable() {
+    return super.unhurtable() || this.cheating('unhurt') || Boolean(Falling.leaving);
   }
 
   endlessAmmo() {
@@ -196,6 +196,8 @@ class Player extends Character {
     this.frozen = 0;
     this.hurtTimer = 0;
     this.invincible = 0;
+    this.sore.damage = 0;
+    this.glowFor = 0;
     // a moment nothing can hit them, so they aren't killed again straight away (PLAYER in config.js)
     this.safe = PLAYER.respawnSafeTime;
     this.attackBuffer = 0;

@@ -1,7 +1,7 @@
 // checks fire (fire.js): every fire particle effect fed steadily makes a whole flame (tall, no lone
 // px, its middle unbroken) that's sorted by where it stands, and two fires side by side run together
 // into one. air leans it, a swing stokes it once and throws sparks, an arrow flying through catches
-// and one high over doesn't. people burn: damage in ticks, rolling burns it out quicker, water puts
+// and one high over doesn't. people burn: damage by the second, rolling burns it out quicker, water puts
 // it out, lava and burning ground set them alight. flammable ground catches a px at a time, spreads,
 // burns out, can't burn again till it's grown back, and stone doesn't catch. water puts it all out. painting drops a fire
 // every so often along a drag.
@@ -99,7 +99,7 @@ const stone = { name: 'stone' };
 let ground = stone;
 const map = { objects: [], get: (col, row) => (col >= 0 && row >= 0 && col < 6 && row < 6 ? ground : stone), colAt: (x) => Math.floor(x / TILE), rowAt: (y) => Math.floor(y / TILE), fuelAt(col, row) { return this.get(col, row).fuel ?? 0; } };
 const view = { left: -1000, right: 1000, top: -1000, bottom: 1000 };
-const person = (extra = {}) => ({ x: 96, y: 60, w: 28, h: 56, velocity: { x: 0, y: 0 }, dead: false, health: 100, roll: null, sink: 0, tile: stone, burning: null, hurt(n) { this.health -= n; }, ...extra });
+const person = (extra = {}) => ({ x: 96, y: 60, w: 28, h: 56, velocity: { x: 0, y: 0 }, dead: false, health: 100, roll: null, sink: 0, tile: stone, burning: null, sear(n) { this.health -= n; }, ...extra });
 const field = Fires.fieldOf(game.Particles);
 const stepMap = (n) => {
   for (let i = 0; i < n; i++) {
@@ -159,7 +159,7 @@ assert(leans[0] < leans[1] - 1, `their flames lean back as they run (${leans[0].
 game.player = person({ x: 5000 });
 game.npcs.length = 0;
 
-// people burning: damage in ticks, rolling burns it out three times as fast, water puts it out, lava
+// people burning: damage by the second, rolling burns it out three times as fast, water puts it out, lava
 // sets them alight
 const run = (c, seconds) => {
   for (let k = 0; k < seconds * 60; k++) Burning.check(c, map, 1 / 60);
@@ -167,8 +167,8 @@ const run = (c, seconds) => {
 const a = person();
 game.player = a;
 Burning.setAlight(a, 'fire', 4, 10);
-run(a, 1.01);
-assert(Math.abs(a.health - 90) < 1e-6, `10 a second, in ticks (${a.health})`);
+run(a, 1);
+assert(Math.abs(a.health - 90) < 1e-6, `10 a second (${a.health})`);
 run(a, 3.1);
 assert.strictEqual(a.burning, null, 'burnt out after 4 s');
 const rolling = person({ roll: { angle: 0, time: 0 } });
