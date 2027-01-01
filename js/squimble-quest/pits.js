@@ -15,10 +15,14 @@
 // clear: how long it takes to get clear of the edge, and carry how much of its speed it does that with. deep: how far
 // down it's gone, and dark where it can't be seen any more. wait: till it comes back up. toss: how long you're in the air, from
 // `from` down and `high` over the edge. hurts: you, and hurtsBig the part of its health a boss loses. safe: nothing hits you
-// for this long after. then things that come back up: how long after the one before, and how far apart they land
+// for this long after.
+// pop: things that come back up. every: how long after the one before. from: how far down they start, and high: how far over
+// the edge they get, at random between the two. hops: each time they're in the air, how high (a part of high) and px they
+// have left to go after it, few enough that they never bounce on nothing. scatter: how far apart they land. rest: how long dubloons lie there before they'll fly to you
 const PIT = {
   grace: 0.09, clear: 0.14, carry: 0.12, gravity: 1400, deep: 260, dark: 120, turns: 1.6, wait: 0.35, toss: 0.6, from: 60, high: 70,
-  hurts: 20, hurtsBig: 0.08, safe: 1, every: 0.06, scatter: 30, look: 7,
+  hurts: 20, hurtsBig: 0.08, safe: 1, look: 7,
+  pop: { every: 0.12, from: 110, high: [30, 50], gravity: 800, hops: [[1, 9], [0.22, 2], [0.05, 0]], scatter: 26, rest: 0.8 },
   fallSound: ['swing', 0.55, 0.8], tossSound: ['swing-2', 0.8, 0.8], thud: ['club-slam', 1.6, 0.3], coinSound: 'ui-toss',
 };
 // the sheet (tiles/normal/pit_rock.png), art px: how big a tile is, how many of the far wall join up across and down, then
@@ -161,7 +165,7 @@ const Pits = {
 
   // item's gone in at x, y, so it's coming back. n: how many went in before it at once
   owe(map, item, x, y, n = 0) {
-    this.owed.push({ map, item, x, y, wait: PIT.wait + n * PIT.every });
+    this.owed.push({ map, item, x, y, wait: PIT.wait + n * PIT.pop.every });
   },
 
   update(dt) {
@@ -169,18 +173,56 @@ const Pits = {
       o.wait -= dt;
       if (o.wait > 0) return true;
       const side = this.side(o.map, o.x, o.y);
-      const spot = Drops.clearest(o.map, DUBLOONS.gap, () => Drops.landing(o.map, side.x, side.y, Math.random() * Math.PI * 2, randomBetween(0, PIT.scatter))); // inventory.js
+      const spot = Drops.clearest(o.map, DUBLOONS.gap, () => Drops.landing(o.map, side.x, side.y, Math.random() * Math.PI * 2, randomBetween(0, PIT.pop.scatter))); // inventory.js
       const safe = this.standable(o.map, o.map.colAt(spot.x), o.map.rowAt(spot.y)) ? spot : side;
-      o.map.drops.push({ item: o.item, x: safe.x, y: safe.y, ready: true, from: { x: o.x, y: o.y, height: -PIT.from }, flight: 0, high: PIT.high });
+      o.map.drops.push({ item: o.item, x: safe.x, y: safe.y, ready: true, from: { x: o.x, y: o.y }, flight: 0, high: randomBetween(...PIT.pop.high), rest: PIT.pop.rest });
       playSound(PIT.coinSound, { x: o.x, y: o.y, map: o.map }, null, { rate: randomBetween(0.9, 1.2) }); // sound.js
       return false;
     });
   },
 
-  // the middle of the nearest good ground to world x, y in a pit, on your side of it
+  // each time something popping back up (high px over the edge) is in the air: { high, rise (seconds to the top), time, left }
+  hops(high) {
+    const { from, gravity, hops } = PIT.pop;
+    return hops.map(([part, left], i) => {
+      const fall = Math.sqrt((2 * high * part) / gravity);
+      const rise = i ? fall : Math.sqrt((2 * (high + from)) / gravity);
+      return { high: high * part, rise, time: rise + fall, left };
+    });
+  },
+  popTime(high) {
+    return this.hops(high).reduce((sum, { time }) => sum + time, 0);
+  },
+
+  // where one is, { x, y, height } (Drops.where() in inventory.js)
+  popped({ x, y, from, flight, high }) {
+    let t = flight * this.popTime(high);
+    const far = Math.hypot(x - from.x, y - from.y);
+    let along = 0;
+    let height = 0;
+    for (const hop of this.hops(high)) {
+      const end = Math.max(along, 1 - hop.left / far);
+      if (t < hop.time) {
+        height = hop.high - (PIT.pop.gravity * (t - hop.rise) ** 2) / 2;
+        along = lerp(along, end, t / hop.time);
+        break;
+      }
+      t -= hop.time;
+      along = end;
+    }
+    return { x: lerp(from.x, x, along), y: lerp(from.y, y, along), height };
+  },
+
+  // the middle of the nearest good ground to world x, y in a pit, on your side of it: with no pit between there and you
   side(map, x, y) {
     const you = typeof player !== 'undefined' && map === worldMap && !player.dead ? player : null;
-    const near = you && Math.hypot(you.x - x, you.y - y) < TILE * 12 ? { x: you.stoodAt?.map === map && you.fall ? you.stoodAt.x : you.x, y: feetY(you) } : null;
+    const stood = you?.fall && you.stoodAt?.map === map ? you.stoodAt : you;
+    const near = stood && { x: stood.x, y: stood.y + feetBelowCentre(you.settings) };
+    const across = (at) => {
+      const far = Math.hypot(near.x - at.x, near.y - at.y);
+      for (let px = 0; px < far; px += TILE / 2) if (this.over(map, lerp(at.x, near.x, px / far), lerp(at.y, near.y, px / far))) return true;
+      return false;
+    };
     for (let look = PIT.look; look <= PIT.look * 8; look *= 2) {
       let best = null;
       let least = Infinity;
@@ -189,7 +231,9 @@ const Pits = {
         for (let col = col0 - look; col <= col0 + look; col++) {
           if (!this.standable(map, col, row) || map.get(col, row).liquid) continue;
           const at = { x: (col + 0.5) * TILE, y: (row + 0.5) * TILE };
-          const far = Math.hypot(at.x - x, at.y - y) + (near ? Math.hypot(at.x - near.x, at.y - near.y) * 1.2 : 0);
+          let far = Math.hypot(at.x - x, at.y - y);
+          // the other side's only for when there's nowhere on yours
+          if (far < least && near && across(at)) far += TILE * look * 2;
           if (far < least) [best, least] = [at, far];
         }
       }

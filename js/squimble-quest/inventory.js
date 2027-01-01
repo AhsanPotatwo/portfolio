@@ -1210,10 +1210,11 @@ const Drops = {
   },
 
   // where it is on the ground right now (the shadow) and how high above it. in the air it flies from
-  // the player's middle to where it lands, arcing up by THROW_HEIGHT. money bounces once on the way (DUBLOONS)
+  // the player's middle to where it lands, arcing up by THROW_HEIGHT. money bounces once on the way (DUBLOONS), and what's come up out of a pit has its own way (high)
   where(drop) {
     const t = drop.flight;
     if (t >= 1) return { x: drop.x, y: drop.y, height: drop.sunk ? -(PIT.gravity * drop.sunk ** 2) / 2 : 0 };
+    if (drop.high) return Pits.popped(drop); // pits.js
     const { bounceAt, bounce } = DUBLOONS;
     const bounced = drop.item.type.money && t > bounceAt;
     // how far through the arc, or the bounce after it
@@ -1221,7 +1222,7 @@ const Drops = {
     return {
       x: lerp(drop.from.x, drop.x, t),
       y: lerp(drop.from.y, drop.y, t),
-      height: (bounced ? 0 : lerp(drop.from.height, 0, up)) + 4 * (bounced ? bounce : drop.high ?? THROW_HEIGHT) * up * (1 - up),
+      height: (bounced ? 0 : lerp(drop.from.height, 0, up)) + 4 * (bounced ? bounce : THROW_HEIGHT) * up * (1 - up),
     };
   },
 
@@ -1239,7 +1240,7 @@ const Drops = {
     const fy = feet.y + feet.h / 2;
     map.drops = map.drops.filter((drop) => {
       if (drop.flight < 1) {
-        drop.flight = Math.min(1, drop.flight + dt / (drop.item.type.money || drop.high ? DUBLOONS.time : THROW_TIME));
+        drop.flight = Math.min(1, drop.flight + dt / (drop.high ? Pits.popTime(drop.high) : drop.item.type.money ? DUBLOONS.time : THROW_TIME));
         if (drop.flight >= 1) Object.assign(drop, this.inLiquid(map, drop.x, drop.y, false));
         return true;
       }
@@ -1251,6 +1252,7 @@ const Drops = {
         return false;
       }
       this.bubble(drop, dt);
+      if (drop.rest > 0) drop.rest -= dt;
       if (drop.item.type.money) return player.dead || !this.collect(map, drop, player, fx, fy, dt);
       if (Math.hypot(drop.x - fx, drop.y - fy) > PICKUP_RANGE) {
         drop.ready = true;
@@ -1276,7 +1278,7 @@ const Drops = {
   collect(map, drop, player, fx, fy, dt) {
     const off = Math.hypot(fx - drop.x, fy - drop.y);
     if (off > (drop.liquid ? PICKUP_RANGE : DUBLOONS.got)) {
-      const pulled = !drop.liquid && off < DUBLOONS.near && map.clearLine(drop.x, drop.y, fx, fy);
+      const pulled = !drop.liquid && !(drop.rest > 0) && off < DUBLOONS.near && map.clearLine(drop.x, drop.y, fx, fy);
       drop.speed = pulled ? Math.min(DUBLOONS.top, (drop.speed ?? 0) + DUBLOONS.pull * dt) : 0;
       const step = Math.min(1, (drop.speed * dt) / off);
       drop.x += (fx - drop.x) * step;
@@ -1352,7 +1354,9 @@ const Drops = {
   // money's shadows, as Lighting.layShots() takes them: each coin a disc stood on its edge, turned as far
   // round as its picture is
   shadowLines(map) {
-    return map.drops.filter((drop) => drop.item.type.money && !drop.liquid && this.where(drop).height >= 0).map((drop) => {
+    // none over a pit, there's no floor for it (pits.js)
+    const onFloor = ({ x, y, height }) => height >= 0 && !Pits.over(map, x, y);
+    return map.drops.filter((drop) => drop.item.type.money && !drop.liquid && onFloor(this.where(drop))).map((drop) => {
       const { x, y, up, size, time, art } = this.coin(drop);
       const angle = artLoaded(art) ? (artFrame(art, time) / art.frames) * Math.PI : 0;
       const turn = { x: (Math.cos(angle) * size) / 2, y: (Math.sin(angle) * size) / 2 };

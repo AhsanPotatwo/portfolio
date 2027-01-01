@@ -94,8 +94,9 @@ for (const knocked of [false, true]) {
   assert.strictEqual(boss.health, 100 - Math.round(100 * PIT.hurtsBig));
 }
 
-// what goes in comes back up once, on solid ground, on the side you're on
-for (const row of [5, 13]) {
+// what goes in comes back up once, on solid ground at the edge on the side you're on, however far off you are. it goes
+// smoothly all the way and only bounces on the ground
+for (const row of [1, 5, 13, 19]) {
   const map = ravine();
   game.worldMap = map;
   game.player = someone(10, row);
@@ -103,5 +104,14 @@ for (const row of [5, 13]) {
   for (let t = 0; t < 1; t += dt) Pits.update(dt);
   assert.strictEqual(map.drops.length, 1);
   const at = map.rowAt(map.drops[0].y);
-  assert.ok(row < 8 ? at < 8 : at > 10, `on your side (row ${at}, you on ${row})`);
+  assert.ok(row < 8 ? at === 7 || at === 6 : at === 11 || at === 12, `at the edge on your side (row ${at}, you on ${row})`);
+  const drop = map.drops[0];
+  let last = null;
+  for (let t = 0; t <= Pits.popTime(drop.high); t += dt) {
+    drop.flight = t / Pits.popTime(drop.high);
+    const now = Pits.popped(drop);
+    if (last) assert.ok(Math.hypot(now.x - last.x, now.y - last.y) < 4 && Math.abs(now.height - last.height) < 9, 'no jumps');
+    if (last && last.height > 0 && now.height < 1.5) assert.ok(!Pits.over(map, now.x, now.y + (row < 8 ? -4 : 4)), 'nothing bounces on thin air');
+    last = now;
+  }
 }
