@@ -166,3 +166,18 @@ game.player = footAt(17);
 assert.strictEqual(cuts(), '0,20', 'the lower of two close cuts is kept');
 game.player = footAt(10);
 assert.strictEqual(cuts(), '0,10,20', 'and both when there is room');
+
+// every px of a plant says how far up it is, for its light (lightplants.js), and shrubs are told apart
+for (const name of names) {
+  const n = 64;
+  const bed = Plants.makeBed(OBJECT_TYPES[name], 0, 0, 15);
+  const [px, ups] = [new Int32Array(n * n), new Uint8Array(n * n)];
+  Object.assign(game.PLANT_PEN, { px, ups, stride: n, at: 0, x0: -24, y0: -40, w: n, h: n });
+  for (const s of bed.stems) game.drawStem(bed, s.at);
+  const drawn = [...px.keys()].filter((i) => px[i] !== 0);
+  assert(drawn.length > 20 && drawn.every((i) => ups[i] > 0), `${name}'s px all have a height`);
+  assert(drawn.every((i) => (ups[i] >= game.SHRUB_UP) === (name === 'shrub')), `${name} is ${name === 'shrub' ? '' : 'not '}a shrub to the light`);
+  const high = (row) => Math.max(0, ...drawn.filter((i) => Math.floor(i / n) === row).map((i) => ups[i] % game.SHRUB_UP));
+  const rows = drawn.map((i) => Math.floor(i / n));
+  assert(high(Math.min(...rows)) > high(Math.max(...rows)), `${name}'s top is higher up than its foot`);
+}

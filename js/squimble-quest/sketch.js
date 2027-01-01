@@ -93,6 +93,7 @@
 //   lightshadows.js what blocks light: walls, buildings and standing things' shadows
 //   lightwindows.js light indoors: windows, spotlight pools, beams in the air
 //   lightlanding.js the light through windows on the furniture and people in its way
+//   lightplants.js  the light on grass, flowers and shrubs
 //   lightlive.js    the lights that move and glowing paint, each frame on the lower graphics levels
 //   lightgl.js    lighting's WebGL helpers
 //   glcanvas.js   canvases on the graphics card, for lighting

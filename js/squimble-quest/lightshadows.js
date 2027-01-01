@@ -1462,6 +1462,7 @@ Object.assign(Lighting, {
     // (before the pits, which shade nothing in the air)
     this.sunRays(f);
     Pits.sunIn(f, sun, this.canvases.unlit, this.stored(colour), away); // pits.js
+    this.castShrubs(f, away, shade, world); // lightplants.js
     const lc = this.canvases.light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';

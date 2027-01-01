@@ -217,11 +217,15 @@ Object.assign(Lighting, {
       });
     }
     // plants take the light of whatever's behind them, which is the ground, or near enough. against a building
-    // that's its wall, so a bush by the door was lit in two halves. those get their own, from their feet, and cast nothing
-    const walls = map === worldMap ? list.filter((t) => t.blocks) : [];
-    for (const bed of walls.length ? Plants.shown : []) {
+    // that's its wall, so a bush by the door was lit in two halves. those get their own, from their feet, and cast nothing.
+    // so do shrubs, or the light on the legs of whoever's behind one showed on it
+    // (lightplants.js does all of that better, where it can)
+    const alone = map === worldMap && !this.plantsLit(map);
+    const walls = alone ? list.filter((t) => t.blocks) : [];
+    const shrubs = alone && Graphics.now.people;
+    for (const bed of walls.length || shrubs ? Plants.shown : []) {
       const { x, y, w, h } = Plants.reach(bed); // plants.js
-      if (!walls.some((t) => t.foot.y < y && t.foot.y > y - h && Math.abs(t.foot.x - x) < (t.width + w) / 2)) continue;
+      if (!(shrubs && bed.plant.grows === 'shrub') && !walls.some((t) => t.foot.y < y && t.foot.y > y - h && Math.abs(t.foot.x - x) < (t.width + w) / 2)) continue;
       add(bed, x, y, w, h, 8, { height: h, width: w, top: 0, thick: LIGHTING.thickness, shadow: 'plant', drawBody: () => Plants.drawBed(bed), drawGlow: null, flicker: 1 });
     }
     // the same order sketch.js draws them in
@@ -805,8 +809,10 @@ Object.assign(Lighting, {
       unlit.ctx.globalCompositeOperation = 'source-over';
     }
     const middle = laid[laid.length >> 1];
+    const plants = this.plantLayer(f, lc); // lightplants.js
     for (const t of laid) {
       if (t === middle) yield;
+      plants(t.foot.y);
       paintLoose(t.foot.y);
       cutLoose(t.foot.y);
       shine(t.foot.y);
@@ -902,6 +908,7 @@ Object.assign(Lighting, {
       }
       if (behind) gc.restore();
     }
+    plants(Infinity);
     paintLoose(Infinity);
     cutLoose(Infinity);
     shine(Infinity);

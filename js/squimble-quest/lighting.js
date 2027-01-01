@@ -29,6 +29,7 @@
 //   lightgl.js       WebGL helpers: ShaftGL, and without glcanvas.js, ShadowGL and StripGL
 //   lightlamps.js    step 4: lights with shadows, each on its own slot
 //   lightthings.js   steps 2 and 6: silhouettes, and each thing's own light, rim and glow
+//   lightplants.js   step 6: the light on grass, flowers and shrubs, and shrubs' shadows
 //   lightlive.js     on lower levels, the lights and glowing paint drawn over the light map each frame
 //   lighteditor.js   the Lights boxes, their preview, Help > Lights and buildings, View > Tile heights
 //   objecteditor.js  the object box (picture, size, shadow and lights of an object)
@@ -1340,6 +1341,7 @@ const Lighting = {
     // walls are drawn again over what's behind them on the map being played (drawWallsOver() in
     // tilemap.js), and the things' light under them goes the same way (drawThings())
     f.walls = !scene && map === worldMap;
+    f.lain = this.shrubbed(f); // lightplants.js
     f.things = things;
     // a frame used again (lasts()) does this part again with the characters where they are by then
     // (follow()), or their light trails after them, a silhouette of them where they were. only the patches
@@ -1356,7 +1358,7 @@ const Lighting = {
           c.clip();
         }
       }
-      for (const [from, to] of [[light, sharp], [glow, sharpGlow], [emit, sharpEmit]]) {
+      for (const [from, to] of [[f.lain, sharp], [glow, sharpGlow], [emit, sharpEmit]]) {
         fitCanvas(to, cols * k, rows * k);
         const hc = to.ctx;
         hc.setTransform(1, 0, 0, 1, 0, 0);

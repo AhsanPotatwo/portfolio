@@ -191,6 +191,9 @@ const PLANTS = {
   char: ['#2b221e', '#3a302a', '#4d433c', '#5d5249'],
   // how solid the shade on the floor under it is (0 to 255), and the dark floor under thick grass, which
   // is any this tall (art px)
+  // blades of grass take their light from this much of how high up they are: a field of it is the ground to what
+  // stands in it, and as high as it is, someone's shadow was hardly longer than their feet
+  sunk: 0.5,
   shade: 38,
   floor: 190,
   thickFrom: 8,
@@ -349,6 +352,10 @@ const Plants = {
   // the picture that's showing, and the canvas it's on when it was drawn here (showPicture())
   picture: null,
   canvas: null,
+  // how far up its plant each of its px is, for the light on it (lightplants.js), a byte each: 0 for none, 1 and up
+  // for art px over its stem's foot, and SHRUB_UP and up over the front of a shrub's tile. glcanvas.js draws from it
+  ups: { width: 0, height: 0, bytes: null, alpha: true, stamp: 0, from: 0, to: 0 },
+  spareUps: null,
   bands: [],
   // the shade's part of it, when it was last drawn (clock) and the view it was drawn for
   floor: null,
@@ -1273,7 +1280,14 @@ const Plants = {
     this.next = { x0, y0, w, h, floorH, bands, bandOf, shown: this.shown, view: { ...view }, done: 0 };
     if (away) return PlantWorker.send(this.next);
     this.img = plantImage(this.img, w, h);
-    drawPlantFloor(this.next, this.img);
+    drawPlantFloor(this.next, this.img, this.takeUps());
+  },
+
+  // the last picture's ups, to write the next one's over
+  takeUps() {
+    const ups = this.spareUps;
+    this.spareUps = null;
+    return ups;
   },
 
   // draws the next picture's plants up to number `to`
@@ -1282,9 +1296,11 @@ const Plants = {
   },
 
   // the next picture's the one that shows now
-  // (picture: the worker's, or none for the one drawn here)
-  showPicture(picture = null) {
+  // (the worker's { picture, ups, stride }, or with no picture the one drawn here)
+  showPicture({ picture, ups, stride } = this.next) {
     const { x0, y0, w, h, floorH, bands, view } = this.next;
+    this.spareUps = this.ups.bytes;
+    Object.assign(this.ups, { width: stride, height: ups.length / stride, bytes: ups, stamp: this.ups.stamp + 1, from: 0, to: h });
     this.next = null;
     this.drawnFor = view;
     if (!picture) {
@@ -1314,6 +1330,13 @@ const Plants = {
 
   // the box a bed's drawn in, for its light (things() in lightthings.js): the middle of its foot and its size, world px
   reach: (bed) => ({ x: ((bed.x0 + bed.x1) / 2) * ART_SCALE, y: (Math.max(...bed.stems.map((s) => s.y)) + 1) * ART_SCALE, w: (bed.x1 - bed.x0 + 12) * ART_SCALE, h: (bed.y1 - bed.y0 + bed.tall) * ART_SCALE }),
+
+  // how much of a bed hasn't been cut or burnt down, 0 to 1
+  grown({ numbers }) {
+    let all = 0;
+    for (let at = STEM_LEN; at < numbers.length; at += STEM_SIZE) all += numbers[at];
+    return (all * STEM_SIZE) / numbers.length;
+  },
 
   // just the part of the picture that bed's in, where it is in the world
   drawBed(bed) {
@@ -1350,7 +1373,7 @@ const Plants = {
     img = createImage(w, h);
     const ctx = img.drawingContext;
     const data = ctx.createImageData(w, h);
-    Object.assign(PLANT_PEN, { px: new Int32Array(data.data.buffer), stride: w, x0: -6, y0: -bed.tall, at: 0, w, h });
+    Object.assign(PLANT_PEN, { px: new Int32Array(data.data.buffer), ups: new Uint8Array(w * h), stride: w, x0: -6, y0: -bed.tall, at: 0, w, h });
     for (const s of bed.stems) drawStem(bed, s.at);
     ctx.putImageData(data, 0, 0);
     img.setModified(true);
@@ -1366,18 +1389,23 @@ const Plants = {
   },
 };
 
-// an ImageData at least w x h: img, or a new one if that's too small
+// an ImageData at least w x h: img, or a new one if that's too small. rows of fours, which is how its ups go to the
+// graphics card
 function plantImage(img, w, h) {
+  w = Math.ceil(w / 4) * 4;
   return img && img.width >= w && img.height >= h ? img : new ImageData(Math.max(w, img?.width ?? 0), Math.max(h, img?.height ?? 0));
 }
 
-// the first part of drawing `next` (startPicture()) into img: the dark floor under thick grass
-function drawPlantFloor(next, img) {
+// the first part of drawing `next` (startPicture()) into img: the dark floor under thick grass. ups is an old
+// Plants.ups' bytes to use again, if they're the right size
+function drawPlantFloor(next, img, ups) {
   const { x0, y0, h, shown } = next;
   const stride = img.width;
   const px = new Int32Array(img.data.buffer);
-  Object.assign(next, { px, stride });
+  if (ups?.length !== px.length) ups = new Uint8Array(px.length);
+  Object.assign(next, { px, ups, stride });
   px.fill(0, 0, h * stride);
+  ups.fill(0, 0, h * stride);
   // thick grass with more all round it is dark right across under it, a run of them along a row at once
   const deep = (bed) => bed?.beside === 15 && bed.plant.grows === 'blades' && bed.plant.height[0] >= PLANTS.thickFrom;
   for (let i = 0; i < shown.length; i++) {
@@ -1394,10 +1422,10 @@ function drawPlantFloor(next, img) {
 
 // and the rest: its plants up to number `to`
 function drawPlantBeds(next, to) {
-  const { x0, y0, w, floorH, bands, bandOf, shown, px, stride } = next;
+  const { x0, y0, w, floorH, bands, bandOf, shown, px, ups, stride } = next;
   const shade = PLANTS.shade << 24;
   const pen = PLANT_PEN;
-  Object.assign(pen, { px, stride, x0, w });
+  Object.assign(pen, { px, ups, stride, x0, w });
   const upTo = Math.min(to, shown.length);
   for (; next.done < upTo; next.done++) {
     const bed = shown[next.done];
@@ -1445,12 +1473,19 @@ function plantPx(colour) {
 }
 
 // where stems are drawn (drawStem()): px of a picture stride wide, into a strip of it that starts at px
-// number at, w x h with its top left at art px x0, y0. one for all of them, as there are thousands a frame
-const PLANT_PEN = { px: null, stride: 0, at: 0, x0: 0, y0: 0, w: 0, h: 0 };
+// number at, w x h with its top left at art px x0, y0. one for all of them, as there are thousands a frame. ups
+// (Plants.ups) counts up from `up` at row foot
+const PLANT_PEN = { px: null, ups: null, stride: 0, at: 0, x0: 0, y0: 0, w: 0, h: 0, foot: 0, up: 1 };
+const SHRUB_UP = 128;
+// how far up from the bottom of its tile a shrub's front is
+const SHRUB_FRONT = 2;
 
 function plantDot(x, y, c) {
   const pen = PLANT_PEN;
-  if (x >= 0 && x < pen.w && y >= 0 && y < pen.h) pen.px[pen.at + y * pen.stride + x] = c;
+  if (x < 0 || x >= pen.w || y < 0 || y >= pen.h) return;
+  const i = pen.at + y * pen.stride + x;
+  pen.px[i] = c;
+  pen.ups[i] = pen.up + Math.max(0, pen.foot - y);
 }
 
 // one stem (the one at `at` in its bed's numbers), into PLANT_PEN. it curves over more the further up it is,
@@ -1465,15 +1500,19 @@ function drawStem(bed, at) {
   const { colours } = bed;
   const shrub = P.grows === 'shrub';
   const fern = P.grows === 'fern';
+  const upEach = P.grows === 'blades' ? PLANTS.sunk : 1;
   const bx = f[at + STEM_BX];
   const by = f[at + STEM_BY];
   const seed = f[at + STEM_SEED];
   const burnt = f[at + STEM_BURNT] === 1;
   const paint = f[at + STEM_PAINT];
   const over = Math.min(1, bx * bx + by * by);
-  const { px, stride, at: start, w, h } = PLANT_PEN;
+  const { px, ups, stride, at: start, w, h } = PLANT_PEN;
   const rx = f[at + STEM_X] - PLANT_PEN.x0;
   const ry = f[at + STEM_Y] - PLANT_PEN.y0;
+  // a shrub's one solid thing, standing on the front of its tile
+  PLANT_PEN.foot = shrub ? bed.y1 - SHRUB_FRONT - PLANT_PEN.y0 : ry;
+  PLANT_PEN.up = shrub ? SHRUB_UP : 1;
   // short stems still show being pushed (a shrub's low clumps)
   const lever = shrub ? Math.max(8, high) : high;
   const acrossBy = bx * lever;
@@ -1514,10 +1553,17 @@ function drawStem(bed, at) {
       if (singed && i >= steps - 1) c = colours.char[0];
       // the same as plantDot(), in here since it's most of what drawing a field of grass takes
       const row = y >= 0 && y < h ? start + y * stride : -1;
+      const up = y < ry ? 1 + (ry - y) * upEach : 1;
       // a blade's wider at the foot, and a steep bit doesn't leave gaps
       if (row >= 0) {
-        if (((thick && t < 0.6) || wasX - x > 1) && x + 1 >= 0 && x + 1 < w) px[row + x + 1] = c;
-        if (x - wasX > 1 && x >= 1 && x <= w) px[row + x - 1] = c;
+        if (((thick && t < 0.6) || wasX - x > 1) && x + 1 >= 0 && x + 1 < w) {
+          px[row + x + 1] = c;
+          ups[row + x + 1] = up;
+        }
+        if (x - wasX > 1 && x >= 1 && x <= w) {
+          px[row + x - 1] = c;
+          ups[row + x - 1] = up;
+        }
       }
       wasX = x;
       if (fern && i > 1) {
@@ -1531,7 +1577,10 @@ function drawStem(bed, at) {
           plantDot(flat ? x : x - k, flat ? y - k : y, leaf);
         }
       }
-      if (row >= 0 && x >= 0 && x < w) px[row + x] = c;
+      if (row >= 0 && x >= 0 && x < w) {
+        px[row + x] = c;
+        ups[row + x] = up;
+      }
       if (ear && t > 1 - head.along) {
         const k = i % 2;
         plantDot(x - k, y, ear[k ? 0 : 1]);
@@ -1627,13 +1676,14 @@ const PlantWorker = {
       numbers.set(bed.numbers, from);
       from += bed.numbers.length;
     });
-    this.worker.postMessage({ number: next.number, x0, y0, w, h, floorH, bandOf, bands: bands.map(({ top, sy, h }) => ({ top, sy, h })), kinds, beds, numbers }, [numbers.buffer, beds.buffer]);
+    const spareUps = Plants.takeUps();
+    this.worker.postMessage({ number: next.number, x0, y0, w, h, floorH, bandOf, bands: bands.map(({ top, sy, h }) => ({ top, sy, h })), kinds, beds, numbers, spareUps }, [numbers.buffer, beds.buffer, ...(spareUps ? [spareUps.buffer] : [])]);
   },
 
   // a picture's back. one that's not wanted any more (the map changed) is thrown away
-  got({ number, picture, numbers }) {
+  got({ number, picture, ups, stride, numbers }) {
     this.spare = numbers;
-    if (Plants.next?.number === number) Plants.showPicture(picture);
+    if (Plants.next?.number === number) Plants.showPicture({ picture, ups, stride });
     else picture.close();
   },
 };
@@ -1655,12 +1705,13 @@ if (typeof importScripts === 'function') {
     }
     const next = { ...data, shown, done: 0 };
     img = plantImage(img, w, h);
-    drawPlantFloor(next, img);
+    drawPlantFloor(next, img, data.spareUps);
     drawPlantBeds(next, Infinity);
     if (canvas?.width !== img.width || canvas.height !== img.height) canvas = new OffscreenCanvas(img.width, img.height);
     canvas.getContext('2d').putImageData(img, 0, 0, 0, 0, w, h);
     const picture = canvas.transferToImageBitmap();
-    postMessage({ number: data.number, picture, numbers }, [picture, numbers.buffer]);
+    const { ups, stride } = next;
+    postMessage({ number: data.number, picture, ups, stride, numbers }, [picture, ups.buffer, numbers.buffer]);
   };
   postMessage({ ready: true });
 }

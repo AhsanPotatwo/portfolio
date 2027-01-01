@@ -663,6 +663,46 @@ void main() {
   float cover = u_masked ? texelFetch(u_mask, ivec2(p), 0).a : 1.0;
   o_colour = c * (v_y.w * cover / all);
 }`,
+  // drawRooted(): the light on plants (lightplants.js). u_mask is how far up each of their px is (Plants.ups), v_rect the
+  // part of it this is, v_x.y art px to light px, and v_y.x which to do: 0 all, 1 all but shrubs, 2 only shrubs
+  rooted: `
+int upAt(ivec2 at) {
+  if (at.x < int(v_rect.x) || at.y < int(v_rect.y) || at.x >= int(v_rect.z) || at.y >= int(v_rect.w)) return 0;
+  return int(texelFetch(u_mask, at, 0).a * 255.0 + 0.5);
+}
+vec3 lightAt(vec2 at) {
+  return texelFetch(PIC, ivec2(clamp(at, vec2(0.0), v_extra.zw - 1.0)), 0).rgb;
+}
+void main() {
+  vec2 p = gl_FragCoord.xy;
+  ivec2 at = ivec2(floor(vec2(v_x.x * p.x + v_x.z, v_y.y * p.y + v_y.z)));
+  int v = upAt(at);
+  bool shrub = v >= 128;
+  if (v == 0 || (v_y.x == 1.0 && shrub) || (v_y.x == 2.0 && !shrub)) discard;
+  float up = float(shrub ? v - 128 : v - 1);
+  float from = shrub ? mix(up, max(up, v_paint.x), v_y.w) : up;
+  vec2 root = vec2(v_x.x, v_y.y) * p * v_x.y + vec2(0.0, up) * v_x.y;
+  // nothing that misses its foot shades it further up. what's past it can be in the way there (the foot of a rock)
+  vec3 c = max(lightAt(root), lightAt(root + v_extra.xy * from * v_x.y));
+  if (shrub) {
+    // by lamps, whatever's thin and behind it isn't on its front either: it's as light as it is to each side
+    vec2 side = vec2(12.0 * v_x.y, 0.0);
+    c = mix(c, max(c, min(lightAt(root - side), lightAt(root + side))), v_paint.y);
+    // round: its edges towards the sun brighter, and away from it darker
+    vec2 way = v_paint.zw;
+    float most = length(way);
+    if (most > 0.001) {
+      way /= most;
+      float open = 0.0;
+      for (int i = 1; i <= 4; i++) {
+        vec2 d = way * float(i) * 2.0;
+        open += (upAt(at + ivec2(round(d))) < 128 ? 1.0 : 0.0) - (upAt(at - ivec2(round(d))) < 128 ? 1.0 : 0.0);
+      }
+      c *= 1.0 + most * open * 0.25;
+    }
+  }
+  o_colour = vec4(c, 1.0);
+}`,
   // the light map rolled off towards white (toneFilter() in lighting.js): the table between its 33 places
   tone: `
 uniform float u_tone[33];
@@ -1445,6 +1485,17 @@ class GLContext {
       this.image('draw', three, 0, 0, fw + pad * 2, fh + pad * 2, x0 - pad * shrink, y0 - pad * shrink, (fw + pad * 2) * shrink, (fh + pad * 2) * shrink);
     }
     [this.a, this.b, this.c, this.d, this.e, this.f, this.imageSmoothingEnabled, this.imageSmoothingQuality] = was;
+  }
+
+  // the light on a band of plants (b, one of Plants.bands), from light map img, onto box at. ups, how and only are
+  // Lighting.plantLayer()'s
+  drawRooted(img, ups, b, at, { each, size, shift, behind, solid, relief, dark }, only) {
+    const boxes = this.boxes(Math.floor(at.x), Math.floor(at.y), Math.ceil(at.x + at.w), Math.ceil(at.y + at.h), false);
+    if (!boxes.length) return;
+    const node = GLCanvas.source(img);
+    const mask = GLCanvas.source(ups);
+    const px = b.w / at.w;
+    for (const box of boxes) this.quad('rooted', this.globalCompositeOperation, node, mask, box, px, each, -at.x * px, only, px, b.sy - at.y * px, 0, behind, 0, b.sy, b.w, b.sy + b.h, solid, dark, relief.x, relief.y, shift.x, shift.y, size.w, size.h);
   }
 
   // drawImage() with the picture in perspective: px (u, v) of where it'd go (dx, dy and on, w by h as it
