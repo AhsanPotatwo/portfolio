@@ -1,12 +1,15 @@
 // an outline of whoever's behind something, so you never lose them: white for the player, red for enemies
-// (drawBehindOutlines()). only the part that's hidden by a wall or a standing object has one, a picture px
-// thick. it's drawn over the light and fog (sketch.js), so it shows in the dark too
+// (drawBehindOutlines()). only once most of them is hidden (hiddenShare()), and only on the part that is, by a
+// wall or a standing object, a picture px thick. it's drawn over the light and fog (sketch.js), so it shows in the dark too
 
 const BEHIND = {
   player: '#ffffff',
   enemy: '#ff4a4a',
   // px something has to reach in over their picture to count, so brushing past a barrel draws nothing
   least: 8,
+  // how much of them has to be hidden (0 to 1) for it to start showing, and for all of it to
+  from: 0.85,
+  full: 0.95,
 };
 
 // scratch pictures an art px a pixel, made as they're needed, with everyone hidden side by side: their
@@ -27,17 +30,76 @@ function drawBehindOutlines(characters, objects, map, view) {
     const box = behindBox(c);
     const front = thingsInFront(box, c.y + c.h / 2, boxes, map);
     if (!front.objects.length && !front.walls.length) continue;
-    const spot = { c, box, front, x: w, w: (box.x1 - box.x0) / ART_SCALE, h: (box.y1 - box.y0) / ART_SCALE };
+    const much = Math.min(1, (hiddenShare(c, front, map) - BEHIND.from) / (BEHIND.full - BEHIND.from));
+    if (much <= 0) continue;
+    const spot = { c, box, front, much, x: w, w: (box.x1 - box.x0) / ART_SCALE, h: (box.y1 - box.y0) / ART_SCALE };
     spots.push(spot);
     w += spot.w;
     h = Math.max(h, spot.h);
   }
   if (!spots.length) return;
   const outlines = behindOutlines(spots, w, h, map, view);
-  for (const { box, x, w, h } of spots) {
+  drawingContext.save();
+  for (const { box, much, x, w, h } of spots) {
     const at = snapBox(box.x0, box.y0, w * ART_SCALE, h * ART_SCALE); // art.js
+    drawingContext.globalAlpha = much;
     drawingContext.drawImage(outlines, x, 0, w, h, at.x, at.y, at.w, at.h);
   }
+  drawingContext.restore();
+}
+
+// how much of c is hidden by what's in front of it (thingsInFront()), 0 to 1. goes by every other px of its standing
+// picture and of theirs, so gaps in a fence or between leaves don't hide it, and neither does a tree that's
+// opened up round you (Plants.treeOpening())
+// shortcut: a moving object counts as its first frame, and nothing drawn onto one (a windmill's sails) counts
+function hiddenShare(c, front, map) {
+  const own = characterArt(c.settings, 'idle'); // character.js
+  const corner = artLoaded(own) ? c.pictureCorner() : null;
+  const x0 = corner?.x ?? c.x - c.w / 2;
+  const y0 = corner?.y ?? c.y - c.h / 2;
+  const { w, h } = corner ? characterDrawnSize(c.settings) : c;
+  const body = corner ? pictureSolid(own, 0, artRow(own, c.facing), x0, y0) : () => true;
+  const covers = front.objects.map((o) => objectSolid(o, map));
+  const step = ART_SCALE * 2;
+  let [all, hidden] = [0, 0];
+  for (let y = y0 + step / 2; y < y0 + h; y += step) {
+    for (let x = x0 + step / 2; x < x0 + w; x += step) {
+      if (!body(x, y)) continue;
+      all++;
+      if (front.walls.some((b) => x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1)) hidden++;
+      else hidden += covers.reduce((most, cover) => Math.max(most, cover(x, y)), 0);
+    }
+  }
+  return all ? hidden / all : 0;
+}
+
+// (x, y) => how much object o hides what's behind it there, 0 to 1, world px
+function objectSolid(o, map) {
+  const type = OBJECT_TYPES[o.type];
+  if (type.lightMarker) return () => 0;
+  const art = getArt(map.pictureOf(o), 'object', type.name);
+  // no picture: it's drawn as a box on its tiles
+  if (!artLoaded(art)) return (x, y) => Number(x >= o.col * TILE && x < (o.col + type.width) * TILE && y >= o.row * TILE && y < (o.row + type.height) * TILE);
+  const { w, h } = artDrawnSize(art);
+  const solid = pictureSolid(art, objectFrame(o, art, map) ?? 0, 0, onArtGrid((o.col + type.width / 2) * TILE) - Math.round(w / 2), onArtGrid((o.row + type.height) * TILE) - h);
+  const opening = Plants.treeOpening(o, map, player);
+  if (!opening) return (x, y) => Number(solid(x, y));
+  // as Plants.rubOut() fades it
+  return (x, y) => {
+    const out = Math.hypot(x - opening.x, y - opening.y) / opening.r;
+    return solid(x, y) ? 1 - opening.much * Math.max(0, Math.min(1, (1 - out) / (1 - PLANTS.open))) : 0;
+  };
+}
+
+// (x, y) => is there anything of a frame and row of art there, drawn with its top left at left, top? world px
+function pictureSolid(art, frame, row, left, top) {
+  const px = Plants.pxOf(art); // plants.js
+  const { w, h } = frameSize(art);
+  return (x, y) => {
+    const i = Math.floor((x - left) / art.scale);
+    const j = Math.floor((y - top) / art.scale);
+    return i >= 0 && i < w && j >= 0 && j < h && px[(row * h + j) * art.img.width + frame * w + i] >>> 24 > 127;
+  };
 }
 
 // the box round c's picture with room to spare, world px, with its picture's px on whole art px of it
