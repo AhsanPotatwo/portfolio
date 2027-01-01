@@ -749,7 +749,7 @@ function drawScene() {
   // you and enemies outlined where something's in front of them (behind.js)
   if (!Editor.active) drawBehindOutlines(characters.filter((c) => !c.dead && (c === player || enemies.includes(c))), standing, worldMap, view);
   gameCamera.end();
-  return { view, standing };
+  return { view, standing, characters };
 }
 
 // the world's drawn with a px for each of the art's (ART_SCALE), then scaled up under the text and ui, so everything in
@@ -812,11 +812,13 @@ const Steady = {
   // where each was last frame, and how much of the way there from the grid they are, 0 to 1, and world px
   // that is: { x, y, much, offX, offY }
   of: new WeakMap(),
-  // scratch pictures, an art px a pixel, with everyone down them: their shapes, and what goes over the sheet, twice as wide
+  // scratch pictures, an art px a pixel, with everyone down them: their shapes, what goes over the sheet (twice as
+  // wide), and what's in front of them
   sheets: null,
 
   // real is where they really are, [character, x, y] each, back to front by their feet. inside onTheGrid(), so they're on the grid
-  draw(world, real, dt, standing) {
+  // (drawScene() gives what's on it: standing and characters)
+  draw(world, real, dt, { standing, characters }) {
     const camera = gameCamera;
     const density = pixelDensity();
     const view = camera.view();
@@ -847,9 +849,13 @@ const Steady = {
     }
     if (!spots.length) return;
 
-    const [shape, over] = this.sized(w, h);
+    const [shape, over, cover] = this.sized(w, h);
+    const loose = this.loose(characters, spots, shape);
     drawingInto(shape, () => {
-      for (const spot of spots) this.drawShape(spot, standing, view);
+      for (const spot of spots) this.drawShape(spot);
+    });
+    drawingInto(cover, () => {
+      for (const spot of spots) this.drawCover(spot, standing, loose, view);
     });
     const px = ART_SCALE * camera.zoom;
     // where their boxes are on the sheet
@@ -864,6 +870,15 @@ const Steady = {
     const half = over.width / 2;
     // over and over, so what's see-through (blinking, rolling, the bars) is solid: it's only for its shape
     for (let i = 0; i < 5; i++) for (const at of [0, half]) ctx.drawImage(shape.canvas, at, 0);
+    // less what's in front, or its px would be moved too, in their shape. and a px more of it: on the side they're going,
+    // so they don't slide over its edge, and on the other for what's next to them, so its edge isn't smeared over them
+    ctx.globalCompositeOperation = 'destination-out';
+    for (const { x, y, size, row, covered } of spots) {
+      if (!covered) continue;
+      for (const [at, way] of [[0, 1], [half, -1]]) {
+        for (const dx of new Set([0, Math.sign(x) * way])) for (const dy of new Set([0, Math.sign(y) * way])) ctx.drawImage(cover.canvas, 0, row, size, size, at + dx, row + dy, size, size);
+      }
+    }
     ctx.globalCompositeOperation = 'source-atop';
     for (const { x, y, at, size, row } of spots) {
       ctx.drawImage(world.canvas, at.x - Math.sign(x), at.y - Math.sign(y), size, size, 0, row, size, size);
@@ -880,8 +895,32 @@ const Steady = {
     drawingContext.imageSmoothingEnabled = smooth;
   },
 
-  // everything of theirs that's moved with them, less what's in front of it, as it's drawn on the sheet
-  drawShape({ c, left, top, size, row }, standing, view) {
+  // everyone, the dead and the dropped, in the order drawScene() has them when their feet are level: { c, x, y, r, feet, draw }, all
+  // of each within r of x, y. whoever's in spots is copied off their shapes, which is quicker
+  loose(characters, spots, shape) {
+    const spotOf = new Map(spots.map((spot) => [spot.c, spot]));
+    return [
+      ...characters.map((c) => ({ c, x: c.x, y: c.y, r: c.drawnReach(), feet: c.y + c.h / 2, draw: () => {
+        // over and over while it's blinking see-through, as in behindOutlines() (behind.js)
+        for (let i = c.invincible > 0 || c.safe > 0 ? 8 : 1; i > 0; i--) {
+          const spot = spotOf.get(c);
+          if (spot) {
+            const { left, top, size, row } = spot;
+            drawingContext.drawImage(shape.canvas, 0, row, size, size, left, top, size * ART_SCALE, size * ART_SCALE);
+            continue;
+          }
+          if (!c.dead) c.drawBehind();
+          c.drawBody();
+          if (!c.dead) c.drawHeld();
+        }
+      } })),
+      ...Remains.list.map((r) => ({ x: r.x, y: r.bottom, r: Math.max(artDrawnSize(r.art)?.w ?? 0, artDrawnSize(r.art)?.h ?? 0) + TILE, feet: r.bottom, draw: () => Remains.draw(r) })),
+      ...worldMap.drops.map((d) => [d, Drops.where(d)]).map(([d, at]) => ({ x: at.x, y: at.y, r: at.height + TILE * 2, feet: at.y, draw: () => Drops.draw(d) })),
+    ];
+  },
+
+  // draw() in world positions, kept to a spot's place on the scratch pictures
+  inSpot({ left, top, size, row }, draw) {
     const ctx = drawingContext;
     push();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -889,24 +928,56 @@ const Steady = {
     ctx.rect(0, row, size, size);
     ctx.clip();
     ctx.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -left / ART_SCALE, row - top / ART_SCALE);
-    c.drawBehind();
-    c.drawBody();
-    c.drawHeld();
-    // what's in front of them stays where it is, but not a tree that's opened up round you (plants.js)
-    ctx.globalCompositeOperation = 'destination-out';
+    draw(ctx);
+    pop();
+  },
+
+  // everything of theirs that's moved with them
+  drawShape(spot) {
+    this.inSpot(spot, () => {
+      spot.c.drawBehind();
+      spot.c.drawBody();
+      spot.c.drawHeld();
+      drawBars([spot.c], false);
+    });
+  },
+
+  // what's in front of them, which stays where it is: others, things and walls
+  drawCover(spot, standing, loose, view) {
+    const { c, left, top, size } = spot;
     const feet = c.y + c.h / 2;
     const box = { x0: left, y0: top, x1: left + size * ART_SCALE, y1: top + size * ART_SCALE };
-    for (const o of standing) {
-      const b = worldMap.objectBox(o);
-      if (b.x0 >= box.x1 || b.x1 <= box.x0 || b.y0 >= box.y1 || b.y1 <= box.y0 || worldMap.objectFoot(o) < feet || Plants.treeOpening(o, worldMap, player)) continue;
-      worldMap.drawObject(o, view, false);
-    }
-    ctx.fillStyle = '#000';
-    for (const b of worldMap.wallsInFront(box, feet)) ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
-    // nothing's in front of these
-    ctx.globalCompositeOperation = 'source-over';
-    drawBars([c], false);
-    pop();
+    const over = (b) => b.x0 < box.x1 && b.x1 > box.x0 && b.y0 < box.y1 && b.y1 > box.y0;
+    const own = loose.findIndex((o) => o.c === c);
+    const close = (o) => over({ x0: o.x - o.r, y0: o.y - o.r, x1: o.x + o.r, y1: o.y + o.r });
+    const others = loose.filter((o, i) => (o.feet > feet || (o.feet === feet && i > own)) && close(o));
+    // bars go over everyone, even whoever's in front
+    const barred = loose.filter((o) => o.c && o.c !== c && !npcs.includes(o.c) && close(o)).map((o) => o.c);
+    // not a tree that's opened up round you (plants.js)
+    const things = standing.filter((o) => over(worldMap.objectBox(o)) && worldMap.objectFoot(o) >= feet && !Plants.treeOpening(o, worldMap, player));
+    const walls = worldMap.wallsInFront(box, feet);
+    spot.covered = others.length + barred.length + things.length + walls.length > 0;
+    if (!spot.covered) return;
+    this.inSpot(spot, (ctx) => {
+      const rub = (draw) => {
+        ctx.globalCompositeOperation = 'destination-out';
+        draw();
+        ctx.globalCompositeOperation = 'source-over';
+      };
+      // a swing goes over whoever's stood inside it, as in drawScene()
+      const swing = c.swinging();
+      const near = swing ? feet + swingDepth(swing) : -Infinity; // swings.js
+      const inside = others.filter((o) => o.feet <= near);
+      for (const o of inside) o.draw();
+      if (inside.length) rub(() => c.drawHeld());
+      for (const o of others) if (o.feet > near) o.draw();
+      for (const o of things) worldMap.drawObject(o, view, false);
+      ctx.fillStyle = '#000';
+      for (const b of walls) ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+      drawBars(barred, Teleport.busy() || MagicDoor.busy());
+      // nothing's in front of these
+      rub(() => drawBars([c], false));
+    });
   },
 
   // the scratch pictures, cleared, for w by h of shapes. they only grow, and are never small, as the browser keeps
@@ -916,7 +987,7 @@ const Steady = {
     if (!had || had.width < w || had.height < h || !this.sheets[1].width) {
       const [wide, high] = [w, h].map((v, i) => Math.ceil(Math.max(v, (i ? had?.height : had?.width) ?? 0) / 256) * 256);
       this.sheets?.forEach((g) => g.remove());
-      this.sheets = [wide, wide * 2].map((v) => lightGraphics(v, high)); // lighting.js
+      this.sheets = [wide, wide * 2, wide].map((v) => lightGraphics(v, high)); // lighting.js
     }
     for (const g of this.sheets) {
       const ctx = g.drawingContext;
@@ -1066,7 +1137,7 @@ function draw() {
       drawingInto(world, scene); // lighting.js
       const { x, y } = layWorld(world);
       Backgrounds.lay(x, y, worldMap, shown.view, [player, ...enemies, ...npcs]); // backgrounds.js
-      Steady.draw(world, real, dt, shown.standing);
+      Steady.draw(world, real, dt, shown);
     } else {
       scene();
       Steady.of = new WeakMap();
