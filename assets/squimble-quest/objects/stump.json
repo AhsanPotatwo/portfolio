@@ -1,16 +1,16 @@
 {
   "folder": "Nature/Rocks and logs",
   "colour": "#95643b",
-  "front": [13, 5],
+  "front": [13, 11],
   "standing": true,
   "solid": true,
   "image": {
     "image": "assets/squimble-quest/objects/nature/stump.png"
   },
-  "shadowDepth": 14,
+  "shadowDepth": 22,
   "round": true,
   "hitbox": [
-    36,
-    18
+    48,
+    22
   ]
 }
