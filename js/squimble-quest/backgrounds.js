@@ -171,11 +171,11 @@ const Backgrounds = {
   },
 
   // the sheet the world's being drawn on (worldCanvas() in sketch.js), or null straight on the screen. the camera's
-  // whole px of it shake what's slow and far off back and forth, so the background's kept apart from what's in front of
-  // it, and laid on the screen where it really is (lay())
+  // whole px of it shake what's slow and far off back and forth, so that's laid on the screen again where it really is
+  // (lay())
   sheet: null,
-  // the far off part and what's in front of it, scratch pictures at least as big as the sheet.
-  // they only grow, as the sheet's another size every frame of a zoom
+  // scratch pictures at least as big as the sheet: what's far off, and what's in front of it. they only grow, as the
+  // sheet's another size every frame of a zoom
   apart: null,
   // the world px its picture's off the sheet's grid. what else is far off goes on its grid, not the ground's
   off: { x: 0, y: 0 },
@@ -183,71 +183,28 @@ const Backgrounds = {
   // `off` is left, 0 to 1
   still: { x: 0, y: 0, much: 0 },
 
-  // takes what's far off off the sheet, for the rest to be drawn on nothing
-  lift() {
-    const { canvas } = this.sheet;
-    const { width: w, height: h } = canvas;
-    const had = this.apart?.[0];
-    if (!had || had.width < w || had.height < h) {
-      const [wide, tall] = [Math.max(w, had?.width ?? 0), Math.max(h, had?.height ?? 0)];
-      this.apart?.forEach((g) => g.remove());
-      this.apart = [0, 1].map(() => lightGraphics(wide, tall)); // lighting.js
-    }
-    this.layOnly(this.apart[0], canvas);
-    this.ontoSheet((ctx) => ctx.clearRect(0, 0, w, h));
-  },
-
-  ontoSheet(draw) {
-    const ctx = this.sheet.drawingContext;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    draw(ctx);
-    ctx.restore();
-  },
-
-  // draw() only onto what's there already, for what blends with the ground (the rain's wet, rain.js): over nothing it's
-  // black
-  onGround(draw) {
-    if (!this.sheet) return draw();
-    const front = this.apart[1];
-    this.layOnly(front, this.sheet.canvas);
-    draw();
-    this.ontoSheet((ctx) => {
-      ctx.globalCompositeOperation = 'destination-in';
-      ctx.drawImage(front.canvas, 0, 0);
-    });
-  },
-
-  // and puts it back behind the rest, to be lit
-  join() {
+  // over the sheet on the screen, whose corner's at x, y: what's far off where it really is, then the rest again.
+  // people are who might be stood in front of it
+  lay(x, y, map, view, people) {
     if (!this.sheet) return;
-    const [far, front] = this.apart;
-    this.layOnly(front, this.sheet.canvas);
-    this.ontoSheet((ctx) => {
-      ctx.globalCompositeOperation = 'destination-over';
-      ctx.drawImage(far.canvas, 0, 0);
-    });
-  },
-
-  // over the sheet on the screen, whose corner's at x, y: what's far off where it really is, then the rest again
-  lay(x, y) {
-    if (!this.sheet) return;
-    const [far, front] = this.apart;
-    const { canvas } = this.sheet;
-    const onto = (g, op, from) => {
-      g.drawingContext.globalCompositeOperation = op;
-      g.drawingContext.drawImage(from, 0, 0);
-      g.drawingContext.globalCompositeOperation = 'source-over';
-    };
-    onto(front, 'source-in', canvas);
-    this.layOnly(far, canvas);
-    onto(far, 'destination-out', front.canvas);
     const { zoom, x: cx, y: cy } = gameCamera;
     const moved = Math.abs(cx - this.still.x) + Math.abs(cy - this.still.y) > 0.01;
     const much = moved ? 1 : approach(this.still.much, 0, Steady.settle, deltaTime / 1000); // utils.js
     this.still = { x: cx, y: cy, much };
     const [offX, offY] = [this.off.x, this.off.y].map((v) => gameCamera.pixelSnap(v * much) * zoom);
+    if (!offX && !offY) return;
+    const { canvas } = this.sheet;
     const { width: cols, height: rows } = canvas;
+    const [far, front] = this.scratch(cols, rows);
+    this.drawOpen(far, map, view, people);
+    const onto = (g, op, from) => {
+      g.drawingContext.globalCompositeOperation = op;
+      g.drawingContext.drawImage(from, 0, 0);
+      g.drawingContext.globalCompositeOperation = 'source-over';
+    };
+    onto(front, 'source-over', canvas);
+    onto(front, 'destination-out', far.canvas);
+    onto(far, 'source-in', canvas);
     const [w, h] = [cols * ART_SCALE * zoom, rows * ART_SCALE * zoom];
     const ctx = drawingContext;
     const smooth = ctx.imageSmoothingEnabled;
@@ -257,18 +214,57 @@ const Backgrounds = {
     ctx.imageSmoothingEnabled = smooth;
   },
 
-  layOnly(g, picture) {
-    g.drawingContext.clearRect(0, 0, g.width, g.height);
-    g.drawingContext.drawImage(picture, 0, 0);
+  scratch(w, h) {
+    const had = this.apart?.[0];
+    if (!had || had.width < w || had.height < h) {
+      const [wide, tall] = [Math.max(w, had?.width ?? 0), Math.max(h, had?.height ?? 0)];
+      this.apart?.forEach((g) => g.remove());
+      this.apart = [0, 1].map(() => lightGraphics(wide, tall)); // lighting.js
+    }
+    for (const g of this.apart) g.drawingContext.clearRect(0, 0, g.width, g.height);
+    return this.apart;
   },
 
-  // whether any of it shows
+  // the shape of what's far off on g, a px for each of the sheet's: everywhere, less what's in front of it
+  drawOpen(g, map, view, people) {
+    const density = this.sheet.pixelDensity();
+    // with the sheet's px, so everything rounds to the same ones
+    drawingInto({ _renderer: g._renderer, _pixelDensity: density, drawingContext: g.drawingContext }, () => { // lighting.js
+      const ctx = drawingContext;
+      push();
+      ctx.setTransform(density, 0, 0, density, 0, 0);
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, GAME_W + 8, GAME_H + 8);
+      ctx.globalCompositeOperation = 'destination-out';
+      const { chunks, sx, sy } = TileCache.drawn; // tilemap.js
+      for (const layer of ['base', 'pieces']) TileCache.drawLayer(chunks, layer, sx, sy);
+      gameCamera.begin();
+      // what isn't in those
+      const fillTile = (col, row) => ctx.fillRect(col * TILE, row * TILE, TILE, TILE);
+      for (const c of chunks) for (const [col, row] of c.animated) fillTile(col, row);
+      map.eachTileWith('liquid', map.colAt(view.left), map.colAt(view.right), map.rowAt(view.top), map.rowAt(view.bottom), fillTile);
+      this.drawNear(map, view);
+      const seen = seenIn(view);
+      const over = ({ x0, y0, x1, y1 }) => seen(x0, y0, x1 - x0, y1 - y0) && this.open(map, { left: x0, top: y0, right: x1, bottom: y1 });
+      for (const o of map.builtObjects()) if (!OBJECT_TYPES[o.type].plant && over(map.objectBox(o))) map.drawObject(o, view, false);
+      for (const c of people) {
+        const r = c.drawnReach();
+        if (!c.dead && over({ x0: c.x - r, y0: c.y - r, x1: c.x + r, y1: c.y + r })) c.drawBody();
+      }
+      gameCamera.end();
+      pop();
+    });
+  },
+
+  // whether any of it shows in a box (view), world px
   open(map, view) {
-    if (this.look(map).rising.length) return true;
     const right = map.colAt(view.right) + 1;
     const bottom = map.rowAt(view.bottom) + 1;
     for (let row = map.rowAt(view.top) - 1; row <= bottom; row++) {
-      for (let col = map.colAt(view.left) - 1; col <= right; col++) if (!map.get(col, row)) return true;
+      for (let col = map.colAt(view.left) - 1; col <= right; col++) {
+        const type = map.get(col, row);
+        if (!type || type.rises) return true;
+      }
     }
     return false;
   },
@@ -281,13 +277,11 @@ const Backgrounds = {
   // inside camera.begin/end, before the map
   draw(map, view) {
     const back = backgroundOf(map);
-    const { rock, rising } = this.look(map);
     if (!back || !this.open(map, view)) this.sheet = null;
     if (!back) {
       this.apart?.forEach((g) => g.remove());
       this.apart = null;
     }
-    const seen = (x, y, w, h) => x < view.right && x + w > view.left && y < view.bottom && y + h > view.top;
     if (back) {
       const [from, to, faded] = backgroundTime(back, Lighting.hourOn(map));
       // the next hour's over the last's, as solid as it's got. they're the same shapes
@@ -300,10 +294,17 @@ const Backgrounds = {
       };
       both((time) => this.drawPicture(back, map, view, time));
       for (const layer of back.layers) both((time) => this.drawLayer(layer, map, view, time));
-      this.drawFar(back, map, view, seen);
-      if (this.sheet) this.lift();
-      if (back.under) for (const { x, y, frame } of rock) drawBackgroundFrame(back.under, 8, frame, x, y, seen);
+      this.drawFar(back, map, view, seenIn(view));
     }
+    this.drawNear(map, view);
+  },
+
+  // the rock under the ground, and the tiles that rise
+  drawNear(map, view) {
+    const back = backgroundOf(map);
+    const { rock, rising } = this.look(map);
+    const seen = seenIn(view);
+    if (back?.under) for (const { x, y, frame } of rock) drawBackgroundFrame(back.under, 8, frame, x, y, seen);
     for (const s of rising) {
       // all up in the editor, to see what you're painting
       const down = Editor.active ? 0 : s.down;
@@ -402,6 +403,11 @@ const Backgrounds = {
     }
   },
 };
+
+// whether a box shows in view
+function seenIn(view) {
+  return (x, y, w, h) => x < view.right && x + w > view.left && y < view.bottom && y + h > view.top;
+}
 
 // where a rising tile's drawn: none sit quite square on their tile
 function risingSpot(col, row) {

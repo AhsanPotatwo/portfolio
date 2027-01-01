@@ -149,10 +149,10 @@ class Camera {
   }
 
   // the nearest zoom where an art px is a whole number of the screen's, so they're all the same size. zooming goes
-  // through the ones between, but never stops on them
+  // through the ones between, but never stops on them. they can't be once they're smaller than the screen's
   sharpZoom(zoom) {
     const px = ART_SCALE * pixelDensity();
-    return Math.max(1, Math.round(zoom * px)) / px;
+    return zoom * px < 1 ? zoom : Math.round(zoom * px) / px;
   }
 
   // ---------- every frame ----------

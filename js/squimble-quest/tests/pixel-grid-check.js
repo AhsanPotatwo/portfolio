@@ -12,10 +12,15 @@ const { Camera, ART_SCALE } = load(['config.js', 'utils.js', 'camera.js'], { GAM
 for (density of [1, 1.5, 2, 3, 4]) {
   const camera = new Camera();
   camera.follow({ x: 0, y: 0 });
-  for (const zoom of [1, 1.35, 0.5, 2.2, 0.8]) {
+  for (const zoom of [1, 1.35, 0.5, 2.2, 0.8, 0.25]) {
     camera.zoomTo(zoom);
     for (let i = 0; i < 300; i++) camera.update(1 / 60);
     const px = camera.zoom * ART_SCALE * density;
+    // zoomed out past that, it's wherever you asked
+    if (zoom * ART_SCALE * density < 1) {
+      assert.strictEqual(camera.zoom, zoom);
+      continue;
+    }
     assert(Math.abs(px - Math.round(px)) < 1e-9 && px >= 1, `zoom ${zoom} at ${density} stopped on ${px} real px an art px`);
     if (zoom === 1) assert.strictEqual(camera.zoom, 1);
   }

@@ -647,7 +647,7 @@ function drawScene() {
   const wide = gameCamera.wideView();
   // burnt ground, on the tiles under everything else (fire.js)
   Fires.drawScorch(view, worldMap);
-  Backgrounds.onGround(() => Rain.draw(worldMap, view, wide)); // backgrounds.js, rain.js
+  Rain.draw(worldMap, view, wide); // rain.js
   Footprints.draw(view); // footprints.js
   // shockwaves, and shadows under who's leaping or knocked flying (weapons.js)
   for (const c of [player, ...enemies]) {
@@ -736,7 +736,6 @@ function drawScene() {
   ];
   things.sort((a, b) => a.y - b.y);
   Particles.drawFlyingWith(Mist.join(things), view, worldMap);
-  Backgrounds.join(); // backgrounds.js
   // light and shadow over the map and its things (lighting.js)
   Lighting.draw(gameCamera, worldMap);
   Mist.drawGlow(); // mist.js
@@ -781,7 +780,7 @@ function worldCanvas() {
 }
 
 // puts it on the screen. the camera moves in whole px of it, so it's moved by what's left over, or walking
-// would judder, and its edge px fill the gap that leaves
+// would judder, and its edge px fill the gap that leaves. gives back where its corner went
 function layWorld(world) {
   const { canvas } = world;
   const ctx = drawingContext;
@@ -801,7 +800,7 @@ function layWorld(world) {
   if (y + h < GAME_H) ctx.drawImage(canvas, 0, rows - 1, cols, 1, x, y + h, w, px);
   ctx.drawImage(canvas, 0, 0, cols, rows, x, y, w, h);
   ctx.imageSmoothingEnabled = smooth;
-  Backgrounds.lay(x, y); // backgrounds.js
+  return { x, y };
 }
 
 // the player and enemies on the screen: on whole art px the camera glides past them unevenly, and anyone keeping up with
@@ -863,8 +862,8 @@ const Steady = {
     // all of one before the next, since going between canvases is what's slow
     const ctx = over.drawingContext;
     const half = over.width / 2;
-    ctx.drawImage(shape.canvas, 0, 0);
-    ctx.drawImage(shape.canvas, half, 0);
+    // over and over, so what's see-through (blinking, rolling, the bars) is solid: it's only for its shape
+    for (let i = 0; i < 5; i++) for (const at of [0, half]) ctx.drawImage(shape.canvas, at, 0);
     ctx.globalCompositeOperation = 'source-atop';
     for (const { x, y, at, size, row } of spots) {
       ctx.drawImage(world.canvas, at.x - Math.sign(x), at.y - Math.sign(y), size, size, 0, row, size, size);
@@ -890,12 +889,9 @@ const Steady = {
     ctx.rect(0, row, size, size);
     ctx.clip();
     ctx.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -left / ART_SCALE, row - top / ART_SCALE);
-    // over and over what's see-through (blinking, rolling, the bars), so it's solid: it's only for its shape
-    for (let i = c.invincible > 0 || c.safe > 0 || c.roll ? 6 : 1; i > 0; i--) {
-      c.drawBehind();
-      c.drawBody();
-      c.drawHeld();
-    }
+    c.drawBehind();
+    c.drawBody();
+    c.drawHeld();
     // what's in front of them stays where it is, but not a tree that's opened up round you (plants.js)
     ctx.globalCompositeOperation = 'destination-out';
     const feet = c.y + c.h / 2;
@@ -905,10 +901,11 @@ const Steady = {
       if (b.x0 >= box.x1 || b.x1 <= box.x0 || b.y0 >= box.y1 || b.y1 <= box.y0 || worldMap.objectFoot(o) < feet || Plants.treeOpening(o, worldMap, player)) continue;
       worldMap.drawObject(o, view, false);
     }
+    ctx.fillStyle = '#000';
     for (const b of worldMap.wallsInFront(box, feet)) ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
     // nothing's in front of these
     ctx.globalCompositeOperation = 'source-over';
-    for (let i = 0; i < 4; i++) drawBars([c], false);
+    drawBars([c], false);
     pop();
   },
 
@@ -1067,9 +1064,13 @@ function draw() {
     };
     if (world) {
       drawingInto(world, scene); // lighting.js
-      layWorld(world);
+      const { x, y } = layWorld(world);
+      Backgrounds.lay(x, y, worldMap, shown.view, [player, ...enemies, ...npcs]); // backgrounds.js
       Steady.draw(world, real, dt, shown.standing);
-    } else scene();
+    } else {
+      scene();
+      Steady.of = new WeakMap();
+    }
     const { view } = shown;
     gameCamera.begin();
     for (const enemy of enemies) {
