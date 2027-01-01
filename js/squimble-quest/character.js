@@ -1212,20 +1212,25 @@ class Character {
   // that drains away (trailHealth). UI_ART's healthBar and healthFill (config.js) replace the dark
   // back and the colour. it goes down with the head in a liquid (drawInLiquid())
   drawHealthBar() {
-    const w = this.w + 8;
-    const x = Math.round(this.x - w / 2);
-    const y = Math.round(this.y - this.h / 2 + this.sink * this.h - this.air) - 10;
+    // all in whole art px (onArtGrid() in art.js), and some left for as long as there's any
+    const px = ART_SCALE;
+    const w = onArtGrid(this.w + 8);
+    const x = onArtGrid(this.x - w / 2);
+    const y = onArtGrid(this.y - this.h / 2 + this.sink * this.h - this.air) - 10;
+    const part = (health) => (health > 0 ? Math.max(px, onArtGrid(w * (health / this.maxHealth))) : 0);
     noStroke();
-    if (!drawArtBox(uiArt('healthBar'), x - 1, y - 1, w + 2, 7)) { // art.js
+    if (!drawArtBox(uiArt('healthBar'), x - px, y - px, w + px * 2, px * 4)) { // art.js
       fill(0, 0, 0, 160);
-      rect(x - 1, y - 1, w + 2, 7, 2);
+      rect(x, y - px, w, px * 4);
+      rect(x - px, y, px, px * 2);
+      rect(x + w, y, px, px * 2);
     }
     fill(255, 255, 255, 200);
-    rect(x, y, w * (this.trailHealth / this.maxHealth), 5, 2);
-    const left = w * (this.health / this.maxHealth);
-    if (!drawArtBox(uiArt('healthFill'), x, y, left, 5)) {
+    rect(x, y, part(this.trailHealth), px * 2);
+    const left = part(this.health);
+    if (!drawArtBox(uiArt('healthFill'), x, y, left, px * 2)) {
       fill(this.settings.healthBarColour);
-      rect(x, y, left, 5, 2);
+      rect(x, y, left, px * 2);
     }
   }
 
@@ -1235,16 +1240,17 @@ class Character {
     if (this.breath >= ROLL.breaths || !(this.roll || this.rollCooldown > 0 || this.fighting > 0 || this.winded > 0)) return;
     const [w, h, gap] = [10, 4, 2];
     const shake = this.winded > 0 ? Math.round(Math.sin(this.winded * 60) * 2) : 0;
-    const left = Math.round(this.x - (ROLL.breaths * (w + gap) - gap) / 2) + shake;
-    const y = Math.round(this.y - this.h / 2 + this.sink * this.h - this.air) - 18;
+    const across = ROLL.breaths * (w + gap) - gap;
+    const left = onArtGrid(this.x - across / 2 + shake);
+    const y = onArtGrid(this.y - this.h / 2 + this.sink * this.h - this.air) - 20;
     noStroke();
+    fill(0, 0, 0, 160);
+    rect(left - ART_SCALE, y - ART_SCALE, across + ART_SCALE * 2, h + ART_SCALE * 2);
     for (let i = 0; i < ROLL.breaths; i++) {
       const x = left + i * (w + gap);
       const full = constrain(this.breath - i, 0, 1);
-      fill(0, 0, 0, 160);
-      rect(x - 1, y - 1, w + 2, h + 2);
       fill(full === 1 ? uiLook().accent : 'rgba(255, 255, 255, 0.55)');
-      rect(x, y, Math.round(w * full), h);
+      rect(x, y, onArtGrid(w * full), h);
     }
   }
 
@@ -1265,15 +1271,16 @@ class Character {
   // a little bar under its feet, `part` of it full (0 to 1), grown px bigger all round
   drawFeetBar(part, colour, grown = 0, alpha = 1) {
     const [w, h] = [40, 4];
-    const x = Math.round(this.x) - w / 2;
-    const y = Math.round(this.y + this.h / 2) + 10;
+    const x = onArtGrid(this.x) - w / 2;
+    const y = onArtGrid(this.y + this.h / 2) + 10;
+    const edge = ART_SCALE + grown;
     push();
     drawingContext.globalAlpha *= alpha;
     noStroke();
     fill(0, 0, 0, 160);
-    rect(x - 1 - grown, y - 1 - grown, w + 2 + grown * 2, h + 2 + grown * 2);
+    rect(x - edge, y - edge, w + edge * 2, h + edge * 2);
     fill(colour);
-    rect(x - grown, y - grown, Math.round(w * part) + grown * 2, h + grown * 2);
+    rect(x - grown, y - grown, onArtGrid(w * part) + grown * 2, h + grown * 2);
     pop();
   }
 

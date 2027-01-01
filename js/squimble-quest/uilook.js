@@ -62,6 +62,21 @@ function pxBlob(x, y, w, h, colour) {
   rect(x + w - p, y + p, p, h - p * 2);
 }
 
+// a round one in rows of ui pixels, rx and ry of them from its middle at x, y to its edge, with a hole in it `hole` of
+// them across its middle each way
+function pxDisc(x, y, rx, ry, colour, hole = 0) {
+  const p = UI_PX;
+  const half = (row, r, across) => (Math.abs(row + 0.5) < r ? Math.round(Math.sqrt(1 - ((row + 0.5) / r) ** 2) * across) : 0);
+  noStroke();
+  fill(colour);
+  for (let row = -ry; row < ry; row++) {
+    const out = half(row, ry, rx);
+    const gap = half(row, hole, hole);
+    if (!gap) rect(x - out * p, y + row * p, out * 2 * p, p);
+    else for (const left of [-out, gap]) rect(x + left * p, y + row * p, (out - gap) * p, p);
+  }
+}
+
 // a stitch line, two ui pixels on and two off, length game px along from x, y. lined up so both ends
 // match
 function pxDashes(x, y, length, across, colour) {

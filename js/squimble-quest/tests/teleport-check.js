@@ -9,7 +9,7 @@ const { load } = require('./load');
 const maps = [0, 1].map((i) => ({ objects: [], warp: () => ({ col: 9, row: i, cols: 1, rows: 1 }), objectsAt: () => [{ type: 'pad', col: 8, row: 0 }] }));
 const sounds = [];
 const printed = [];
-const game = load(['config.js', 'teleport.js'], {
+const game = load(['config.js', 'art.js', 'teleport.js'], {
   constrain: (v, low, high) => Math.min(high, Math.max(low, v)),
   lerp: (a, b, t) => a + (b - a) * t,
   hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),

@@ -11,7 +11,7 @@ const door = { type: 'magic-door', col: 0, row: 0 };
 const maps = [0, 1].map(() => ({ warp: () => ({ col: 0, row: 1, cols: 2, rows: 1 }), objectsAt: (col, row) => (row === 0 ? [door] : []) }));
 const sounds = [];
 let painted = null;
-const game = load(['config.js', 'utils.js', 'teleport.js', 'magicdoor.js'], {
+const game = load(['config.js', 'utils.js', 'art.js', 'teleport.js', 'magicdoor.js'], {
   constrain: (v, low, high) => Math.min(high, Math.max(low, v)),
   lerp: (a, b, t) => a + (b - a) * t,
   hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),

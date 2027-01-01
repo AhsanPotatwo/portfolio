@@ -636,7 +636,7 @@ function updatePlaying(dt, aim) {
   DeathScreen.update(dt, Input.wasPressed('interact'));
 }
 
-// the world and everything in it but text, lit, in world positions: { view, characters }, those near the screen
+// the world and everything in it but text, lit, in world positions: { view, standing (the standing objects on screen) }
 function drawScene() {
   gameCamera.begin();
   drawWorld(gameCamera, worldMap, Debug.shows('grid'));
@@ -647,7 +647,7 @@ function drawScene() {
   const wide = gameCamera.wideView();
   // burnt ground, on the tiles under everything else (fire.js)
   Fires.drawScorch(view, worldMap);
-  Rain.draw(worldMap, view, wide); // rain.js
+  Backgrounds.onGround(() => Rain.draw(worldMap, view, wide)); // backgrounds.js, rain.js
   Footprints.draw(view); // footprints.js
   // shockwaves, and shadows under who's leaping or knocked flying (weapons.js)
   for (const c of [player, ...enemies]) {
@@ -736,6 +736,7 @@ function drawScene() {
   ];
   things.sort((a, b) => a.y - b.y);
   Particles.drawFlyingWith(Mist.join(things), view, worldMap);
+  Backgrounds.join(); // backgrounds.js
   // light and shadow over the map and its things (lighting.js)
   Lighting.draw(gameCamera, worldMap);
   Mist.drawGlow(); // mist.js
@@ -749,23 +750,32 @@ function drawScene() {
   // you and enemies outlined where something's in front of them (behind.js)
   if (!Editor.active) drawBehindOutlines(characters.filter((c) => !c.dead && (c === player || enemies.includes(c))), standing, worldMap, view);
   gameCamera.end();
-  return { view, characters };
+  return { view, standing };
 }
 
-// on levels that draw the world with fewer px than the text and ui over it (worldDensity in graphics.js), its own
-// canvas, or null to draw it straight on. zoomed in, art px wouldn't be whole px on it
+// the world's drawn with a px for each of the art's (ART_SCALE), then scaled up under the text and ui, so everything in
+// it is on one pixel grid, even what's turned, scaled or between two px (weapons, particles, shadows, light...).
+// null draws it straight on, zoomed out so far that the art's px are smaller than the screen's
 let worldSheet = null;
 function worldCanvas() {
-  const density = Graphics.now.worldDensity;
-  if (!density || density >= pixelDensity() || gameCamera.zoom !== 1 || Editor.active) return null;
-  if (worldSheet?.pixelDensity() !== density) {
-    worldSheet?.remove();
-    const g = createGraphics(GAME_W, GAME_H);
-    g.pixelDensity(density);
+  const { zoom } = gameCamera;
+  const density = 1 / (ART_SCALE * zoom);
+  if (density >= pixelDensity()) return null;
+  const px = ART_SCALE * zoom;
+  const cols = Math.ceil(GAME_W / px - 0.01);
+  const rows = Math.ceil(GAME_H / px - 0.01);
+  if (!worldSheet) {
+    const g = createGraphics(2, 2);
     g.noSmooth();
     // the graphics card reset, and it's forgotten its settings (remakePictures() in art.js)
-    g.canvas.addEventListener('contextrestored', () => { if (worldSheet === g) worldSheet = null; });
+    g.canvas.addEventListener('contextrestored', () => { if (worldSheet === g) { g.remove(); worldSheet = null; } });
     worldSheet = g;
+  }
+  if (worldSheet.pixelDensity() !== density || worldSheet.canvas.width !== cols || worldSheet.canvas.height !== rows) {
+    worldSheet.pixelDensity(density);
+    // a hair over, as p5 rounds down
+    worldSheet.resizeCanvas((cols + 0.01) * px, (rows + 0.01) * px);
+    worldSheet.noSmooth();
   }
   return worldSheet;
 }
@@ -775,18 +785,181 @@ function worldCanvas() {
 function layWorld(world) {
   const { canvas } = world;
   const ctx = drawingContext;
-  const px = 1 / world.pixelDensity();
-  const whole = (v) => Math.round(v / px) * px;
-  const x = whole(gameCamera.x + gameCamera.shakeX) - gameCamera.pixelSnap(gameCamera.x + gameCamera.shakeX);
-  const y = whole(gameCamera.y + gameCamera.shakeY) - gameCamera.pixelSnap(gameCamera.y + gameCamera.shakeY);
-  const w = canvas.width;
-  const h = canvas.height;
+  const camera = gameCamera;
+  const px = ART_SCALE * camera.zoom;
+  const over = (v) => (Math.round(v / ART_SCALE) * ART_SCALE - camera.pixelSnap(v)) * camera.zoom;
+  // whole px of it to the middle, like Camera.middle()
+  const x = over(camera.x + camera.shakeX) + GAME_W / 2 - Math.round(GAME_W / 2 / px) * px;
+  const y = over(camera.y + camera.shakeY) + GAME_H / 2 - Math.round(GAME_H / 2 / px) * px;
+  const { width: cols, height: rows } = canvas;
+  const [w, h] = [cols * px, rows * px];
   const smooth = ctx.imageSmoothingEnabled;
   ctx.imageSmoothingEnabled = false;
-  if (x) ctx.drawImage(canvas, x > 0 ? 0 : w - 1, 0, 1, h, x > 0 ? 0 : GAME_W - px, 0, px, GAME_H);
-  if (y) ctx.drawImage(canvas, 0, y > 0 ? 0 : h - 1, w, 1, 0, y > 0 ? 0 : GAME_H - px, GAME_W, px);
-  ctx.drawImage(canvas, 0, 0, w, h, x, y, GAME_W, GAME_H);
+  if (x > 0) ctx.drawImage(canvas, 0, 0, 1, rows, x - px, y, px, h);
+  if (x + w < GAME_W) ctx.drawImage(canvas, cols - 1, 0, 1, rows, x + w, y, px, h);
+  if (y > 0) ctx.drawImage(canvas, 0, 0, cols, 1, x, y - px, w, px);
+  if (y + h < GAME_H) ctx.drawImage(canvas, 0, rows - 1, cols, 1, x, y + h, w, px);
+  ctx.drawImage(canvas, 0, 0, cols, rows, x, y, w, h);
   ctx.imageSmoothingEnabled = smooth;
+  Backgrounds.lay(x, y); // backgrounds.js
+}
+
+// the player and enemies on the screen: on whole art px the camera glides past them unevenly, and anyone keeping up with
+// it looks like they're shaking. so while they move, their px (lit and all) are laid again over the sheet, right where
+// they are, and they settle back onto the grid once they stop
+const Steady = {
+  // how fast they settle
+  settle: 14,
+  // where each was last frame, and how much of the way there from the grid they are, 0 to 1, and world px
+  // that is: { x, y, much, offX, offY }
+  of: new WeakMap(),
+  // scratch pictures, an art px a pixel, with everyone down them: their shapes, and what goes over the sheet, twice as wide
+  sheets: null,
+
+  // real is where they really are, [character, x, y] each, back to front by their feet. inside onTheGrid(), so they're on the grid
+  draw(world, real, dt, standing) {
+    const camera = gameCamera;
+    const density = pixelDensity();
+    const view = camera.view();
+    const spots = [];
+    let [w, h] = [256, 0];
+    for (const [c, cx, cy] of real) {
+      const was = this.of.get(c);
+      const moved = was && Math.abs(cx - was.x) + Math.abs(cy - was.y) > 0.01;
+      const much = moved ? 1 : approach(was?.much ?? 0, 0, this.settle, dt);
+      const now = { x: cx, y: cy, much, offX: 0, offY: 0 };
+      this.of.set(c, now);
+      if (c.dead || Editor.active || (c === player && (Teleport.busy() || MagicDoor.busy()))) continue;
+      const far = c.drawnReach();
+      if (c.x + far < view.left || c.x - far > view.right || c.y + far < view.top || c.y - far > view.bottom) continue;
+      const on = camera.drawnPosition(c.x, c.y);
+      // rounded once, from where they are to the camera, or two roundings would shake them by a px
+      const whole = (v) => Math.round(v * density) / density;
+      const x = whole((whole((cx - camera.x - camera.shakeX) * camera.zoom) + GAME_W / 2 - on.x) * much);
+      const y = whole((whole((cy - camera.y - camera.shakeY) * camera.zoom) + GAME_H / 2 - on.y) * much);
+      if (!x && !y) continue;
+      now.offX = x / camera.zoom;
+      now.offY = y / camera.zoom;
+      // the box round them, from a whole art px: world px, and its size in art px
+      const reach = Math.ceil(far / ART_SCALE);
+      spots.push({ c, x, y, left: c.x - reach * ART_SCALE, top: c.y - reach * ART_SCALE, size: reach * 2, row: h });
+      w = Math.max(w, reach * 2);
+      h += reach * 2;
+    }
+    if (!spots.length) return;
+
+    const [shape, over] = this.sized(w, h);
+    drawingInto(shape, () => {
+      for (const spot of spots) this.drawShape(spot, standing, view);
+    });
+    const px = ART_SCALE * camera.zoom;
+    // where their boxes are on the sheet
+    drawingInto(world, () => {
+      for (const spot of spots) {
+        const corner = camera.drawnPosition(spot.left, spot.top);
+        spot.at = { x: Math.round(corner.x / px), y: Math.round(corner.y / px) };
+      }
+    });
+    // all of one before the next, since going between canvases is what's slow
+    const ctx = over.drawingContext;
+    const half = over.width / 2;
+    ctx.drawImage(shape.canvas, 0, 0);
+    ctx.drawImage(shape.canvas, half, 0);
+    ctx.globalCompositeOperation = 'source-atop';
+    for (const { x, y, at, size, row } of spots) {
+      ctx.drawImage(world.canvas, at.x - Math.sign(x), at.y - Math.sign(y), size, size, 0, row, size, size);
+      ctx.drawImage(world.canvas, at.x, at.y, size, size, half, row, size, size);
+    }
+    const smooth = drawingContext.imageSmoothingEnabled;
+    drawingContext.imageSmoothingEnabled = false;
+    for (const { x, y, left, top, size, row } of spots) {
+      const corner = camera.drawnPosition(left, top);
+      // what's next to them over the edge they're leaving, then them
+      drawingContext.drawImage(over.canvas, 0, row, size, size, corner.x, corner.y, size * px, size * px);
+      drawingContext.drawImage(over.canvas, half, row, size, size, corner.x + x, corner.y + y, size * px, size * px);
+    }
+    drawingContext.imageSmoothingEnabled = smooth;
+  },
+
+  // everything of theirs that's moved with them, less what's in front of it, as it's drawn on the sheet
+  drawShape({ c, left, top, size, row }, standing, view) {
+    const ctx = drawingContext;
+    push();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.beginPath();
+    ctx.rect(0, row, size, size);
+    ctx.clip();
+    ctx.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -left / ART_SCALE, row - top / ART_SCALE);
+    // over and over what's see-through (blinking, rolling, the bars), so it's solid: it's only for its shape
+    for (let i = c.invincible > 0 || c.safe > 0 || c.roll ? 6 : 1; i > 0; i--) {
+      c.drawBehind();
+      c.drawBody();
+      c.drawHeld();
+    }
+    // what's in front of them stays where it is, but not a tree that's opened up round you (plants.js)
+    ctx.globalCompositeOperation = 'destination-out';
+    const feet = c.y + c.h / 2;
+    const box = { x0: left, y0: top, x1: left + size * ART_SCALE, y1: top + size * ART_SCALE };
+    for (const o of standing) {
+      const b = worldMap.objectBox(o);
+      if (b.x0 >= box.x1 || b.x1 <= box.x0 || b.y0 >= box.y1 || b.y1 <= box.y0 || worldMap.objectFoot(o) < feet || Plants.treeOpening(o, worldMap, player)) continue;
+      worldMap.drawObject(o, view, false);
+    }
+    for (const b of worldMap.wallsInFront(box, feet)) ctx.fillRect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
+    // nothing's in front of these
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 4; i++) drawBars([c], false);
+    pop();
+  },
+
+  // the scratch pictures, cleared, for w by h of shapes. they only grow, and are never small, as the browser keeps
+  // little ones off the graphics card, and copying from it to them is slow
+  sized(w, h) {
+    const [had] = this.sheets ?? [];
+    if (!had || had.width < w || had.height < h || !this.sheets[1].width) {
+      const [wide, high] = [w, h].map((v, i) => Math.ceil(Math.max(v, (i ? had?.height : had?.width) ?? 0) / 256) * 256);
+      this.sheets?.forEach((g) => g.remove());
+      this.sheets = [wide, wide * 2].map((v) => lightGraphics(v, high)); // lighting.js
+    }
+    for (const g of this.sheets) {
+      const ctx = g.drawingContext;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, g.width, g.height);
+    }
+    return this.sheets;
+  },
+};
+
+// runs draw() with everyone on whole art px, so all of them (body, paws, weapon, bars) moves together
+function onTheGrid(draw) {
+  const moved = [player, ...enemies, ...npcs].map((c) => [c, c.x, c.y]);
+  const real = moved.slice(0, 1 + enemies.length).sort((a, b) => a[2] + a[0].h / 2 - b[2] - b[0].h / 2);
+  for (const [c] of moved) {
+    c.x = onArtGrid(c.x); // art.js
+    c.y = onArtGrid(c.y);
+  }
+  try {
+    draw(real);
+  } finally {
+    for (const [c, cx, cy] of moved) {
+      c.x = cx;
+      c.y = cy;
+    }
+  }
+}
+
+// health bars, meters and stars over the light, fog and glowing paint, so they stay readable in the dark and in front of a
+// lit door without lighting the ground round them (npcs and the dead have none)
+function drawBars(characters, onTheWay) {
+  const shown = characters.filter((c) => !c.dead && !(c === player && onTheWay));
+  for (const c of shown) if (c.trailHealth < c.maxHealth) c.drawHealthBar();
+  for (const c of shown) drawDazed(c); // weapons.js
+  if (!shown.includes(player)) return;
+  player.drawBreath();
+  player.drawWindup();
 }
 
 function draw() {
@@ -881,23 +1054,32 @@ function draw() {
   // 3. draw, from back to front. the warp graph and the sound editor cover the whole screen
   // (warpgraph.js, soundeditor.js), so skip drawing the world under them. a big map with lots of warps
   // is slow and would slow them down
-  if (!WarpGraph.active && !SoundEditor.active) {
+  if (!WarpGraph.active && !SoundEditor.active) onTheGrid((real) => {
     const world = worldCanvas();
-    let shown;
-    if (world) {
-      drawingInto(world, () => { shown = drawScene(); }); // lighting.js
-      layWorld(world);
-    } else shown = drawScene();
-    const { view, characters } = shown;
-    gameCamera.begin();
-    // health bars over the light, fog and glowing paint, so they stay readable in the dark and in
-    // front of a lit door without lighting the ground round them (npcs and the dead have none)
     const onTheWay = Teleport.busy() || MagicDoor.busy();
-    for (const c of [player, ...enemies]) if (!c.dead && !(c === player && onTheWay) && c.trailHealth < c.maxHealth) c.drawHealthBar();
-    for (const c of [player, ...enemies]) if (!c.dead && !(c === player && onTheWay)) drawDazed(c); // weapons.js
-    if (!player.dead && !onTheWay) player.drawBreath();
-    if (!player.dead && !onTheWay) player.drawWindup();
-    for (const enemy of enemies) enemy.drawMeter(); // enemy.js
+    let shown;
+    Backgrounds.sheet = world; // backgrounds.js
+    const scene = () => {
+      shown = drawScene();
+      gameCamera.begin();
+      drawBars([player, ...enemies], onTheWay);
+      gameCamera.end();
+    };
+    if (world) {
+      drawingInto(world, scene); // lighting.js
+      layWorld(world);
+      Steady.draw(world, real, dt, shown.standing);
+    } else scene();
+    const { view } = shown;
+    gameCamera.begin();
+    for (const enemy of enemies) {
+      const { offX = 0, offY = 0 } = Steady.of.get(enemy) ?? {};
+      enemy.x += offX;
+      enemy.y += offY;
+      enemy.drawWords(); // enemy.js
+      enemy.x -= offX;
+      enemy.y -= offY;
+    }
     // over everything, so they're never hidden behind someone (weapons.js)
     DamageNumbers.draw();
     // your pixels in a teleporter, and the dark closing in
@@ -921,7 +1103,7 @@ function draw() {
     gameCamera.end();
     // red round the edges when the player's just been hit (hud.js)
     if (!Editor.active) drawHurtFlash(player);
-  }
+  });
   // dark with "You died" over the world while dead, not in the editor, and its Respawn button not over
   // the pause menu (deathscreen.js)
   DeathScreen.draw(!Editor.active, !Editor.active && !paused);

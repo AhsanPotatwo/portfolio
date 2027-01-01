@@ -307,11 +307,13 @@ const Grading = {
     const { gl, canvas, scene } = this.card;
     const ctx = drawingContext;
     const from = ctx.canvas;
-    if (canvas.width !== from.width || canvas.height !== from.height) {
-      canvas.width = from.width;
-      canvas.height = from.height;
-      gl.viewport(0, 0, canvas.width, canvas.height);
+    const { width, height } = from;
+    // it only grows, and uses its bottom left corner: a new size every frame of a zoom took 5 ms each
+    if (canvas.width < width || canvas.height < height) {
+      canvas.width = Math.max(canvas.width, width);
+      canvas.height = Math.max(canvas.height, height);
     }
+    gl.viewport(0, 0, width, height);
     this.useCube(g, 1, [day]);
     this.useCube(day || g, 2, [g]);
     gl.bindTexture(gl.TEXTURE_2D, scene);
@@ -324,7 +326,7 @@ const Grading = {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(canvas, 0, 0);
+    ctx.drawImage(canvas, 0, canvas.height - height, width, height, 0, 0, width, height);
     ctx.restore();
   },
 };

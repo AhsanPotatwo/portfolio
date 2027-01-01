@@ -75,6 +75,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 - The editor always shows the design: opening it respawns characters and restocks items.
 - Make placed things only with `addObject()`, `addItem()`, `addSpawn()`, and change them in place, so they keep their `id`.
 - A map's name is its file name, and warps link by name. Renaming breaks links (they show red in the editor).
+- The world is drawn with one px for each art px (`worldCanvas()` in `sketch.js`), then scaled up. Anything but text goes in `drawScene()` or `drawBars()` so it's on that grid. What has to be drawn over it goes through `onArtGrid()`, in sizes that are whole art px (`ART_SCALE`). Scrolling is still smooth: the sheet's moved by what's left of the camera's rounding (`layWorld()`), and what keeps up with the camera is laid again where it really is or it shakes: you and enemies (`Steady`) and far backgrounds (`Backgrounds.lay()`).
 - A canvas kept from frame to frame gets wiped if the graphics card resets, so anything new that keeps one goes in `remakePictures()` (`art.js`).
 - A new file needs its `<script>` tag in `squimble-quest.html` and a line in sketch.js's list, same order.
 

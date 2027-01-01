@@ -108,15 +108,15 @@ class Npc extends Character {
 // it's drawKeyCap() in the ui's look. words after the key say what it does, if it isn't plain
 function drawKeyPrompt(x, bottom, label = '') {
   const size = 22;
-  let left = Math.round(x - size / 2);
-  const top = Math.round(bottom) - size - UI_PX * 2;
+  let left = onArtGrid(x - size / 2); // art.js
+  const top = onArtGrid(bottom) - size - UI_PX * 2;
   const words = keyName(KEYS.interact[0]); // debug.js
   // in a box with the key in it
   if (label) {
     setText(13);
     const pad = 4;
-    const w = Math.ceil(textWidth(label)) + size + pad * 5;
-    left = Math.round(x - w / 2) + pad;
+    const w = Math.ceil(textWidth(label) / 2) * 2 + size + pad * 5;
+    left = onArtGrid(x - w / 2) + pad;
     drawLookBox(left - pad, top - pad, w, size + UI_PX * 2 + pad * 2, false); // uilook.js
     fill(uiLook().text);
     setText(13, NORMAL, LEFT, CENTER);

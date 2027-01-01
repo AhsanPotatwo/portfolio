@@ -384,7 +384,8 @@ function drawCrosshair(mouse, held, overUI) {
   const y = Math.round(mouse.y);
   // bigger with the pause menu's Crosshair turned up
   const scale = GAME_SETTINGS.crosshairSize;
-  const size = CROSSHAIR.size * scale;
+  // from its middle to its edge, in ui pixels
+  const r = Math.max(1, Math.round((CROSSHAIR.size * scale) / 2 / UI_PX));
 
   // UI_ART's crosshair pictures (config.js, art.js), middle on the mouse. over the ui without its own
   // picture it's the drawn ring
@@ -393,19 +394,12 @@ function drawCrosshair(mouse, held, overUI) {
 
   if (overUI) {
     // a thin white ring on a thicker dark one, so it shows up on any button
-    noFill();
-    stroke(CROSSHAIR.colour);
-    strokeWeight(4 * scale);
-    circle(x, y, size + 6 * scale);
-    stroke(CROSSHAIR.outline);
-    strokeWeight(2 * scale);
-    circle(x, y, size + 6 * scale);
+    pxDisc(x, y, r + 3, r + 3, CROSSHAIR.colour, r); // uilook.js
+    pxDisc(x, y, r + 2, r + 2, CROSSHAIR.outline, r + 1);
     return;
   }
 
   // a dot with an outline
-  stroke(CROSSHAIR.outline);
-  strokeWeight(1.5 * scale);
-  fill(held ? CROSSHAIR.heldColour : CROSSHAIR.colour);
-  circle(x, y, size);
+  pxDisc(x, y, r + 1, r + 1, CROSSHAIR.outline);
+  pxDisc(x, y, r, r, held ? CROSSHAIR.heldColour : CROSSHAIR.colour);
 }

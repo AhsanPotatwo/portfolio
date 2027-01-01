@@ -211,7 +211,8 @@ const MagicDoor = {
     const { close, end } = MAGIC_DOOR.in;
     const closed = n.way > 0 ? (n.age - close) / (end - 0.04 - close) : 1 - n.age / MAGIC_DOOR.out.clear;
     if (closed <= 0) return;
-    const { x, y } = n.mouth;
+    const x = onArtGrid(n.mouth.x); // art.js
+    const y = onArtGrid(n.mouth.y);
     const far = (Math.max(x - view.left, view.right - x) + Math.max(y - view.top, view.bottom - y)) / ART_SCALE;
     // to the doorway by 0.6, off again at 0.85
     const r = closed < 0.6 ? far * (hole / far) ** gently(closed / 0.6) : hole * (1 - gently((closed - 0.85) / 0.15)); // teleport.js
@@ -223,7 +224,7 @@ const MagicDoor = {
       const up = row + h - r;
       const half = Math.abs(row) >= h ? 0 : up >= 0 ? Math.round(r) : Math.round(Math.sqrt(Math.max(0, r * r - up * up)));
       if (half >= cols) continue;
-      const top = y + (row - 0.5) * ART_SCALE;
+      const top = y + row * ART_SCALE;
       drawingContext.fillRect(x - cols * ART_SCALE, top, (cols - half) * ART_SCALE, ART_SCALE);
       drawingContext.fillRect(x + half * ART_SCALE, top, (cols - half) * ART_SCALE, ART_SCALE);
     }

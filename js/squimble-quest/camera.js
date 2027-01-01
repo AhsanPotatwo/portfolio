@@ -120,7 +120,7 @@ class Camera {
   startGlide(to, zoom, duration, finish) {
     this.glide = {
       fromX: this.x, fromY: this.y, fromZoom: this.zoom,
-      to, toZoom: zoom,
+      to, toZoom: this.sharpZoom(zoom),
       time: 0, duration, finish,
     };
   }
@@ -144,8 +144,15 @@ class Camera {
       this.y = this.target.y - this.lookUp;
       this.gazed = this.still = 0;
     }
-    this.zoom = this.widest = this.targetZoom;
+    this.zoom = this.widest = this.sharpZoom(this.targetZoom);
     this.keepInBounds();
+  }
+
+  // the nearest zoom where an art px is a whole number of the screen's, so they're all the same size. zooming goes
+  // through the ones between, but never stops on them
+  sharpZoom(zoom) {
+    const px = ART_SCALE * pixelDensity();
+    return Math.max(1, Math.round(zoom * px)) / px;
   }
 
   // ---------- every frame ----------
@@ -154,7 +161,10 @@ class Camera {
     if (this.glide) {
       this.updateGlide(dt);
     } else {
-      this.zoom = approach(this.zoom, this.targetZoom, this.zoomSpeed, dt);
+      const to = this.sharpZoom(this.targetZoom);
+      this.zoom = approach(this.zoom, to, this.zoomSpeed, dt);
+      // it only ever gets nearer, and art px are only all one size once it's there
+      if (Math.abs(this.zoom / to - 1) < 0.001) this.zoom = to;
       if (this.target) {
         this.updateGaze(dt);
         this.x = approach(this.x, this.target.x + this.lead.x, this.followSpeed, dt);
@@ -168,7 +178,7 @@ class Camera {
 
   // zooming either way it's the wider end, till it's there
   updateWidest() {
-    const to = this.glide?.toZoom ?? this.targetZoom;
+    const to = this.glide?.toZoom ?? this.sharpZoom(this.targetZoom);
     const there = Math.abs(this.zoom / to - 1) < 0.001;
     this.widest = there ? this.zoom : Math.min(this.widest, this.zoom, to);
   }
@@ -244,13 +254,20 @@ class Camera {
   // the zoom, then move (0, 0) to the middle of the screen
   begin() {
     push();
-    translate(GAME_W / 2, GAME_H / 2);
+    const middle = this.middle();
+    translate(middle.x, middle.y);
     scale(this.zoom);
     translate(-this.pixelSnap(this.x + this.shakeX), -this.pixelSnap(this.y + this.shakeY));
   }
 
   end() {
     pop();
+  }
+
+  // the middle of the screen, on a whole pixel of what's being drawn into (worldCanvas() in sketch.js, zoomed)
+  middle() {
+    const density = pixelDensity();
+    return { x: Math.round((GAME_W / 2) * density) / density, y: Math.round((GAME_H / 2) * density) / density };
   }
 
   // rounds to a whole pixel on the real screen (that's why the zoom and pixelDensity() are in there,
@@ -264,9 +281,10 @@ class Camera {
   // exactly where begin() puts a world position on the screen, pixel snapped, so things drawn in
   // screen positions line up with things drawn through the camera (the tiles in tilemap.js need this)
   drawnPosition(wx, wy) {
+    const middle = this.middle();
     return {
-      x: (wx - this.pixelSnap(this.x + this.shakeX)) * this.zoom + GAME_W / 2,
-      y: (wy - this.pixelSnap(this.y + this.shakeY)) * this.zoom + GAME_H / 2,
+      x: (wx - this.pixelSnap(this.x + this.shakeX)) * this.zoom + middle.x,
+      y: (wy - this.pixelSnap(this.y + this.shakeY)) * this.zoom + middle.y,
     };
   }
 

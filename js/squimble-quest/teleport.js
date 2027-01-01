@@ -200,8 +200,8 @@ const Teleport = {
       ctx.beginPath();
       // a column at a time, and a few more each side for their picture having moved since
       for (let col = n.left - 4; col <= n.right + 4; col++) {
-        const y = n.pad.y + (firstWhole(n, col) - 0.5) * ART_SCALE;
-        ctx.rect(n.pad.x + col * ART_SCALE, y, ART_SCALE, TILE * 8);
+        const y = padRow(n.pad) + firstWhole(n, col) * ART_SCALE;
+        ctx.rect(onArtGrid(n.pad.x) + col * ART_SCALE, y, ART_SCALE, TILE * 8);
       }
       ctx.clip();
     }
@@ -240,7 +240,8 @@ const Teleport = {
     const { shut, end, hole } = TELEPORT;
     const closed = n.way > 0 ? gently((n.t - shut) / (end - 0.05 - shut)) : 1 - gently((n.age - 0.3) / 0.5);
     if (closed <= 0) return;
-    const { x, y } = n.pad;
+    const x = onArtGrid(n.pad.x); // art.js
+    const y = onArtGrid(n.pad.y);
     const far = Math.max(x - view.left, view.right - x) + Math.max(y - view.top, view.bottom - y);
     const r = (far * (hole / far) ** closed) / ART_SCALE;
     const cols = Math.ceil((view.right - view.left) / ART_SCALE) + 2;
@@ -249,8 +250,8 @@ const Teleport = {
     for (let row = -rows; row <= rows; row++) {
       const half = Math.abs(row) < r ? Math.round(Math.sqrt(r * r - row * row)) : 0;
       if (half >= cols || y + row * ART_SCALE < view.top - TILE || y + row * ART_SCALE > view.bottom + TILE) continue;
-      drawingContext.fillRect(x - cols * ART_SCALE, y + (row - 0.5) * ART_SCALE, (cols - half) * ART_SCALE, ART_SCALE);
-      drawingContext.fillRect(x + half * ART_SCALE, y + (row - 0.5) * ART_SCALE, (cols - half) * ART_SCALE, ART_SCALE);
+      drawingContext.fillRect(x - cols * ART_SCALE, y + row * ART_SCALE, (cols - half) * ART_SCALE, ART_SCALE);
+      drawingContext.fillRect(x + half * ART_SCALE, y + row * ART_SCALE, (cols - half) * ART_SCALE, ART_SCALE);
     }
   },
 
@@ -300,7 +301,7 @@ const TeleportPaper = {
   print(pad) {
     this.g.drawingContext.putImageData(this.image, 0, 0);
     const { width, height } = this.g;
-    drawingContext.drawImage(this.g.canvas ?? this.g.elt, pad.x - this.side * ART_SCALE, pad.y - (this.up + 0.5) * ART_SCALE, width * ART_SCALE, height * ART_SCALE);
+    drawingContext.drawImage(this.g.canvas ?? this.g.elt, onArtGrid(pad.x) - this.side * ART_SCALE, padRow(pad) - this.up * ART_SCALE, width * ART_SCALE, height * ART_SCALE);
   },
 };
 
@@ -699,6 +700,11 @@ function playersPixels(c) {
 function padMiddle(warp, map) {
   const { x0, y0, x1, y1 } = padBox(warp, map);
   return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - TELEPORT.ringUp };
+}
+
+// the top of art px row 0 of everything measured from a pad (cutUp(), dot()), where the art's own px are
+function padRow(pad) {
+  return Math.floor((pad.y - 1) / ART_SCALE) * ART_SCALE;
 }
 
 function padBox(warp, map) {

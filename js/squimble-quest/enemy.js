@@ -190,10 +190,11 @@ class Enemy extends Character {
     super.hurt(amount);
   }
 
-  // a boss's has its name over it
-  drawHealthBar() {
-    super.drawHealthBar();
-    if (!this.type.title) return;
+  // what's written over its head, sharper than the world's art: a boss's name while its health bar's showing, and its
+  // meter
+  drawWords() {
+    this.drawMeter();
+    if (!this.type.title || this.dead || this.trailHealth >= this.maxHealth) return;
     stroke(DAMAGE_NUMBER.outline);
     strokeWeight(3);
     fill(255);

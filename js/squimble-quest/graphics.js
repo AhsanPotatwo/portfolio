@@ -23,14 +23,12 @@ const GRAPHICS_LEVELS = {
   // particles: how much of the weather, smoke, sparks... that keep being made there is, times the usual (ParticleEmitters)
   // poseEvery: townsfolk's arms are worked out every this many frames (townsfolk.js)
   // density: the most real px a game px is drawn with (fitResolution() in sketch.js)
-  // worldDensity: the same for the world alone, scaled up under the text and ui (worldCanvas() in sketch.js). 0.5 is one
-  // for each of the art's px, the fewest there can be. null draws it like the rest
   // noCard: what's different without a graphics card, where every px drawn costs. with one, a sharp
   // picture takes no longer than a blurry one, so only these make it blurry
-  high: { label: 'High', waterEvery: 1, lightParts: false, people: true, lightEvery: 1, lightCarried: 1, lightMargin: 0, shadowed: Infinity, beams: Infinity, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 4, worldDensity: null },
-  medium: { label: 'Medium', waterEvery: 2, lightParts: false, people: true, lightEvery: 2, lightCarried: 1, lightMargin: 16, shadowed: 12, beams: 12, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 2, worldDensity: null },
-  low: { label: 'Low', waterEvery: 3, lightParts: false, people: true, lightEvery: 3, lightCarried: 2, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.5, particles: 0.7, poseEvery: 2, density: 2, worldDensity: 1, noCard: { lightSharp: 1, lightParts: true, people: false, lightEvery: 8, lightMargin: 64, density: 1, worldDensity: 0.5 } },
-  lowest: { label: 'Lowest', waterEvery: 4, lightParts: true, people: false, lightEvery: 4, lightCarried: 4, lightMargin: 64, shadowed: 0, beams: 4, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.4, particles: 0.5, poseEvery: 2, density: 2, worldDensity: 0.5, noCard: { lightSharp: 1, lightEvery: 12, beams: 0, cast: false, density: 1 } },
+  high: { label: 'High', waterEvery: 1, lightParts: false, people: true, lightEvery: 1, lightCarried: 1, lightMargin: 0, shadowed: Infinity, beams: Infinity, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 4 },
+  medium: { label: 'Medium', waterEvery: 2, lightParts: false, people: true, lightEvery: 2, lightCarried: 1, lightMargin: 16, shadowed: 12, beams: 12, lightSharp: 2, plain: false, cast: true, lightCell: 0, plants: 1, particles: 1, poseEvery: 1, density: 2 },
+  low: { label: 'Low', waterEvery: 3, lightParts: false, people: true, lightEvery: 3, lightCarried: 2, lightMargin: 24, shadowed: 3, beams: 4, lightSharp: 2, plain: true, cast: true, lightCell: 0, plants: 0.5, particles: 0.7, poseEvery: 2, density: 2, noCard: { lightSharp: 1, lightParts: true, people: false, lightEvery: 8, lightMargin: 64, density: 1 } },
+  lowest: { label: 'Lowest', waterEvery: 4, lightParts: true, people: false, lightEvery: 4, lightCarried: 4, lightMargin: 64, shadowed: 0, beams: 4, lightSharp: 1, plain: true, cast: true, lightCell: 0, plants: 0.4, particles: 0.5, poseEvery: 2, density: 2, noCard: { lightSharp: 1, lightEvery: 12, beams: 0, cast: false, density: 1 } },
 };
 // with the camera zoomed out there's a lot more to draw, but everything on it moves fewer px of the screen, so
 // things that move by themselves are worked out less often, whatever the level (Graphics.now). under `below` zoom

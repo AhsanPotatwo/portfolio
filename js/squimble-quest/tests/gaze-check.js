@@ -5,7 +5,7 @@
 const assert = require('assert');
 const { load } = require('./load');
 
-const { Camera, CAMERA } = load(['config.js', 'utils.js', 'camera.js'], { GAME_W: 960, GAME_H: 540, constrain: (v, lo, hi) => Math.min(hi, Math.max(lo, v)) });
+const { Camera, CAMERA } = load(['config.js', 'utils.js', 'camera.js'], { GAME_W: 960, GAME_H: 540, pixelDensity: () => 2, constrain: (v, lo, hi) => Math.min(hi, Math.max(lo, v)) });
 const camera = new Camera();
 const target = { x: 0, y: 0 };
 camera.follow(target);

@@ -21,13 +21,17 @@ function drawWorld(camera, map, devLines) {
 }
 
 // the lines are drawn as thin rects because they come out sharper than line(). the camera scales
-// everything by the zoom, so px (1 / zoom world pixels) is always 1 pixel on screen
+// everything by the zoom, so 1 / zoom world pixels is always 1 pixel on screen. they're never thinner than a pixel of
+// what's being drawn into, which is an art px for the world (worldCanvas() in sketch.js)
+function linePx(camera, px) {
+  return Math.max(px, 1 / pixelDensity()) / camera.zoom;
+}
 
 function drawGrid(camera, map) {
   const edges = map.bounds();
   const width = edges.right - edges.left;
   const height = edges.bottom - edges.top;
-  const px = 1 / camera.zoom;
+  const px = linePx(camera, 1);
 
   // only the lines that are on screen, starting from the tile edge just off screen
   const view = camera.view();
@@ -42,15 +46,15 @@ function drawGrid(camera, map) {
   for (let y = firstY; y <= lastY; y += TILE) rect(edges.left, y, width, px);
 }
 
-// the x = 0 and y = 0 lines, 2px wide and centred on 0
+// the x = 0 and y = 0 lines, 2px wide, from 0 so they're on whole px
 function drawAxes(camera, map) {
   const edges = map.bounds();
   const width = edges.right - edges.left;
   const height = edges.bottom - edges.top;
-  const px = 1 / camera.zoom;
+  const px = linePx(camera, 2);
 
   noStroke();
   fill(WORLD_COLOURS.axis);
-  rect(-px, edges.top, px * 2, height);
-  rect(edges.left, -px, width, px * 2);
+  rect(0, edges.top, px, height);
+  rect(edges.left, 0, width, px);
 }

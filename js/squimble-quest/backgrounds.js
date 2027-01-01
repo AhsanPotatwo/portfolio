@@ -170,10 +170,123 @@ const Backgrounds = {
     this.on = on;
   },
 
+  // the sheet the world's being drawn on (worldCanvas() in sketch.js), or null straight on the screen. the camera's
+  // whole px of it shake what's slow and far off back and forth, so the background's kept apart from what's in front of
+  // it, and laid on the screen where it really is (lay())
+  sheet: null,
+  // the far off part and what's in front of it, scratch pictures at least as big as the sheet.
+  // they only grow, as the sheet's another size every frame of a zoom
+  apart: null,
+  // the world px its picture's off the sheet's grid. what else is far off goes on its grid, not the ground's
+  off: { x: 0, y: 0 },
+  // it settles onto the ground's grid once the camera stops, like Steady in sketch.js: where it was, and how much of
+  // `off` is left, 0 to 1
+  still: { x: 0, y: 0, much: 0 },
+
+  // takes what's far off off the sheet, for the rest to be drawn on nothing
+  lift() {
+    const { canvas } = this.sheet;
+    const { width: w, height: h } = canvas;
+    const had = this.apart?.[0];
+    if (!had || had.width < w || had.height < h) {
+      const [wide, tall] = [Math.max(w, had?.width ?? 0), Math.max(h, had?.height ?? 0)];
+      this.apart?.forEach((g) => g.remove());
+      this.apart = [0, 1].map(() => lightGraphics(wide, tall)); // lighting.js
+    }
+    this.layOnly(this.apart[0], canvas);
+    this.ontoSheet((ctx) => ctx.clearRect(0, 0, w, h));
+  },
+
+  ontoSheet(draw) {
+    const ctx = this.sheet.drawingContext;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    draw(ctx);
+    ctx.restore();
+  },
+
+  // draw() only onto what's there already, for what blends with the ground (the rain's wet, rain.js): over nothing it's
+  // black
+  onGround(draw) {
+    if (!this.sheet) return draw();
+    const front = this.apart[1];
+    this.layOnly(front, this.sheet.canvas);
+    draw();
+    this.ontoSheet((ctx) => {
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.drawImage(front.canvas, 0, 0);
+    });
+  },
+
+  // and puts it back behind the rest, to be lit
+  join() {
+    if (!this.sheet) return;
+    const [far, front] = this.apart;
+    this.layOnly(front, this.sheet.canvas);
+    this.ontoSheet((ctx) => {
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.drawImage(far.canvas, 0, 0);
+    });
+  },
+
+  // over the sheet on the screen, whose corner's at x, y: what's far off where it really is, then the rest again
+  lay(x, y) {
+    if (!this.sheet) return;
+    const [far, front] = this.apart;
+    const { canvas } = this.sheet;
+    const onto = (g, op, from) => {
+      g.drawingContext.globalCompositeOperation = op;
+      g.drawingContext.drawImage(from, 0, 0);
+      g.drawingContext.globalCompositeOperation = 'source-over';
+    };
+    onto(front, 'source-in', canvas);
+    this.layOnly(far, canvas);
+    onto(far, 'destination-out', front.canvas);
+    const { zoom, x: cx, y: cy } = gameCamera;
+    const moved = Math.abs(cx - this.still.x) + Math.abs(cy - this.still.y) > 0.01;
+    const much = moved ? 1 : approach(this.still.much, 0, Steady.settle, deltaTime / 1000); // utils.js
+    this.still = { x: cx, y: cy, much };
+    const [offX, offY] = [this.off.x, this.off.y].map((v) => gameCamera.pixelSnap(v * much) * zoom);
+    const { width: cols, height: rows } = canvas;
+    const [w, h] = [cols * ART_SCALE * zoom, rows * ART_SCALE * zoom];
+    const ctx = drawingContext;
+    const smooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(far.canvas, 0, 0, cols, rows, x + offX, y + offY, w, h);
+    ctx.drawImage(front.canvas, 0, 0, cols, rows, x, y, w, h);
+    ctx.imageSmoothingEnabled = smooth;
+  },
+
+  layOnly(g, picture) {
+    g.drawingContext.clearRect(0, 0, g.width, g.height);
+    g.drawingContext.drawImage(picture, 0, 0);
+  },
+
+  // whether any of it shows
+  open(map, view) {
+    if (this.look(map).rising.length) return true;
+    const right = map.colAt(view.right) + 1;
+    const bottom = map.rowAt(view.bottom) + 1;
+    for (let row = map.rowAt(view.top) - 1; row <= bottom; row++) {
+      for (let col = map.colAt(view.left) - 1; col <= right; col++) if (!map.get(col, row)) return true;
+    }
+    return false;
+  },
+
+  // onto its picture's grid
+  snap(value, axis) {
+    return gameCamera.pixelSnap(value - this.off[axis]);
+  },
+
   // inside camera.begin/end, before the map
   draw(map, view) {
     const back = backgroundOf(map);
     const { rock, rising } = this.look(map);
+    if (!back || !this.open(map, view)) this.sheet = null;
+    if (!back) {
+      this.apart?.forEach((g) => g.remove());
+      this.apart = null;
+    }
     const seen = (x, y, w, h) => x < view.right && x + w > view.left && y < view.bottom && y + h > view.top;
     if (back) {
       const [from, to, faded] = backgroundTime(back, Lighting.hourOn(map));
@@ -188,6 +301,7 @@ const Backgrounds = {
       both((time) => this.drawPicture(back, map, view, time));
       for (const layer of back.layers) both((time) => this.drawLayer(layer, map, view, time));
       this.drawFar(back, map, view, seen);
+      if (this.sheet) this.lift();
       if (back.under) for (const { x, y, frame } of rock) drawBackgroundFrame(back.under, 8, frame, x, y, seen);
     }
     for (const s of rising) {
@@ -212,7 +326,7 @@ const Backgrounds = {
   middle(map, view, follow) {
     const along = (low, high, from, size) => {
       const mid = (from + size / 2) * TILE;
-      return gameCamera.pixelSnap(mid + ((low + high) / 2 - mid) * follow);
+      return mid + ((low + high) / 2 - mid) * follow;
     };
     return { x: along(view.left, view.right, map.left, map.cols), y: along(view.top, view.bottom, map.top, map.rows) };
   },
@@ -228,7 +342,10 @@ const Backgrounds = {
     // it stops at its own top and bottom, so a very tall map doesn't run out of sky
     const spare = Math.max(0, (size.h - tall) / 2);
     const mid = (view.top + view.bottom) / 2;
-    if (!both) y = gameCamera.pixelSnap(Math.max(mid - spare, Math.min(mid + spare, y)));
+    if (!both) y = Math.max(mid - spare, Math.min(mid + spare, y));
+    this.off = this.sheet ? { x: x - gameCamera.pixelSnap(x), y: y - gameCamera.pixelSnap(y) } : { x: 0, y: 0 };
+    x = this.snap(x, 'x');
+    y = this.snap(y, 'y');
     const top = y - size.h / 2;
     if (!both || !size.w) {
       fill(time.top ?? back.top);
@@ -249,10 +366,10 @@ const Backgrounds = {
     if (!artLoaded(art)) return;
     const { w, h } = artDrawnSize(art);
     const mid = this.middle(map, view, follow);
-    const top = gameCamera.pixelSnap(mid.y + y - h / 2);
+    const top = this.snap(mid.y + y - h / 2, 'y');
     if (top >= view.bottom || top + h <= view.top) return;
     const step = every ?? w;
-    const from = gameCamera.pixelSnap(mid.x + x + this.time * drift - w / 2);
+    const from = this.snap(mid.x + x + this.time * drift - w / 2, 'x');
     for (let left = from - Math.floor((from + w - view.left) / step) * step; left < view.right; left += step) drawingContext.drawImage(art.img.canvas, left, top, w, h);
   },
 
@@ -281,7 +398,7 @@ const Backgrounds = {
       const { x, y } = this.middle(map, view, thing.follow ?? back.follow);
       const left = nearest(x + thing.x + this.time * (thing.drift ?? 0), (view.left + view.right) / 2, wide);
       const top = nearest(y + thing.y, (view.top + view.bottom) / 2, tall);
-      drawBackgroundFrame(back.far.image, back.far.frames ?? 1, thing.frame ?? 0, gameCamera.pixelSnap(left), gameCamera.pixelSnap(top), seen);
+      drawBackgroundFrame(back.far.image, back.far.frames ?? 1, thing.frame ?? 0, this.snap(left, 'x'), this.snap(top, 'y'), seen);
     }
   },
 };

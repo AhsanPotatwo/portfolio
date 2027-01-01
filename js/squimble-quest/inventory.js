@@ -444,9 +444,7 @@ class CharacterPreview extends UIElement {
     const cy = Math.round(y + (h - bottomH) / 2);
     // a shadow on the floor under its feet
     const feetY = cy + (settings.height * zoom) / 2;
-    noStroke();
-    fill(0, 0, 0, 110);
-    ellipse(cx, feetY, settings.width * zoom * 1.4, 6 * zoom);
+    pxDisc(cx, feetY, Math.round((settings.width * zoom * 0.7) / UI_PX), Math.round((3 * zoom) / UI_PX), color(0, 0, 0, 110)); // uilook.js
     const facing = this.turn === null ? directionFromAngle(Math.atan2(Input.mouse.y - cy, Input.mouse.x - cx)) : PREVIEW_TURNS[this.turn]; // utils.js
     push();
     translate(cx, cy);
