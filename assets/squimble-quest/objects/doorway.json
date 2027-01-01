@@ -4,11 +4,5 @@
   "shadow": "none",
   "image": {
     "image": "assets/squimble-quest/objects/indoor-test/doorway.png"
-  },
-  "light": [
-    {
-      "light": "doorway",
-      "y": -10
-    }
-  ]
+  }
 }
