@@ -482,6 +482,8 @@ function makePose(sheet, head, row, frame, { xs, ys }, lean, bob, arms, sat = fa
     body[i] = alone[i];
     over[i] = 0;
   }
+  // but one thrown straight up side on is nearer than its head (fallingPose() in falling.js)
+  for (const a of arms) if (a.overHead) draw(a, body, alone);
   return { body: poseCanvas(body, w, h), over: poseCanvas(over, w, h) };
 }
 

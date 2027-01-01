@@ -105,6 +105,9 @@ const settle = () => new Promise(setImmediate);
   posing.armlessSheet = () => ({ part, fw, fh, img: { width: fw * part.frames }, px: new Uint32Array(fw * part.frames * fh * 4).fill(1), colours: { skin: 1, shading: 2, outline: 3, belly: 4 }, poses: new Map() });
   posing.poseCanvas = (px) => px;
   for (const [row] of posing.FALL_TURNS) for (const frame of [1, 3]) assert(posing.fallingPose({}, row, frame).some(Boolean), `it's drawn falling, row ${row} frame ${frame}`);
+  // 3 is its outline, which the block hasn't got, so any above its shoulders is an arm in front of its head
+  const { w, feet } = posing.POSE;
+  for (const row of [1, 2]) assert(posing.fallingPose({}, row, 1).subarray(0, w * (feet - 20)).includes(3), `side on, its near arm's in front of its head, row ${row}`);
 
   asked = [];
   game.Editor.active = true;

@@ -312,10 +312,12 @@ function fallingPose(c, row, frame) {
   const arms = part.shoulders[row].map((across, i) => {
     const out = Math.sign(across);
     const shoulder = { x: across, y: -(part.shoulderHeight + bob) };
-    // side on, one's up in front of its face and the other's up behind its head, which would hide them any nearer
-    const ahead = (row === 1 ? -1 : 1) * (i ? -1 : 1);
-    const hand = { x: sideOn ? ahead * 12 : across + out * 6, y: shoulder.y - (sideOn ? 8 : 6.5) };
-    return { shoulder, hand, behind: sideOn && i === 1, dark: sideOn && i === 1, elbow: { x: sideOn ? ahead : out, y: 1 }, joint: null, inward: sideOn ? (row === 2 ? 1 : -1) : -out, hanging: false, pawTo: { x: 0, y: -1 } };
+    if (!sideOn) return { shoulder, hand: { x: across + out * 6, y: shoulder.y - 6.5 }, elbow: { x: out, y: 1 }, joint: null, inward: -out, pawTo: { x: 0, y: -1 } };
+    // side on, the near one goes up over the side of its head, clear of its face, and the far one up behind it
+    const ahead = row === 1 ? -1 : 1;
+    const far = i === 1;
+    const [forward, up] = far ? [1, 14] : [-1, 12];
+    return { shoulder, hand: { x: across + ahead * forward, y: shoulder.y - up }, behind: far, overHead: !far, dark: far, elbow: { x: -ahead, y: 0 }, joint: null, inward: ahead, pawTo: { x: 0, y: -1 } };
   });
   const key = `falling ${row} ${frame}`;
   return cached(sheet.poses, key, () => makePose(sheet, row, row, frame, squashedBody(sheet, row, frame, 0, 0), { x: 0, y: 0 }, bob, arms), 200).body;
