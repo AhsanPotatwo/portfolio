@@ -385,3 +385,29 @@ assert.strictEqual(placeOf({ place: 'inside', placeDraft: 'underground' }), 'und
   assert(drawn.at(-1).y > 24, 'light that lands within the square stops half way up at most');
   assert(drawn.every((d) => d.w <= d.sw), 'and is narrower up the wall than behind it');
 }
+
+// a follow spot's stand settles wherever you stand: its lens moves as it turns, which mustn't turn it back again
+{
+  const spot = { type: 'follow-spot-stand', col: 0, row: 0 };
+  Object.assign(game, {
+    player: { h: 20 },
+    Routines: { lit: () => 1, byHand: () => false },
+    getArt: (image) => image,
+    artLoaded: (art) => Boolean(art),
+    Editor: { active: false },
+  });
+  for (let x = -200; x <= 200; x += 7) {
+    for (let y = -300; y <= 90; y += 7) {
+      if (Math.hypot(x - 16, y + 10 - 32) < 24) continue; // in the stand
+      Object.assign(game.player, { x, y });
+      game.Lighting.aims.clear();
+      const frames = [];
+      for (let i = 0; i < 12; i++) {
+        game.Lighting.time += 1 / 60;
+        game.lightsOfObject(spot);
+        frames.push(game.objectTurn(spot).frame);
+      }
+      assert(frames.slice(4).every((f) => f === frames[4]), `a follow spot flickers with you at ${x}, ${y}: ${frames}`);
+    }
+  }
+}

@@ -788,7 +788,7 @@ const Lighting = {
   outside: { sky: [0.48, 0.52, 0.6], sun: null, toward: { x: 0, y: -1 }, elevation: 60 },
   // goes up every time StripGL's sources might have changed (flushSamples())
   sampleStamp: 0,
-  // where each spotlight that follows is pointed now, by its random, { x, y, t }
+  // what each spotlight that follows is swinging after now, by its random, { x, y, t }
   aims: new Map(),
   // which way each turning object's first light pointed when it was last lit (objectTurn())
   turned: new WeakMap(),
@@ -825,12 +825,13 @@ const Lighting = {
 
   // where a spotlight that follows (at l, normally pointed at x, y) is pointed now: swinging towards
   // the player while they're in its reach, and back when they leave, catching up like a heavy lamp
-  // someone's turning would
+  // someone's turning would. `after` is what it's swinging after, which its stand turns to
+  // (lightsOfObject()): not worked out from where the lens is, as turning moves that
   followed(key, l, x, y) {
     const you = typeof player !== 'undefined' && player && !player.dead ? { x: player.x, y: player.y + player.h / 2 } : null;
     // through your middle, so it lands that much further on
     const on = l.z / Math.max(1, l.z - LIGHTING.followUp);
-    const want = you && Math.hypot(you.x - l.x, you.y - l.y) < l.kind.radius ? { x: l.x + (you.x - l.x) * on, y: l.y + (you.y - l.y) * on } : { x, y };
+    const want = you && Math.hypot(you.x - l.x, you.y - l.y) < l.kind.radius ? you : { x: l.x + (x - l.x) / on, y: l.y + (y - l.y) / on };
     let aim = this.aims.get(key);
     if (!aim) this.aims.set(key, (aim = { ...want, t: this.time }));
     const dt = Math.max(0, Math.min(0.1, this.time - aim.t));
@@ -838,7 +839,7 @@ const Lighting = {
     const k = 1 - Math.exp(-dt * LIGHTING.followSpeed);
     aim.x += (want.x - aim.x) * k;
     aim.y += (want.y - aim.y) * k;
-    return aim;
+    return { x: l.x + (aim.x - l.x) * on, y: l.y + (aim.y - l.y) * on, after: aim };
   },
 
   // the look map is lit by (Atmosphere.current() in atmosphere.js), or null while lighting's off: dev

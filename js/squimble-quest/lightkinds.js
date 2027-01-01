@@ -543,7 +543,7 @@ function windowFrom(l, type, on) {
 function poolFrom(l, type, random) {
   let tx = l.x + Math.cos(l.aim) * type.throw;
   let ty = l.y + Math.sin(l.aim) * type.throw;
-  if (type.follow) ({ x: tx, y: ty } = Lighting.followed(random, l, tx, ty));
+  if (type.follow) ({ x: tx, y: ty, after: l.after } = Lighting.followed(random, l, tx, ty));
   const dx = tx - l.x;
   const dy = ty - l.y;
   const along = Math.hypot(dx, dy);
@@ -596,7 +596,8 @@ function lightsOfObject(obj) {
       l.glow *= lit;
       l.flicker *= lit;
     }
-    if (type.turns && i === 0) Lighting.turned.set(obj, l.aim);
+    // (from its base: from its lens, which turning moves, it could flick between two frames for good)
+    if (type.turns && i === 0) Lighting.turned.set(obj, l.after ? Math.atan2(l.after.y - y, l.after.x - x) : l.aim);
     if (fire && light.flicker === 'fire') {
       l.rgb = l.rgb.map((c) => c * fire.glow);
       l.glow *= fire.glow;
