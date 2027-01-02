@@ -21,8 +21,9 @@ const PLANT_LIGHT = {
   // how much brighter a shrub's sunny side is, and how much darker its other one
   relief: 0.22,
   // a shrub's shadow: how far back its base goes, how much of its picture is its base seen from above rather than
-  // height, and half how wide it is, art px
-  base: { deep: 10, top: 5, half: 8 },
+  // height, half how wide it is, how much at the top is left out (narrower leaves, which poked out of the end of
+  // its shadow as a point), and how tall the rest is stretched to stand, art px
+  base: { deep: 10, top: 5, half: 10.5, skip: 13, tall: 18 },
   // how much of the light it blocks, times what anything else does: some gets through its leaves
   leafy: 0.85,
   // how much of it has to have grown back for it to have one
@@ -43,7 +44,7 @@ Object.assign(Lighting, {
     const img = Plants.still(bed.type);
     const { canvas } = img;
     canvas.stamp ??= 0; // it stays the same, so it's only sent over once
-    const { deep, top, half } = PLANT_LIGHT.base;
+    const { deep, top, half, skip, tall } = PLANT_LIGHT.base;
     const each = canvas.width / img.width;
     const px = ART_SCALE / each;
     const left = ((bed.x0 + bed.x1 - img.width) / 2) * ART_SCALE;
@@ -51,7 +52,7 @@ Object.assign(Lighting, {
     const foot = (bed.y1 - SHRUB_FRONT) * ART_SCALE;
     // as much of one of things()'s as where its shadow goes is worked out from
     const box = { x: bed.x0 * ART_SCALE, y: foot - img.height * ART_SCALE, w: (bed.x1 - bed.x0) * ART_SCALE, h: img.height * ART_SCALE };
-    const thing = { height: up, box, foot: { x: box.x + box.w / 2, y: foot - (deep * ART_SCALE) / 2 } };
+    const thing = { height: tall * ART_SCALE, box, foot: { x: box.x + box.w / 2, y: foot - (deep * ART_SCALE) / 2 } };
     const { x, y } = thing.foot;
     const lamp = l && this.awayFrom(l, thing); // lightshadows.js
     let a = lamp ? lamp(x, y) : away;
@@ -60,10 +61,11 @@ Object.assign(Lighting, {
     if (Math.abs(a.y) < 0.05) a = { x: a.x, y: 0.05 };
     const from = lamp ? this.shadowFrom(lamp.light, thing, a, x, y) : null;
     // as layShadow()'s, in perspective from there
-    const k = from ? 1 / from.z : 0;
-    const wx = from ? from.x * k : -a.x;
-    const wy = from ? from.y * k : -a.y;
-    m.drawProjected(canvas, 0, 0, canvas.width, up / px, 0, 0, [px, wx * px, left - wx * up, 0, wy * px, foot - wy * up, 0, k * px, 1 - k * up], { x: 0, y: -deep * ART_SCALE, mid: canvas.width / 2, half: half * each });
+    const taller = (tall * ART_SCALE) / (up - skip * ART_SCALE);
+    const k = from ? taller / from.z : 0;
+    const wx = from ? from.x * k : -a.x * taller;
+    const wy = from ? from.y * k : -a.y * taller;
+    m.drawProjected(canvas, 0, skip * each, canvas.width, up / px - skip * each, 0, skip * each, [px, wx * px, left - wx * up, 0, wy * px, foot - wy * up, 0, k * px, 1 - k * up], { x: 0, y: -deep * ART_SCALE, mid: canvas.width / 2, half: half * each });
     return true;
   },
 

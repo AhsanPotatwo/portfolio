@@ -364,3 +364,12 @@ assert(Lighting.layShrub({ drawProjected: (...all) => laid.push(all) }, { type: 
 assert(laid.length === 1 && laid[0][7].every(Number.isFinite), 'somewhere');
 assert(asked.length > 0 && asked.every((t) => ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(t.box?.[k])) && t.height > 0), 'and a hill can tell how big it is');
 Object.assign(game, { Cliffs });
+
+// a barrel's shadow (round, 48 px of picture on a base 16 deep) ends as wide as the barrel: the back half of its top,
+// seen from above, isn't part of it, or it narrowed to a point. it's as tall as its front, 32 px
+const barrel = { owner: {}, shadow: 'sprite', slot: { x: 0, y: 0 }, box: { x: -16, y: -50 }, shift: { x: 0, y: 0 }, foot: { x: 0, y: 0 }, cols: 16, rows: 26, height: 48, width: 32, depth: 16, thick: 16, top: 16, round: true };
+const barrels = [];
+const pen = { getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }), setTransform() {}, drawImage() {}, drawProjected: (...all) => barrels.push(all) };
+Lighting.layShadow(pen, barrel, { x: 1, y: 0.3 }, 2);
+const [, , from, , count] = barrels[0];
+assert.deepStrictEqual([-50 + from * 2, count * 2], [-40, 32], 'from the middle of its top to the middle of its base');

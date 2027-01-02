@@ -36,7 +36,7 @@
 //             from the side as from the front, only what's above the base counts as height, and its
 //             top stays lit with the light behind it (facing()). 0 (normal) for flat upright things.
 //             round: that base is round, not a box, with a flat top (a barrel). peak: round, and it
-//             narrows as it goes up (a rock), so it stands half its base taller
+//             narrows as it goes up (a rock), so more of its picture is height
 //   characters  always "sprite", from their silhouette, or their real shape if they lie along the floor (shadowImage
 //             in enemies.js, lyingShape())
 // a building's picture is front wall at the bottom (shadowHeight px of it) and roof above, which is how
@@ -440,6 +440,18 @@ function convexHull(points) {
   return lower.slice(0, -1).concat(upper.slice(0, -1));
 }
 
+// how far up thing t's picture (px over its feet) what stands on its base's middle starts. a round thing is as wide
+// as it gets in line with its middle, half its base up
+function middleUp(t) {
+  return t.round ? t.depth / 2 : t.top;
+}
+
+// how many rows (cell px each) at the top of thing t's picture, whose top's up px over middleUp(), aren't it standing
+// any higher but the back of its top, seen from above. narrowing to the back edge, they gave its shadow a point
+function skippedRows(t, up, cell) {
+  return t.round ? Math.max(0, Math.round((up - (t.height - t.top)) / cell)) : 0;
+}
+
 // a standing thing's shadow is its picture slanted: each px across it stays a px across, each px of
 // height goes `along` ({ x, y } per px) away from the light. lit from the side that's a line (along
 // is across), so the thing's thickness front to back comes from tilting its rows: each px across
@@ -728,9 +740,10 @@ Object.assign(Lighting, {
       // every slice of it. counting what's above each slice instead made
       // the front ones the base's depth too tall, and the shadow that much too long. a thing with no
       // base stands at its feet, moved back to fy
-      const up = t.foot.y - t.top - by;
+      const up = t.foot.y - middleUp(t) - by;
       const above = Math.min(t.rows, up / cell);
-      if (above <= 0) continue;
+      const skip = skippedRows(t, up, cell);
+      if (above <= skip) continue;
       // how much of its width a round one has this far back
       const wide = t.round && !sweep ? Math.sqrt(1 - ((2 * n) / slices - 1) ** 2) : 1;
       if (wide < 0.1) continue;
@@ -753,7 +766,7 @@ Object.assign(Lighting, {
             const k = from ? squash / from.z : 0;
             const px = from ? (from.x + move.x) * k : -a.x;
             const py = from ? (from.y + move.y) * k : -a.y;
-            const top = from ? Math.max(0, Math.ceil((up - (t.height - (t.top || 0) + from.z) / 2 / squash) / cell)) : 0;
+            const top = from ? Math.max(skip, Math.ceil((up - (t.height - (t.top || 0) + from.z) / 2 / squash) / cell)) : skip;
             if (top >= above) continue;
             const m = [
               cell, px * cell, bx - px * up + move.x,
@@ -770,7 +783,7 @@ Object.assign(Lighting, {
           }
           const m = [cell * wide, tilt * cell * wide, -a.x * cell, -a.y * cell, t.foot.x + lift.x + s0 * wide + up * a.x - (a.y / len) * o, fy + lift.y + s0 * wide * tilt + up * a.y + (a.x / len) * o];
           if (!lands(m, t.cols, above)) continue;
-          put(m, alpha, t.slot.x, t.slot.y, t.cols, above, 0);
+          put(m, alpha, t.slot.x, t.slot.y + skip, t.cols, above - skip, skip);
           any = true;
         }
       }
@@ -935,9 +948,10 @@ Object.assign(Lighting, {
     const bx = t.box.x + t.shift.x;
     const by = t.box.y + t.shift.y;
     // as in layShadow(): only what stands above its base's top is height
-    const up = t.foot.y - t.top - by;
+    const up = t.foot.y - middleUp(t) - by;
     const above = Math.min(t.rows, up / cell);
-    if (above <= 0) return false;
+    const skip = skippedRows(t, up, cell);
+    if (above <= skip) return false;
     const a0 = each(ax, t.foot.y);
     if (!a0 || a0.y > -0.01) return false;
     // slices close enough that their copies, each a little higher and along, meet, up to a few: each
@@ -967,7 +981,7 @@ Object.assign(Lighting, {
         // each was most of what they cost
         c ??= pastFace(w, faces, margin);
         const x0 = Math.max(x, c.x0);
-        const y0 = Math.max(y, c.y0);
+        const y0 = Math.max(y + skip * px, c.y0);
         const x1 = Math.min(x + t.cols * px, c.x1);
         const y1 = Math.min(y + above * px, c.y1);
         if (x0 >= x1 || y0 >= y1) continue;
@@ -1080,7 +1094,7 @@ Object.assign(Lighting, {
     const ax = t.rowMiddle ?? t.foot.x;
     const a = typeof along === 'function' ? along(ax, t.foot.y) : along;
     if (!a || a.y > -0.01) return false;
-    const up = t.foot.y - t.top - (t.box.y + t.shift.y);
+    const up = t.foot.y - middleUp(t) - (t.box.y + t.shift.y);
     const light = typeof along === 'function' && this.exactShadows() ? along.light : null;
     const spot = this.wallSpot(t, a, light, ax, t.foot.y - (t.depth || 0), w.y1, t.box.x + t.shift.x, up);
     if (!spot) return false;
