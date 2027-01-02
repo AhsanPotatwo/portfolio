@@ -351,3 +351,16 @@ assert(new Set(sunny.map((s) => s.from)).size === 10 && sunny.every((s) => s.w =
 const fire = { x: -100, y: -16, z: 20 };
 const lamplit = lay(Lighting.awayFrom(fire, oak));
 assert(lamplit.at(-1).w > lamplit[0].w && lamplit.filter((s) => s.from >= 4).every((s) => s.x > 25), "a fire's spreads out, and starts behind the trunk");
+
+// a bush's shadow (layShrub() in lightplants.js) from a lamp up on a hill: cliffs.js asks for its box as it does
+// anything's. without one the lighting stopped the first time a light on a hill reached a bush below
+Object.assign(game, { SHRUB_FRONT: 2, Plants: { still: () => ({ width: 28, height: 30, canvas: { width: 28 } }) } });
+const asked = [];
+const { Cliffs } = game;
+game.Cliffs = { below: (m, l, t) => (asked.push(t), null) };
+Lighting.on = map;
+const laid = [];
+assert(Lighting.layShrub({ drawProjected: (...all) => laid.push(all) }, { type: {}, x0: 16, x1: 32, y1: 32 }, null, { x: 0, y: 0, z: 60 }), 'a lamp throws a shadow of it');
+assert(laid.length === 1 && laid[0][7].every(Number.isFinite), 'somewhere');
+assert(asked.length > 0 && asked.every((t) => ['x', 'y', 'w', 'h'].every((k) => Number.isFinite(t.box?.[k])) && t.height > 0), 'and a hill can tell how big it is');
+Object.assign(game, { Cliffs });

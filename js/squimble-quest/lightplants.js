@@ -10,9 +10,10 @@
 //
 // a shrub's solid, so what's seen of it is its front: with the sun behind it, the shadow of whoever's behind it is
 // on its far side, out of sight (solid). it's brighter on the side the sun's on and darker on the other, and has a
-// shadow of its own, on the ground and the grass but not on itself.
-// shortcut: shrubs' shadows are only from the sun and moon. from lamps, each light's square would need the ground
-// twice, with them and without
+// shadow of its own, on the ground and the grass but not on itself: what it takes off the light is kept apart
+// (f.shrubs), and shrubs are lit from the light map without it.
+// (grass and flowers had them too for a day, and it looked a mess)
+// shortcut: shrubs' shadows stop at walls rather than going up them
 
 const PLANT_LIGHT = {
   // how high up (art px) all of a shrub takes its light from with the sun behind it
@@ -23,7 +24,7 @@ const PLANT_LIGHT = {
   // height, and half how wide it is, art px
   base: { deep: 10, top: 5, half: 8 },
   // how much of the light it blocks, times what anything else does: some gets through its leaves
-  leafy: 0.6,
+  leafy: 0.85,
   // how much of it has to have grown back for it to have one
   grown: 0.4,
 };
@@ -34,37 +35,113 @@ Object.assign(Lighting, {
     return Boolean(this.onGpu && Graphics.now.people && map === worldMap && Plants.ups.bytes); // graphics.js
   },
 
-  // the sunlight (the sun canvas) shrubs' shadows take off the ground, onto f.shrubs. away is how far along the ground
-  // a px of height's shadow goes, and shade how much of the light it blocks
-  castShrubs(f, away, shade, world) {
-    const beds = shade > 0 && this.plantsLit(f.map) ? Plants.shown.filter((bed) => bed.plant.grows === 'shrub' && Plants.grown(bed) > PLANT_LIGHT.grown) : [];
-    if (!beds.length) return;
+  castingShrubs: () => Plants.shown.filter((bed) => bed.plant.grows === 'shrub' && Plants.grown(bed) > PLANT_LIGHT.grown),
+
+  // lays shrub bed's shadow on m (in world positions): away is how far along the ground a px of its height goes, if
+  // it's the sun's, and l the light if it's a lamp's
+  layShrub(m, bed, away, l = null) {
+    const img = Plants.still(bed.type);
+    const { canvas } = img;
+    canvas.stamp ??= 0; // it stays the same, so it's only sent over once
+    const { deep, top, half } = PLANT_LIGHT.base;
+    const each = canvas.width / img.width;
+    const px = ART_SCALE / each;
+    const left = ((bed.x0 + bed.x1 - img.width) / 2) * ART_SCALE;
+    const up = (img.height - SHRUB_FRONT - top) * ART_SCALE;
+    const foot = (bed.y1 - SHRUB_FRONT) * ART_SCALE;
+    // as much of one of things()'s as where its shadow goes is worked out from
+    const box = { x: bed.x0 * ART_SCALE, y: foot - img.height * ART_SCALE, w: (bed.x1 - bed.x0) * ART_SCALE, h: img.height * ART_SCALE };
+    const thing = { height: up, box, foot: { x: box.x + box.w / 2, y: foot - (deep * ART_SCALE) / 2 } };
+    const { x, y } = thing.foot;
+    const lamp = l && this.awayFrom(l, thing); // lightshadows.js
+    let a = lamp ? lamp(x, y) : away;
+    if (!a) return false;
+    // never quite along its own line, where it'd have no width
+    if (Math.abs(a.y) < 0.05) a = { x: a.x, y: 0.05 };
+    const from = lamp ? this.shadowFrom(lamp.light, thing, a, x, y) : null;
+    // as layShadow()'s, in perspective from there
+    const k = from ? 1 / from.z : 0;
+    const wx = from ? from.x * k : -a.x;
+    const wy = from ? from.y * k : -a.y;
+    m.drawProjected(canvas, 0, 0, canvas.width, up / px, 0, 0, [px, wx * px, left - wx * up, 0, wy * px, foot - wy * up, 0, k * px, 1 - k * up], { x: 0, y: -deep * ART_SCALE, mid: canvas.width / 2, half: half * each });
+    return true;
+  },
+
+  // c ({ canvas, ctx }) is made the light on `from` that the shadows on mask keep off, and the mask's cleared
+  keptOff(c, from, mask, size, amount) {
+    this.copyLight(c, from, size);
+    const { ctx } = c;
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.globalAlpha = amount;
+    ctx.filter = `blur(${LIGHTING.softness}px)`;
+    ctx.drawImage(mask.canvas, 0, 0, size.w, size.h, 0, 0, size.w, size.h);
+    ctx.filter = 'none';
+    ctx.globalAlpha = 1;
+    const m = mask.ctx;
+    m.setTransform(1, 0, 0, 1, 0, 0);
+    m.clearRect(0, 0, size.w, size.h);
+  },
+
+  // the sunlight (the sun canvas) shrubs' shadows take off the ground. away is how far along the ground a px of
+  // height's shadow goes, and shade how much of the light it blocks
+  castShrubsSun(f, away, shade, world) {
+    if (!(shade > 0) || !this.plantsLit(f.map)) return;
     const { sun, mask } = this.canvases;
     const size = { w: f.cols, h: f.rows };
+    const beds = this.castingShrubs();
+    if (!beds.length) return;
     const m = mask.ctx;
     world(m);
     m.globalAlpha = 1;
     m.globalCompositeOperation = 'lighter';
-    const { deep, top, half } = PLANT_LIGHT.base;
-    // never quite along its own line, where it'd have no width
-    const ay = Math.abs(away.y) < 0.05 ? 0.05 : away.y;
-    for (const bed of beds) {
-      const img = Plants.still(bed.type);
-      const { canvas } = img;
-      canvas.stamp ??= 0; // it stays the same, so it's only sent over once
-      const each = canvas.width / img.width;
-      const px = ART_SCALE / each;
-      const left = ((bed.x0 + bed.x1 - img.width) / 2) * ART_SCALE;
-      const up = (img.height - SHRUB_FRONT - top) * ART_SCALE;
-      const foot = (bed.y1 - SHRUB_FRONT) * ART_SCALE;
-      m.drawProjected(canvas, 0, 0, canvas.width, up / px, 0, 0, [px, -away.x * px, left + away.x * up, 0, -ay * px, foot + ay * up, 0, 0, 1], { x: 0, y: -deep * ART_SCALE, mid: canvas.width / 2, half: half * each });
-    }
-    const left = (this.canvases.shrubsLeft ??= this.sheet());
+    for (const bed of beds) this.layShrub(m, bed, away);
     f.shrubs = (this.canvases.shrubs ??= this.sheet());
-    for (const c of [left, f.shrubs]) this.copyLight(c, sun, size);
-    this.cutShadows(left.ctx, mask, size, shade * PLANT_LIGHT.leafy, f.ox, f.oy, f.cell);
-    f.shrubs.ctx.globalCompositeOperation = 'difference';
-    f.shrubs.ctx.drawImage(left.canvas, 0, 0, size.w, size.h, 0, 0, size.w, size.h);
+    this.keptOff(f.shrubs, sun, mask, size, shade * PLANT_LIGHT.leafy);
+  },
+
+  // and what they take off the lamps' light, each in its own square of the `one` canvas (size), from
+  // drawOwnBatch(), which has into()
+  castShrubs(f, squares, boxes, shade, size, into) {
+    if (!(shade > 0) || !this.plantsLit(f.map)) return;
+    const { one, mask } = this.canvases;
+    const { cell } = f;
+    const shrubs = this.castingShrubs();
+    if (!shrubs.length) return;
+    const m = mask.ctx;
+    const got = [];
+    for (const s of squares) {
+      const { l } = s;
+      if (!l.shadows) continue;
+      const near = shrubs.filter((bed) => Math.hypot(((bed.x0 + bed.x1) / 2) * ART_SCALE - l.x, bed.y1 * ART_SCALE - l.y) < s.reach);
+      if (!near.length) continue;
+      into(m, s);
+      m.globalAlpha = 1;
+      m.globalCompositeOperation = 'lighter';
+      let any = false;
+      for (const bed of near) any = this.layShrub(m, bed, null, l) || any;
+      m.restore();
+      if (!any) continue;
+      got.push(s);
+      // they're too low to get far up a wall
+      m.setTransform(1, 0, 0, 1, 0, 0);
+      const square = { x0: s.x0, y0: s.y0, x1: s.x0 + s.size * cell, y1: s.y0 + s.size * cell };
+      for (const r of [...this.faceRects(boxes, square, s.x0, s.y0, s.sx, s.sy, cell), ...this.wallTops(boxes, square, s.x0, s.y0, s.sx, s.sy, cell)]) m.clearRect(r.x, r.y, r.w, r.h);
+    }
+    if (!got.length) return;
+    const kept = (this.canvases.lampShrubs ??= this.sheet());
+    this.keptOff(kept, one, mask, size, shade * PLANT_LIGHT.leafy);
+    const to = (this.canvases.shrubs ??= this.sheet());
+    const { ctx } = to;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    // (the first to, with no sun)
+    if (!f.shrubs) {
+      fitCanvas(to, f.cols, f.rows);
+      ctx.clearRect(0, 0, f.cols, f.rows);
+      f.shrubs = to;
+    }
+    ctx.globalCompositeOperation = 'lighter';
+    for (const s of got) ctx.drawImage(kept.canvas, s.sx, s.sy, s.size, s.size, (s.x0 - f.ox) / cell, (s.y0 - f.oy) / cell, s.size, s.size);
   },
 
   copyLight(to, from, { w, h }) {

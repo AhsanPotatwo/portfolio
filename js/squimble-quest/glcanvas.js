@@ -673,6 +673,9 @@ int upAt(ivec2 at) {
   if (at.x < int(v_rect.x) || at.y < int(v_rect.y) || at.x >= int(v_rect.z) || at.y >= int(v_rect.w)) return 0;
   return int(texelFetch(u_mask, at, 0).a * 255.0 + 0.5);
 }
+float bright(vec3 c) {
+  return max(c.r, max(c.g, c.b));
+}
 vec3 lightAt(vec2 at) {
   return texelFetch(PIC, ivec2(clamp(at, vec2(0.0), v_extra.zw - 1.0)), 0).rgb;
 }
@@ -690,9 +693,14 @@ void main() {
   if (shrub) {
     // by lamps, whatever's thin and behind it isn't on its front either: it's as light as it is to each side
     vec2 side = vec2(12.0 * v_x.y, 0.0);
-    c = mix(c, max(c, min(lightAt(root - side), lightAt(root + side))), v_paint.y);
+    vec3 left = lightAt(root - side);
+    vec3 right = lightAt(root + side);
+    c = mix(c, max(c, min(left, right)), v_paint.y);
     // round: its edges towards the sun brighter, and away from it darker
     vec2 way = v_paint.zw;
+    // lamps are whichever way the light on the ground gets brighter
+    vec2 fall = vec2(bright(right) - bright(left), bright(lightAt(root + side.yx)) - bright(lightAt(root - side.yx * 2.0)));
+    way += v_paint.y * clamp(fall / max(0.02, bright(left) + bright(right)), -0.35, 0.35);
     float most = length(way);
     if (most > 0.001) {
       way /= most;

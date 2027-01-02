@@ -1502,11 +1502,11 @@ Object.assign(Lighting, {
     // (before the pits, which shade nothing in the air)
     this.sunRays(f);
     Pits.sunIn(f, sun, this.canvases.unlit, this.stored(colour), away); // pits.js
-    this.castShrubs(f, away, shade, world); // lightplants.js
     const lc = this.canvases.light.ctx;
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';
     lc.drawImage(sun.canvas, 0, 0, f.cols, f.rows, 0, 0, f.cols, f.rows);
+    this.castShrubsSun(f, away, shade, world); // lightplants.js
   },
 
   // which way a low sun's light comes down the screen, { x, y } 1 long: along the ground, and down as it's falling

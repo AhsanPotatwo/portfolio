@@ -544,6 +544,7 @@ Object.assign(Lighting, {
     lc.setTransform(1, 0, 0, 1, 0, 0);
     lc.globalCompositeOperation = 'lighter';
     for (const s of squares) lc.drawImage(one.canvas, s.sx, s.sy, s.size, s.size, (s.x0 - f.ox) / cell, (s.y0 - f.oy) / cell, s.size, s.size);
+    this.castShrubs(f, squares, boxes, shade, all, into); // lightplants.js
   },
 
   // the halos of the lights on things that are drawn (drawThings()), each worked out on the light map's
