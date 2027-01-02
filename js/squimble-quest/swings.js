@@ -184,6 +184,8 @@ function drawnTime(s) {
   let at = time < swingTime ? onBeat(time, swingTime, BEAT.quick) : swingTime + onBeat(time - swingTime, 1, BEAT.slow);
   // never on the ground before it's landed
   if (s instanceof Slam && !s.landed) at = Math.min(at, s.drop * 0.999);
+  // one facing you starts on a drawing of it raised, or you'd never see where it came from
+  if (s.from === null && time < 1 / BEAT.quick && cutsDown(s)) at = 0;
   // hitting something is a drawing of its own, so the hit stop holds the weapon in it
   return Math.max(at, struckAt);
 }
@@ -198,7 +200,14 @@ function toFloor(angle) {
 // how far sweep s leans: px up the screen for each px right
 function swingLean(s) {
   if (s instanceof Slam) return 0;
-  return SWING.lean * Math.sin(s.angle);
+  return SWING.lean * Math.sin(s.angle) * (cutsDown(s) ? -1 : 1);
+}
+
+// EXPERIMENT(attack-poses): take this out, and everything that asks it
+// is s a sweep with something in one paw, its owner facing you? those are cut down across them from beside
+// their head and back up (heldFacingYou() in poses.js). a pan's still swung flat
+function cutsDown(s, facing = s.owner.facing) {
+  return !(s instanceof Jab || s instanceof Slam || batted(s)) && !!s.item && s.item.hands !== 2 && !(s.weapon.parry > 0) && facing.x === 0 && facing.y > 0 && hasPaws(s.owner);
 }
 
 // where a px along angle (radians, on the floor for a sweep) from swing s's owner is on the screen,
@@ -865,7 +874,7 @@ function weaponAt(s, picture, pose = heldPose(s, picture.length)) {
       at.y += Math.cos(pose.angle) * side;
     }
     // and no further out than their arms go
-    const near = inReach(s, { x: at.x / ART_SCALE, y: at.y / ART_SCALE }, along, picture.length / ART_SCALE); // poses.js
+    const near = swungFacingYou(s, pose) ? heldFacingYou(s, pose) : inReach(s, { x: at.x / ART_SCALE, y: at.y / ART_SCALE }, along, picture.length / ART_SCALE); // poses.js
     grips = near.grips;
     Object.assign(along, near.along);
     Object.assign(at, { x: near.hand.x * ART_SCALE, y: near.hand.y * ART_SCALE });

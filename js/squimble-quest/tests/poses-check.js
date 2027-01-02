@@ -35,7 +35,7 @@ for (const [name, part] of assetFolder('parts')) {
 
 const part = asset('parts/squimble-final-body.json').armless;
 const game = load(['config.js', 'utils.js', 'art.js', 'weapons.js', 'swings.js', 'batting.js', 'pan.js', 'poses.js', 'guns.js', 'character.js', 'junk.js'], {
-  constrain: (v, low, high) => Math.min(high, Math.max(low, v)), radians: (deg) => (deg * Math.PI) / 180, lerp: (a, b, t) => a + (b - a) * t,
+  constrain: (v, low, high) => Math.min(high, Math.max(low, v)), radians: (deg) => (deg * Math.PI) / 180, degrees: (rad) => (rad * 180) / Math.PI, lerp: (a, b, t) => a + (b - a) * t,
   TWO_PI: Math.PI * 2, PUSH_DIRECTIONS: {}, SLIPPERY_GRIP: 10, playSound: () => null, worldMap: null, millis: () => game?.now * 1000,
   lookSheet: () => ({ frames: part.frames, part }), Particles: { burst: () => {} }, Fires: {}, OBJECT_TYPES: {},
 });
@@ -133,24 +133,30 @@ const paws = (name) => {
 };
 assert.deepStrictEqual(['sword', 'axe', 'spear'].map(paws), [1, 2, 2]);
 
-// facing you, a sword's never held backwards: its arm goes the way its blade does. and an axe swung out to the
+// facing you, a sword's never held backwards, across their face or dangling: it's cut down from beside their head on the
+// side its arm's on, across them, and back up, then thrust straight out. and an axe swung out to the
 // side has its paws apart on the handle, the one on that side nearer its head
 for (const name of ['sword', 'axe']) {
   const c = holder(name);
+  // which of these the blade was seen in, in order
+  const seen = [];
   for (let f = 0; f < 120; f++) {
-    c.step(Math.PI / 2, { attack: f < 90 });
+    c.step(Math.PI / 2, { attack: f < 50 });
     const pose = bodyPose(c);
     if (!pose || pose.out < 1) continue;
     const { along, grips } = weaponAt(c.swinging(), game.heldPicture(c.swinging().item));
     const size = Math.hypot(along.x, along.y);
     if (name === 'sword') {
-      const arm = { x: pose.paws[0].x - part.shoulders[0][0], y: pose.paws[0].y + part.shoulderHeight - 14 };
-      const turned = (arm.x * along.x + arm.y * along.y) / Math.hypot(arm.x, arm.y) / size;
-      assert(turned > 0.85, `sword frame ${f}: its blade's bent back from its arm (${turned.toFixed(2)})`);
+      const [paw] = pose.paws;
+      if (along.y < 0) assert(paw.x < -9 && along.x < 0, `sword frame ${f}: it's up across their face`);
+      else assert(along.y / size > 0.4, `sword frame ${f}: it isn't pointing down`);
+      const is = along.y < 0 ? 'high' : along.x / size > 0.7 ? 'low' : c.swinging() instanceof game.Jab ? 'jab' : 'through';
+      if (seen.at(-1) !== is) seen.push(is);
     } else if (Math.abs(along.x) / size > 0.7) {
       assert((grips[1] - grips[0]) * Math.sign(along.x) > 6, `axe frame ${f}: its paws are together`);
     }
   }
+  if (name === 'sword') assert.deepStrictEqual(seen.filter((is) => is !== 'through'), ['high', 'low', 'high', 'jab'], 'down across, back up, then a thrust');
 }
 
 // from here on it's how the arms move that's checked, not the held drawings of it that are shown (BEAT in swings.js)

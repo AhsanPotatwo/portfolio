@@ -980,6 +980,9 @@ class MeleeSwing {
     this.charging = holdsBack(weapon) && owner.holding;
     this.charge = 0;
     if (batted(this)) this.backhand = battedBackhand(owner); // batting.js
+    // EXPERIMENT(attack-poses): take out the next line
+    // facing you, the first one comes from the side the arm it's in is on, not from across them
+    if (cutsDown(this, directionFromAngle(angle))) this.backhand = !backhand; // swings.js
   }
 
   // 0 to 1, how charged up it is, or was when it was let go

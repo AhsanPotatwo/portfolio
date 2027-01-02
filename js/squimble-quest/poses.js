@@ -18,7 +18,8 @@
 // each way of attacking moves the body its own way, so a new weapon gets one without drawing anything:
 //   swing     leans back over its windup, then follows the blade round and into the hit. the harder it
 //             knocks back (heavy()), the further. one paw, or both for an item with hands 2 (the axe).
-//             facing you, one arm's in line with the blade, and both hold the handle paws apart
+//             facing you, one paw cuts down across them from beside their head and back up (FACING_YOU), and
+//             both hold the handle paws apart
 //   jab       pulled in, then thrown forward behind the point, its shoulder turning into it. a long one
 //             (the spear) is in both paws, the front one letting the shaft slide through it
 //   shoot     the bow's raised and pushed out with one arm while the other draws the string in under the
@@ -83,6 +84,21 @@ const POSE = {
   braced: 0.5,
 };
 
+// one in a single paw, facing you: where the paw is, art px from the middle of their shoulders, the degrees
+// round the blade points (90 is down the screen, 180 left) and how long it looks. a sweep goes from high, beside
+// their head, through the way it's aimed, to low across them, or back. a jab goes from ready by their side to out
+const FACING_YOU = {
+  high: { x: -12, y: 2.5, turn: 238, long: 1 },
+  through: { x: -2, y: 6, long: 0.9 },
+  low: { x: 3, y: 6.5, turn: 30, long: 1 },
+  ready: { x: -9.5, y: 5.5, turn: 130, long: 0.85 },
+  out: { x: 0, y: 5.5, long: 1.15 },
+  // where it's let down to as it's put away
+  down: { x: -8, y: 7, turn: 130, long: 0.85 },
+  // and how far over the paw goes for one aimed off to a side
+  aside: 4,
+};
+
 // a paw the way the squimble's are drawn, wider than its arm and flat at the end with two lines between its
 // toes, pointing down. s is paw and # a line. it's only ever turned a quarter or half way round, since on a
 // slant it's a pointy wedge, and an arm on a slant just looks bent at the wrist
@@ -129,8 +145,12 @@ function bodyPose(c) {
   if (!pose) return null;
   const row = artRow({ directions: 4 }, c.facing); // art.js
   // the walk carries on under it
-  const frame = c.walking ? artFrame({ ...c.settings.walkImage, loop: true }, c.walkedFor()) : pose.wide ? sheet.frames - 1 : 0;
+  const frame = c.walking ? walkFrame(c) : pose.wide ? sheet.frames - 1 : 0;
   return { sheet, row, frame, turn: 0, ...pose };
+}
+
+function walkFrame(c) {
+  return artFrame({ ...c.settings.walkImage, loop: true }, c.walkedFor());
 }
 
 // swinging or jabbing with the weapon at weaponAt() (swings.js)
@@ -168,7 +188,7 @@ function swingBody(c, s) {
   if (facingYou(c)) lean.y = Math.min(lean.y, 1.4);
   lean.x *= out;
   lean.y *= out;
-  return { lean, turn: push * out, paws: [paws[0], paws[1] ?? null], wide: !s.windingUp, out, pawTo: pawPoints(c, s, along) };
+  return { lean, turn: push * out, paws: [paws[0], paws[1] ?? null], wide: !s.windingUp, out: swungFacingYou(s, pose) ? 1 : out, pawTo: pawPoints(c, s, along) };
 }
 
 function facingYou(c) {
@@ -178,6 +198,8 @@ function facingYou(c) {
 // the way c's paws point on swing s's weapon, or null for the way their arms go: along it in one, and round the
 // handle of one swung in both, facing you
 function pawPoints(c, s, along) {
+  // one held up beside their head is in a fist held out to that side
+  if (cutsDown(s) && along.y < 0) return { x: -1, y: 0 };
   // one on a slant comes out between its toes, not its side, and it never points up at their chin
   if (s.item.hands !== 2) return (facingYou(c) || stabsDown(s)) && along.y > -Math.abs(along.x) ? { x: along.x, y: along.y * 1.5 } : null;
   return facingYou(c) && !(s instanceof Jab) ? { x: 0, y: 1 } : null;
@@ -234,12 +256,35 @@ function inReach(s, hand, along, length) {
   return { hand, along: points, grips };
 }
 
+// is swing s one of FACING_YOU's? not a jab with a wall right in front of it, which is tipped up
+function swungFacingYou(s, pose) {
+  return cutsDown(s) || (s instanceof Jab && s.item.hands !== 2 && facingYou(s.owner) && !pulledThrough(s, pose)); // swings.js
+}
+
+// inReach() for one of those. it's still in the paw as it's put away
+function heldFacingYou(s, pose) {
+  const aimed = (at) => ({ ...at, x: at.x + Math.cos(s.angle) * FACING_YOU.aside, turn: degrees(s.angle) });
+  // how far off the aim it is: a sweep's high at 1 and low at -1. a jab's in line nearly as soon as it goes
+  const off = s instanceof Jab ? (1 - constrain(pose.out, 0, 1)) ** 2 : constrain(pose.off / (radians(s.weapon.arc) / 2), -1, 1);
+  const from = aimed(s instanceof Jab ? FACING_YOU.out : FACING_YOU.through);
+  const to = s instanceof Jab ? FACING_YOU.ready : off > 0 ? FACING_YOU.high : FACING_YOU.low;
+  const between = (key) => lerp(FACING_YOU.down[key], lerp(from[key], to[key], Math.abs(off)), pose.alpha);
+  const turn = radians(between('turn'));
+  const long = between('long');
+  // tipped up in front of a wall, like any other
+  const along = { x: Math.cos(turn) * long * pose.flat, y: Math.sin(turn) * long * pose.flat - tippedUp(pose.flat) };
+  // up and down with their shoulders as they walk
+  const { part } = armlessSheet(s.owner);
+  const top = s.owner.h / 2 / ART_SCALE - part.shoulderHeight - (s.owner.walking ? part.bob[walkFrame(s.owner)] : 0);
+  return heldAt({ x: between('x'), y: top + between('y') }, 2, [2], along, Math.hypot(along.x, along.y));
+}
+
 // is swing s a stab down the screen?
 function stabsDown(s) {
   return s instanceof Jab && Math.sin(s.angle) > 0;
 }
 
-// inReach() for a weapon in one paw, facing you or stabbing down: their arm's straight out behind it, going
+// inReach() for any other weapon in one paw, facing you or stabbing down: their arm's straight out behind it, going
 // from their shoulder (from) towards its tip, as far as reach. with the arm across it instead, it comes out of
 // the bottom of their paw and looks held backwards, like a dagger
 function armBehind(from, reach, tip, along, length) {
