@@ -1229,6 +1229,11 @@ const Lighting = {
     Object.assign(f, { ambient, sky, lights: reaching, levels: glowLevels(sourced) });
     Surface.lightUp(lc, f);
     Rain.lightUp(lc, f); // rain.js
+    if (!scene) {
+      world(lc);
+      lc.globalCompositeOperation = 'lighter';
+      Footprints.lightUp(lc, view); // footprints.js
+    }
     // the glow's halos for lights not on a thing (the rest go on with their thing, step 6)
     const gc = glow.ctx;
     for (const c of [glow.ctx, emit.ctx]) {

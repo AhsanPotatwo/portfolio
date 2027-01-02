@@ -81,7 +81,7 @@ walker(false).step(right, 1);
 assert.strictEqual(played.length, 0, 'none out of earshot');
 
 // ---------- footprints (footprints.js) ----------
-const soft = loadFighting({ TILE: 32, ART_SCALE: 2, OBJECT_TYPES: { rug: { standing: false }, tree: { standing: true } } }, ['footprints.js']);
+const soft = loadFighting({ TILE: 32, ART_SCALE: 2, OBJECT_TYPES: { rug: { standing: false }, tree: { standing: true } }, Wakes: { follow: () => 0 }, SOUNDS: {} }, ['footprints.js']);
 const { Footprints, PRINTS } = soft;
 // sand left of x 320 with no step sounds, then grass
 let lying = [];
@@ -109,6 +109,40 @@ assert(walkOn(-300, right, 1).length > 0, 'a standing thing does not stop them')
 lying = [{ type: 'rug' }];
 assert.strictEqual(walkOn(-300, right, 1).length, 0, 'none on a rug');
 lying = [];
+// ---------- films of something oily (a liquid with a sheen) ----------
+const { FILMS } = soft;
+const elixir = { ...grass, liquid: true, sink: 0.35, sheen: 1 };
+const water = { ...grass, liquid: true, sink: 0.35, sheen: 0 };
+// a pool up to x 0, of pool, then grass, with water from x 800 to 960
+let pool = elixir;
+const shore = { ...beach, get: (col) => (col < 0 ? pool : col >= 25 && col < 30 ? water : grass) };
+function wadeOut(seconds, settings = {}) {
+  Footprints.clear();
+  const c = new soft.Character(-60, 0, { ...soft.PLAYER, weapon: null, ...settings });
+  c.worn = () => [];
+  for (let i = 0; i < Math.round(seconds * 60); i++) c.update(right, 1 / 60, { map: shore, characters: [c], arrows: [] });
+  return c;
+}
+let wader = wadeOut(4.5);
+assert.strictEqual(Footprints.list.length, 0, 'no hollows in grass');
+assert.strictEqual(Footprints.films.length, FILMS.steps, 'a few steps of it, then no more');
+assert(Footprints.films.every((f) => f.x * 2 >= 0 && f.px.length > 0), 'none on the pool itself');
+for (let i = 1; i < FILMS.steps; i++) assert(Footprints.films[i].strength < Footprints.films[i - 1].strength, 'each fainter than the last');
+Footprints.update(FILMS.life + 0.01);
+assert.strictEqual(Footprints.films.length, 0, 'they dry up');
+pool = water;
+wadeOut(3);
+assert.strictEqual(Footprints.films.length, 0, 'none out of water');
+pool = elixir;
+wadeOut(3, { printSize: 0 });
+assert.strictEqual(Footprints.films.length, 0, 'none without feet');
+// water washes it off
+wader = wadeOut(0.3);
+assert.strictEqual(wader.oily, FILMS.steps, 'it sticks while wading');
+wader.x = 850;
+wader.update(right, 1 / 60, { map: shore, characters: [wader], arrows: [] });
+assert.strictEqual(wader.oily, 0, 'and water washes it off');
+
 // the light's always from up the screen: a print's top row is in shade whichever way it's turned
 for (const shape of ['across', 'down', 'slant']) for (const flip of [false, true]) {
   const px = soft.printPx(shape, flip, flip);

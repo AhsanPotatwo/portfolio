@@ -116,6 +116,8 @@ class Character {
     // was it in the air off a roll last frame? (checkTile())
     this.jumping = false;
     this.liquid = null;
+    // steps left that leave some of it behind, if it was oily (footprints.js)
+    this.oily = 0;
     this.rippleIn = 0;
     // on fire: { effect, left, damage, tick, field (its own sheet of fire) } (Burning in fire.js), or null
     this.burning = null;
@@ -478,7 +480,8 @@ class Character {
   // one of the tile's sounds at random, never the
   // last one again if there's a choice. other people's are quieter (othersVolume), and ones too far
   // away to hear don't play at all, so a crowd of enemies doesn't pile up sounds. doppler's off, or
-  // your own steps would bend as you walk away from them. soft ground (prints) keeps a footprint too
+  // your own steps would bend as you walk away from them. soft ground (prints) keeps a footprint too,
+  // and any ground does from oily feet
   footstep(map, walked) {
     this.stepDistance += walked;
     // a sheet's frames are both feet down, one up, both down, the other up
@@ -495,7 +498,7 @@ class Character {
     // the editor's weapon preview walks too (weaponeditor.js)
     if (!tile || this.inPreview) return;
     this.stepSide = side;
-    if (tile.prints > 0) Footprints.step(this, map, this.stepSide); // footprints.js
+    if (tile.prints > 0 || this.oily > 0) Footprints.step(this, map, this.stepSide); // footprints.js
     if (typeof Goo !== 'undefined') Goo.tread(this, map); // goo.js
     this.kickUp(tile.stepParticles);
     const sounds = this.settings.stepSounds ?? tile.stepSounds;
@@ -817,7 +820,11 @@ class Character {
   // a splash. only for show, so the rules never read it
   inLiquid(was, map, dt, landed) {
     const tile = this.tile;
-    if (tile?.sink) this.liquid = tile;
+    if (tile?.sink) {
+      this.liquid = tile;
+      // oily ones stick to its feet, and the rest wash that off (footprints.js)
+      this.oily = tile.sheen > 0 && typeof Footprints !== 'undefined' ? FILMS.steps : 0;
+    }
     const depth = this.depthAt(map);
     if (was === null) this.sink = depth;
     // coming out's quicker, so stepping out fast doesn't leave it sunk into the shore for a moment

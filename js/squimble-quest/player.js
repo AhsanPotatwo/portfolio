@@ -346,6 +346,7 @@ class Player extends Character {
     this.winded = 0;
     this.gettingUp = 0;
     this.squash = 0;
+    this.oily = 0;
     // forget the tile from the last map, so this one counts as just stepped on
     this.tile = null;
     this.tileCol = null;
