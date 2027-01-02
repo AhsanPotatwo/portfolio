@@ -1568,7 +1568,8 @@ const Lighting = {
       let level = l.strength * LIGHT_FLICKERS[l.flicker](this.time * l.flickerSpeed, (col * 0.13 + row * 0.07) % 1 * 100, l.flickerAmount);
       // ones with a few lights (elixir) go from each to the next over a few tiles, and slowly round
       if (lights.length > 1) {
-        const at = (surfaceNoise(col * 0.34 + row * 0.2 + this.time * 0.05, 301) + surfaceNoise(row * 0.38 - col * 0.16 - this.time * 0.04, 302)) * lights.length * 2; // surface.js
+        // (surface.js), only two or three showing at once: more than that blur into each other and come out white
+        const at = this.time * 0.2 + (surfaceNoise(col * 0.3 + row * 0.18 + this.time * 0.04, 301) + surfaceNoise(row * 0.34 - col * 0.14 - this.time * 0.03, 302)) * 5;
         const from = lights[Math.floor(at) % lights.length];
         const to = lights[Math.floor(at + 1) % lights.length];
         rgb = mixRgb(from.rgb, to.rgb, at % 1);
@@ -1602,7 +1603,7 @@ const Lighting = {
     if (this.tileGlow?.map !== map || this.tileGlow.box !== box) this.tileGlow = { map, box, passes: this.glowingTiles(map, firstCol, lastCol, firstRow, lastRow) };
     for (const pass of this.tileGlow.passes) {
       // only painted again when it's changed: every frame if any flicker, now and then if their colours go round
-      const tick = pass.flickers ? this.time : pass.blends ? Math.floor(this.time * 5) : 0;
+      const tick = pass.flickers ? this.time : pass.blends ? Math.floor(this.time * 10) : 0;
       if (pass.tick !== tick) {
         pass.tick = tick;
         this.paintTileGlow(pass, firstCol, firstRow, w, h);

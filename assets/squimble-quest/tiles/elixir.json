@@ -14,9 +14,12 @@
   "sheen": 1,
   "glow": true,
   "light": [
-    "elixir-violet",
     "elixir-pink",
-    "elixir-teal"
+    "elixir-violet",
+    "elixir-teal",
+    "elixir-blue",
+    "elixir-magenta",
+    "elixir-gold"
   ],
   "wake": 0.7,
   "splashParticles": [
