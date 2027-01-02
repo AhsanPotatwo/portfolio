@@ -37,20 +37,27 @@ const GRAPHICS_LEVELS = {
 const GRAPHICS_FAR = { below: 0.8, waterEvery: 2, lightEvery: 2, lightCarried: 2, lightMargin: 32, poseEvery: 2, plants: 0.5 };
 const GRAPHICS_PLAIN = { lightBounce: 0, lightCorners: 0, lightRim: 0 };
 
-// on Automatic: it starts on `noGpu` at best without a graphics card (GLCanvas.start()), and goes down a
-// level if it's under `slow` frames a second for `over` ms (the slowest tenth don't count, as those are
-// something loading). it only stays there if that's fast enough, or at least `better` times as fast. a browser that's holding
-// every page back (a laptop saving its battery) runs the same on any of them, so that goes back to
-// the best picture and stays on it
-const GRAPHICS_AUTO = { noGpu: 'lowest', slow: 57, over: 3000, better: 1.08 };
+// on Automatic: a test behind the loading screen (Graphics.check()) picks the best level that's fast enough. then while
+// playing it goes down a level if it's under `slow` frames a second for `over` ms, twice in a row, and the second wasn't
+// `better` times as fast, which is a game that's still warming up. it only stays there if that's fast enough, or at least
+// `better` times as fast. somewhere new starts on the test's level again, as it might not be as busy.
+// a browser that's holding every page back (a laptop saving its battery) runs the same on any of them, so that
+// keeps the best picture
+// the test times each level for `test` ms at a time. it's paused, and playing takes up to `busier` times as much work
+const GRAPHICS_AUTO = { slow: 57, over: 3000, better: 1.08, test: 500, busier: 1.5 };
 const GRAPHICS_STORAGE_KEY = 'sq-graphics';
 
 const Graphics = {
-  // the level Automatic's on
+  // the level Automatic's on, and the one the test picked
   found: 'high',
+  best: 'high',
+  // the test's going on, and the game's drawn only by it (setPace() in sketch.js)
+  checking: false,
   // ms each frame's taken since it last looked, and the last frame, if that was a long one
   times: [],
   long: false,
+  // how fast it was the last time it looked, if that was too slow
+  before: null,
   // the level it came down from and how fast that was, till it's known if it helped
   trying: null,
   // going down didn't help, so it's stopped trying
@@ -77,20 +84,71 @@ const Graphics = {
     return far;
   },
 
-  // starts a level up from where it ended up last time, in case that was a busy moment
-  load() {
-    const names = Object.keys(GRAPHICS_LEVELS);
+  // finds the level this computer's fast enough for, going down from the best, with draw() drawing a frame of the
+  // game. only once if that's the best one. otherwise it's tested again each visit, in case the computer was busy
+  async check(draw) {
     let saved = null;
     try { saved = localStorage.getItem(GRAPHICS_STORAGE_KEY); } catch (e) {}
-    const from = Math.max(0, names.indexOf(saved) - 1);
-    const best = LIGHTING.gpu && GLCanvas.start() ? 0 : names.indexOf(GRAPHICS_AUTO.noGpu);
-    this.found = names[Math.max(from, best)];
+    const names = Object.keys(GRAPHICS_LEVELS);
+    if (GAME_SETTINGS.graphics !== 'auto' || saved === names[0]) return;
+    this.checking = true;
+    // the screen's own rate, which nothing can beat
+    const enough = Math.max(1000 / GRAPHICS_AUTO.slow, (await this.time(() => {})) * 1.1);
+    for (const name of names) {
+      this.use(name);
+      // there's nothing below it to go to
+      if (name === names.at(-1)) break;
+      // the first frames are always slow, so it gets longer for as long as it's still speeding up
+      let before = Infinity;
+      let ms = await this.time(draw);
+      while (ms > enough && ms * GRAPHICS_AUTO.better < before) {
+        before = ms;
+        ms = await this.time(draw);
+      }
+      if (ms <= enough) break;
+    }
+    this.best = this.found;
+    this.checking = false;
+  },
+
+  // how many ms a frame would take in play
+  async time(draw) {
+    const gaps = [];
+    const work = [];
+    const next = () => new Promise((done) => requestAnimationFrame(done));
+    let last = await next();
+    const end = last + GRAPHICS_AUTO.test;
+    while (last < end || gaps.length < 5) {
+      const start = performance.now();
+      draw();
+      work.push(performance.now() - start);
+      const now = await next();
+      gaps.push(now - last);
+      last = now;
+    }
+    // the gaps have the graphics card's work in them too, but are never shorter than the screen's own
+    return Math.max(this.usual(gaps), this.usual(work) * GRAPHICS_AUTO.busier);
+  },
+
+  // the average without the slowest tenth, as those are something loading
+  usual(times) {
+    const most = [...times].sort((a, b) => a - b).slice(0, Math.ceil(times.length * 0.9));
+    return most.reduce((a, b) => a + b) / most.length;
+  },
+
+  // somewhere new (loadMap() in sketch.js)
+  arrive() {
+    this.times = [];
+    this.before = this.trying = null;
+    this.found = this.best;
+    fitResolution(); // sketch.js
   },
 
   // every frame, ms since the last one. only counts while playing, as that's what has to be smooth
   watch(ms, playing) {
     if (GAME_SETTINGS.graphics !== 'auto' || !playing || this.settled) {
       this.times = [];
+      this.before = null;
       return;
     }
     // a long one on its own is a tab that's been away, but one after another is a very slow computer
@@ -99,14 +157,21 @@ const Graphics = {
     if (alone) return;
     this.times.push(ms);
     if (this.times.reduce((a, b) => a + b) < GRAPHICS_AUTO.over) return;
-    const usual = this.times.sort((a, b) => a - b).slice(0, Math.ceil(this.times.length * 0.9));
-    const fps = (usual.length * 1000) / usual.reduce((a, b) => a + b);
+    const fps = 1000 / this.usual(this.times);
+    const { before } = this;
     this.times = [];
+    this.before = null;
+    if (fps >= GRAPHICS_AUTO.slow) {
+      this.trying = null;
+      return;
+    }
+    if (before === null || fps >= before * GRAPHICS_AUTO.better) {
+      this.before = fps;
+      return;
+    }
+    if (this.trying && fps >= this.trying.fps * GRAPHICS_AUTO.better) this.trying = null;
     const names = Object.keys(GRAPHICS_LEVELS);
     const next = names[names.indexOf(this.found) + 1];
-    const fast = fps >= GRAPHICS_AUTO.slow;
-    if (this.trying && (fast || fps >= this.trying.fps * GRAPHICS_AUTO.better)) this.trying = null;
-    if (fast) return;
     if (next) {
       this.trying ??= { from: this.found, fps };
       this.use(next);

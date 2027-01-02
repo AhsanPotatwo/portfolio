@@ -262,6 +262,7 @@ function timeScreen() {
 // smoothly: the title screen's stars fade the same at 30, nothing moves behind the pause menu, and neither
 // is drawn at all once it's scrolled away. it carries on as normal with Auto pause off
 function setPace(time = true) {
+  if (Graphics.checking) return; // graphics.js
   // away is about to be paused (updatePlaying())
   const paused = PauseMenu.active || PauseMenu.away;
   const playing = document.fullscreenElement || !(TitleScreen.active || paused);
@@ -341,7 +342,6 @@ async function loadGame() {
   // the graphics card's ready, or it's lightgl.js without one
   if (LIGHTING.gpu) await GLCanvas.made();
   if (!(LIGHTING.gpu && GLCanvas.start()) && LIGHTING.gpuShadows) ShadowGL.start();
-  Graphics.load(); // graphics.js
   await breathe();
 
   // the game's first frames are slow (the light's set up, the tiles are drawn), so they're done here where
@@ -353,16 +353,32 @@ async function loadGame() {
   await breathe();
   redraw();
   warmingUp = false;
-  // looking away while it loaded doesn't count as pausing
-  PauseMenu.away = false;
   // anything only asked for once it was drawn
   await picturesLoaded();
+  clearInterval(bar);
+  gameLoading.progress(1);
+  // how good the graphics can be here, walking up and down so the picture keeps changing (graphics.js)
+  gameLoading.text('Finding the best graphics for your computer…');
+  noLoop();
+  warmingUp = true;
+  const { x } = player;
+  let step = 0;
+  await Graphics.check(() => {
+    step = (step + 1) % 40;
+    player.x = x + Math.min(step, 40 - step) * 3;
+    gameCamera.snap();
+    redraw();
+  });
+  player.x = x;
+  gameCamera.snap();
+  warmingUp = false;
+  fitResolution();
+  // looking away while it loaded doesn't count as pausing
+  PauseMenu.away = false;
   // over the game till Play (titlescreen.js), drawn once so it's there as the loading screen fades
   if (TITLE.show) TitleScreen.open();
   redraw();
   setPace();
-  clearInterval(bar);
-  gameLoading.progress(1);
   gameLoading.hide();
 }
 
@@ -380,7 +396,8 @@ function fitResolution() {
   // loadGame() does it once the graphics level's known. the loading screen's over it till then
   if (!mapsReady) return;
   const canvas = drawingContext.canvas;
-  const shown = canvas.getBoundingClientRect().width;
+  // the graphics test is for playing, which is always full screen (graphics.js)
+  const shown = Graphics.checking ? Math.min(screen.width, (screen.height * GAME_W) / GAME_H) : canvas.getBoundingClientRect().width;
   // 0 while it's hidden (phones get a message instead)
   if (!shown) return;
   const fit = (shown * window.devicePixelRatio) / GAME_W;
@@ -452,6 +469,7 @@ function loadMap(name, warpName = '', along = undefined) {
     DamageNumbers.clear(); // weapons.js
     Remains.clear(); // character.js
     arrows = [];
+    Graphics.arrive(); // graphics.js
   }
 
   // a warp that doesn't exist (warpProblem() in warps.js normally catches it first) arrives at the
