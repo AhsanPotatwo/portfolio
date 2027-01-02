@@ -146,7 +146,7 @@ for (const time of [0, 400]) {
   assert(part.size && [...part].every(([at, tone]) => px.get(at) === tone), 'melt stays put as the camera moves');
 }
 
-// elixir's sheen (paintSheen()): a film all over it with no gaps, creeping rather than jumping (over from one lie
+// elixir's sheen (paintSheen()): a film all over it, thinner in little breaks but never gone, creeping rather than jumping (over from one lie
 // of the folds to the next too), the same wherever the box starts, and only on its own liquid
 const elixir = { ...water, sheen: 1 };
 const sheenAt = (time, { tilt = 0, left = 0, top = 0, w = 200, h = 200, kinds = [elixir], quarters = [], wet = () => 1 } = {}) => {
@@ -158,7 +158,12 @@ const sheenAt = (time, { tilt = 0, left = 0, top = 0, w = 200, h = 200, kinds = 
 const alike = (one, two) => one.filter((c, i) => c === two[i]).length / one.length;
 for (const time of [0, 399.9]) {
   const px = sheenAt(time);
-  assert(px.every((c) => c >>> 24 > 50 && c >>> 24 < 200), 'all over it, and see-through');
+  assert(px.every((c) => c >>> 24 > 30 && c >>> 24 < 200), 'all over it, and see-through');
+  const thin = px.map((c) => (c >>> 24 < 70 ? 1 : 0));
+  const share = thin.reduce((sum, t) => sum + t, 0) / thin.length;
+  assert(share > 0.08 && share < 0.3, `it breaks here and there (${share.toFixed(2)} of it)`);
+  const patch = (i) => i % 200 < 184 && i < 184 * 200 && Array.from({ length: 256 }, (_, k) => thin[i + (k % 16) + (k >> 4) * 200]).every(Boolean);
+  assert(!thin.some((t, i) => t && patch(i)), 'with no big patches of the liquid under it');
   assert(new Set(px).size > 40, 'of plenty of colours');
   assert(alike(px, sheenAt(time + game.SURFACE.sheen.frameTime)) > 0.6, 'the sheen moves smoothly');
   assert(alike(px, sheenAt(time, { tilt: 0.5 })) < 0.75, 'walking past turns its colours');

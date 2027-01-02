@@ -75,10 +75,13 @@ const SURFACE = {
   // at a time, and they move evenly from one to the next. colours is what they go through and back,
   // `repeats` times over the folds (more is thinner bands round them, like oil) and once every across px, going round by themselves `turns` times a second and once
   // every walk px you walk. tones is each fold from its hollow to its crest: how far up it starts (0 to 1), how much
-  // lighter it is than the colour (or darker, 0 to 1), and how solid
+  // lighter it is than the colour (or darker, 0 to 1), and how solid. breaks are where a band thins out along its length,
+  // each band in its own places: [how far from the middle of one (0 to 1, in heights of the folds), how
+  // much of the film's left, how much lighter it is]. the edges are pale, or a break looks like a dark scratch
   sheen: {
     folds: 3.4, bend: [64, 34], drift: [1.6, 1.1], every: 2, colours: ['#fb8fb6', '#f9dc78', '#8aec9c', '#6ee2e6', '#86a5fb', '#dc96f1'],
     repeats: 5, across: 260, turns: 0.03, walk: 700, tones: [[0, -0.03, 0.34], [0.3, 0, 0.46], [0.7, 0.08, 0.55], [0.93, 0.35, 0.66]], frameTime: 0.15,
+    breaks: [[0.045, 0.4, 0.1], [0.09, 0.8, 0.25]],
     shade: 84, // how see-through the bank's shade on it is, 0 to 255
   },
   // foam laps between these many picture px out from the ground's edge. lapTime is about how many
@@ -1636,18 +1639,19 @@ function meltStreaks(left, top, w, h, time, put) {
 }
 
 // a liquid's sheen's colours, packed and see-through: each of SURFACE.sheen's tones, for each of its colours
-// round and back
+// round and back. the whole film first, then again as thin as each of its breaks
 const SHEEN_HUES = 32;
 const sheenColours = new WeakMap();
 function sheenTones(type) {
-  const { colours, tones } = SURFACE.sheen;
+  const { colours, tones, breaks } = SURFACE.sheen;
   const kept = sheenColours.get(type);
   if (kept?.sheen === type.sheen && kept.wears === MapColours.name) return kept.packed;
   const round = colours.map((hex) => toOklab(hexToRgb(MapColours.hex(hex)))); // particles.js, mapcolours.js
   const back = [...round, ...round.slice(1, -1).reverse()];
-  const packed = new Uint32Array(tones.length * SHEEN_HUES);
+  const films = [[0, 1, 0], ...breaks].flatMap(([, left, paler]) => tones.map(([, lighter, solid]) => [lighter + paler, solid * left]));
+  const packed = new Uint32Array(films.length * SHEEN_HUES);
   let i = 0;
-  for (const [, lighter, solid] of tones) {
+  for (const [lighter, solid] of films) {
     const seen = Math.round(255 * solid * Math.min(1, type.sheen));
     for (let hue = 0; hue < SHEEN_HUES; hue++) {
       const at = (hue / SHEEN_HUES) * back.length;
@@ -1755,11 +1759,15 @@ const SheenFolds = {
   },
 };
 
+// how far over in the folds' picture each band of colour (8 of SHEEN_HUES) looks for its breaks, so no two next to each
+// other break in the same place
+const SHEEN_BANDS = Int32Array.from({ length: SHEEN_HUES / 8 }, (_, i) => (40 + i * 83) * FOLD_FIELD.w + 60 + i * 197);
+
 // paints type's sheen at time (seconds) on s (Surface, or anything with its ox, oy, w, h, water and quarters) into px, its
 // layer's packed colours. tilt turns the colours without moving the folds, a whole time round each 1. all of it's looking
 // things up, as it's for every px of a lake
 function paintSheen(s, type, time, tilt, px) {
-  const { folds, repeats, across, turns, tones } = SURFACE.sheen;
+  const { folds, repeats, across, turns, tones, breaks } = SURFACE.sheen;
   const { ox, oy, w, h, water } = s;
   const packed = sheenTones(type);
   // hues are counted in 256ths, so the colours creep round px by px rather than all at once
@@ -1782,19 +1790,29 @@ function paintSheen(s, type, time, tilt, px) {
     toneAt[v] = tone * SHEEN_HUES;
     hueAt[v] = (v / FOLD_HEIGHTS) * repeats * hues;
   }
+  // for each height, where the film's colours start if that's how high the folds are at a band's own spot (SHEEN_BANDS)
+  const thinAt = new Uint16Array(FOLD_HEIGHTS);
+  for (let v = 0; v < FOLD_HEIGHTS; v++) {
+    const off = Math.abs(v / FOLD_HEIGHTS - 0.5);
+    thinAt[v] = (breaks.findIndex(([wide]) => off < wide) + 1) * tones.length * SHEEN_HUES;
+  }
+  const all = fw * fh - 1;
   const columnHue = new Int32Array(w);
   for (let x = 0; x < w; x++) columnHue[x] = Math.floor(((x + ox) / across) * hues) + turned;
   const one = s.kinds.length === 1;
   const half = SURFACE_ART / 2;
   for (let y = 0; y < h; y++) {
     const row = ((y + oy) & (fh - 1)) * fw;
+    const small = (((y + oy) * 2) & (fh - 1)) * fw; // breaks are half the size of the folds
     const rowHue = Math.floor((((y + oy) * 0.8) / across) * hues);
     const kinds = Math.floor(y / half) * s.qw;
     for (let x = 0, i = y * w; x < w; x++, i++) {
       if (water[i] === 0 || (!one && s.quarters[kinds + Math.floor(x / half)] !== type)) continue;
       const f = row + ((x + ox) & wide);
       const v = now[f] + (((next[f] - now[f]) * part) >> 8);
-      px[i] = packed[toneAt[v] + (((hueAt[v] + columnHue[x] + rowHue) >> 8) & last)];
+      const hue = ((hueAt[v] + columnHue[x] + rowHue) >> 8) & last;
+      const b = (small + (((x + ox) * 2) & wide) + SHEEN_BANDS[hue >> 3]) & all;
+      px[i] = packed[thinAt[now[b] + (((next[b] - now[b]) * part) >> 8)] + toneAt[v] + hue];
     }
   }
 }
