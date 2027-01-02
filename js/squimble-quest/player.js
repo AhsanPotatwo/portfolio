@@ -17,6 +17,9 @@ class Player extends Character {
     this.dubloonNote = 0;
     // what they've just picked up, for the hud's tags (noticePickup())
     this.pickups = [];
+    // seconds till the next heart off them in a healing tile (HEAL.soak), and which side it goes
+    this.heartIn = 0;
+    this.heartSide = 1;
     // seconds since they drank a potion (HEAL in config.js), and the health the hud's vial shows, which fills up
     // to what they've really got
     this.sinceDrink = Infinity;
@@ -105,6 +108,12 @@ class Player extends Character {
     for (const { at, x, up, small } of HEAL.hearts) {
       if (now(at)) Particles.burst(small ? 'healing-small' : 'healing', this.x + x, this.y + down, { height: down + up, along: this.velocity }); // particles.js
     }
+    // and a small one now and then, either side in turn, while a tile heals them (elixir)
+    this.heartIn -= dt;
+    if (!this.tile?.healPerSecond || this.roll || this.dead || this.health >= this.maxHealth || this.heartIn > 0) return;
+    this.heartIn = HEAL.soak;
+    this.heartSide *= -1;
+    Particles.burst('healing-small', this.x + this.heartSide * 27, this.y + down, { height: down + 6, along: this.velocity });
   }
 
   // uses up one of the held potion for its health (heal in items.js). not at full health, so none get wasted

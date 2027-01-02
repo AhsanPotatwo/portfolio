@@ -146,6 +146,38 @@ for (const time of [0, 400]) {
   assert(part.size && [...part].every(([at, tone]) => px.get(at) === tone), 'melt stays put as the camera moves');
 }
 
+// elixir's sheen (paintSheen()): veils over some of it and clear between, creeping rather than jumping (over from one lie
+// of the folds to the next too), the same wherever the box starts, and only on its own liquid
+const elixir = { ...water, sheen: 1 };
+const sheenAt = (time, { tilt = 0, left = 0, top = 0, w = 200, h = 200, kinds = [elixir], quarters = [], wet = () => 1 } = {}) => {
+  const px = new Uint32Array(w * h);
+  const s = { ox: left, oy: top, w, h, qw: Math.ceil(w / 8), kinds, quarters, water: Uint8Array.from({ length: w * h }, (_, i) => wet(i % w, Math.floor(i / w))) };
+  game.paintSheen(s, elixir, time, tilt, px);
+  return px;
+};
+const alike = (one, two) => one.filter((c, i) => c === two[i]).length / one.length;
+for (const time of [0, 399.9]) {
+  const px = sheenAt(time);
+  const seen = px.filter((c) => c >>> 24).length / px.length;
+  assert(seen > 0.25 && seen < 0.95, `veils over some of it (${seen.toFixed(2)})`);
+  assert(new Set(px).size > 40, 'of plenty of colours');
+  assert(alike(px, sheenAt(time + game.SURFACE.sheen.frameTime)) > 0.6, 'the sheen moves smoothly');
+  assert(alike(px, sheenAt(time, { tilt: 0.5 })) < 0.75, 'walking past turns its colours');
+  const all = sheenAt(time);
+  const part = sheenAt(time, { left: 104, top: 64, w: 48, h: 48 });
+  assert(part.every((c, i) => c === all[(64 + Math.floor(i / 48)) * 200 + 104 + (i % 48)]), 'the sheen stays put as the camera moves');
+  assert(sheenAt(time, { wet: (x) => (x < 100 ? 1 : 0) }).every((c, i) => i % 200 < 100 || !c), 'none off the liquid');
+  const halves = Array.from({ length: 25 * 25 }, (_, i) => (i % 25 < 10 ? elixir : water));
+  const shared = sheenAt(time, { kinds: [elixir, water], quarters: halves });
+  assert(shared.some(Boolean) && shared.every((c, i) => i % 200 < 80 || !c), 'none on another liquid beside it');
+}
+// worked out bit by bit it's the same as all at once
+const { SheenFolds } = game;
+for (let t = 500; t < 507; t += 0.1) SheenFolds.at(t);
+const bits = sheenAt(507);
+SheenFolds.lies = null;
+assert(alike(bits, sheenAt(507)) === 1, 'the folds come out the same a few rows at a time');
+
 // foam (its whitest) only near the shore
 const foam = where.filter(([x, y]) => seen.get(`${x},${y}`) === palette.foam);
 const fromShore = ([x, y]) => Math.min(x - ART, 3 * ART - 1 - x, y - ART, 3 * ART - 1 - y);

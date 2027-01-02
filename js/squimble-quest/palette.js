@@ -472,7 +472,7 @@ let tilePatches = new WeakMap();
 // a patch of a tile as a canvas, a picture px a px, drawn by the map's own code, so ground has its edge, its big
 // picture of the ground and where it's trodden. drawn once, and again when the tile's pictures change
 function tilePatch(type) {
-  const made = [type.img, type.dualTiles, type.fieldArt, type.variantImgs, type.colour, type.surfaceColour, type.waves, type.melt, type.worn, TILE_TYPES[type.worn]?.dualTiles, type.rises];
+  const made = [type.img, type.dualTiles, type.fieldArt, type.variantImgs, type.colour, type.surfaceColour, type.waves, type.melt, type.sheen, type.worn, TILE_TYPES[type.worn]?.dualTiles, type.rises];
   const kept = tilePatches.get(type);
   if (kept && made.every((v, i) => v === kept.made[i])) return kept.canvas;
   const px = TILE / ART_SCALE;
@@ -518,6 +518,16 @@ function tilePatch(type) {
         drawingContext.fillStyle = `rgb(${tones[tone].map(Math.round).join(', ')})`;
         drawingContext.fillRect(x, y, 1, 1);
       });
+    }
+    if (type.sheen) {
+      const size = n * px;
+      const image = new ImageData(size, size);
+      const all = { ox: 0, oy: 0, w: size, h: size, water: new Uint8Array(size * size).fill(1), kinds: [type] };
+      paintSheen(all, type, millis() / 1000, 0, new Uint32Array(image.data.buffer));
+      const sheen = document.createElement('canvas');
+      sheen.width = sheen.height = size;
+      sheen.getContext('2d').putImageData(image, 0, 0);
+      drawingContext.drawImage(sheen, 0, 0);
     }
     const tones = Surface.palette(type).css;
     for (let i = 0; i < n * n; i++) {

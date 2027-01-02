@@ -291,6 +291,7 @@ const HARM = {
 //           far it reaches and how high up it is, px, and the seconds it takes to come up, stays, and dies away
 //   chime   seconds until its sound, once some of it's gone down
 //   fill    the share of max health a second the hud's vial fills up by
+//   soak    seconds between the small hearts coming off them while a tile heals them (elixir)
 const HEAL = {
   hearts: [
     { at: 0.1, x: -25, up: 8 },
@@ -304,6 +305,7 @@ const HEAL = {
   light: { colour: '#ffb896', strength: 0.8, radius: 110, height: 30, rise: 0.25, stay: 0.7, fall: 0.6 },
   chime: 0.2,
   fill: 0.6,
+  soak: 0.9,
 };
 
 // px: walking straight into a post (an object with a hitbox, like a lamp post) that the feet only

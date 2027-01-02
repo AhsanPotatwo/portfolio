@@ -1530,6 +1530,52 @@ const Lighting = {
     fillLightShape(ctx, l.glowX ?? l.x, l.y - (l.up ?? l.z), l.glowSize, l.length, l.angle, (t) => rgbText(lightAt(l, t).map((c) => (c / brightest) * l.glow)), 6);
   },
 
+  // the tiles from firstCol, firstRow to lastCol, lastRow that glow, a pass for each radius: { radius, tiles: [col, row,
+  // lights], flickers, blends (some have a few lights) }
+  glowingTiles(map, firstCol, lastCol, firstRow, lastRow) {
+    const passes = new Map();
+    map.eachTileWith('light', firstCol, lastCol, firstRow, lastRow, (col, row, type) => {
+      const lights = lightSpots(type.light).map((spot) => LIGHT_TYPES[spot.light]);
+      if (!lights.length) return;
+      const { radius } = lights[0];
+      if (!passes.has(radius)) passes.set(radius, { radius, tiles: [], flickers: false, blends: false });
+      const pass = passes.get(radius);
+      pass.tiles.push([col, row, lights]);
+      pass.flickers ||= lights[0].flicker !== 'none';
+      pass.blends ||= lights.length > 1;
+    });
+    return [...passes.values()];
+  },
+
+  // paints a pass of glowing tiles (glowingTiles()) on its canvas, a px a tile from firstCol, firstRow, w x h of them
+  paintTileGlow(pass, firstCol, firstRow, w, h) {
+    if (!pass.canvas) {
+      pass.canvas = document.createElement('canvas');
+      pass.canvas.width = w;
+      pass.canvas.height = h;
+      pass.image = new ImageData(w, h);
+      pass.px = new Uint32Array(pass.image.data.buffer);
+    }
+    const most = 255 / this.headroom;
+    for (const [col, row, lights] of pass.tiles) {
+      const [l] = lights;
+      let { rgb } = l;
+      let level = l.strength * LIGHT_FLICKERS[l.flicker](this.time * l.flickerSpeed, (col * 0.13 + row * 0.07) % 1 * 100, l.flickerAmount);
+      // ones with a few lights (elixir) go from each to the next over a few tiles, and slowly round
+      if (lights.length > 1) {
+        const at = (surfaceNoise(col * 0.34 + row * 0.2 + this.time * 0.05, 301) + surfaceNoise(row * 0.38 - col * 0.16 - this.time * 0.04, 302)) * lights.length * 2; // surface.js
+        const from = lights[Math.floor(at) % lights.length];
+        const to = lights[Math.floor(at + 1) % lights.length];
+        rgb = mixRgb(from.rgb, to.rgb, at % 1);
+        level = from.strength + (to.strength - from.strength) * (at % 1);
+      }
+      pass.px[(row - firstRow) * w + col - firstCol] = packColour(rgb.map((c) => Math.min(255, c * level * most)));
+    }
+    pass.canvas.getContext('2d').putImageData(pass.image, 0, 0);
+    // sent to the graphics card again only when it's changed (glcanvas.js)
+    pass.canvas.stamp = (pass.canvas.stamp ?? 0) + 1;
+  },
+
   // the glowing tiles (their "light"): a light pixel per tile, blurred by their reach. ones reaching
   // more than half a tile blend smoothly into each other (lava); the rest light just their own tile,
   // its edges softened (lit floor panels).
@@ -1543,36 +1589,26 @@ const Lighting = {
     const lastCol = Math.min(map.left + map.cols - 1, Math.floor(view.right / TILE) + margin);
     const firstRow = Math.max(map.top, Math.floor(view.top / TILE) - margin);
     const lastRow = Math.min(map.top + map.rows - 1, Math.floor(view.bottom / TILE) + margin);
-    // radius -> [col, row, light] of the tiles glowing that far
-    const passes = new Map();
-    map.eachTileWith('light', firstCol, lastCol, firstRow, lastRow, (col, row, type) => {
-      const spot = lightSpots(type.light)[0];
-      if (!spot) return;
-      const l = LIGHT_TYPES[spot.light];
-      if (!passes.has(l.radius)) passes.set(l.radius, []);
-      passes.get(l.radius).push([col, row, l]);
-    });
     const w = lastCol - firstCol + 1;
     const h = lastRow - firstRow + 1;
     const s = TILE / f.cell;
-    for (const [radius, tiles] of passes) {
-      const tiny = this.canvases.mask;
-      fitCanvas(tiny, w, h);
-      tiny.ctx.setTransform(1, 0, 0, 1, 0, 0);
-      tiny.ctx.globalCompositeOperation = 'source-over';
-      tiny.ctx.globalAlpha = 1;
-      tiny.ctx.clearRect(0, 0, w + 1, h + 1);
-      for (const [col, row, l] of tiles) {
-        const level = l.strength * LIGHT_FLICKERS[l.flicker](this.time * l.flickerSpeed, (col * 0.13 + row * 0.07) % 1 * 100, l.flickerAmount);
-        tiny.ctx.fillStyle = this.stored(l.rgb.map((c) => c * level));
-        tiny.ctx.fillRect(col - firstCol, row - firstRow, 1, 1);
+    // the tiles glowing in view by how far they reach, and their picture, kept while the tiles and the view stay the same
+    const box = [firstCol, firstRow, w, h, map.stamp].join();
+    if (this.tileGlow?.map !== map || this.tileGlow.box !== box) this.tileGlow = { map, box, passes: this.glowingTiles(map, firstCol, lastCol, firstRow, lastRow) };
+    for (const pass of this.tileGlow.passes) {
+      // only painted again when it's changed: every frame if any flicker, now and then if their colours go round
+      const tick = pass.flickers ? this.time : pass.blends ? Math.floor(this.time * 5) : 0;
+      if (pass.tick !== tick) {
+        pass.tick = tick;
+        this.paintTileGlow(pass, firstCol, firstRow, w, h);
       }
+      const { radius } = pass;
       lc.save();
       lc.setTransform(1, 0, 0, 1, 0, 0);
       lc.imageSmoothingEnabled = radius > TILE / 2;
       // blur is in light pixels on the light map, so a tile's glow reaches about its radius
       lc.filter = `blur(${Math.max(1, radius / f.cell / 2.5)}px)`;
-      lc.drawImage(tiny.canvas, 0, 0, w, h, (firstCol * TILE - f.ox) / f.cell, (firstRow * TILE - f.oy) / f.cell, w * s, h * s);
+      lc.drawImage(pass.canvas, 0, 0, w, h, (firstCol * TILE - f.ox) / f.cell, (firstRow * TILE - f.oy) / f.cell, w * s, h * s);
       lc.restore();
     }
   },

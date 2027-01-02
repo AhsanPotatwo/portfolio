@@ -163,7 +163,10 @@ const TILE_DEFAULTS = {
   waves: 0,
   // how clear its churning streaks of hotter and cooler melt are (surface.js's SURFACE.melt), for lava. 1 is lava, 0 for none
   melt: 0,
-  // how quickly its waves and melt move. 1 is water, lower for thick liquids like sludge
+  // how clear the veils of colour on it are, like oil or mother of pearl (surface.js's SURFACE.sheen), for elixir. 1 is
+  // elixir, 0 for none
+  sheen: 0,
+  // how quickly its waves, melt and sheen move. 1 is water, lower for thick liquids like sludge
   waveSpeed: 1,
   // how much it shines (surface.js's SURFACE_LIGHT): its glints, the lights mirrored in it and the sky's
   // light it gives back. 1 is water, lower for dull liquids like mud, 0 for none
@@ -201,7 +204,7 @@ const TILE_DEFAULTS = {
   flammable: false,
   fuel: 4,
 
-  // light and shadow (lighting.js): a lights/ name every tile of this kind glows with (lava), and how
+  // light and shadow (lighting.js): a lights/ name every tile of this kind glows with (lava), or a few that blend into each other (elixir), and how
   // tall it stands in px (tileHeight() below), null for WALL_HEIGHT if it's solid and blocks sight
   light: null,
   shadowHeight: null,
