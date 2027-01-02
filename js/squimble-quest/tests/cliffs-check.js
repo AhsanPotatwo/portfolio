@@ -210,11 +210,14 @@ assert.deepStrictEqual(size(TILE_TYPES['cliff-steps'].cliffSheet), [4, 3]);
   const what = new Uint8Array(w * h);
   const tall = new Int8Array(w * h);
   for (let y = 0; y < 30; y++) for (let x = y < 16 ? 0 : 1; x < 32; x++) [what[y * w + x], tall[y * w + x]] = [1, 2];
+  // (lawn over the top of it, less of it on the right)
+  for (let x = 0; x < 32; x++) for (let y = 0; y < (x < 16 ? 5 : 3); y++) what[y * w + x] = 0;
   // (a tuft standing up in front of it)
   what[29 * w + 9] = what[28 * w + 9] = 0;
   const front = { kind: 'front', low: 0, high: 64, x0: 0, x1: 64, y0: 0, y1: 64, base: 64 };
   const surface = { what, tall, w, h, left: 0, top: 0 };
-  assert.deepStrictEqual({ ...Cliffs.drawnEdges(surface, front) }, { foot: 4, left: 2, right: 0, leftTop: 32, rightTop: 48 }, 'the edges are read off the picture');
+  const edge = Cliffs.drawnEdges(surface, front);
+  assert.deepStrictEqual({ ...edge, tops: [...edge.tops] }, { foot: 4, left: 2, right: 0, leftTop: 32, rightTop: 48, tops: Array.from({ length: 32 }, (_, x) => (x < 16 ? 10 : 6)) }, 'the edges are read off the picture');
   const hill = Object.assign(Object.create(Cliffs), { surface: () => surface, flights: () => [], shapes: () => ({ ground: [{ x0: 0, x1: 64, y0: -64, y1: 0, h: 64 }], cliffs: [front] }) });
   const { solids, fronts, edges } = hill.solids(drawn('.'));
   assert.deepStrictEqual({ ...solids[0] }, { x0: 2, x1: 64, y0: -4, y1: 60, h: 64 }, 'and what blocks light ends there');
@@ -294,7 +297,7 @@ if (Cliffs.on(hub)) {
     on: () => true, shapes: () => shapes, lampAt: () => ({ x: 80, y: 210, from: 0, see: 26, deep: 210 }),
     surface: () => ({}), drawnEdges: () => edges, put: (on, surface, name, b) => (dark[`${name} ${b.y0}`] = on.globalAlpha),
   });
-  const edges = { foot: 4, left: 2, right: 0, leftTop: 64, rightTop: 64 };
+  const edges = { foot: 4, left: 2, right: 0, leftTop: 64, rightTop: 64, tops: Array(48).fill(74) };
   const dark = {};
   const ctx = { globalAlpha: 1, fillRect() {}, beginPath() {}, moveTo() {}, lineTo() {}, closePath() {}, rect() {}, fill() {}, save() {}, restore() {}, clip() {} };
   lamps.lampShade(ctx, two, { x: 80, y: 210, z: 26, radius: 440 });
@@ -303,6 +306,11 @@ if (Cliffs.on(hub)) {
   // a face with its side right at the end of the light's reach, and a hill between, once had this going round forever
   const front = { x0: 32, x1: 128, y0: 64, y1: 128, low: 0, high: 64, deep: 128, edges };
   lamps.solids = () => ({ solids: [{ x0: 0, x1: 900, y0: 150, y1: 180, h: 64 }], steps: [], fronts: [front], back: 4 });
+  // (and what's hidden of it stops at the grass drawn along its brink, or that had a dark box over it)
+  let highest = Infinity;
+  ctx.rect = (x, y) => (highest = Math.min(highest, y));
+  lamps.lampShade(ctx, two, { x: 80, y: 210, z: 26, radius: 440 });
+  assert.strictEqual(highest, 74, 'the dark up a face stops at its grass');
   for (let x = 124; x < 132; x += 0.5) {
     const at = { x: x + 440 * 1.6, y: 210 };
     lamps.lampAt = () => ({ ...at, from: 0, see: 26, deep: 210 });

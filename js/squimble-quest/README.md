@@ -52,7 +52,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | An NPC's day: where they go, when, doors, stalls opening and shutting, lit windows | `routines.js`, a `day` on the NPC in the map file. `dayplanner.js` is the editor's planner for it |
 | NPCs talking: the text box, and words floating over them | `dialogue.js`, `chatter.js`, an NPC's `dialogue`, `mutters` and `chats` |
 | Characters, AI | `character.js`, `behind.js` (the outline behind things), `player.js`, `enemies.js`, `npc.js`, `pathfinding.js`, `tactics.js` (fighting styles) |
-| Combat | `weapons.js`, `swings.js`, `batting.js`, `pan.js`, `poses.js`, `guns.js`, `goo.js` (what melting enemies leave on the floor), `weaponeditor.js`, `items.js`, `itemglow.js` |
+| Combat | `weapons.js`, `swings.js`, `batting.js`, `pan.js`, `poses.js`, `guns.js`, `watergun.js`, `goo.js` (what melting enemies leave on the floor), `weaponeditor.js`, `items.js`, `itemglow.js` |
 | Inventory, chests | `inventory.js`, `storageeditor.js`, `interact.js` |
 | Art and looks | `art.js`, `looks.js` |
 | Music over a whole map | `music.js`, songs in `assets/squimble-quest/music/`, picked by the map's look |

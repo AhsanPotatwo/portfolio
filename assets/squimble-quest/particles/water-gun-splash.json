@@ -1,0 +1,23 @@
+{
+  "count": 2,
+  "countRandom": 1,
+  "area": 4,
+  "speed": 42,
+  "speedRandom": 70,
+  "spread": 200,
+  "jumpHeight": 17,
+  "jumpRandom": 60,
+  "gravity": 620,
+  "bounce": 0,
+  "hitsWalls": false,
+  "size": 2,
+  "sizeRandom": 0,
+  "colour": "#eef9ff",
+  "colour2": "#8fcdf3",
+  "lifetime": 0.45,
+  "fadeTime": 0.1,
+  "opacity": 90,
+  "shadow": false,
+  "inHot": "sizzles",
+  "hotThen": "sizzle-steam"
+}

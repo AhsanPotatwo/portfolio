@@ -779,13 +779,18 @@ const Cliffs = {
   },
 
   // where front f's rock (solids()) is drawn to, which is a bit inside its tiles: { foot, left, right (how far in from the
-  // bottom and the ends of them, px), leftTop, rightTop (where the low ground that shows past an end starts, world px) }.
+  // bottom and the ends of them, px), leftTop, rightTop (where the low ground that shows past an end starts, world px), tops (where
+  // each art px column of it starts, under the grass at its brink, world px) }.
   // read off the picture, so shadows start from the rock whatever's drawn
   drawnEdges(surface, f) {
     const { what, tall, w, left, top } = surface;
     const [x0, x1, y0, y1] = [f.x0 / ART_SCALE - left, f.x1 / ART_SCALE - left, f.y0 / ART_SCALE - top, f.y1 / ART_SCALE - top];
     const feet = [];
+    const tops = [];
     for (let x = x0; x < x1; x++) {
+      let y = y0;
+      while (y < y1 && what[y * w + x] !== 1) y++;
+      tops.push((y + top) * ART_SCALE);
       let up = 0;
       while (up < CLIFF_PX && !what[(y1 - 1 - up) * w + x]) up++;
       feet.push(up);
@@ -802,7 +807,7 @@ const Cliffs = {
       return [over * ART_SCALE, (y + top) * ART_SCALE];
     };
     const [[inLeft, leftTop], [inRight, rightTop]] = [end(x0, 1), end(x1 - 1, -1)];
-    return { foot: foot * ART_SCALE, left: inLeft, right: inRight, leftTop, rightTop };
+    return { foot: foot * ART_SCALE, left: inLeft, right: inRight, leftTop, rightTop, tops };
   },
 
   // draws box b's part of one of surface()'s canvases on ctx, in world px
@@ -1383,7 +1388,8 @@ const Cliffs = {
         shade((b.low - see) / fade, () => this.put(ctx, surface, 'face', b));
       } else shade((from - b.high) / fade + 1, () => this.put(ctx, surface, 'rock', b));
     }
-    // the part of each face that's hidden, from its foot up (even where a beam misses it, for the grass along its foot)
+    // the part of each face that's hidden, from its foot up (even where a beam misses it, for the grass along its foot), and no
+    // further than its rock's drawn: the grass at the brink is in the light of the ground up there
     const wide = ART_SCALE;
     for (const f of fronts) {
       if (!near(f) || f.high <= from || f.low > see) continue;
@@ -1399,7 +1405,8 @@ const Cliffs = {
       // (from as far back as what it stands on gets it from, or the two don't meet)
       const lamp = { ...at, deep: at.deep - back * Math.min(1, Math.max(0, (from - f.low) / TILE)) };
       for (let x = start; ; x += wide) {
-        const up = x >= end ? null : Math.round(Math.min(f.high - f.low, Math.max(0, this.hides(lamp, x + wide / 2, f.deep, between) - f.low)) / wide) * wide;
+        const tall = f.y1 - f.edges.foot - f.edges.tops[Math.floor((x - f.x0) / wide)];
+        const up = x >= end ? null : Math.round(Math.max(0, Math.min(tall, this.hides(lamp, x + wide / 2, f.deep, between) - f.low)) / wide) * wide;
         if (up === last) continue;
         if (last) ctx.rect(start, f.y1 - f.edges.foot - last, x - start, last);
         if (up === null) break;

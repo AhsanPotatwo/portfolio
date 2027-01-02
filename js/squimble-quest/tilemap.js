@@ -1130,6 +1130,7 @@ class TileMap {
     // and the marks on them (Fires.drawScorch() in fire.js), in world positions again
     ctx.setTransform(world);
     for (const w of walls) Fires.drawScorchIn(this, w.x0, w.y0, w.x1, w.y1);
+    if (typeof Wet !== 'undefined') for (const w of walls) Wet.draw(this, w.x0, w.y0, w.x1, w.y1); // watergun.js
     ctx.restore();
     pop();
   }

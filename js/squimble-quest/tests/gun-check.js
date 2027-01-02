@@ -3,7 +3,8 @@
 // and marks only the wall, one into water marks nothing, and what each does to whoever it hits (a
 // laser never bleeds or knocks back, paint sticks to them, a bullet bleeds). a splat on someone is
 // never a little plus (it reads as a sparkle). a shot leaves from the muzzle, and muzzle flashes are
-// even round their middle. run it with node js/squimble-quest/tests/gun-check.js
+// even round their middle. the water gun's stream (watergun.js) lands where it's aimed, and walking about never kinks it.
+// run it with node js/squimble-quest/tests/gun-check.js
 // no output means it all passed
 const assert = require('assert');
 const { loadFighting, asset } = require('./load');
@@ -28,7 +29,7 @@ const game = loadFighting({
   Particles: { burst: (effect) => bursts.push(effect) },
   Surface: { plop: (tile, x, y) => plops.push({ x, y }), ringAt: () => {} },
   Fires: { scorchLayer: () => ({ ctx: { fillRect: (x, y) => painted.push([x, y]), clearRect: (x, y) => washed.push([x, y]) } }), douse: () => false },
-}, ['tilemap.js', 'plants.js', 'goo.js', 'guns.js']);
+}, ['tilemap.js', 'plants.js', 'goo.js', 'guns.js', 'watergun.js']);
 const { Bullet, Character, PLAYER, TileMap, TILE, ART_SCALE, GUNS, makeWeapon, isGun, weaponFacts, splatPixels } = game;
 const guns = Object.fromEntries(['laser-gun', 'scrap-pistol', 'paintball-gun', 'water-gun'].map((name) => [name, makeWeapon(asset(`items/${name}.json`).weapon, name)]));
 for (const [name, weapon] of Object.entries(guns)) {
@@ -113,22 +114,65 @@ assert(!bursts.includes('blood'), "and paint isn't blood");
 struck('scrap-pistol', 'gun');
 assert(bursts.includes('blood'), 'a bullet draws blood');
 
-// water: a drop arcs down to the floor and leaves nothing there
+// water: a drop comes down right where it's aimed, near or far but no further than it reaches, and leaves nothing there
 painted.length = 0;
-const drop = new Bullet(shooter(TILE), guns['water-gun'], 0, 'water');
-const arc = fly(drop);
-assert(arc.heights.every((h, i) => h <= drop.startHeight && (i === 0 || h <= arc.heights[i - 1])), 'a drop is flung out level and only droops');
-assert(arc.heights.at(-1) < drop.startHeight * 0.3, 'down to the floor at its reach');
-// a stream: each drop joined to the one before, a new one after letting go
-const { Water } = game;
-const hose = Object.assign(shooter(TILE), { aimAngle: 0 });
-const first = Water.drop(hose, guns['water-gun'], 0);
-clock.now += 100;
-const second = Water.drop(hose, guns['water-gun'], 0);
+const { Water, WATER } = game;
+const gun = guns['water-gun'];
+const open = { map: new TileMap(-40, -40, 80, 80, 'floor'), characters: [], arrows: [] };
+const squirter = (x, aimDistance, aimAngle = 0) => Object.assign(shooter(x), { aimAngle, aimDistance, velocity: { x: 0, y: 0 } });
+// holds the trigger for some frames, each(k) doing what they do before each one, and gives back every drop
+const hold = (owner, frames, on, each = () => {}) => {
+  const drops = [];
+  for (let k = 0; k < frames; k++) {
+    clock.now += 1000 / 60;
+    each(k);
+    Water.spray(owner, gun, on, 0);
+    drops.push(owner.hose.newest);
+    on.arrows = on.arrows.filter((d) => d.update(1 / 60, on));
+  }
+  return drops;
+};
+for (const far of [90, 130, 180]) {
+  for (const angle of [0, 1, Math.PI / 2, 2.5, -Math.PI / 2, -0.7]) {
+    const by = squirter(0, far, angle);
+    const landed = hold(by, 90, { ...open, arrows: [] }).filter((d) => d.done && d.born > WATER.build);
+    assert(landed.length > 20, `drops land (${landed.length})`);
+    for (const d of landed) assert(Math.hypot(d.x - Math.cos(angle) * far, d.y - by.y - Math.sin(angle) * far) < 5 && d.height === 0, `aimed ${far} px off at ${angle} it lands there (${d.x}, ${d.y - by.y})`);
+  }
+}
+const long = hold(squirter(0, 2000), 90, { ...open, arrows: [] }).filter((d) => d.done);
+assert(long.every((d) => d.far <= gun.reach + 1 && d.x <= gun.reach + 60), 'no further than it reaches');
+// walking about, turning every which way, the stream's one smooth line from the nozzle with no kinks in it
+const walker = squirter(0, 150);
+const strolled = { ...open, arrows: [] };
+let sharpest = 0;
+hold(walker, 240, strolled, (k) => {
+  const [x, y] = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [-0.7, 0.7]][Math.floor(k / 12) % 6];
+  Object.assign(walker, { velocity: { x: x * 150, y: y * 150 }, x: walker.x + (x * 150) / 60, y: walker.y + (y * 150) / 60 });
+  // it droops while the pressure's building
+  if (k < 36) return;
+  const line = strolled.arrows.filter((d) => !d.done).map((d) => [d.x, d.y - d.height]);
+  for (let i = 2; i < line.length; i++) {
+    const turn = Math.atan2(line[i][1] - line[i - 1][1], line[i][0] - line[i - 1][0]) - Math.atan2(line[i - 1][1] - line[i - 2][1], line[i - 1][0] - line[i - 2][0]);
+    sharpest = Math.max(sharpest, Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))));
+  }
+});
+assert(sharpest < 0.2, `walking never kinks the stream (${sharpest.toFixed(2)} radians between drops)`);
+// swung round, it whips round the short way and ends up where it's aimed
+const swinger = squirter(0, 150, 3);
+const swung = hold(swinger, 90, { ...open, arrows: [] }, (k) => { if (k === 30) swinger.aimAngle = -3; }).slice(31);
+assert(swung.every((d) => Math.cos(d.way) < -0.98), 'the short way round');
+assert(Math.hypot(swung.at(-1).aim.x - Math.cos(-3) * 150, swung.at(-1).aim.y - Math.sin(-3) * 150) < 5, 'to where it is aimed now');
+// each drop joined to the one before, a new stream after letting go, and the pressure builds as it starts
+const hose = squirter(TILE, 150);
+const first = Water.drop(hose, gun, 0);
+clock.now += 50;
+const second = Water.drop(hose, gun, 0);
 assert(!first.prev && second.prev === first, 'drops in a row are one stream');
-assert(first.weapon.arrowSpeed < second.weapon.arrowSpeed * 0.9, 'the pressure builds as it starts');
 clock.now += 1000;
-assert(!Water.drop(hose, guns['water-gun'], 0).prev, 'letting go starts a new one');
+const fresh = Water.drop(hose, gun, 0);
+assert(!fresh.prev && fresh.hose !== first.hose, 'letting go starts a new one');
+assert(first.far < 150 * 0.6, 'and it starts off short');
 clock.now = 0;
 assert.strictEqual(painted.length, 0, 'and marks nothing');
 // a stream at a wall washes the paint off it, not the bullet hole
@@ -144,17 +188,18 @@ const paint = onWall();
 assert(paint > 5, `paint on the wall is washable (${paint} px)`);
 washed.length = 0;
 // swept up and down over it
-for (let k = 0; k < 60; k++) fly(new Bullet(shooter(8 * TILE), guns['water-gun'], (k / 60 - 0.5) * 0.15, 'water'));
+hold(squirter(8 * TILE, 400), 60, { map, characters: [], arrows: [] }, () => {});
+for (let k = 0; k < 60; k++) {
+  const by = squirter(8 * TILE, 400, (k / 60 - 0.5) * 0.15);
+  hold(by, 12, { map, characters: [], arrows: [] });
+}
 assert(onWall() < paint * 0.2, `a stream washes it off (${onWall()} of ${paint} px left)`);
 assert(washed.every((p) => paintPx.has(p.join())), 'and only paint, never the bullet hole');
 // it splashes anyone but whoever's spraying, hurting nobody, shoving them a little and washing their paint off
 const friend = Object.assign(new Character(4 * TILE, 2 * TILE, PLAYER), { paint: [{ dx: 0, dy: 0, rgb: [1, 2, 3], seed: 1 }] });
-const sprayer = shooter(TILE);
+const sprayer = squirter(TILE, 4 * TILE);
 const splashed = { map, characters: [sprayer, friend], arrows: [] };
-for (let k = 0; k < 40; k++) {
-  const d = new Bullet(sprayer, guns['water-gun'], 0, 'water');
-  while (d.update(1 / 60, splashed));
-}
+hold(sprayer, 60, splashed);
 assert.strictEqual(friend.health, friend.maxHealth, 'water hurts nobody');
 assert(friend.pushVelocity.x > 0, 'but shoves them the way it sprays');
 assert.strictEqual(friend.paint, null, 'and washes their paint off');
