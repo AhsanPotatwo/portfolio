@@ -15,7 +15,7 @@
 //     ever strokes, never filled in shapes, which look like oil (Waves and Wave speed on its tile). under
 //     everything else on it (waveStrokes())
 //   - melt, on lava: soft streaks of hotter and cooler, slowly churning (Melt on its tile, meltStreaks())
-//   - sheen, on elixir: thin veils of colour lying on it in folds, like oil or mother of pearl, with clear liquid between.
+//   - sheen, on elixir: a thin film of every colour lying all over it in folds, like oil on water.
 //     the folds drift along slowly, and the colours slide over them by themselves and as you walk past (Sheen on its
 //     tile, paintSheen())
 //   - foam lapping at the shore: a broken line that comes in to the ground's edge and goes back out,
@@ -70,16 +70,15 @@ const SURFACE = {
   // (0 to 1) its cooler parts end, and its hotter and hottest begin. speeds are at Wave speed 100%, and it's painted every
   // frameTime seconds
   melt: { slide: [[4, 1.2], [-3, 2.2]], bands: [0.44, 0.55, 0.63], frameTime: 0.25 },
-  // elixir's sheen, veils of colour on folds of it. folds is how many run across its picture (foldField()), bent up to bend
+  // elixir's sheen, a film of colour in folds all over it. folds is how many run across its picture (foldField()), bent up to bend
   // px out of line, which drifts drift px a second. a new lie of the folds is worked out every `every` seconds, a few rows
-  // at a time, and they move evenly from one to the next. veils is how much of the liquid they cover, from none to all
-  // there (0 to 1, on a second picture that drifts too). colours is what they go through and back,
-  // `repeats` times over the folds and once every across px, going round by themselves `turns` times a second and once
+  // at a time, and they move evenly from one to the next. colours is what they go through and back,
+  // `repeats` times over the folds (more is thinner bands round them, like oil) and once every across px, going round by themselves `turns` times a second and once
   // every walk px you walk. tones is each fold from its hollow to its crest: how far up it starts (0 to 1), how much
   // lighter it is than the colour (or darker, 0 to 1), and how solid
   sheen: {
-    folds: 4.5, bend: [64, 34], drift: [1.6, 1.1], every: 2, veils: [0.37, 0.58], colours: ['#7fd8c0', '#8fc4ea', '#b9a4ec', '#eba6cf'],
-    repeats: 1.1, across: 150, turns: 0.03, walk: 700, tones: [[0, -0.12, 0.2], [0.3, 0, 0.42], [0.66, 0.16, 0.6], [0.9, 0.5, 0.8]], frameTime: 0.15,
+    folds: 3.4, bend: [64, 34], drift: [1.6, 1.1], every: 2, colours: ['#fb8fb6', '#f9dc78', '#8aec9c', '#6ee2e6', '#86a5fb', '#dc96f1'],
+    repeats: 5, across: 260, turns: 0.03, walk: 700, tones: [[0, -0.03, 0.34], [0.3, 0, 0.46], [0.7, 0.08, 0.55], [0.93, 0.35, 0.66]], frameTime: 0.15,
     shade: 84, // how see-through the bank's shade on it is, 0 to 255
   },
   // foam laps between these many picture px out from the ground's edge. lapTime is about how many
@@ -1432,7 +1431,7 @@ const Surface = {
       palette.css[name] = `rgb(${rgb.map(Math.round).join(', ')})`;
     }
     // over a rainbow it's the rainbow that's in the shade, not a strip of one colour
-    if (type.sheen) palette.shade = ((packColour([52, 30, 110]) & 0xffffff) | (SURFACE.sheen.shade << 24)) >>> 0;
+    if (type.sheen) palette.shade = ((packColour([60, 32, 108]) & 0xffffff) | (SURFACE.sheen.shade << 24)) >>> 0;
     this.palettes.set(type, palette);
     return palette;
   },
@@ -1636,9 +1635,8 @@ function meltStreaks(left, top, w, h, time, put) {
   }
 }
 
-// a liquid's sheen's colours, packed and see-through: each of SURFACE.sheen's tones, for each strength of veil (4, none
-// first), for each of its colours round and back
-const SHEEN_VEILS = 4;
+// a liquid's sheen's colours, packed and see-through: each of SURFACE.sheen's tones, for each of its colours
+// round and back
 const SHEEN_HUES = 32;
 const sheenColours = new WeakMap();
 function sheenTones(type) {
@@ -1647,17 +1645,15 @@ function sheenTones(type) {
   if (kept?.sheen === type.sheen && kept.wears === MapColours.name) return kept.packed;
   const round = colours.map((hex) => toOklab(hexToRgb(MapColours.hex(hex)))); // particles.js, mapcolours.js
   const back = [...round, ...round.slice(1, -1).reverse()];
-  const packed = new Uint32Array(tones.length * SHEEN_VEILS * SHEEN_HUES);
+  const packed = new Uint32Array(tones.length * SHEEN_HUES);
   let i = 0;
   for (const [, lighter, solid] of tones) {
-    for (let veil = 0; veil < SHEEN_VEILS; veil++) {
-      for (let hue = 0; hue < SHEEN_HUES; hue++) {
-        const at = (hue / SHEEN_HUES) * back.length;
-        const [L, a, b] = mixRgb(back[Math.floor(at)], back[(Math.floor(at) + 1) % back.length], at % 1);
-        const rgb = fromOklab([lighter < 0 ? L + lighter : L + (1 - L) * lighter, a * (1 - Math.max(0, lighter)), b * (1 - Math.max(0, lighter))]);
-        const seen = Math.round(255 * solid * Math.min(1, type.sheen) * (veil / (SHEEN_VEILS - 1)));
-        packed[i++] = ((packColour(rgb) & 0xffffff) | (seen << 24)) >>> 0;
-      }
+    const seen = Math.round(255 * solid * Math.min(1, type.sheen));
+    for (let hue = 0; hue < SHEEN_HUES; hue++) {
+      const at = (hue / SHEEN_HUES) * back.length;
+      const [L, a, b] = mixRgb(back[Math.floor(at)], back[(Math.floor(at) + 1) % back.length], at % 1);
+      const rgb = fromOklab([lighter < 0 ? L + lighter : L + (1 - L) * lighter, a * (1 - Math.max(0, lighter)), b * (1 - Math.max(0, lighter))]);
+      packed[i++] = ((packColour(rgb) & 0xffffff) | (seen << 24)) >>> 0;
     }
   }
   sheenColours.set(type, { sheen: type.sheen, wears: MapColours.name, packed });
@@ -1688,15 +1684,6 @@ function foldField() {
     }
   }
   return (FOLD_FIELD.px = px);
-}
-
-// how strong a veil is at every px of the picture, as where its colours start in each of sheenTones()'s tones, 0 for none
-let veilPx = null;
-function veilField() {
-  if (veilPx) return veilPx;
-  const [none, full] = SURFACE.sheen.veils;
-  const most = SHEEN_VEILS - 1;
-  return (veilPx = Uint8Array.from(foldField(), (v) => Math.max(0, Math.min(most, Math.floor(((v - none) / (full - none)) * most + 0.5))) * SHEEN_HUES));
 }
 
 // how the folds lie (FOLD_HEIGHTS steps up them) at every px of the picture, now and next, and the one after that's being
@@ -1772,7 +1759,7 @@ const SheenFolds = {
 // layer's packed colours. tilt turns the colours without moving the folds, a whole time round each 1. all of it's looking
 // things up, as it's for every px of a lake
 function paintSheen(s, type, time, tilt, px) {
-  const { folds, drift, repeats, across, turns, tones } = SURFACE.sheen;
+  const { folds, repeats, across, turns, tones } = SURFACE.sheen;
   const { ox, oy, w, h, water } = s;
   const packed = sheenTones(type);
   // hues are counted in 256ths, so the colours creep round px by px rather than all at once
@@ -1780,7 +1767,6 @@ function paintSheen(s, type, time, tilt, px) {
   const last = SHEEN_HUES - 1;
   const turned = Math.floor((tilt - time * turns) * hues);
   const [now, next, part] = SheenFolds.at(time);
-  const veil = veilField();
   const { w: fw, h: fh } = FOLD_FIELD;
   const wide = fw - 1;
   // for each height up the folds, where its tone's colours start and how far round them it is
@@ -1793,28 +1779,22 @@ function paintSheen(s, type, time, tilt, px) {
     const up = on < 0.7 ? on / 0.7 : (1 - on) / 0.3;
     let tone = tones.length - 1;
     while (up < tones[tone][0]) tone--;
-    toneAt[v] = tone * SHEEN_VEILS * SHEEN_HUES;
+    toneAt[v] = tone * SHEEN_HUES;
     hueAt[v] = (v / FOLD_HEIGHTS) * repeats * hues;
   }
   const columnHue = new Int32Array(w);
   for (let x = 0; x < w; x++) columnHue[x] = Math.floor(((x + ox) / across) * hues) + turned;
-  // the veils slide across it
-  const vx = ox + Math.floor(time * drift[0] * 1.5) + 60;
-  const vy = oy - Math.floor(time * drift[1]) + 170;
   const one = s.kinds.length === 1;
   const half = SURFACE_ART / 2;
   for (let y = 0; y < h; y++) {
     const row = ((y + oy) & (fh - 1)) * fw;
-    const veilRow = ((y + vy) & (fh - 1)) * fw;
     const rowHue = Math.floor((((y + oy) * 0.8) / across) * hues);
     const kinds = Math.floor(y / half) * s.qw;
     for (let x = 0, i = y * w; x < w; x++, i++) {
-      if (water[i] === 0) continue;
-      const strength = veil[veilRow + ((x + vx) & wide)];
-      if (strength === 0 || (!one && s.quarters[kinds + Math.floor(x / half)] !== type)) continue;
+      if (water[i] === 0 || (!one && s.quarters[kinds + Math.floor(x / half)] !== type)) continue;
       const f = row + ((x + ox) & wide);
       const v = now[f] + (((next[f] - now[f]) * part) >> 8);
-      px[i] = packed[toneAt[v] + strength + (((hueAt[v] + columnHue[x] + rowHue) >> 8) & last)];
+      px[i] = packed[toneAt[v] + (((hueAt[v] + columnHue[x] + rowHue) >> 8) & last)];
     }
   }
 }

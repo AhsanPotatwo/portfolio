@@ -1,23 +1,22 @@
 {
   "folder": "Magic",
   "liquid": true,
-  "colour": "#3a8f8a",
+  "colour": "#756c9f",
   "speed": 0.7,
   "healPerSecond": 5,
   "particles": [
     "elixir-stars"
   ],
   "sink": 0.35,
-  "clarity": 0.5,
-  "surfaceColour": "#e4dcf7",
+  "clarity": 0.75,
+  "surfaceColour": "#eee8f8",
   "reflects": 0.45,
   "sheen": 1,
   "glow": true,
   "light": [
     "elixir-violet",
     "elixir-pink",
-    "elixir-teal",
-    "elixir-pink"
+    "elixir-teal"
   ],
   "wake": 0.7,
   "splashParticles": [
@@ -33,5 +32,5 @@
     "elixir-drips"
   ],
   "bottom": "sand",
-  "bottomColour": "#b9b98a"
+  "bottomColour": "#c0b2b8"
 }

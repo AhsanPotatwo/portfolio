@@ -163,7 +163,7 @@ const TILE_DEFAULTS = {
   waves: 0,
   // how clear its churning streaks of hotter and cooler melt are (surface.js's SURFACE.melt), for lava. 1 is lava, 0 for none
   melt: 0,
-  // how clear the veils of colour on it are, like oil or mother of pearl (surface.js's SURFACE.sheen), for elixir. 1 is
+  // how strong the film of colour on it is, like oil or mother of pearl (surface.js's SURFACE.sheen), for elixir. 1 is
   // elixir, 0 for none
   sheen: 0,
   // how quickly its waves, melt and sheen move. 1 is water, lower for thick liquids like sludge
