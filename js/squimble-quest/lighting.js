@@ -1164,6 +1164,7 @@ const Lighting = {
     this.tallTops = placeOf(map) === 'inside' ? boxes.filter((b) => b.tile && b.h >= WALL_HEIGHT && b.face > b.y0) : []; // atmosphere.js, tiles.js
     // the map this light's on, for its cliffs
     this.on = map;
+    Cliffs.lamps = new WeakMap(); // cliffs.js
     f.carried = own.filter((l) => l.shadows && l.owner instanceof Character).map(({ owner }) => ({ owner, x: owner.x, y: owner.y }));
     f.shots = scene ? [] : [...arrows.flatMap((s) => s.shadowLines()), ...Drops.shadowLines(map)]; // weapons.js, inventory.js
     this.stats = { lights: lights.length, shadowed: own.length, things: things.length, ms: this.stats.ms };

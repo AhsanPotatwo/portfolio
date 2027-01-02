@@ -287,16 +287,39 @@ if (Cliffs.on(hub)) {
 // in front but not skimming along it
 {
   const hill = { x0: 0, x1: 96, y0: -500, y1: 100, h: 64 };
-  const low = { x: 200, deep: 90, see: 26 };
+  const low = { x: 200, deep: 90, from: 0, see: 26 };
   assert(Cliffs.hides(low, -50, 60, [hill]) > 64, 'a hill between hides all of a face past it');
   assert(Cliffs.hides(low, 150, 60, [hill]) === -Infinity, 'one not between hides nothing');
-  assert(Cliffs.hides({ x: 50, deep: 200, see: 26 }, 50, 100, [hill]) === -Infinity, "a hill doesn't hide its own face");
-  const back = Cliffs.hides({ x: 50, deep: 60, see: 90 }, 50, 180, [hill]);
-  const edge = Cliffs.hides({ x: 50, deep: 99, see: 90 }, 50, 180, [hill]);
+  assert(Cliffs.hides({ x: 50, deep: 200, from: 0, see: 26 }, 50, 100, [hill]) === -Infinity, "a hill doesn't hide its own face");
+  const back = Cliffs.hides({ x: 50, deep: 0, from: 64, see: 90 }, 50, 180, [hill]);
+  const edge = Cliffs.hides({ x: 50, deep: 99, from: 64, see: 90 }, 50, 180, [hill]);
   assert(back > 0 && edge < 0, `low ground's hidden from back on a hill, not from its brink: ${back} ${edge}`);
   const beam = { cone: 1 };
   assert(Cliffs.facing(beam, 40, 0) === 1 && Cliffs.facing(beam, 40, 30) > 0.9, 'a face is lit from in front');
   assert(Cliffs.facing(beam, 2, 90) === 0 && Cliffs.facing(beam, -10, 0) === 0, 'but not along it, or from behind');
+}
+
+// shining down off a hill: a step back from the brink moves the dark under it on by a step or two, not four, and something
+// tall down there is lit from the top down, all of it from right at the brink
+{
+  const hill = { x0: 0, x1: 100, y0: -500, y1: 500, h: 96 };
+  const shadow = (x) => {
+    for (let to = 100; ; to++) if (Cliffs.hides({ x, deep: 0, from: 96, see: 122 }, to, 0, [hill]) <= 0) return to - 100;
+  };
+  assert(shadow(99) < 4, 'at the brink it lights right down to the foot');
+  assert(shadow(60) - shadow(70) <= 20 && shadow(60) > shadow(70), `a step back darkens a bit more: ${shadow(70)} ${shadow(60)}`);
+  const below = (x, up = 96, more = {}) => {
+    const lamp = Object.assign(Object.create(Cliffs), {
+      on: () => true, surface: () => ({}), solids: () => ({ solids: [hill], back: 0 }), level: () => 0,
+      lampAt: () => ({ x, deep: 100, from: up, see: up + 26 }),
+    });
+    return lamp.below({}, { x, y: 4, z: 26, shadows: true, length: 0, ...more }, { foot: { x: 180, y: 100 }, box: { x: 140, w: 80 }, height: 120 });
+  };
+  const [brink, back, far] = [99, 40, -200].map((x) => below(x));
+  assert(brink.seen === 1 && back.seen < 1 && back.seen > far.seen, `less of it's lit from further back: ${brink.seen} ${back.seen} ${far.seen}`);
+  assert(back.hidden(150)[0] > back.hidden(210)[0], "and less of the side of it that's nearer the hill");
+  assert(brink.lamp.z === 160 && brink.lamp.y === 100, 'the lamp is as high over it as the hill and then some');
+  assert(below(99, 0) === null && below(99, 96, { shadows: false }) === null, "one that isn't up on a hill, or goes through things, is as it was");
 }
 
 // a beam lights what's in front of it, wider further off, and nothing behind it

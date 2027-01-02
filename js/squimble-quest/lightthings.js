@@ -1113,8 +1113,13 @@ Object.assign(Lighting, {
         const off = Math.abs(((Math.atan2(-dy, -dx) - l.aim + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
         if (off > l.cone / 2) continue;
       }
-      const behind = 1 - this.facing(t, dx, dy, Math.sin(Math.atan2(l.z, ground)));
-      const amount = Math.max(...l.rgb) * lightFade(ground / reach) * behind;
+      // (from up a hill, by how it is from the ground it's on, and how much of it's seen over the brink: cliffs.js. a beam
+      // from there only crosses part of it, and its edge was lit all round)
+      const low = Cliffs.below(this.on, l, t);
+      if (low && l.cone !== null) continue;
+      const { x, y, z } = low?.lamp ?? l;
+      const behind = 1 - this.facing(t, x - t.foot.x, y - t.foot.y, Math.sin(Math.atan2(z, Math.hypot(x - t.foot.x, y - t.foot.y))));
+      const amount = Math.max(...l.rgb) * lightFade(ground / reach) * behind * (low?.seen ?? 1);
       if (amount > bestAmount) {
         best = l;
         bestAmount = amount;

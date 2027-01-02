@@ -1100,7 +1100,8 @@ Object.assign(Lighting, {
         // something about as low as the light's lit all over anyway
         const beam = g.beam && r.height > g.beam.z * 2 ? g.beam : null;
         const by = casters.filter((t) => t !== r && this.climbs(t, g.along(t), r.front));
-        if (!by.length && !beam) continue;
+        const low = g.below?.(r);
+        if (!by.length && !beam && !low) continue;
         const n = g.nudge(r);
         const { sx, sy } = this.sampledAt(r, g.ox, g.oy, cell, n.x, n.y);
         const a = g.area ?? { x: 0, y: 0, w: c.width, h: c.height };
@@ -1108,8 +1109,13 @@ Object.assign(Lighting, {
         const left = Math.max(inset, a.x - sx);
         const right = Math.min(r.cols - inset, a.x + a.w - sx);
         g.got.add(r);
-        if (sy < a.y || sy >= a.y + a.h || left >= right) continue;
         const top = Math.max(0, Math.floor((r.front.face - r.box.y) / cell));
+        if (low) {
+          // down below the hill the light's on: the light that crosses it as you see it, not its feet's
+          patches.push({ g, r, by, low, from: { x: sx, y: Math.round((r.box.y - g.oy) / cell) + top }, area: a, top, w: r.cols, h: Math.min(r.rows, Math.ceil((r.front.y1 - r.box.y) / cell)) - top });
+          continue;
+        }
+        if (sy < a.y || sy >= a.y + a.h || left >= right) continue;
         patches.push({ g, r, by, beam, sx, sy, left, right, inset, row: patches.length, top, w: r.cols, h: Math.min(r.rows, Math.ceil((r.front.y1 - r.box.y) / cell)) - top });
       }
     }
@@ -1130,6 +1136,7 @@ Object.assign(Lighting, {
     rows.ctx.imageSmoothingQuality = 'high';
     feet.ctx.imageSmoothingEnabled = false;
     for (const p of patches) {
+      if (p.low) continue;
       p.across = p.beam ? p.w : feetAcross(p.r);
       const k = p.across / (p.w - 2 * p.inset);
       rows.ctx.drawImage(c, p.sx + p.left, p.sy, p.right - p.left, 1, (p.left - p.inset) * k, p.row, (p.right - p.left) * k, 1);
@@ -1172,7 +1179,8 @@ Object.assign(Lighting, {
         const { g, r } = p;
         lc.globalAlpha = Math.min(1, g.amount(r));
         lc.imageSmoothingEnabled = !p.beam;
-        lc.drawImage(feet.canvas, 0, p.row * 3 + 1, p.across, 1, p.sx + pad, p.sy + pad, p.w, p.h);
+        if (p.low) this.lowLight(lc, p, p.sx + pad, p.sy + pad, cell);
+        else lc.drawImage(feet.canvas, 0, p.row * 3 + 1, p.across, 1, p.sx + pad, p.sy + pad, p.w, p.h);
         if (!p.by.length) continue;
         mc.setTransform(1 / cell, 0, 0, 1 / cell, p.sx + pad - r.box.x / cell, p.sy + pad - p.top - r.box.y / cell);
         for (const t of p.by) if (this.layWallShadow(mc, t, g.along(t), cell, [r.front], past(p) * cell)) softs.add(g.soft);
@@ -1192,6 +1200,38 @@ Object.assign(Lighting, {
       lc.globalCompositeOperation = 'source-over';
       for (const p of batch) f.gained.ctx.drawImage(light.canvas, p.sx + pad, p.sy + pad, p.w, p.h, p.r.slot.x, p.r.slot.y + p.top, p.w, p.h);
     });
+  },
+
+  // the light on patch p of something below the hill the light's on (Cliffs.below()), at x, y on ctx, light px: what crosses
+  // it, less what the hill hides, from its foot up
+  lowLight(ctx, { g, r, low, from, area, top, w, h }, x, y, cell) {
+    const left = Math.max(0, area.x - from.x);
+    const right = Math.min(w, area.x + area.w - from.x);
+    const up = Math.max(0, area.y - from.y);
+    const down = Math.min(h, area.y + area.h - from.y);
+    if (left >= right || up >= down) return;
+    ctx.drawImage(g.open, from.x + left, from.y + up, right - left, down - up, x + left, y + up, right - left, down - up);
+    const columns = [];
+    for (let c = left; c <= right; c += 2) columns.push([c, low.hidden(r.box.x + c * cell)]);
+    if (!columns.some(([, hidden]) => hidden[0] > 0)) return;
+    const foot = y + (r.foot.y - r.box.y) / cell - top;
+    const parts = CLIFF_LIGHT.parts.length;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.fillStyle = '#000';
+    for (let n = 0; n < parts && columns.some(([, hidden]) => hidden[n] > 0); n++) {
+      ctx.globalAlpha = 1 / (parts - n);
+      ctx.beginPath();
+      ctx.moveTo(x + left, y + h);
+      for (const [c, hidden] of columns) ctx.lineTo(x + c, hidden[n] > 0 ? foot - hidden[n] / cell : y + h);
+      ctx.lineTo(x + columns.at(-1)[0], y + h);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
   },
 
   // takes the light off patch p (at x, y on ctx, light px) above where its beam goes: round, as wide up and down as it
@@ -1541,7 +1581,9 @@ Object.assign(Lighting, {
   // which way, and how far, a px of thing t's height goes along the ground from point light l, for each
   // spot of it (layShadow()): straight away from the light, further the further away it is and the
   // lower the light, or null right under it
-  awayFrom(l, t) {
+  awayFrom(light, t) {
+    // (from up a hill, as it is from the ground t's on: cliffs.js)
+    const l = (this.on && t.foot && Cliffs.below(this.on, light, t)?.lamp) || light;
     // how high it stands: its picture less its base seen from above (shadowDepth). counting that as height too
     // threw a boulder's shadow half as far again as it should
     const tall = t.height - (t.top || 0);

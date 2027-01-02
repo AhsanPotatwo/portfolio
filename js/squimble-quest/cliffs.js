@@ -65,6 +65,11 @@ const CLIFF_LIGHT = {
   stepFade: 12,
   // and this much sooner for one on its way up some steps, px
   early: 12,
+  // how high up a lamp on a hill counts as being when it shines down off it, px: at its own low height, each step back from
+  // the brink put the dark under it four steps further out. and the parts of that its light comes from, lowest first, so
+  // the edge of that dark's softer the further out it is
+  lift: 64,
+  parts: Array.from({ length: 14 }, (_, i) => 0.6 * 4 ** (i / 13)),
   // how much of the top and the foot of a front's tiles can be ground, art px
   band: 5,
   // the shade round the foot of the rock (groundshade.js): how far it goes, art px, for one 1 tile tall
@@ -105,6 +110,9 @@ const CLIFF_SIDES = [
 ];
 
 const Cliffs = {
+  // where lights are this frame and what's down below them (below()). lighting.js empties it
+  lamps: new WeakMap(),
+
   // what surface() last made: { map, key (the cliffs), surface }
   made: null,
   // the px of the sheets it's read, by picture, { width, px }
@@ -992,7 +1000,11 @@ const Cliffs = {
     let { x, y } = l;
     if (l.owner instanceof Character) {
       const feet = l.owner.y + l.owner.h / 2 - LIGHTING.thickness / 2;
-      const on = (at) => this.kind(map, map.colAt(at.x), map.rowAt(at.y)) ?? this.level(map, at.x, at.y);
+      // (along a side it's the ground up there, right out to the drop)
+      const on = (at) => {
+        const kind = this.kind(map, map.colAt(at.x), map.rowAt(at.y));
+        return kind && kind !== 'side' ? kind : this.level(map, at.x, at.y);
+      };
       const start = { x: l.owner.x, y: feet };
       const ground = on(start);
       y = feet;
@@ -1065,13 +1077,24 @@ const Cliffs = {
     return all;
   },
 
+  // how high lamp `at` (lampAt()) counts as being as it shines over solid b, px: where it is, or for what it's up on,
+  // `part` of CLIFF_LIGHT.lift. one on its way up some steps comes to that bit by bit
+  over(at, b, part = 1) {
+    const up = Math.min(1, Math.max(0, 1 - (b.h - at.from) / TILE));
+    return lerp(at.see, at.from + Math.max(CLIFF_LIGHT.lift, at.see - at.from) * part, up);
+  },
+
   // how high up something at x, deep has to be to be seen from `at` (lampAt()) over solids, px. -Infinity with nothing between
   hides(at, x, deep, solids) {
+    return this.needs(at, this.crossed(at, x, deep, solids));
+  },
+
+  // the solids that are on the way from `at` to x, deep, { b, near, far (the part of the way there that's over it, 0 to 1) }
+  crossed(at, x, deep, solids) {
     const dx = x - at.x;
     const dy = deep - at.deep;
-    let need = -Infinity;
+    const over = [];
     for (const b of solids) {
-      // the part of the way there that's over it, 0 to 1
       let near = 0;
       let far = 1;
       for (const [d, lo, hi] of [[dx, b.x0 - at.x, b.x1 - at.x], [dy, b.y0 - at.deep, b.y1 - at.deep]]) {
@@ -1082,11 +1105,54 @@ const Cliffs = {
           far = Math.min(far, Math.max(lo / d, hi / d));
         }
       }
-      if (far - near < 1e-4) continue;
+      if (far - near >= 1e-4) over.push({ b, near, far });
+    }
+    return over;
+  },
+
+  // and how high up it has to be for those, for `part` of the light (over())
+  needs(at, crossed, part) {
+    let need = -Infinity;
+    for (const { b, near, far } of crossed) {
       // over its far edge if it's lower than the lamp, or its near one
-      need = Math.max(need, at.see + (b.h - at.see) / (b.h < at.see ? far : Math.max(near, 1e-3)));
+      const see = this.over(at, b, part);
+      need = Math.max(need, see + (b.h - see) / (b.h < see ? far : Math.max(near, 1e-3)));
     }
     return need;
+  },
+
+  // thing t (lightthings.js) down below the hill lamp l's on, or null if it isn't: { lamp (l as it is from the ground t's on:
+  // lampAt()), hidden (how far up from its foot the hill hides it at world x, px, for each of CLIFF_LIGHT.parts), seen (how
+  // much of it isn't hidden, 0 to 1) }. worked out once a frame
+  below(map, l, t) {
+    if (!this.on(map) || !l.shadows || l.pool || l.window || l.length > 0 || t.fall) return null;
+    let kept = this.lamps.get(l);
+    if (!kept) this.lamps.set(l, (kept = { at: this.lampAt(map, l), things: new Map() }));
+    if (!kept.at.from) return null;
+    if (!kept.things.has(t)) kept.things.set(t, this.lookDown(map, l, kept.at, t));
+    return kept.things.get(t);
+  },
+
+  // below(), for lamp l at `at`
+  lookDown(map, l, at, t) {
+    const low = this.level(map, t.foot.x, t.foot.y - 1);
+    if (at.from - low < TILE / 2 || !this.surface(map)) return null;
+    const { solids, back } = this.solids(map);
+    const deep = t.foot.y + low;
+    const [x0, x1] = [Math.min(at.x, t.box.x), Math.max(at.x, t.box.x + t.box.w)];
+    const [y0, y1] = [Math.min(at.deep, deep) - back, Math.max(at.deep, deep)];
+    const between = solids.filter((b) => !b.flight && b.h > low && b.x0 < x1 && b.x1 > x0 && b.y0 < y1 && b.y1 > y0);
+    const from = { ...at, deep: at.deep - back };
+    const hidden = (x) => {
+      const crossed = this.crossed(from, x, deep, between);
+      return CLIFF_LIGHT.parts.map((part) => (crossed.length ? Math.max(0, this.needs(from, crossed, part) - low) : 0));
+    };
+    const tall = Math.max(1, t.height);
+    return {
+      lamp: { ...l, x: at.x, y: at.deep - low, z: at.from + Math.max(CLIFF_LIGHT.lift, l.z) - low },
+      hidden,
+      seen: hidden(t.foot.x).reduce((sum, h) => sum + Math.max(0, 1 - h / tall), 0) / CLIFF_LIGHT.parts.length,
+    };
   },
 
   // lamp l's shadows of the hills, in black on ctx: what ground it's lower than, or can't see for the hills between (or
@@ -1121,6 +1187,10 @@ const Cliffs = {
     const rect = (b) => ctx.rect(b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0);
     const band = CLIFF_LIGHT.band * ART_SCALE;
     ctx.fillStyle = '#000';
+    // the box l's light is all in: round it, or round its beam
+    const half = l.cone === null ? Math.PI : l.cone / 2;
+    const ends = half < 1.2 ? [-half, half].map((t) => [l.x + (Math.cos(l.aim + t) * l.radius) / Math.cos(half), l.y + (Math.sin(l.aim + t) * l.radius) / Math.cos(half)]) : [[l.x - l.radius, l.y - l.radius], [l.x + l.radius, l.y + l.radius]];
+    const lights = { from: [0, 1].map((i) => Math.min([l.x, l.y][i], ...ends.map((p) => p[i]))), to: [0, 1].map((i) => Math.max([l.x, l.y][i], ...ends.map((p) => p[i]))) };
     // the ground, a height at a time
     const levels = new Map();
     const add = (h, b) => near(b) && (levels.get(h) ?? levels.set(h, []).get(h)).push(b);
@@ -1161,7 +1231,7 @@ const Cliffs = {
       const under = taller.filter((b) => at.x >= b.x0 && at.x <= b.x1 && deep >= b.y0 && deep <= b.y1);
       ctx.globalAlpha = 1;
       // too low to see over the brink from
-      if (under.some((b) => see < b.h + LIGHTING.overWall)) {
+      if (under.some((b) => this.over(at, b) < b.h + LIGHTING.overWall)) {
         fill(all);
         continue;
       }
@@ -1169,13 +1239,30 @@ const Cliffs = {
       ctx.beginPath();
       all.forEach(rect);
       ctx.clip();
-      ctx.beginPath();
-      for (const b of taller) {
-        const points = boxShadow({ x0: b.x0, x1: b.x1, y0: b.y0 - h, y1: b.y1 - h, h: b.h - h }, { x: at.x, y: deep - h, z: see - h, radius: l.radius }, null);
-        points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-        ctx.closePath();
-      }
-      ctx.fill();
+      const shadow = (b, part) => boxShadow({ x0: b.x0, x1: b.x1, y0: b.y0 - h, y1: b.y1 - h, h: b.h - h }, { x: at.x, y: deep - h, z: this.over(at, b, part) - h, radius: l.radius }, null);
+      const cast = (boxes, part) => {
+        if (!boxes.length) return;
+        ctx.beginPath();
+        for (const b of boxes) {
+          shadow(b, part).forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+          ctx.closePath();
+        }
+        ctx.fill();
+      };
+      const higher = (b) => h >= from || b.h >= from + TILE;
+      cast(taller.filter(higher), 1);
+      // down off the hill it's on, one for each part of the light, each inside the last, darker by as much each time
+      // (only what has its shadow, at its longest, in the light)
+      const brink = taller.filter((b) => {
+        if (higher(b)) return false;
+        const points = shadow(b, CLIFF_LIGHT.parts[0]);
+        return [0, 1].every((i) => Math.min(...points.map((p) => p[i])) < lights.to[i] && Math.max(...points.map((p) => p[i])) > lights.from[i]);
+      });
+      CLIFF_LIGHT.parts.forEach((part, n, { length }) => {
+        ctx.globalAlpha = 1 / (length - n);
+        cast(brink, part);
+      });
+      ctx.globalAlpha = 1;
       ctx.restore();
     }
     for (const b of cliffs) {

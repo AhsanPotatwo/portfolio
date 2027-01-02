@@ -340,7 +340,8 @@ Object.assign(Lighting, {
     // each square's own softness, as cutShadows()'s areas, if any has one (or null: all the same)
     const softAreas = (normal, list = squares) => (squares.some((s) => s.soft) ? list.map((s) => ({ x: s.sx, y: s.sy, w: s.size, h: s.size, soft: s.soft ?? normal })) : null);
     // how much of light l lights thing t's front (facing())
-    const facingLamp = (l, t) => {
+    const facingLamp = (light, t) => {
+      const l = Cliffs.below(this.on, light, t)?.lamp ?? light;
       const dx = l.x - t.foot.x;
       const dy = l.y - t.foot.y;
       const up = l.owner === t.owner ? 1 : Math.sin(Math.atan2(l.z, Math.hypot(dx, dy)));
@@ -432,6 +433,15 @@ Object.assign(Lighting, {
       this.cutBeam(oc, s.l, { canvas: this.canvases.beams?.canvas, x: s.sx, y: s.sy, w: s.size, h: s.size });
       oc.restore();
     }
+    // the light before hills are in its way, for things down below them
+    let open = null;
+    if (Cliffs.on(this.on) && squares.some((s) => s.l.shadows && Cliffs.meets(this.on, s.l))) {
+      open = this.canvases.open ??= this.sheet();
+      fitCanvas(open, w, h);
+      open.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      open.ctx.globalCompositeOperation = 'copy';
+      open.ctx.drawImage(one.canvas, 0, 0, w, h, 0, 0, w, h);
+    }
     if (Cliffs.on(this.on)) Cliffs.lampFaces(oc, (this.canvases.cliffs ??= this.sheet()), squares, cell, this.on); // cliffs.js
     // faces start from the light at their foot before any shadows (faceLight())
     const unlit = this.canvases.unlit;
@@ -455,6 +465,8 @@ Object.assign(Lighting, {
     const sc = this.stripsCtx;
     // the fronts their shadows climb and beams shine on get their light from here on (frontsLit())
     const none = { x: 0, y: 0 };
+    // is there a building between light s and thing t? then it's in its shadow as it's always been
+    const shut = (s, t) => things.some((b) => b.blocks && b !== t && b.owner !== s.l.owner && Cliffs.hides({ x: s.l.x, deep: s.l.y, see: 0, from: 0 }, t.foot.x, t.foot.y, [{ x0: b.foot.x - b.width / 2, x1: b.foot.x + b.width / 2, y0: b.foot.y - b.deep, y1: b.foot.y, h: 1 }]) > -Infinity);
     const groups = squares.map((s) => {
       const { l } = s;
       s.near = things.filter((t) => Math.hypot(t.foot.x - l.x, t.foot.y - l.y) < s.reach + t.box.w / 2);
@@ -462,6 +474,10 @@ Object.assign(Lighting, {
         ox: s.x0 - s.sx * cell, oy: s.y0 - s.sy * cell, area: { x: s.sx, y: s.sy, w: s.size, h: s.size }, owner: l.owner, near: s.near, casters: shade > 0 && l.shadows ? s.near : [],
         beam: l.cone !== null && !l.pool && !l.window && !(l.length > 0) ? l : null,
         along: (t) => this.awayFrom(l, t), amount: (t) => facingLamp(l, t), nudge: () => none, soft: s.soft ?? LIGHTING.softness,
+        open: open?.canvas, below: (t) => {
+          const down = open && Cliffs.below(this.on, l, t);
+          return down && !shut(s, t) ? down : null;
+        },
       };
     });
     const fronts = this.frontsLit(one.canvas, groups, cell);
@@ -473,7 +489,10 @@ Object.assign(Lighting, {
         if (groups[n].got.has(t)) continue;
         // a building's own lights (windows, signs) shine out of it, not onto its wall
         if (t.shadow === 'box' && t.owner === l.owner) continue;
-        this.sample(sc, one.canvas, s.x0 - s.sx * cell, s.y0 - s.sy * cell, cell, t, order.get(t), 0, 0, facingLamp(l, t), area);
+        // (one below the hill by the light on its middle, as much as it's seen over the brink)
+        const down = groups[n].below(t);
+        if (down) this.sample(sc, open.canvas, s.x0 - s.sx * cell, s.y0 - s.sy * cell, cell, t, order.get(t), 0, -Math.round(t.height / 2 / cell), facingLamp(l, t) * down.seen, area);
+        else this.sample(sc, one.canvas, s.x0 - s.sx * cell, s.y0 - s.sy * cell, cell, t, order.get(t), 0, 0, facingLamp(l, t), area);
       }
     }
     this.flushSamples();
