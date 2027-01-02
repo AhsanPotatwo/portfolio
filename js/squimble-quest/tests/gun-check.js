@@ -256,3 +256,24 @@ for (const gun of Object.values(GUNS)) {
     rows.forEach((row, i) => assert.strictEqual(row, rows[rows.length - 1 - i], `${name} is even round the middle (row ${i})`));
   }
 }
+
+// the ground gets wet by what's drawn and not by its tiles: on up to the drop across a hill's side (a solid tile), and not
+// onto the rock or the ground below (cliffs.js)
+{
+  const { Wet } = game;
+  const n = TILE / ART_SCALE;
+  Object.assign(game.TILE_TYPES, { side: { solid: true, cliff: 'side' } });
+  const hill = new TileMap(0, 0, 3, 1, 'floor');
+  hill.tiles[1] = 'side';
+  // its lawn runs 12 px across it, then a line of grass, which counts as rock, and low ground past that
+  const across = (x) => (x < n + 12 ? [0, 1] : x === n + 12 ? [1, 1] : [0, 0]);
+  const px = (i) => Array.from({ length: 3 * n * n }, (_, at) => across(at % (3 * n))[i]);
+  game.Cliffs = { on: () => true, heights: () => ({ high: [1, NaN, 0] }), surface: () => ({ left: 0, top: 0, w: 3 * n, h: n, what: px(0), tall: px(1) }) };
+  game.document = { createElement: () => ({}) };
+  for (let x = 2; x < n + 12; x++) Wet.floor(hill, (x + 0.5) * ART_SCALE, (n / 2) * ART_SCALE, 1);
+  const { until } = Wet.maps.get(hill).get('0,0');
+  const wet = (x) => until[(n / 2) * game.WET.across * n + x] > 0;
+  for (let x = 4; x < 3 * n; x++) assert.strictEqual(wet(x), x <= n + 12, `px ${x} across a hill's side is ${x <= n + 12 ? 'wet' : 'dry'}`);
+  delete game.Cliffs;
+  delete game.document;
+}

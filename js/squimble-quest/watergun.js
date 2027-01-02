@@ -509,32 +509,61 @@ const Wet = {
   // much is how much water it is, 0 to 1: just a dribble as the stream gets going
   floor(map, x, y, much) {
     const size = randomBetween(...WET.size) * much ** 2;
-    this.splat(map, x / ART_SCALE + randomBetween(-2.5, 2.5), y / ART_SCALE + randomBetween(-1.5, 1.5), size, size * 0.6, false);
+    const on = this.surfaces(map)(Math.floor(x / ART_SCALE), Math.floor(y / ART_SCALE));
+    this.splat(map, x / ART_SCALE + randomBetween(-2.5, 2.5), y / ART_SCALE + randomBetween(-1.5, 1.5), size, size * 0.6, on);
   },
 
   // and a run down from it
   wall(map, x, y) {
     const ax = x / ART_SCALE + randomBetween(-3, 3);
     const ay = y / ART_SCALE;
-    this.splat(map, ax, ay, 3.5, 3.5, true);
+    this.splat(map, ax, ay, 3.5, 3.5, 'wall');
     if (Math.random() < 0.15) {
       const run = randomBetween(4, 16);
-      this.splat(map, ax, ay + run / 2, 1.2, run / 2 + 2, true);
+      this.splat(map, ax, ay + run / 2, 1.2, run / 2 + 2, 'wall');
     }
   },
 
-  // an oval of wet round art px ax, ay, rx by ry of them, only on walls or only on the floor
-  splat(map, ax, ay, rx, ry, onWall) {
-    if (!map.cols || typeof document === 'undefined') return;
-    const now = millis() / 1000;
+  // what's drawn at each art px of map, as a function of x, y: 'wall' (or a cliff's rock), 'steps', how high the ground is
+  // there (tiles), or null for what doesn't get wet. it goes by the picture and not the tiles, as a hill's side is grass
+  // nearly all the way across (cliffs.js) and banks come out over the water (surface.js)
+  surfaces(map) {
     const n = TILE / ART_SCALE;
-    const size = WET.across * n;
+    const hills = map.forFrame && typeof Cliffs !== 'undefined' && Cliffs.on(map) ? Cliffs.surface(map) : null;
+    const shore = typeof Surface !== 'undefined' && Surface.chunks?.map === map ? Surface : null;
+    return (x, y) => {
+      const col = Math.floor(x / n);
+      const row = Math.floor(y / n);
+      const tile = map.get(col, row);
+      if (!tile || tile.pit) return null;
+      if (shore && (tile.liquid || tile.dualTiles)) {
+        const [cx, cy] = [Math.floor(col / SURFACE.chunk), Math.floor(row / SURFACE.chunk)];
+        const chunk = shore.shoreChunk(map, cx, cy);
+        if (chunk?.water[(y - cy * chunk.size) * chunk.size + x - cx * chunk.size]) return null;
+      } else if (tile.liquid) return null;
+      if (tile.solid && !(tile.cliff && hills)) return 'wall';
+      if (!hills) return 0;
+      if (!tile.cliff) return Cliffs.heights(map).high[map.index(col, row)];
+      const i = (y - hills.top) * hills.w + x - hills.left;
+      if (hills.what[i] === 2) return 'steps';
+      // (the line of grass along a side counts as rock, for the light)
+      return hills.what[i] && tile.cliff !== 'side' ? 'wall' : hills.tall[i];
+    };
+  },
+
+  // an oval of wet round art px ax, ay, rx by ry of them, only on the surface it's `on` (surfaces()), or steps and the
+  // ground they meet
+  splat(map, ax, ay, rx, ry, on) {
+    if (on === null || !map.cols || typeof document === 'undefined') return;
+    const surface = this.surfaces(map);
+    const now = millis() / 1000;
+    const size = (WET.across * TILE) / ART_SCALE;
     for (let y = Math.round(ay - ry); y <= ay + ry; y++) {
       for (let x = Math.round(ax - rx); x <= ax + rx; x++) {
         const d = ((x - ax) / rx) ** 2 + ((y - ay) / ry) ** 2;
         if (d > 1) continue;
-        const tile = map.get(Math.floor(x / n), Math.floor(y / n));
-        if (!tile || tile.liquid || tile.pit || Boolean(tile.solid) !== onWall) continue;
+        const here = surface(x, y);
+        if (here !== on && (here === null || here === 'wall' || on === 'wall' || (here !== 'steps' && on !== 'steps'))) continue;
         const chunk = this.chunk(map, Math.floor(x / size), Math.floor(y / size));
         const i = (y - chunk.row * size) * size + x - chunk.col * size;
         const until = now + WET.dries * (1 - WET.edge * d);
