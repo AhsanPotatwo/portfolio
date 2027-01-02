@@ -108,6 +108,7 @@
 //   soundeditor.js the sound editor, a full screen synthesiser (after editor.js)
 //   colourblind.js colour blind filters over the whole canvas, picked in the pause menu
 //   graphics.js   graphics levels for slower computers, picked by hand or by how fast it runs
+//   speed.js      why it's slow on someone's computer: times everything, a test, and a report to copy (after graphics.js)
 //   access.js     accessibility settings that draw: sound captions (after sound.js)
 //   pausemenu.js  the pause menu: sound, screen, accessibility and assist settings, and keys (after formbox.js)
 //   deathscreen.js the placeholder death screen: "You died" and Respawn (after button.js)
@@ -284,6 +285,7 @@ function breathe() {
 // loading screen (gameLoading in squimble-quest.html) till every picture's in, so nothing's ever seen as
 // its placeholder. a file that's missing just gets skipped
 async function loadGame() {
+  Speed.start(); // speed.js
   // the bar's first half is the data files, and its second the pictures, which they ask for
   let data = true;
   const bar = setInterval(() => {
@@ -295,6 +297,7 @@ async function loadGame() {
   await Promise.all(Object.keys(DATA_KINDS).filter((kind) => kind !== 'map').map((kind) => DataFiles.load(kind)));
   await DataFiles.load('map');
   data = false;
+  Speed.mark('data files');
   player.giveStartingItems();
   // the editor starts with the first tile picked, which exists now
   Editor.checkSelected();
@@ -337,12 +340,14 @@ async function loadGame() {
   // the pictures, and the font the game draws with, though it doesn't wait long for that
   const font = document.fonts.load(`20px "${GAME_FONT}"`).catch(() => {});
   await Promise.all([picturesLoaded(), Promise.race([font, new Promise((done) => setTimeout(done, 3000))])]);
+  Speed.mark('pictures and sounds');
   // and for pictures the wrong size (mapcheck.js)
   checkArtSizes();
 
   // the graphics card's ready, or it's lightgl.js without one
   if (LIGHTING.gpu) await GLCanvas.made();
   if (!(LIGHTING.gpu && GLCanvas.start()) && LIGHTING.gpuShadows) ShadowGL.start();
+  Speed.mark('graphics card');
   await breathe();
 
   // the game's first frames are slow (the light's set up, the tiles are drawn), so they're done here where
@@ -356,6 +361,7 @@ async function loadGame() {
   warmingUp = false;
   // anything only asked for once it was drawn
   await picturesLoaded();
+  Speed.mark('first frames');
   clearInterval(bar);
   gameLoading.progress(1);
   // how good the graphics can be here, walking up and down so the picture keeps changing (graphics.js)
@@ -381,6 +387,7 @@ async function loadGame() {
   redraw();
   setPace();
   gameLoading.hide();
+  Speed.mark('graphics test');
 }
 
 // makes the canvas draw at about the resolution it's shown at: its width on the page times the
@@ -560,7 +567,10 @@ function updatePlaying(dt, aim) {
   // switching window or tab pauses (pausemenu.js). otherwise Escape closes the inventory, or pauses
   // (not on the way somewhere new, where it waits till you land)
   const { leaving } = Falling; // falling.js
-  if (leaving) {
+  if (Speed.testing) {
+    // it puts you back and opens the menu itself (speed.js)
+    if (PauseMenu.away || Input.wasPressed('escape')) Speed.testing.stop = true;
+  } else if (leaving) {
     if (InventoryScreen.active) InventoryScreen.show(false);
   } else if (PauseMenu.away) {
     PauseMenu.open();
@@ -571,14 +581,15 @@ function updatePlaying(dt, aim) {
   // before anything's worked out, since it can change the map. they can't do anything while it's got them
   Teleport.update(dt); // teleport.js
   MagicDoor.update(dt); // magicdoor.js
-  const stuck = Teleport.busy() || MagicDoor.busy() || leaving !== null;
+  const stuck = Teleport.busy() || MagicDoor.busy() || leaving !== null || Speed.testing !== null;
+  if (Input.wasPressed('lagging')) Speed.markNow();
   // what characters know about the world (top of character.js). characters is made once here
   // instead of once per character. a dead player isn't one of the players, so enemies lose interest
   // (sensePlayer() in enemies.js) and nothing attacks them until they respawn (deathscreen.js)
   //
   // multiplayer: players is a list already, so everything that reads it works with more. the other
   // players would go in here (and in characters), each updated with the controls their computer sent
-  const world = { map: worldMap, players: player.dead ? [] : [player], enemies, npcs, characters: [player, ...enemies, ...npcs], arrows };
+  const world = { map: worldMap, players: player.dead || Speed.testing ? [] : [player], enemies, npcs, characters: [player, ...enemies, ...npcs], arrows };
 
   // the dead don't do anything until they respawn (deathscreen.js)
   if (!player.dead) {
@@ -650,7 +661,7 @@ function updatePlaying(dt, aim) {
   // step triggers go after E, which might have changed the map, so they never look at the new map in
   // the same frame. sound blocks go before warps, since Warps.checkStep() is what remembers the tile
   // you're on
-  if (!used && !player.dead && !leaving) {
+  if (!used && !player.dead && !leaving && !Speed.testing) {
     SoundBlocks.checkStep(player, worldMap);
     Warps.checkStep(player, worldMap);
   }
@@ -1221,6 +1232,7 @@ function draw() {
   UI.draw(Debug.shows('hitboxes'));
   InventoryScreen.drawDragged();
   pop();
+  if (Speed.testing) showMessage(Speed.testing.say); // speed.js
   drawMessage();
   // words for sounds, if they're on (access.js)
   Captions.draw();

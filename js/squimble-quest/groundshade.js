@@ -94,13 +94,17 @@ const GroundShade = {
       const stages = objects.filter((obj) => isStage(OBJECT_TYPES[obj.type])).map((obj) => ({ obj, ...toArtPx(map.objectBox(obj)) }));
       this.from = { map, objects, stamp: map.stamp, stages, ground: [], found: -Infinity };
     }
-    // the whole map's as you get to it, so walking on doesn't stop to measure any. and now and then again, as their
-    // pictures load
+    // what's in view straight away, then the rest of the map's a couple a frame, so walking on doesn't stop to measure
+    // any. and now and then again, as their pictures load
     if (frameCount - this.from.found >= (this.missing ? 4 : this.every) || frameCount < this.from.found) {
       const ground = objects.filter((obj) => !moving.includes(obj) && this.onGround(obj, map)).map((obj) => ({ obj, art: this.artOf(obj) }));
-      this.measure([...ground, ...moving.map((obj) => ({ obj, art: this.artOf(obj) }))].map(({ obj, art }) => [art, OBJECT_TYPES[obj.type]]));
-      Object.assign(this.from, { ground, found: frameCount });
-    }
+      const all = [...ground, ...moving.map((obj) => ({ obj, art: this.artOf(obj) }))];
+      const typed = ({ obj, art }) => [art, OBJECT_TYPES[obj.type]];
+      this.missing = false;
+      this.measure(all.filter(({ obj }) => this.near(obj, view, map)).map(typed));
+      const rest = [...new Map(all.map(typed))].filter(([art, type]) => this.shades.get(art)?.depth !== baseDepth(type));
+      Object.assign(this.from, { ground, rest, found: frameCount });
+    } else if (this.from.rest.length) this.measure(this.from.rest.splice(0, 2));
     this.loose = moving.filter((obj) => this.near(obj, view, map)).map((obj) => this.shadeOf(obj, map, this.from.stages)).filter(Boolean);
 
     const [left, right, top, bottom] = [view.left, view.right, view.top, view.bottom].map((v) => Math.floor(v / TILE / n));
@@ -261,7 +265,7 @@ const GroundShade = {
     const news = new Map();
     let w = 0;
     let h = 0;
-    this.missing = list.some(([art]) => !artLoaded(art));
+    this.missing ||= list.some(([art]) => !artLoaded(art));
     for (const [art, type] of list) {
       const depth = baseDepth(type);
       if (!artLoaded(art) || news.has(art) || this.shades.get(art)?.depth === depth) continue;
@@ -281,14 +285,15 @@ const GroundShade = {
       h += rows;
       if (!cuts) continue;
       const many = Math.min(cuts.frames, Math.ceil(GROUND_SHADE.held / type.shadowEvery));
-      one.cuts = { ...cut, many, img: cuts.img.canvas, every: type.shadowEvery, y: h };
+      one.cuts = { ...cut, many, img: MapColours.painted(cuts.img), every: type.shadowEvery, y: h };
       w = Math.max(w, cut.w * many);
       h += cut.h;
     }
     if (!news.size) return;
-    const ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d');
+    // all off copies, as reading the pictures themselves back waits for the graphics card (mapcolours.js)
+    const ctx = Object.assign(document.createElement('canvas'), { width: w, height: h }).getContext('2d', { willReadFrequently: true });
     for (const [art, { size, rows, y, cuts: c }] of news) {
-      ctx.drawImage(art.img.canvas, 0, size.h - rows, size.w, rows, 0, y, size.w, rows);
+      ctx.drawImage(MapColours.painted(art.img), 0, size.h - rows, size.w, rows, 0, y, size.w, rows);
       if (c) ctx.drawImage(c.img, 0, 0, c.w * c.many, c.h, 0, c.y, c.w * c.many, c.h);
     }
     const all = new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);

@@ -661,6 +661,8 @@ const KEYS = {
   confirm: ['Enter', 'Space'],
   // full screen on and off (toggleFullscreen() in sketch.js). holding Escape leaves it too
   fullscreen: ['KeyF'],
+  // marks the moment in the speed report (speed.js), for when it lags but you don't want to stop
+  lagging: ['F8'],
   // opens the pause menu in the game (pausemenu.js), and in the editor drops the selection or what's
   // being pasted (edittools.js). boxes that are being typed in get it as typing instead
   escape: ['Escape'],

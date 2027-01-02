@@ -8,7 +8,7 @@ const { load, loadFighting } = require('./load.js');
 const Debug = { enabled: false, show: {}, cheating(name) { return this.enabled && this.show[name]; } };
 const Sound = { voices: [{ key: 'weather rain 0.5' }, { key: 'atmosphere birds 1' }], stop(voice) { this.voices = this.voices.filter((v) => v !== voice); } };
 const game = load(['config.js', 'utils.js', 'surface.js', 'worlds.js', 'rain.js'], {
-  DataFiles: { register() {} }, Debug, Sound, Editor: { active: false }, millis: () => 0, lerp: (a, b, t) => a + (b - a) * t, frameCount: 1, OBJECT_TYPES: { stall: {}, mosaic: { puddles: true }, carpet: { dry: true } },
+  DataFiles: { register() {} }, Debug, Sound, performance, Graphics: { far: true }, Editor: { active: false }, millis: () => 0, lerp: (a, b, t) => a + (b - a) * t, frameCount: 1, OBJECT_TYPES: { stall: {}, mosaic: { puddles: true }, carpet: { dry: true } },
 });
 const { Rain, WORLDS, WEATHER_KINDS, worldOf } = game;
 const field = { world: 'dry', place: 'outside' };
@@ -228,4 +228,17 @@ assert.strictEqual(p.health, 40, 'only in dev mode');
   assert.deepStrictEqual([0, 12, 23, 24].map(share), [1, 0, 1, 1], 'only at night');
   assert(share(18) > 0 && share(18) < share(18.4) && share(18.4) < 1, 'it comes on slowly');
   assert.strictEqual(weatherShare({}), 1, 'any other world has it all day');
+}
+
+// getting somewhere that's already wet only works out the ground in view at once, and its drops and the rest after
+{
+  const map = { ...mapOf(() => 'c'), objects: [], standingObjects: () => [] };
+  Rain.clear();
+  Rain.hurry = true;
+  assert(Rain.warm(map, 8, 8, 6, 4), 'what shows is ready straight away');
+  assert(Rain.fields.size === 24 && [...Rain.fields.values()].every((f) => !f.drop), 'and nothing else');
+  assert(Rain.warmedArt !== map && !Rain.hurry, 'the rest is still to do');
+  for (let i = 0; i < 2000 && Rain.warmedArt !== map; i++) Rain.warm(map, 8, 8, 6, 4);
+  assert(Rain.warmedArt === map && Rain.fields.size > 24 && [...Rain.fields.values()].every((f) => f.drop), 'which gets done');
+  Rain.clear();
 }

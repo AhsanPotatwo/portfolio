@@ -559,7 +559,7 @@ const Rain = {
     if (open) for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (!paved(col + c, row + r)) dull.push([c, r]);
     const covered = map.objectsAt(col, row).some((obj) => OBJECT_TYPES[obj.type].dry); // objects.js
     const lows = this.lows(col, row);
-    f = { low: new Uint8Array(S * S), puddle: new Uint8Array(S * S), drop: this.dropsOn(col, row, lows), sheen: new Uint8Array(S * S), smooth: new Uint8Array(S * S), part: new Uint8Array(S * S), shore: false };
+    f = { low: new Uint8Array(S * S), puddle: new Uint8Array(S * S), drop: null, sheen: new Uint8Array(S * S), smooth: new Uint8Array(S * S), part: new Uint8Array(S * S), shore: false };
     for (let r = -1; r <= 1; r++) for (let c = -1; c <= 1; c++) if (map.get(col + c, row + r)?.liquid) f.shore = true;
     const slab = RAIN.slabs[map.get(col, row)?.name];
     const road = this.isRoad(map, col, row);
@@ -612,10 +612,19 @@ const Rain = {
     return f;
   },
 
+  // field(), with when a drop gets to it, which takes as long as the rest of it
+  dropped(map, col, row) {
+    const f = this.field(map, col, row);
+    f.drop ??= this.dropsOn(col, row, this.lows(col, row));
+    return f;
+  },
+
   // works out what's coming up, a little a frame: the ground in the box and round it, then how what stands there and
-  // glows shows in it. gives back whether the box itself is done
+  // glows shows in it. gives back whether the box itself is done. in a hurry it's all of what shows in the box at once,
+  // and no more: the whole map's froze the game for two seconds getting to the city
   warm(map, col0, row0, cw, ch) {
-    let until = this.hurry ? Infinity : performance.now() + RAIN.warm;
+    const { hurry } = this;
+    let until = hurry ? Infinity : performance.now() + RAIN.warm;
     this.hurry = false;
     const late = () => performance.now() > until;
     // the ground was worked out before a stage on it had loaded
@@ -624,9 +633,12 @@ const Rain = {
     const ground = (ahead, [c0, r0, wide, tall] = [col0, row0, cw, ch]) => {
       for (let r = r0 - ahead; r < r0 + tall + ahead; r++) {
         for (let c = c0 - ahead; c < c0 + wide + ahead; c++) {
-          if (this.fields.has(r * 65536 + c)) continue;
+          const f = this.fields.get(r * 65536 + c);
+          // soaked ground has no use for drops yet
+          if (f && (f.drop || hurry)) continue;
           if (late()) return false;
-          this.field(map, c, r);
+          if (hurry) this.field(map, c, r);
+          else this.dropped(map, c, r);
         }
       }
       return true;
@@ -634,26 +646,40 @@ const Rain = {
     const box = [col0, row0, cw, ch].join();
     if (this.warmed !== box && !ground(0)) return false;
     let missing = false;
-    const types = this.warmedArt === map ? [] : [...new Set(map.standingObjects().map((obj) => obj.type))].map((name) => OBJECT_TYPES[name]); // objects.js
+    const reach = Math.ceil(RAIN.neon.soft.reach / SURFACE_ART);
+    const shows = (obj) => {
+      const { width, height } = OBJECT_TYPES[obj.type]; // objects.js
+      return obj.col < col0 + cw + 2 && obj.col + width > col0 - 2 && obj.row < row0 + ch + 2 && obj.row + height > row0 - reach;
+    };
+    const standing = this.warmedArt === map ? [] : map.standingObjects().filter((obj) => !hurry || shows(obj));
+    const types = [...new Set(standing.map((obj) => obj.type))].map((name) => OBJECT_TYPES[name]);
     for (const [type, image] of types.flatMap((type) => [type.wetImage, type.image, type.closedImage].map((image) => [type, image]))) {
       const art = image && getArt(image, 'object', type.name); // art.js
       if (art && !artLoaded(art)) missing = true;
-      else if (art && !this.ends.has(art)) {
+      // what's drawn first turns its own over
+      else if (art && !hurry) {
         if (late()) return false;
         this.endsOf(art, type);
         if (image === type.wetImage) continue;
-        for (let frame = 0; frame < art.frames; frame++) this.seen(art, frame, type);
+        // (kept once they're made)
+        for (let frame = 0; frame < art.frames; frame++) {
+          if (late()) return false;
+          this.seen(art, frame, type);
+        }
         const { w, h } = frameSize(art);
         if (type.floats) for (let frame = 0; frame < art.frames; frame++) upsideDown(art.img.canvas, frame * w, 0, w, h, MapColours.painted(art.img)); // surface.js, mapcolours.js
       }
     }
-    if (this.warmed !== box && !ground(RAIN.ahead)) return true;
-    this.warmed = box;
+    if (!hurry) {
+      if (this.warmed !== box && !ground(RAIN.ahead)) return true;
+      this.warmed = box;
+    }
     for (const type of types) {
       const glow = type.glowImage ? getArt(type.glowImage, 'object', type.name) : null;
       if (glow && !artLoaded(glow)) missing = true;
       else if (glow) {
-        for (let frame = 0; frame < glow.frames; frame++) {
+        // (one will do to begin with)
+        for (let frame = 0; frame < (hurry ? 1 : glow.frames); frame++) {
           for (const kind of ['soft', 'sharp']) {
             if (this.glows.get(glow)?.[kind][frame]) continue;
             if (late()) return true;
@@ -662,6 +688,7 @@ const Rain = {
         }
       }
     }
+    if (hurry) return true;
     if (!missing) this.warmedArt = map;
     if (this.furthest !== box && !Graphics.far) {
       until = performance.now() + RAIN.idle;
@@ -800,7 +827,7 @@ const Rain = {
         const row = this.box[1] + r;
         // nothing there to get wet, just the sky behind the map (backgrounds.js)
         const bare = !map.get(col, row);
-        const f = this.field(map, col, row);
+        const f = spots > 0 ? this.dropped(map, col, row) : this.field(map, col, row);
         for (let y = 0; y < S; y++) {
           let i = (r * S + y) * w + c * S;
           for (let j = y * S; j < y * S + S; j++, i++) {
@@ -1325,10 +1352,11 @@ const Rain = {
       for (const [c, kind, drop] of [[soft, 'soft', 0], [high, 'sharp', onRoad ? -lower : 0], [low, 'sharp', onRoad ? 0 : lower]]) {
         const { smear, spread } = RAIN.neon[kind];
         c.globalAlpha = Math.min(1, washed * (lit.get(obj) ?? 1));
-        const glow = this.glows.get(art)?.[kind][frame];
+        const kept = this.glows.get(art)?.[kind];
         // new to the map, so warm() makes it in a moment
-        if (!glow) this.warmedArt = null;
-        else c.drawImage(glow, x - (w >> 1) - spread, foot - smear - over + drop);
+        if (!kept?.[frame]) this.warmedArt = null;
+        const glow = kept?.[frame] ?? kept?.[0];
+        if (glow) c.drawImage(glow, x - (w >> 1) - spread, foot - smear - over + drop);
       }
     }
     soft.globalAlpha = 1;
@@ -1367,15 +1395,23 @@ const Rain = {
     c.setTransform(1, 0, 0, 1, 0, 0);
     const tall = Object.assign(document.createElement('canvas'), { width: canvas.width, height: long });
     const richer = tall.getContext('2d');
+    richer.imageSmoothingEnabled = false;
     // wet ground deepens the colours (not in Safari, which has no filter)
     richer.filter = 'saturate(1.4)';
     richer.drawImage(canvas, 0, 0);
     c.clearRect(0, 0, canvas.width, long);
-    for (let y = 0; y < long; y++) {
-      const waver = Math.round(Math.sin(y * 0.8) * Math.sin(y * 0.23 + 1) * Math.min(1.4, y / 30));
-      smeared(tall, spread, (picture, k) => c.drawImage(picture, 0, y, canvas.width, 1, k + waver, y, canvas.width, 1));
-    }
+    smeared(tall, spread, (picture, k) => c.drawImage(picture, k, 0));
     c.globalAlpha = 1;
+    richer.filter = 'none';
+    richer.clearRect(0, 0, canvas.width, long);
+    richer.drawImage(canvas, 0, 0);
+    c.clearRect(0, 0, canvas.width, long);
+    // smeared first, then wavered, rows that go the same way together: every row smeared on its own took far longer
+    const waver = (y) => Math.round(Math.sin(y * 0.8) * Math.sin(y * 0.23 + 1) * Math.min(1.4, y / 30));
+    for (let y = 0, end; y < long; y = end) {
+      for (end = y + 1; end < long && waver(end) === waver(y); ) end++;
+      c.drawImage(tall, 0, y, canvas.width, end - y, waver(y), y, canvas.width, end - y);
+    }
     c.globalCompositeOperation = 'destination-in';
     const fade = c.createLinearGradient(0, smear, 0, reach);
     fade.addColorStop(0, '#000');

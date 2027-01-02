@@ -8,6 +8,7 @@
 //   Look      the ui's style and colours (UI_STYLES and UI_COLOURS in config.js, drawn by uilook.js).
 //             the menu's in them too, so it changes as you pick
 //   Assist    pausing when you switch window
+//   Speed     a test of how fast the game runs here, and a report of it and of normal play to copy (speed.js)
 //   Moving, Actions, Hotbar
 //             a button for each key you can change (PAUSE_KEYS). click it, then press the new key
 //             (Escape keeps the old one). a key that something else uses too says so under it. Reset
@@ -149,7 +150,9 @@ const PauseMenu = {
     return others.map(label).join(', ');
   },
 
-  open() {
+  // tab is the one to open on, otherwise it's the last one
+  open(tab = null) {
+    if (tab) FormBox.lastTabs.Paused = tab;
     // not when it builds itself again for a new style (onUpdate)
     if (!this.active) uiSound('ui-pause'); // sound.js
     this.active = true;
@@ -228,6 +231,18 @@ const PauseMenu = {
       tip: 'Puts every key back to how it started',
     });
 
+    // speed.js. nothing in it changes the game
+    const notes = new TextField({ w: PAUSE_FIELD_WIDTH, value: Speed.notes, maxLength: 200, allowed: /^[ -~]$/ });
+    const speedRows = [
+      { wide: true, field: new FormNote({ w: PAUSE_WIDTH - 32, words: 'Is it slow? This makes a report you can send, to find out why' }) },
+      { wide: true, field: new FormNote({ w: PAUSE_WIDTH - 32, words: () => `As you play, press ${keyName(KEYS.lagging[0])} when it lags to mark the moment` }) },
+      { label: 'Test', field: new LookButton({ w: PAUSE_FIELD_WIDTH, label: TitleScreen.active ? 'Start playing first' : 'Run the speed test (about a minute)', enabled: !TitleScreen.active, onClick: () => Speed.test() }), tip: 'Walks through a few places by itself and times them, then brings you back. Your game stays as it is' },
+      { label: 'Notes', field: notes, tip: 'What you were doing when it lagged, and what it was like. It goes at the top of the report' },
+      { label: 'Report', field: new LookButton({ w: PAUSE_FIELD_WIDTH, label: 'Copy report', onClick: () => Speed.copy() }), tip: "Your graphics card, browser and screen, and how fast the game ran. Nothing's sent until you paste it somewhere" },
+      { label: '', field: new LookButton({ w: PAUSE_FIELD_WIDTH, label: 'Save report as a file', onClick: () => Speed.download() }), tip: 'The same report, in your downloads' },
+      { wide: true, field: new FormNote({ w: PAUSE_WIDTH - 32, words: () => Speed.said || Speed.tested?.short || '' }) },
+    ];
+
     // the style it was built in. the folder style puts the tabs somewhere else, so picking another one
     // builds it again (onUpdate)
     const style = uiStyle(); // uilook.js
@@ -262,10 +277,12 @@ const PauseMenu = {
         { label: 'Screen', rows: settingRows('Screen') },
         { label: 'Look', rows: settingRows('Look') },
         { label: 'Assist', rows: settingRows('Assist') },
+        { label: 'Speed', rows: speedRows },
         ...keyTabs,
       ],
       // the buttons show their key as it is now, and ticking a box takes effect straight away
       onUpdate: () => {
+        Speed.notes = notes.value;
         if (uiStyle() !== style) {
           // closed without resuming, then open again on the Look tab (FormBox.lastTabs)
           FormBox.options.onCancel = null;

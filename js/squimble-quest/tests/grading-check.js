@@ -8,7 +8,7 @@ const { load, LIGHTING_FILES, assetFolder } = require('./load');
 
 const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const kinds = {};
-const game = load(['utils.js', 'mapcolours.js', 'grading.js', ...LIGHTING_FILES], { hexToRgb, UIElement: class {}, DataFiles: { register: (kind, handlers) => { kinds[kind] = handlers; } }, radians: (d) => (d * Math.PI) / 180 }, ['MAP_GRADES', 'GRADE_DEFAULTS', 'GRADE_COLOURS', 'gradeSettings', 'gradeColour', 'gradeAmount', 'gradeOf', 'toOklab', 'dayGrade']);
+const game = load(['utils.js', 'mapcolours.js', 'grading.js', ...LIGHTING_FILES], { hexToRgb, performance, UIElement: class {}, DataFiles: { register: (kind, handlers) => { kinds[kind] = handlers; } }, radians: (d) => (d * Math.PI) / 180 }, ['MAP_GRADES', 'GRADE_DEFAULTS', 'GRADE_COLOURS', 'gradeSettings', 'gradeColour', 'gradeAmount', 'gradeOf', 'toOklab', 'dayGrade', 'fillCube', 'emptyCube']);
 const { MAP_GRADES, GRADE_DEFAULTS, GRADE_COLOURS, gradeSettings, gradeColour, gradeAmount, gradeOf, toOklab } = game;
 
 for (const [name, settings] of assetFolder('grades')) {
@@ -79,4 +79,14 @@ for (const [name, map] of assetFolder('maps')) assert(!map.grade || map.grade in
   const L = (v, set) => toOklab(gradeColour([v, v, v], { ...plain, ...set }))[0] - toOklab([v, v, v])[0];
   assert(L(40, { darks: 0.1 }) > 0.08 && L(210, { darks: 0.1 }) < 0.01, 'darks is only for the dark half');
   assert(L(255, { brightest: 0.9 }) < -0.09 && Math.abs(L(100, { brightest: 0.9 })) < 0.01, 'brightest is only for the brightest');
+}
+
+// a cube that's worked out a bit at a time is the same as one done in one go
+{
+  const { fillCube, emptyCube } = game;
+  const [whole, bits] = [emptyCube(furthest[0], 6), emptyCube(furthest[0], 6)];
+  assert(fillCube(whole), 'done in one go');
+  let goes = 1;
+  while (!fillCube(bits, 0)) goes++;
+  assert(goes === 4 && String(whole.bytes) === String(bits.bytes), 'a bit at a time');
 }

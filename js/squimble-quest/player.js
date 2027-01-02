@@ -146,9 +146,9 @@ class Player extends Character {
     super.breathe(dt, world);
   }
 
-  // nothing does on the way somewhere new either (falling.js)
+  // nothing does on the way somewhere new either (falling.js), or in the speed test (speed.js)
   unhurtable() {
-    return super.unhurtable() || this.cheating('unhurt') || Boolean(Falling.leaving);
+    return super.unhurtable() || this.cheating('unhurt') || Boolean(Falling.leaving) || (typeof Speed !== 'undefined' && Speed.testing !== null);
   }
 
   endlessAmmo() {

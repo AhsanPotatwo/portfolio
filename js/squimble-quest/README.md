@@ -12,7 +12,7 @@ Maps load with `fetch`, so serve the portfolio root, e.g. `py -m http.server 876
 
 - on the title screen, click a button, or **up / down** then **Enter**. **B** and **`** skip it (`TITLE.show` in `titlescreen.js` turns it off). **Test**, in its corner, looks down at the bed for the character creator to come, and back
 - **Esc** pause menu (volumes, sound/screen/assist settings, key changes, saved in `sq-settings`, and **Main menu** back to the title screen, where Play carries on)
-- **E / I** inventory, **Q** drop, **Space** or **Shift** dodge roll, **F** full screen
+- **E / I** inventory, **Q** drop, **Space** or **Shift** dodge roll, **F** full screen, **F8** marks a laggy moment for the speed report
 - in the inventory: drag a stack to move it all, right drag for half, **Shift** drag for one, and the wheel while dragging for more or fewer. **Shift** click sends a thing to the open chest and back, on or off you, or between the hotbar and the bag
 - click with a potion held to drink it
 - hold the mouse to keep a gun firing
@@ -59,6 +59,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 | Sound | `sound.js`, `soundblocks.js`, `soundeditor.js` |
 | Effects | `particles.js`, `atmosphere.js`, `worlds.js`, `lighting.js` (split by topic, file map in its header), `groundshade.js` (the shade where things meet the floor) |
 | Speed: lighting on the graphics card, High to Lowest graphics, and how Automatic picks | `glcanvas.js`, `graphics.js` |
+| Why it's slow on someone else's computer: the pause menu's Speed tab, a test and a report they can send | `speed.js` |
 | UI | `ui.js`, `button.js`, `uilook.js`, `textfield.js`, `formbox.js`, `hud.js`, `pausemenu.js`, `access.js` |
 | Editor | `editor.js`, `palette.js` (folders, tile pictures), `editormenu.js`, `edittools.js`, `edithistory.js`, `mapcheck.js`, `artguide.js` (Help > Art guide) |
 | Title screen | `titlescreen.js`, pictures in `assets/squimble-quest/title/` |

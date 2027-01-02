@@ -74,10 +74,25 @@ function gradeSettings(g) {
     .map((key) => [key, plain[key]]));
 }
 
-// 32 takes about 75 ms to work out. one that's being dragged about has a rough cube of GRADE_ROUGH instead
-// (its `cube`, gradeeditor.js), which is about 10
+// 32 takes about 75 ms to work out, so it's done over GRADE_TIME ms a frame, with a rough cube of GRADE_ROUGH till
+// then, which is about 10. one that's being dragged about only has the rough one (its `cube`, gradeeditor.js)
 const GRADE_CUBE = 32;
 const GRADE_ROUGH = 16;
+const GRADE_TIME = 3;
+
+// works out `cube` ({ g, n, bytes, done }) up to `until` (performance.now()). gives back whether that's all of it
+function fillCube(cube, until = Infinity) {
+  const { g, n, bytes } = cube;
+  const at = (i) => (i * 255) / (n - 1);
+  while (cube.done < n * n * n) {
+    const i = cube.done++;
+    bytes.set(gradeColour([at(i % n), at(Math.floor(i / n) % n), at(Math.floor(i / n / n))], g), i * 4);
+    if (i % 64 === 63 && performance.now() > until) break;
+  }
+  return cube.done === n * n * n;
+}
+
+const emptyCube = (g, n) => ({ g, n, bytes: new Uint8Array(n * n * n * 4).fill(255), done: 0 });
 
 // makeGrade() of each grade, worked out once. changing one makes a new object (gradeeditor.js)
 const gradeParts = new WeakMap();
@@ -175,14 +190,17 @@ out vec4 px;
 void main() {
   ivec2 at = ivec2(gl_FragCoord.xy);
   vec3 c = texelFetch(u_scene, ivec2(at.x, textureSize(u_scene, 0).y - 1 - at.y), 0).rgb;
+  // (one can be rough while the other isn't)
   float n = float(textureSize(u_cube, 0).x);
-  vec3 spot = (c * (n - 1.0) + 0.5) / n;
-  px = vec4(c + (texture(u_cube, spot).rgb - c) * u_amount.x + (texture(u_day, spot).rgb - c) * u_amount.y, 1);
+  float d = float(textureSize(u_day, 0).x);
+  vec3 graded = texture(u_cube, (c * (n - 1.0) + 0.5) / n).rgb;
+  vec3 day = texture(u_day, (c * (d - 1.0) + 0.5) / d).rgb;
+  px = vec4(c + (graded - c) * u_amount.x + (day - c) * u_amount.y, 1);
 }`;
 
 const Grading = {
-  // { gl, canvas, amount (the uniform: the grade's, and what it is by day's), scene (its texture), cubes (a texture for each grade used) }, null till
-  // it's needed, and false if it can't be made
+  // { gl, canvas, amount (the uniform: the grade's, and what it is by day's), scene (its texture), cubes (a texture for each grade used), rough (the
+  // cubes still to be worked out finely) }, null till it's needed, and false if it can't be made
   card: null,
 
   start() {
@@ -211,7 +229,7 @@ const Grading = {
     gl.bindTexture(gl.TEXTURE_2D, scene);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    this.card = { gl, canvas, amount: gl.getUniformLocation(program, 'u_amount'), scene, cubes: new Map() };
+    this.card = { gl, canvas, amount: gl.getUniformLocation(program, 'u_amount'), scene, cubes: new Map(), rough: [] };
   },
 
   // puts grade g's cube where the shader reads it (texture 1, or 2 by day), working it out the first time. `others`
@@ -227,17 +245,34 @@ const Grading = {
         gl.deleteTexture(cube);
         cubes.delete(old);
       }
-      const n = g.cube ?? GRADE_CUBE;
-      const bytes = new Uint8Array(n * n * n * 4).fill(255);
-      const at = (i) => (i * 255) / (n - 1);
-      for (let i = 0; i < n * n * n; i++) bytes.set(gradeColour([at(i % n), at(Math.floor(i / n) % n), at(Math.floor(i / n / n))], g), i * 4);
+      const cube = emptyCube(g, GRADE_ROUGH);
+      fillCube(cube);
       cubes.set(g, gl.createTexture());
-      gl.bindTexture(gl.TEXTURE_3D, cubes.get(g));
-      gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, n, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+      this.sendCube(cube);
+      if (!g.cube) this.card.rough.push(emptyCube(g, GRADE_CUBE));
       for (const wrap of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, wrap, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     }
     gl.activeTexture(gl.TEXTURE0);
+  },
+
+  // to the graphics card, where its grade's texture is
+  sendCube({ g, n, bytes }) {
+    const { gl, cubes } = this.card;
+    gl.bindTexture(gl.TEXTURE_3D, cubes.get(g));
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, n, n, n, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
+  },
+
+  // a bit more of the next fine cube
+  refine() {
+    const { rough, cubes } = this.card;
+    const [cube] = rough;
+    if (!cube) return;
+    // (changed since, in gradeeditor.js)
+    const wanted = cubes.has(cube.g);
+    if (wanted && !fillCube(cube, performance.now() + GRADE_TIME)) return;
+    rough.shift();
+    if (wanted) this.sendCube(cube);
   },
 
   // whether grades can be seen on the canvas being drawn on: there's a graphics card or it's small enough, and the
@@ -314,6 +349,7 @@ const Grading = {
       canvas.height = Math.max(canvas.height, height);
     }
     gl.viewport(0, 0, width, height);
+    this.refine();
     this.useCube(g, 1, [day]);
     this.useCube(day || g, 2, [g]);
     gl.bindTexture(gl.TEXTURE_2D, scene);
