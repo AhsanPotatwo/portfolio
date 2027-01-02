@@ -57,9 +57,9 @@ Object.assign(Lighting, {
     const lamp = l && this.awayFrom(l, thing); // lightshadows.js
     let a = lamp ? lamp(x, y) : away;
     if (!a) return false;
-    // never quite along its own line, where it'd have no width
-    if (Math.abs(a.y) < 0.05) a = { x: a.x, y: 0.05 };
     const from = lamp ? this.shadowFrom(lamp.light, thing, a, x, y) : null;
+    // never quite along its own line, where it'd have no width and go out (drawProjected() sees to that with a lamp)
+    if (!from) a = { x: a.x, y: a.y < 0 ? Math.min(a.y, -0.02) : Math.max(a.y, 0.02) };
     // as layShadow()'s, in perspective from there
     const taller = (tall * ART_SCALE) / (up - skip * ART_SCALE);
     const k = from ? taller / from.z : 0;

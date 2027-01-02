@@ -491,8 +491,9 @@ Object.assign(Lighting, {
         if (t.shadow === 'box' && t.owner === l.owner) continue;
         // (one below the hill by the light on its middle, as much as it's seen over the brink)
         const down = groups[n].below(t);
-        if (down) this.sample(sc, open.canvas, s.x0 - s.sx * cell, s.y0 - s.sy * cell, cell, t, order.get(t), 0, -Math.round(t.height / 2 / cell), facingLamp(l, t) * down.seen, area);
-        else this.sample(sc, one.canvas, s.x0 - s.sx * cell, s.y0 - s.sy * cell, cell, t, order.get(t), 0, 0, facingLamp(l, t), area);
+        const up = down?.up ?? 0;
+        if (down) this.sample(sc, open.canvas, s.x0 - s.sx * cell, s.y0 - s.sy * cell, cell, t, order.get(t), 0, -Math.round(t.height / 2 / cell), facingLamp(l, t) * down.seen * up, area);
+        this.sample(sc, one.canvas, s.x0 - s.sx * cell, s.y0 - s.sy * cell, cell, t, order.get(t), 0, 0, facingLamp(l, t) * (1 - up), area);
       }
     }
     this.flushSamples();

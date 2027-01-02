@@ -613,13 +613,18 @@ function beamPath(ctx, l, reach) {
   ctx.closePath();
 }
 
+// how much of a beam, in from each side, its light fades over, radians
+function beamSoft(l) {
+  return Math.min(l.cone / 2, Math.max(radians(6), l.cone * LIGHTING.beamSoftness));
+}
+
 // a wedge of a beam from x, y with soft sides, fading in over LIGHTING.beamSoftness of its width from
 // its edge, so nothing ever goes past it (a sign's 180 degree beam stops dead along its front): a conic
 // gradient going round from straight behind it, so its middle is halfway
 function beamWedge(ctx, l, x, y) {
   const turn = Math.PI * 2;
   const half = l.cone / 2 / turn;
-  const soft = Math.min(half, Math.max(radians(6), l.cone * LIGHTING.beamSoftness) / turn);
+  const soft = beamSoft(l) / turn;
   const mask = ctx.createConicGradient(l.aim - Math.PI, x, y);
   mask.addColorStop(0, 'rgba(0, 0, 0, 0)');
   mask.addColorStop(0.5 - half, 'rgba(0, 0, 0, 0)');

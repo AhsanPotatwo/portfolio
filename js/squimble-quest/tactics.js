@@ -466,6 +466,7 @@ function safeStep(enemy, map, way) {
   const x = feet.x + way.x * STEER.ahead;
   const y = feet.y + way.y * STEER.ahead;
   const harm = tileHarm(enemy.tile); // pathfinding.js
+  if (stepSides(map).some((rail) => boxesOverlap({ ...feet, x, y }, rail))) return false;
   for (const cy of [y + 1, y + feet.h - 1]) {
     for (const cx of [x + 1, x + feet.w / 2, x + feet.w - 1]) {
       const [col, row] = [map.colAt(cx), map.rowAt(cy)];
@@ -519,6 +520,13 @@ function openFloor(map, enemy, player) {
     for (const off of [-1, 1]) {
       const [col, row] = [map.colAt(x + side.x * off), map.rowAt(y + side.y * off)];
       if (map.isSolid(col, row) || tileHarm(map.footing(col, row)) > 0) return false;
+    }
+  }
+  // nor over the side of some steps: they're thinner than that
+  for (const rail of stepSides(map)) {
+    for (let far = 0; far < length; far += rail.w / 2) {
+      const [x, y] = [from.x + ((to.x - from.x) * far) / length, from.y + ((to.y - from.y) * far) / length];
+      if (x + half > rail.x && x - half < rail.x + rail.w && y > rail.y && y < rail.y + rail.h) return false;
     }
   }
   return true;

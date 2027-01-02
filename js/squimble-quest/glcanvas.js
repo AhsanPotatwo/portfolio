@@ -1521,10 +1521,17 @@ class GLContext {
     const m2 = a * m[2] + c * m[5] + e * m[8];
     const m3 = b * m[0] + d * m[3] + f * m[6];
     const m4 = b * m[1] + d * m[4] + f * m[7];
-    const m5 = b * m[2] + d * m[5] + f * m[8];
+    let m5 = b * m[2] + d * m[5] + f * m[8];
     const m6 = m[6];
     const m7 = m[7];
     const m8 = m[8];
+    // seen exactly edge on it's nothing at all, and its shadow went out whenever a lamp was level with something's foot:
+    // always a hair to one side of that
+    const edge = m1 * m6 - m0 * m7;
+    if (edge) {
+      const off = (m0 * (m4 * m8 - m5 * m7) + m1 * (m5 * m6 - m3 * m8) + m2 * (m3 * m7 - m4 * m6)) / edge;
+      if (Math.abs(off) < 0.02) m5 += (off < 0 ? -0.02 : 0.02) - off;
+    }
     const wx = sweep ? a * sweep.x + c * sweep.y : 0;
     const wy = sweep ? b * sweep.x + d * sweep.y : 0;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;

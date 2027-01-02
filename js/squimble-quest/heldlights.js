@@ -143,17 +143,23 @@ const HeldLights = {
 
   // where the beam of c's pointing light starts, px from the middle of their feet (world y feet): at its lens
   // (shine, from at()) as you see it, not on the floor under it, which had it come out beside it aimed diagonally.
-  // with that in a wall or a solid thing on map, it's as far back along the beam as it takes, and only then lower
-  beamStart(c, lamp, feet, map) {
+  // with that somewhere it can't be (shut(x, y), world px: in a wall or a solid thing), it's the nearest spot that isn't, back along the beam or lower: always back
+  // first, and with it a px into something it jumped all the way back to their chest
+  beamStart(c, lamp, feet, shut) {
     const reach = Math.hypot(lamp.x, lamp.y);
     const top = c.y + c.sunkBy(c.h) - feet;
-    for (let y = top; y < 0; y += 2) {
-      for (let k = 1; k >= 0; k -= 4 / reach) {
+    let best = { x: 0, y: 0 };
+    let least = Infinity;
+    for (let y = top; y < 0 && y - top < least; y += 0.5) {
+      for (let back = 0; back <= reach && Math.hypot(back, y - top) < least; back += 0.5) {
+        const k = reach ? 1 - back / reach : 0;
         const at = { x: lamp.x * k, y: y + lamp.y * k };
-        if (!map.isSolid(map.colAt(c.x + at.x), map.rowAt(feet + at.y))) return at;
+        if (shut(c.x + at.x, feet + at.y)) continue;
+        best = at;
+        least = Math.hypot(back, y - top);
       }
     }
-    return { x: 0, y: 0 };
+    return best;
   },
 
   // where on the ground c's light is lighting from, px from the middle of their feet: x, y, a moment behind (HELD_LIGHT.glide)

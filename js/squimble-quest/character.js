@@ -428,11 +428,12 @@ class Character {
     feet.x += x;
     const y = this.stopAtOthers(world, feet, 'y', world.map.moveAlongY(feet, dy));
     let slid = 0;
-    if (dx === 0) {
+    // (or near enough: someone chasing hardly ever goes dead straight)
+    if (Math.abs(dx) < Math.abs(dy) / 2) {
       const slip = this.slipRound(world, feet, 'y', dy, y);
       if (slip) slid = this.stopAtOthers(world, feet, 'x', world.map.moveAlongX(feet, slip));
     }
-    // steps between rock faces keep it off them (cliffs.js)
+    // steps keep it off their sides (cliffs.js)
     if (typeof Cliffs !== 'undefined') {
       feet.x += slid;
       feet.y += y;
@@ -458,13 +459,15 @@ class Character {
     const side = axis === 'x' ? 'y' : 'x';
     const size = side === 'x' ? 'w' : 'h';
     const moved = { ...feet, [axis]: feet[axis] + wanted };
-    for (const post of world.map.posts ?? []) {
+    const posts = world.map.posts ?? [];
+    for (const post of typeof Cliffs === 'undefined' ? posts : [...posts, ...Cliffs.rails(world.map)]) {
       if (!boxesOverlap(moved, post)) continue;
       // px to clear it going up or left, and going down or right
       const low = feet[side] + feet[size] - post[side];
       const high = post[side] + post[size] - feet[side];
       const step = Math.min(low, high);
-      if (step > SLIP_ROUND) return 0;
+      // (nobody's square on to the end of some steps' side, it's that thin)
+      if (step > SLIP_ROUND && (axis === 'x' || !post.rail)) return 0;
       return (low < high ? -1 : 1) * Math.min(step, lost);
     }
     return 0;
@@ -741,7 +744,7 @@ class Character {
       stopAt(box, true);
       if (box.tree && amount !== was && !this.inPreview) Plants.bump(box.tree, this, world.map); // plants.js
     }
-    if (typeof Cliffs !== 'undefined') for (const box of Cliffs.rims(world.map)) stopAt(box, true); // cliffs.js
+    if (typeof Cliffs !== 'undefined') for (const box of [...Cliffs.rims(world.map), ...Cliffs.rails(world.map)]) stopAt(box, true); // cliffs.js
     return amount;
   }
 

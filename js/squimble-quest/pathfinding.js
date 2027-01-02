@@ -558,7 +558,7 @@ function planPath(map, enemy, startCol, startRow, goalCol, goalRow, caution, cro
       const c = col + dx;
       const r = row + dy;
       const next = spotTile(map, c, r, size);
-      if (!next) continue;
+      if (!next || railBetween(map, col, row, dx, dy, size)) continue;
       // no cutting a corner past a wall (the feet would catch on it) or past anything worse to stand on
       // than either end (it'd brush against it)
       if (dx !== 0 && dy !== 0) {
@@ -634,13 +634,32 @@ function spotTile(map, col, row, size) {
     for (let c = col; c < col + size.cols; c++) {
       if (map.isSolid(c, r)) return null;
       const tile = map.footing(c, r);
-      if (tile.pit) return null;
+      if (tile.pit || (c > col && railAt(map, c - 1, r))) return null;
       worst.speed = Math.min(worst.speed, tile.speed);
       worst.damagePerStep = Math.max(worst.damagePerStep, tile.damagePerStep);
       worst.damagePerSecond = Math.max(worst.damagePerSecond, tile.damagePerSecond);
     }
   }
   return worst;
+}
+
+// does going dx, dy from a spot go over the side of some steps (cliffs.js)?
+function railBetween(map, col, row, dx, dy, size) {
+  if (!dx) return false;
+  const edge = dx > 0 ? col + size.cols - 1 : col - 1;
+  for (let r = Math.min(row, row + dy); r < Math.max(row, row + dy) + size.rows; r++) if (railAt(map, edge, r)) return true;
+  return false;
+}
+
+// the sides of steps, which stop feet (cliffs.js)
+function stepSides(map) {
+  return typeof Cliffs === 'undefined' ? [] : Cliffs.rails(map);
+}
+
+// is there one between tile col, row and the one on its right?
+function railAt(map, col, row) {
+  const x = (col + 1) * TILE;
+  return stepSides(map).some((rail) => rail.y === row * TILE && (rail.x === x || rail.x + rail.w === x));
 }
 
 // every tile of a spot, as [col, row]

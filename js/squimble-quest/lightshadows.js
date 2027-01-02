@@ -263,7 +263,7 @@ function boxShadow(box, light, away, base = 0) {
   // where it stands on the ground: a wall from its back (shadowBoxes())
   const y0 = box.back ?? box.y0;
   const corners = [[box.x0, y0], [box.x1, y0], [box.x1, box.y1], [box.x0, box.y1]];
-  if (!away && light.z < box.h + LIGHTING.overWall) {
+  if (!away && light.z < box.h + (light.over ?? LIGHTING.overWall)) {
     // all of the wedge behind it, between its outermost corners from the light, out past reach, with
     // a ray down the middle too: its corners pushed out alone stopped short of reach past the far side
     // of a long wall right by the light (a flashlight held against it shone on past)
@@ -687,7 +687,7 @@ Object.assign(Lighting, {
     // which way from the light: from its own middle, or its row's for things side by side (rowMiddles())
     const ax = t.rowMiddle ?? t.foot.x;
     const a0 = at(ax, t.foot.y - t.thick / 2);
-    if (!a0 || Math.hypot(a0.x, a0.y) < 0.01) return false;
+    if (!a0 || Math.hypot(a0.x, a0.y) < 1e-4) return false;
     // a silhouette px (i, j) is s = bx + i cell - feet across from its feet and v = up - j cell up, and
     // goes to the ground at its slice's feet + s (1, tilt) + v along. the silhouette was drawn shift
     // along (a character on an odd px, drawSilhouettes()), so its px are that much further on too:
@@ -1126,11 +1126,11 @@ Object.assign(Lighting, {
         const top = Math.max(0, Math.floor((r.front.face - r.box.y) / cell));
         if (low) {
           // down below the hill the light's on: the light that crosses it as you see it, not its feet's
-          patches.push({ g, r, by, low, from: { x: sx, y: Math.round((r.box.y - g.oy) / cell) + top }, area: a, top, w: r.cols, h: Math.min(r.rows, Math.ceil((r.front.y1 - r.box.y) / cell)) - top });
-          continue;
+          patches.push({ g, r, by, low, part: low.up, from: { x: sx, y: Math.round((r.box.y - g.oy) / cell) + top }, area: a, top, w: r.cols, h: Math.min(r.rows, Math.ceil((r.front.y1 - r.box.y) / cell)) - top });
+          if (low.up >= 1) continue;
         }
         if (sy < a.y || sy >= a.y + a.h || left >= right) continue;
-        patches.push({ g, r, by, beam, sx, sy, left, right, inset, row: patches.length, top, w: r.cols, h: Math.min(r.rows, Math.ceil((r.front.y1 - r.box.y) / cell)) - top });
+        patches.push({ g, r, by, beam, part: low ? 1 - low.up : 1, sx, sy, left, right, inset, row: patches.length, top, w: r.cols, h: Math.min(r.rows, Math.ceil((r.front.y1 - r.box.y) / cell)) - top });
       }
     }
     if (!patches.length) return null;
@@ -1191,7 +1191,7 @@ Object.assign(Lighting, {
       const softs = new Set();
       for (const p of batch) {
         const { g, r } = p;
-        lc.globalAlpha = Math.min(1, g.amount(r));
+        lc.globalAlpha = Math.min(1, g.amount(r)) * p.part;
         lc.imageSmoothingEnabled = !p.beam;
         if (p.low) this.lowLight(lc, p, p.sx + pad, p.sy + pad, cell);
         else lc.drawImage(feet.canvas, 0, p.row * 3 + 1, p.across, 1, p.sx + pad, p.sy + pad, p.w, p.h);
@@ -1594,7 +1594,8 @@ Object.assign(Lighting, {
   // buildings work theirs out from their own shadow, so get all of it
   // which way, and how far, a px of thing t's height goes along the ground from point light l, for each
   // spot of it (layShadow()): straight away from the light, further the further away it is and the
-  // lower the light, or null right under it
+  // lower the light. shorter over the last few px (a lamp held out over a wall), to next to nothing
+  // right under it, or the whole of it went at once
   awayFrom(light, t) {
     // (from up a hill, as it is from the ground t's on: cliffs.js)
     const l = (this.on && t.foot && Cliffs.below(this.on, light, t)?.lamp) || light;
@@ -1602,11 +1603,13 @@ Object.assign(Lighting, {
     // threw a boulder's shadow half as far again as it should
     const tall = t.height - (t.top || 0);
     const away = (x, y) => {
-      const ground = Math.hypot(x - l.x, y - l.y);
-      if (ground < 3) return null;
+      const dx = x - l.x;
+      const dy = Math.abs(y - l.y) < 0.05 ? 0.05 : y - l.y;
+      const ground = Math.hypot(dx, dy);
       const per = l.z > tall + 1 ? ground / (l.z - tall) : Infinity;
       const length = t.blocks ? Math.min(per, LIGHTING.longestShadow / tall) : shadowLength(per, tall, LIGHTING.lampShadow, LIGHTING.lampShadowMost);
-      return { x: ((x - l.x) / ground) * length, y: ((y - l.y) / ground) * length };
+      const k = (length * Math.min(1, ground / 8)) / ground;
+      return { x: dx * k, y: dy * k };
     };
     // which light, for shadowFrom()
     away.light = l;

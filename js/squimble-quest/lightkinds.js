@@ -627,19 +627,21 @@ const LIGHT_SOURCES = {
     if (c.dead) return [];
     const held = c.heldItem();
     const up = c.heldLight();
+    // where it can't be held: not posts, as it's drawn past those, nor rock, which it goes round smoothly (Cliffs.lampAt())
+    const shut = (x, y) => map.blocksFeet(map.colAt(x), map.rowAt(y)) && !Cliffs.kind(map, map.colAt(x), map.rowAt(y));
     return [...HeldLights.fading(c), ...[held, ...c.worn()].filter(Boolean).flatMap((item) => lightSpots(item.light).map((spot) => {
       const light = placedLight(LIGHT_TYPES[spot.light], spot);
       const feet = c.y + c.h / 2 - LIGHTING.thickness / 2;
       const at = item === held ? up : null;
       const ahead = light.cone < 360 ? 10 : 0;
-      const lens = at?.look.aims ? HeldLights.beamStart(c, at.shine, feet, map) : null;
+      const lens = at?.look.aims ? HeldLights.beamStart(c, at.shine, feet, shut) : null;
       const eased = at && !lens ? HeldLights.glide(c, at.shine.x, at.down) : null;
       const dx = lens ? lens.x : eased ? eased.x : Math.cos(c.aimAngle) * ahead;
       const dy = lens ? lens.y : eased ? eased.y : Math.sin(c.aimAngle) * ahead;
       // (in small steps, so walking past something it comes in and out smoothly)
-      const steps = 20;
+      const steps = 100;
       let k = steps;
-      while (k > 0 && map.isSolid(map.colAt(c.x + (dx * k) / steps), map.rowAt(feet + (dy * k) / steps))) k--;
+      while (k > 0 && shut(c.x + (dx * k) / steps, feet + (dy * k) / steps)) k--;
       const l = lightFrom(light, c.x + (dx * k) / steps, feet + (dy * k) / steps, { aim: c.aimAngle, owner: c, seed: c === player ? 0.5 : null });
       // its halo's on the lamp (hidden with it in a roll), and it's only as bright as it's been brought up
       if (at) {

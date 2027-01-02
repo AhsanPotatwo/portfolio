@@ -1,6 +1,6 @@
 // checks hills (cliffs.js): how high the ground is worked out to be from the tiles painted, up fronts and
 // steps, which way sides face, which pieces of the sheets go where, that shadows come down steps in one go, what
-// gets past a cliff from below and from on top, what a lamp lights of one, and that the hub's hill adds up and can be climbed. run it with
+// gets past a cliff from below and from on top, what a lamp lights of one, that a held one never jumps, and that the hub's hill adds up and can be climbed. run it with
 // node js/squimble-quest/tests/cliffs-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -8,7 +8,7 @@ const { load, assetFolder, asset, readPng } = require('./load');
 
 const game = load(['utils.js', 'cliffs.js'], { TILE: 32, ART_SCALE: 2, lerp: (a, b, t) => a + (b - a) * t });
 game.LIGHTING = { longestShadow: 360 };
-game.boxShadow = () => [];
+game.boxShadow = game.convexHull = () => [];
 const { Cliffs, TILE_TYPES } = Object.assign(game, { TILE_TYPES: Object.fromEntries(assetFolder('tiles')) });
 
 // a map of rows of words, top left at left, top
@@ -58,7 +58,34 @@ assert.ok(Cliffs.passes(hill, 3, 4, 0));
 
 // steps keep a body's arms off the rock beside them, but not at the bottom, where there's none
 const off = (x, row, dx, dy) => Cliffs.keepOff(hill, { x, y: row * 32 + 8, w: 24, h: 12 }, dx, dy);
-assert.deepStrictEqual([off(96, 4, 0, -4), off(96, 4, -3, -4), off(136, 4, 0, -4), off(116, 4, 3, -4), off(96, 5, 0, -4)], [2, 5, -2, 0, 0]);
+assert.deepStrictEqual([off(96, 4, 0, -4), off(96, 4, -3, -4), off(136, 4, 0, -4), off(116, 4, 3, -4), off(96, 5, 0, -4)], [2, 5, -2, 0, 2]);
+// and where there's no rock beside them there's a rail on both sides
+assert.deepStrictEqual(Array.from(Cliffs.rails(hill), (b) => [b.x, b.y, b.w, b.h]), [[88, 160, 8, 32], [160, 160, 8, 32]]);
+
+// a light in the hand of someone on steps stays over the steps, and a hair's move never throws it: up them, off their foot,
+// past their sides and round the corners of the rock
+{
+  game.Character ??= class {};
+  const held = (x, feet, [dx, dy]) => {
+    const owner = Object.assign(new game.Character(), { x, y: feet, h: 0 });
+    return Cliffs.lampAt(hill, { owner, x: x + dx, y: feet + dy, z: 26 });
+  };
+  game.LIGHTING.thickness = 0;
+  const ways = [[26, 0], [-26, 0], [0, 12], [0, -40], [20, -24], [-20, -24]];
+  for (const way of ways) {
+    const on = held(154, 170, way);
+    assert(on.flight && Math.abs(on.y - 170) < 1, `held ${way} on steps it's over them`);
+    for (const [x0, y0, x1, y1] of [[50, 200, 210, 200], [50, 194, 210, 194], [60, 260, 60, 200], [128, 260, 128, 100], [182, 260, 182, 165], [170, 230, 170, 198]]) {
+      const n = Math.hypot(x1 - x0, y1 - y0) * 4;
+      let was = null;
+      for (let i = 0; i <= n; i++) {
+        const at = held(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, way);
+        assert(!was || Math.hypot(at.x - was.x, at.y - was.y) < 4, `held ${way} it jumps ${[was?.x, was?.y]} > ${[at.x, at.y]} a quarter px on, ${i} along ${[x0, y0, x1, y1]}`);
+        was = at;
+      }
+    }
+  }
+}
 
 // a front's pieces: the row of one 2 tall, low ground beside its end, the lawn beside it where it steps back, and
 // the further one and the nearer one there each know which they are, so they join up
@@ -275,7 +302,7 @@ if (Cliffs.on(hub)) {
   assert(dark['upper 128'] === 1 && !dark['face 128'] && !dark['rock 128'] && !dark['lower 128'], `a face in front of it isn't: ${JSON.stringify(dark)}`);
   // a face with its side right at the end of the light's reach, and a hill between, once had this going round forever
   const front = { x0: 32, x1: 128, y0: 64, y1: 128, low: 0, high: 64, deep: 128, edges };
-  lamps.solids = () => ({ solids: [{ x0: 0, x1: 900, y0: 150, y1: 180, h: 64 }], fronts: [front], back: 4 });
+  lamps.solids = () => ({ solids: [{ x0: 0, x1: 900, y0: 150, y1: 180, h: 64 }], steps: [], fronts: [front], back: 4 });
   for (let x = 124; x < 132; x += 0.5) {
     const at = { x: x + 440 * 1.6, y: 210 };
     lamps.lampAt = () => ({ ...at, from: 0, see: 26, deep: 210 });
@@ -310,7 +337,7 @@ if (Cliffs.on(hub)) {
   assert(shadow(60) - shadow(70) <= 20 && shadow(60) > shadow(70), `a step back darkens a bit more: ${shadow(70)} ${shadow(60)}`);
   const below = (x, up = 96, more = {}) => {
     const lamp = Object.assign(Object.create(Cliffs), {
-      on: () => true, surface: () => ({}), solids: () => ({ solids: [hill], back: 0 }), level: () => 0,
+      on: () => true, surface: () => ({}), solids: () => ({ solids: [hill], steps: [], back: 0 }), level: () => 0,
       lampAt: () => ({ x, deep: 100, from: up, see: up + 26 }),
     });
     return lamp.below({}, { x, y: 4, z: 26, shadows: true, length: 0, ...more }, { foot: { x: 180, y: 100 }, box: { x: 140, w: 80 }, height: 120 });
@@ -322,12 +349,36 @@ if (Cliffs.on(hub)) {
   assert(below(99, 0) === null && below(99, 96, { shadows: false }) === null, "one that isn't up on a hill, or goes through things, is as it was");
 }
 
+// steps hide what's behind them from a lamp beside or in front of them, near or far, but not from one over them, and bit by
+// bit as it comes off their foot
+{
+  const flat = Object.assign(Object.create(Cliffs), { surface: () => ({}), drawnEdges: () => ({ foot: 0, left: 0, right: 0, leftTop: 0, rightTop: 0 }) });
+  const [flight] = flat.flights(hill);
+  const { steps } = flat.solids(hill);
+  assert(steps.every((b, i) => !i || b.h > steps[i - 1].h), 'their slices go up');
+  const foot = flight.y1 + flight.low;
+  const hides = (x, front) => {
+    const at = { x, y: foot + front, deep: foot + front, from: 0, see: 26 };
+    return flat.hides(at, flight.x1 + 20, foot - 24, flat.solidsFor(hill, at).solids.filter((b) => b.flight));
+  };
+  for (const [x, front] of [[flight.x0 - 5, -10], [flight.x0 - 60, -10], [flight.x0 - 60, 20], [flight.x0 - 200, 60]]) assert(hides(x, front) > 0, `the ground behind steps is dark from ${x}, ${front}`);
+  assert(hides(flight.x1 + 40, 20) === -Infinity, "and lit from the side it's on");
+  assert(hides(flight.x0 + 8, -4) <= 0, 'a lamp on them shines out past them');
+  const off = [0, 8, 16, 24].map((front) => flat.solidsFor(hill, { x: flight.x0 + 8, y: flight.y1 + front }).solids.find((b) => b.flight).h);
+  assert(off.every((h, i) => !i || h > off[i - 1]), `they get in its way bit by bit: ${off}`);
+}
+
 // a beam lights what's in front of it, wider further off, and nothing behind it
 {
   game.radians = (deg) => (deg * Math.PI) / 180;
+  game.beamSoft = (l) => l.cone * 0.35;
   const beam = { cone: Math.PI / 4, aim: -Math.PI / 2 };
   const [near, far] = [Cliffs.beamAt(beam, 0, -20), Cliffs.beamAt(beam, 0, -120)];
-  assert(near.aside < 0.01 && far.aside < 0.01 && far.wide > near.wide && near.wide > 16, 'a beam spreads as it goes, and is never a dot');
-  assert(Cliffs.beamAt(beam, 150, -60).aside >= 1, 'what is off to the side of a beam is dark');
-  for (const dy of [0, 20, 60, 200]) assert(Cliffs.beamAt(beam, 0, dy).aside >= 1, `what is ${dy} px behind a beam is dark`);
+  assert(near.lit === 1 && far.lit === 1 && far.tall > near.tall && near.tall > 10, 'a beam spreads as it goes, and is never a dot');
+  for (const dy of [0, 20, 60, 200]) assert(!Cliffs.beamAt(beam, 0, dy), `what is ${dy} px behind a beam is dark`);
+  // as wide on a face as on the ground at its foot
+  for (const off of [40, 120]) {
+    const edge = off * Math.tan(beam.cone / 2);
+    assert(Cliffs.beamAt(beam, edge - 1, -off).lit < 0.1 && !Cliffs.beamAt(beam, edge + 1, -off), `a beam ends where it does on the ground, ${off} px off`);
+  }
 }
