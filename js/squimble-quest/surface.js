@@ -276,6 +276,7 @@ const Surface = {
     }
     this.reflections(map, now);
     for (const s of this.splashes) if (s.cloud) this.cloud(s, now - s.born);
+    if (typeof Blooms !== 'undefined') Blooms.draw(now); // elixirgun.js
     for (const s of this.splashes) {
       this.ring(s, now - s.born);
       if (s.sizzle) this.sizzle(s, now - s.born);
@@ -1292,6 +1293,7 @@ const Surface = {
   clear() {
     this.splashes = [];
     this.stirs = [];
+    if (typeof Blooms !== 'undefined') Blooms.clear();
   },
 
   // water landing at x, y (world px) in a liquid with a sheen, opening rings in it (SURFACE.stir, stirredFilm())

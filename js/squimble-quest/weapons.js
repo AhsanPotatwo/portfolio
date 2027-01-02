@@ -102,6 +102,7 @@
 //   pierce      shooting only: how many things a fully drawn arrow flies on through after the first (a
 //               weaker one stops at the first)
 //   spread      guns only: degrees either side of the aim each shot can go at random
+//   heal        spraying elixir only: health a second whoever's in the stream gets (elixirgun.js)
 //   holdTime    shooting only: seconds a full draw can be held steady. after that the arm tires and the
 //               bow shakes, so let go while it's still
 //   tiredAim    how many degrees the bow can shake off the aim, reached a second past holdTime. the shot
@@ -205,6 +206,7 @@ const WEAPON_DEFAULTS = {
   chargeSlow: 0.5,
   pierce: 0,
   spread: 0,
+  heal: 0,
   holdTime: 0.5,
   tiredAim: 0,
   carrySpeed: 1,
@@ -283,13 +285,14 @@ const WEAPON_ATTACKS = {
     start: (owner, hit, world) => throwJunk(owner, hit, world), // junk.js
   },
   // guns (GUNS in guns.js): a click fires one shot, off the aim by up to its spread, that leaves a mark
-  // on what stops it. note is a line on the item card
+  // on what stops it. notes are lines on the item card
   ...Object.fromEntries([
     ['laser', 'fire laser bolts', 'Burns marks, never knocks back'],
     ['gun', 'fire bullets', 'Leaves bullet holes'],
     ['paintball', 'fire paintballs', 'Splats paint on everything'],
     ['water', 'spray water', 'Puts out fires, washes paint off'],
-  ].map(([kind, label, note]) => [kind, { label, note, ranged: true, start: (owner, hit, world, power, stray = 0) => fireGun(owner, hit, world, stray, kind) }])),
+    ['elixir', 'spray elixir', 'Heals anyone it touches, enemies too', 'Stand where it lands to heal yourself'],
+  ].map(([kind, label, ...notes]) => [kind, { label, notes, ranged: true, start: (owner, hit, world, power, stray = 0) => fireGun(owner, hit, world, stray, kind) }])),
 };
 
 // does it send something flying (ranged in WEAPON_ATTACKS), like a bow? false for no weapon
@@ -346,11 +349,12 @@ function weaponFacts(weapon) {
 
   const damage = hits.map((hit) => hit.damage);
   const held = holdsBack(weapon) ? chargedHit(weapon, 1) : null;
+  if (weapon.heal > 0) rows.push(['Heals', `${weapon.heal} a second`]);
   if (chargesUp(weapon)) rows.push(['Damage', `${Math.round(weapon.damage * weapon.minPower)} to ${weapon.damage}`]);
   else if (held) rows.push(['Damage', `${weapon.damage}, ${held.damage} charged`]);
   else if (weapon.attack === 'jab' && weapon.tipDamage > 1) rows.push(['Damage', `${weapon.damage}, ${Math.round(weapon.damage * weapon.tipDamage)} at the tip`]);
   else if (weapon.attack === 'slam' && weapon.tipDamage > 1) rows.push(['Damage', `${weapon.damage}, ${Math.round(weapon.damage * weapon.tipDamage)} square on`]);
-  else rows.push(['Damage', damage.join(' / ')]);
+  else if (!(weapon.heal > 0) || weapon.damage > 0) rows.push(['Damage', damage.join(' / ')]);
   if (chargesUp(weapon)) rows.push(['Draw', `${weapon.chargeTime}s`]);
   else rows.push(['Speed', `${+(hits.length / hits.reduce((sum, hit) => sum + hit.cooldown, 0)).toFixed(1)} a second`]);
   const near = Math.min(...hits.map((hit) => tiles(hit.reach)));
@@ -370,7 +374,7 @@ function weaponFacts(weapon) {
   if (most('windup') >= 0.1) notes.push('Winds up before it hits');
   if (weapon.poise > 0) notes.push("Light hits can't interrupt it");
   if (!ranged && most('lunge') > 0) notes.push('Attacks step you forward');
-  if (WEAPON_ATTACKS[weapon.attack].note) notes.push(WEAPON_ATTACKS[weapon.attack].note);
+  notes.push(...(WEAPON_ATTACKS[weapon.attack].notes ?? []));
   if (weapon.spread > 0) notes.push(`Shots stray up to ${weapon.spread}°`);
   if (ranged && weapon.pierce > 0) notes.push(`A full draw pierces ${weapon.pierce} enemies`);
   if (chargesUp(weapon) && weapon.tiredAim > 0) notes.push(`Steady for ${weapon.holdTime}s, then shakes`);

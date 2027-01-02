@@ -291,7 +291,7 @@ const HARM = {
 //           far it reaches and how high up it is, px, and the seconds it takes to come up, stays, and dies away
 //   chime   seconds until its sound, once some of it's gone down
 //   fill    the share of max health a second the hud's vial fills up by
-//   soak    seconds between the small hearts coming off them while a tile heals them (elixir)
+//   soak    seconds between the small hearts coming off anyone while elixir heals them (Character.soothe())
 const HEAL = {
   hearts: [
     { at: 0.1, x: -25, up: 8 },

@@ -182,7 +182,7 @@ const Footprints = {
       // bites a few px across, in from the edges: holes in the middle look like faces
       const gone = (p) => (Math.sin(p.x * 0.9 + seed) * Math.sin(p.y * 1.1 + p.x * 0.4 + seed * 2) + 1) / 2 * bare * 1.3 > 1.08 - p.edge;
       const film = px.filter((p) => p.kind !== 'l' && !gone(p)).map((p) => ({ x: p.x, y: p.y, until: FILMS.drying * p.edge * 0.8 }));
-      this.films.push({ ...at, left: FILMS.life, px: film, strength, liquid: c.liquid, middle: { x, y } });
+      this.films.push({ ...at, left: FILMS.life, px: film, strength, liquid: c.oilyIn, middle: { x, y } });
       c.oily--;
     }
     for (const list of [this.list, this.films]) if (list.length > PRINTS.most) list.shift();
@@ -280,15 +280,21 @@ const Footprints = {
     return film.runs;
   },
 
-  // films shine a bit by themselves, and softly on what's round them: onto light map ctx (Lighting.building()), in world px and adding to what's there
+  // films shine a bit by themselves: onto light map ctx (Lighting.building()), in world px and adding to what's there
+  shineOn(ctx, view) {
+    for (const film of this.films) {
+      for (const { x, y, w, light } of this.filmRuns(film, view)) {
+        ctx.fillStyle = light;
+        ctx.fillRect(x, y, w, ART_SCALE);
+      }
+    }
+  },
+
+  // and softly on what's round them, the same way
   lightUp(ctx, view) {
     for (const film of this.films) {
       const runs = this.filmRuns(film, view);
       if (!runs.length) continue;
-      for (const { x, y, w, light } of runs) {
-        ctx.fillStyle = light;
-        ctx.fillRect(x, y, w, ART_SCALE);
-      }
       const { x, y } = film.middle;
       const bright = FILMS.halo * film.strength * Math.min(1, film.left / FILMS.drying);
       const soft = ctx.createRadialGradient(x, y, 0, x, y, FILMS.reach);

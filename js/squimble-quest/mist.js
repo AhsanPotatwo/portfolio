@@ -153,6 +153,15 @@ const Mist = {
     return Math.min(1, thick);
   },
 
+  // how much of what's on map's ground at world x, y it hides, 0 to 1, as a function of them, or null with no mist. for what
+  // shines under it: mist's lit by the light map too, so that would show on it sharp and bright
+  hides(map) {
+    const all = this.on(map);
+    if (!all.length) return null;
+    // the rows in front of it stand up over it
+    return (x, y) => 1 - all.reduce((seen, { a, area, strength }) => seen * (1 - Math.min(1, (a.mistAmount / 100) * strength * Math.max(0, this.thickness(a, area, x, y + a.mistHeight / 2)) * 2)), 1);
+  },
+
   // the same rows again, faintly, over the light (sketch.js)
   drawGlow() {
     this.glowing?.draw();

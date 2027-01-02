@@ -118,6 +118,11 @@ class Character {
     this.liquid = null;
     // steps left that leave some of it behind, if it was oily (footprints.js)
     this.oily = 0;
+    // and the liquid it was
+    this.oilyIn = null;
+    // seconds till the next heart off it while something heals it (soothe()), and which side it goes
+    this.heartIn = 0;
+    this.heartSide = 1;
     this.rippleIn = 0;
     // on fire: { effect, left, damage, tick, field (its own sheet of fire) } (Burning in fire.js), or null
     this.burning = null;
@@ -808,7 +813,13 @@ class Character {
     }
 
     if (this.tile?.damagePerSecond) this.sear(this.tile.damagePerSecond * dt, this.tile.hot ? 'heat' : 'stab');
-    if (this.tile?.healPerSecond) this.heal(this.tile.healPerSecond * dt);
+    if (this.tile?.healPerSecond) this.soothe(this.tile.healPerSecond, dt);
+    // elixir on the floor sticks to feet like the pool's does (elixirgun.js, footprints.js)
+    else if (typeof ElixirTrail !== 'undefined' && ElixirTrail.under(this, map)) {
+      this.soothe(ELIXIR_TRAIL.heals, dt);
+      this.oily = FILMS.steps;
+      this.oilyIn = TILE_TYPES.elixir;
+    } else if (this.tile?.sink && typeof Blooms !== 'undefined' && Blooms.at(this.x, this.y + this.h / 2)) this.soothe(ELIXIR_TRAIL.heals, dt);
     this.inLiquid(was, map, dt, landed);
     // catching fire, and burning (fire.js)
     if (typeof Burning !== 'undefined') Burning.check(this, map, dt);
@@ -824,6 +835,7 @@ class Character {
       this.liquid = tile;
       // oily ones stick to its feet, and the rest wash that off (footprints.js)
       this.oily = tile.sheen > 0 && typeof Footprints !== 'undefined' ? FILMS.steps : 0;
+      this.oilyIn = tile;
     }
     const depth = this.depthAt(map);
     if (was === null) this.sink = depth;
@@ -1099,6 +1111,20 @@ class Character {
   heal(amount) {
     if (this.dead) return;
     this.health = Math.min(this.maxHealth, this.health + amount);
+  }
+
+  // heals it a bit at a time, `rate` a second for dt of them (elixir), a small heart coming off it now and then, either side
+  // in turn, while there's anything to heal
+  soothe(rate, dt) {
+    if (!(rate > 0) || this.dead || this.health >= this.maxHealth) return;
+    this.heal(rate * dt);
+    this.heartIn -= dt;
+    if (this.heartIn > 0 || this.roll || this.inPreview || typeof Particles === 'undefined') return;
+    this.heartIn = HEAL.soak; // config.js
+    this.heartSide *= -1;
+    // from just in front of the feet, so they rise over the body and not behind
+    const down = feetBelowCentre(this.settings) + 24;
+    Particles.burst('healing-small', this.x + this.heartSide * 27, this.y + down, { height: down + 6, along: this.velocity });
   }
 
   // runs at 0 health. the player and enemies replace this with their own

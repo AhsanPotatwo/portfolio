@@ -1,0 +1,22 @@
+{
+  "label": "Elixir Pistol",
+  "category": "weapon",
+  "weapon": {
+    "attack": "elixir",
+    "damage": 0,
+    "heal": 12,
+    "reach": 190,
+    "cooldown": 0.015,
+    "arrowSpeed": 330,
+    "colour": "#dc96f1",
+    "knockback": 0,
+    "stagger": 0,
+    "spread": 3,
+    "shake": 0,
+    "hitStop": 0,
+    "attackSound": null
+  },
+  "rarity": "mythical",
+  "colour": "#dc96f1",
+  "image": "assets/squimble-quest/items/elixir-pistol.png"
+}

@@ -5,7 +5,7 @@
 // paintball splats, so a paintball arena ends up covered. the marks stay till the map's reloaded,
 // like scorched ground.
 // the water gun's the odd one out: held down it sprays a stream of water to wherever you point, which
-// has its own file (watergun.js).
+// has its own file (watergun.js), and the elixir pistol does the same with elixir (elixirgun.js).
 //
 // the numbers (damage, reach, arrowSpeed, spread, recoil, knockback...) are the weapon's like any other
 // weapon's. its words in the editor and on the item card are its WEAPON_ATTACKS line. what makes each
@@ -57,6 +57,8 @@ const GUNS = {
     mark: null, surfaceSound: null, ricochet: null,
   },
 };
+// (elixirgun.js)
+GUNS.elixir = { ...GUNS.water, look: 'elixir' };
 
 // in px unless said: hold is how far from the holder's middle the grip is, and out how much further
 // pointed to the side, clear of their body, up the same pointed up the screen, clear of their head, and down how much closer
@@ -93,7 +95,7 @@ function isGun(weapon) {
 // one shot from a gun, by WEAPON_ATTACKS (weapons.js): off the aim by up to its spread, kicking the
 // shooter back (recoil), the screen jolting and shoved back (punch), flash and casing out of the gun
 function fireGun(owner, hit, world, stray, kind) {
-  if (kind === 'water') return Water.spray(owner, hit, world, stray); // watergun.js
+  if (kind === 'water' || kind === 'elixir') return Water.spray(owner, hit, world, stray); // watergun.js
   const gun = GUNS[kind];
   const angle = owner.aimAngle + stray + radians(randomBetween(-hit.spread, hit.spread));
   owner.pushTowards(angle + Math.PI, hit.recoil);
@@ -514,27 +516,17 @@ const Marks = {
 // driving off with its bullet holes
 function paintObject(map, obj, px, washable = false) {
   if (typeof createGraphics === 'undefined') return;
-  const box = map.objectBox(obj);
-  // a px spare round it, so its size is the same wherever between art px a car is
-  const x0 = Math.floor(box.x0 / ART_SCALE) - 1;
-  const y0 = Math.floor(box.y0 / ART_SCALE) - 1;
-  const w = Math.ceil((box.x1 - box.x0) / ART_SCALE) + 2;
-  const h = Math.ceil((box.y1 - box.y0) / ART_SCALE) + 2;
   const spot = objectArtSpot(obj);
+  const { w, h, dx, dy } = objectArtBox(map, obj);
   if (!obj.marks || obj.marks.w !== w || obj.marks.h !== h) {
     obj.marks?.g.remove();
-    const g = createGraphics(w, h);
-    g.pixelDensity(1);
-    obj.marks = { g, w, h, dx: x0 - spot.x, dy: y0 - spot.y, wet: new Set() };
+    obj.marks = { g: objectSheet(w, h), w, h, dx, dy, wet: new Set() };
   }
   // a car's moved on since its first mark: its picture's box is the same size, from the same spot on it
   const left = spot.x + obj.marks.dx;
   const top = spot.y + obj.marks.dy;
   const { g } = obj.marks;
   const ctx = g.drawingContext;
-  // drawn sharp like the game canvas, or the mask's edges go soft
-  g.noSmooth();
-  ctx.imageSmoothingEnabled = false;
   for (const [ax, ay, css] of px) {
     ctx.fillStyle = css;
     ctx.fillRect(ax - left, ay - top, 1, 1);
@@ -544,10 +536,35 @@ function paintObject(map, obj, px, washable = false) {
   // only where the picture is: drawn over it keeping what's under its px
   ctx.save();
   ctx.globalCompositeOperation = 'destination-in';
-  ctx.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -left, -top);
+  objectOnto(g, map, obj, left, top);
+  ctx.restore();
+}
+
+// the box object obj's picture covers, art px: how big, and where its top left is from objectArtSpot()
+function objectArtBox(map, obj) {
+  const box = map.objectBox(obj);
+  const spot = objectArtSpot(obj);
+  // a px spare round it, so its size is the same wherever between art px a car is
+  return {
+    dx: Math.floor(box.x0 / ART_SCALE) - 1 - spot.x, dy: Math.floor(box.y0 / ART_SCALE) - 1 - spot.y,
+    w: Math.ceil((box.x1 - box.x0) / ART_SCALE) + 2, h: Math.ceil((box.y1 - box.y0) / ART_SCALE) + 2,
+  };
+}
+
+// an art px to a px, and drawn sharp like the game canvas, or a mask's edges go soft
+function objectSheet(w, h) {
+  const g = createGraphics(w, h);
+  g.pixelDensity(1);
+  g.noSmooth();
+  g.drawingContext.imageSmoothingEnabled = false;
+  return g;
+}
+
+// object obj's picture onto g (objectSheet()), whose top left is art px left, top of the world
+function objectOnto(g, map, obj, left, top) {
+  g.drawingContext.setTransform(1 / ART_SCALE, 0, 0, 1 / ART_SCALE, -left, -top);
   const everywhere = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
   drawingInto(g, () => map.drawObject(obj, everywhere, false)); // lighting.js
-  ctx.restore();
 }
 
 // washes paint off object obj (paintObject()) round world x, y, like Marks.wash()
@@ -756,6 +773,14 @@ const GUN_LOOKS = {
     fore: [6, 0],
     bore: [15, 4.5],
   },
+  // bubbles of elixir, [x, y, how big] art px from the paw, back to front (BubbleGun in elixirgun.js). ones `full` or bigger
+  // have elixir swirling in them
+  elixir: {
+    bubbles: [[0, 2, 3.5], [-2, 7, 2.5], [-6, -8, 1.5], [1, -5, 6], [6, 2, 2], [9, -5, 4.5], [11, -11, 1.5], [15, -5, 3.5], [20, -5, 2.5]],
+    full: 6,
+    grip: [0, 0],
+    bore: [22.5, -5],
+  },
 };
 
 // muzzle flashes (GUNS' flash), pointing right from the bore, the grip px: two pictures each, the
@@ -808,10 +833,10 @@ const MUZZLE_FLASHES = {
   },
 };
 
-// how many picture px from its grip to its muzzle, in world px
+// how far it is from a gun's grip to its muzzle, in world px
 function gunLength(weapon) {
   const look = GUN_LOOKS[GUNS[weapon.attack]?.look];
-  return look ? (look.rows[0].length - look.grip[0]) * ART_SCALE : 0;
+  return look ? (look.bore[0] - look.grip[0]) * ART_SCALE : 0;
 }
 
 // how far from owner's middle the grip of their gun is, world px: gunOut(), or pulled back so the barrel
@@ -907,7 +932,9 @@ function drawGun(owner, weapon) {
   push();
   // on the same px as its owner's picture, so it doesn't slip about in their paws
   translate(Math.round(owner.x), Math.round(owner.y));
-  drawGunSprite(gunSprite(gun.look, angle, flip), gx, gy);
+  const look = GUN_LOOKS[gun.look];
+  if (look.bubbles) BubbleGun.draw(owner, look, gx, gy, angle, flip); // elixirgun.js
+  else drawGunSprite(gunSprite(gun.look, angle, flip), gx, gy);
   if (gun.flash && since < GUN.flashTime) drawMuzzleFlash(owner, gun, gx, gy, angle, flip, since);
   pop();
 }

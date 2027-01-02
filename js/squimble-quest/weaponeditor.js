@@ -66,6 +66,7 @@ const WEAPON_WIDE_SETTINGS = [
   { key: 'minPower', label: 'Tap power', min: 0.05, max: 1, step: 0.05, unit: '×', tip: 'How strong a shot let go straight away is. Damage, range, speed and knockback grow to full' },
   { key: 'chargeSlow', label: 'Draw walk', min: 0.1, max: 1, step: 0.05, unit: '×', tip: 'How fast you walk while drawing or charging. 1 is normal speed' },
   { key: 'spread', label: 'Spread', min: 0, max: 30, step: 0.5, unit: '°', tip: 'Guns only. Each shot goes up to this far either side of the aim, at random' },
+  { key: 'heal', label: 'Heals', min: 0, max: 60, step: 1, unit: '/s', tip: 'Spraying elixir only. How much health a second whoever is in the stream gets back' },
   { key: 'pierce', label: 'Pierce', min: 0, max: 5, step: 1, tip: 'Shooting only. How many more things a fully drawn arrow flies on through after the first' },
   { key: 'holdTime', label: 'Steady hold', min: 0, max: 3, step: 0.05, unit: 's', tip: 'Shooting only. How long a full draw stays steady before the arm tires and the bow shakes' },
   { key: 'tiredAim', label: 'Tired shake', min: 0, max: 45, step: 1, unit: '°', tip: 'How far off the aim a tired arm shakes the bow, a second past the steady hold. Shots go where it points' },

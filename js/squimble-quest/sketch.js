@@ -45,6 +45,7 @@
 //   goo.js        what melting things leave on the floor: creeps, pools and dries to a stain
 //   guns.js       guns, their shots, and the marks they leave on walls, objects, floors and people
 //   watergun.js   the water gun's stream, its splashes and the wet it leaves
+//   elixirgun.js  the elixir pistol: its bubbles, its stream and the film it leaves that heals
 //   junk.js       throwing junk: old boots, cans and tyres, lobbed by the sqwomp lobber
 //   heldlights.js flashlights, torches and lanterns in the hand, where their light shines from
 //   items.js      item kinds and their weapons, from items/
@@ -681,6 +682,7 @@ function drawScene() {
   // burnt ground, on the tiles under everything else (fire.js)
   Fires.drawScorch(view, worldMap);
   Wet.draw(worldMap, view.left, view.top, view.right, view.bottom); // watergun.js
+  ElixirTrail.draw(worldMap, view.left, view.top, view.right, view.bottom); // elixirgun.js
   Rain.draw(worldMap, view, wide); // rain.js
   Footprints.draw(view); // footprints.js
   // shockwaves, and shadows under who's leaping or knocked flying (weapons.js)

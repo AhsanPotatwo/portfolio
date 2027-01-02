@@ -1,6 +1,7 @@
 // the water gun (items/water-gun.json): held down it sprays a stream of water that lands right where you point,
 // near or far, up to its reach. it hurts nobody, puts out fire, washes paint off, gives people a shove and leaves the
-// ground and walls wet for a while (Wet, at the bottom). fireGun() in guns.js calls Water.spray()
+// ground and walls wet for a while (Wet, at the bottom). fireGun() in guns.js calls Water.spray(). the elixir pistol's stream is
+// one of these too, in its own colours and with its own trail (elixirgun.js)
 //
 // the stream's a row of drops (Drop), one a frame, each joined up to the one out before it. each flies on its own (an
 // Arrow: walls, people, liquids) from the nozzle to the spot it was aimed at, falling as it goes. they share a hose
@@ -45,6 +46,7 @@ class Drop extends Bullet {
   // out of hose, to come down at aim on the floor ({ x, y } from its owner)
   constructor(owner, weapon, angle, hose, aim) {
     super(owner, weapon, angle, 'water');
+    this.elixir = weapon.attack === 'elixir'; // elixirgun.js
     this.hose = hose;
     this.way = angle;
     this.start = { ...hose.nozzle };
@@ -128,7 +130,8 @@ class Drop extends Bullet {
     this.upright = upright;
     // or every drop since they started would be kept
     this.prev = null;
-    if (shows && Water.every(this.hose, 'splashed', WATER.splashEvery)) this.splash = 0;
+    // (elixir only throws up beads)
+    if (shows && !this.elixir && Water.every(this.hose, 'splashed', WATER.splashEvery)) this.splash = 0;
   }
 
   // the stream's shadow starts where its owner's gun's does, and comes to its own spot (Arrow.shadowSpot())
@@ -175,7 +178,7 @@ const Water = {
     const hose = this.hose(owner, hit);
     const { nozzle } = hose;
     // what they're pointing at, if that's past the nozzle
-    const clear = gunHold(owner, hit) + gunLength(hit) + WATER.nearest;
+    const clear = gunHold(owner, hit) + gunLength(hit) + (hit.attack === 'elixir' ? ELIXIR_STREAM : WATER).nearest;
     const reach = Math.min(Math.max(clear, owner.aimDistance ?? Infinity), hit.reach + clear);
     // swung round over a moment, so a flick of the mouse whips it round like a hose instead of putting a corner in it
     const k = 1 - Math.exp(-(hose.age - (hose.swung?.at ?? -Infinity)) / WATER.turn);
@@ -193,6 +196,9 @@ const Water = {
     const drop = new Drop(owner, hit, way, hose, { x: nozzle.x + dx - dy * sway, y: nozzle.y + dy + dx * sway });
     drop.pressure = pressure;
     drop.prev = hose.newest;
+    // how much of the stream it is, seconds, and which one
+    drop.lasts = drop.prev ? Math.min(WATER.gap, drop.born - drop.prev.born) : hit.cooldown;
+    drop.count = hose.drops = (hose.drops ?? 0) + 1;
     hose.newest = drop;
     return drop;
   },
@@ -227,7 +233,7 @@ const Water = {
     if (hose.on && (owner.dead || owner.hose !== hose || millis() - hose.fed > WATER.gap * 1000)) {
       hose.on = false;
       // what's left in the nozzle dribbles out
-      if (!owner.inPreview) Particles.burst('drips', at.x + hose.nozzle.x, at.y + hose.nozzle.y, { height: hose.nozzle.h });
+      if (!owner.inPreview) Particles.burst(hose.weapon.attack === 'elixir' ? 'elixir-drips' : 'drips', at.x + hose.nozzle.x, at.y + hose.nozzle.y, { height: hose.nozzle.h });
     }
     const k = 1 - Math.exp(-dt / WATER.trail);
     if (hose.on) {
@@ -292,8 +298,9 @@ const Water = {
   douse(drop, map, x, y, height = 0) {
     Plants.landed('water', x, y); // plants.js
     const hissed = typeof Fires !== 'undefined' && Fires.douse(map, x, y, WATER.douse);
-    if (!this.every(drop.hose, 'dropped', WATER.dropsEvery)) return;
+    if (!this.every(drop.hose, 'dropped', drop.elixir ? WATER.beadsEvery : WATER.dropsEvery)) return;
     if (hissed) Particles.burst('sizzle-steam', x, y, { height });
+    else if (drop.elixir) Particles.burst('elixir-beads', x, y, { height });
     // back off a wall, and on past where it comes down on the floor
     else Particles.burst('water-gun-splash', x, y, { height, angle: drop.way + (height > 1 ? Math.PI : 0) });
   },
@@ -307,12 +314,15 @@ const Water = {
       if (typeof Surface !== 'undefined') {
         if (tile.sheen) Surface.stir(x, y); // surface.js
         else Surface.plop(tile, x, y, ART_SCALE * 2, map);
+        if (drop.elixir && !tile.sheen && !tile.hot) Blooms.feed(tile, x, y); // elixirgun.js
       }
-      Particles.burst(tile.hot ? 'sizzle-steam' : tile.sheen ? 'elixir-beads' : 'water-gun-splash', x, y, { angle: drop.way });
+      Particles.burst(tile.hot ? 'sizzle-steam' : tile.sheen || drop.elixir ? 'elixir-beads' : 'water-gun-splash', x, y, { angle: drop.way });
       return;
     }
     this.douse(drop, map, x, y);
     if (typeof Fires !== 'undefined') Marks.wash(map, x, y, WATER.wash); // guns.js
+    if (drop.elixir) return ElixirTrail.floor(map, x, y, drop.pressure);
+    ElixirTrail.wash(map, x, y, WATER.wash * 2);
     Wet.floor(map, x, y, drop.pressure);
   },
 
@@ -330,13 +340,25 @@ const Water = {
       if (obj) washObject(obj, x, y, WATER.wash, WATER.run);
       else if (typeof Fires !== 'undefined') Marks.wash(map, x, y, WATER.wash, WATER.run);
     }
-    if (!obj) Wet.wall(map, tip.x, tip.y);
+    if (drop.elixir) {
+      // splashes on into it like a paintball, and back onto the floor at its foot
+      const into = Math.random() * WATER.into * WATER.wash * 2 * ART_SCALE;
+      const at = [tip.x + cos * into, tip.y + sin * 0.35 * into];
+      if (obj) ElixirTrail.object(map, obj, ...at);
+      else ElixirTrail.wall(map, ...at);
+      if (Math.random() < 0.3) ElixirTrail.floor(map, drop.x, drop.y, 0.7);
+    } else if (obj) ElixirTrail.washThing(obj, tip.x, tip.y, WATER.wash * 2);
+    else {
+      ElixirTrail.wash(map, tip.x, tip.y, WATER.wash * 2);
+      Wet.wall(map, tip.x, tip.y);
+    }
     this.douse(drop, map, drop.x, drop.y, drop.height);
   },
 
   // splashes someone, which the stream stops at: a little shove the way it was going, put out and soaked (fire.js), and maybe
-  // a splat of their paint washed off
+  // a splat of their paint washed off. elixir heals them
   soak(drop, target) {
+    target.soothe(drop.weapon.heal, drop.lasts);
     target.pushTowards(drop.way, drop.weapon.knockback * (target.settings.knockbackTaken ?? 1));
     if (target.paint && Math.random() < WATER.paintOff) {
       target.paint.shift();
@@ -345,7 +367,7 @@ const Water = {
     if (drop.inPreview) return;
     if (typeof Burning !== 'undefined') Burning.soak(target);
     const feet = target.y + feetBelowCentre(target.settings);
-    if (this.every(drop.hose, 'dropped', WATER.dropsEvery)) Particles.burst('water-gun-splash', drop.x, feet, { height: feet - (drop.y - drop.height), angle: drop.way + Math.PI });
+    if (this.every(drop.hose, 'dropped', drop.elixir ? WATER.beadsEvery : WATER.dropsEvery)) Particles.burst(drop.elixir ? 'elixir-beads' : 'water-gun-splash', drop.x, feet, { height: feet - (drop.y - drop.height), angle: drop.way + Math.PI });
   },
 
   // ---------- how it looks ----------
@@ -395,12 +417,12 @@ const Water = {
   draw(drop) {
     const bits = this.bits(drop);
     if (drop.height > 1 && !drop.over && !drop.lit()) for (const { a, b } of bits) pixelLine(a.x, a.floor, b.x, b.floor, () => WATER_COLOURS.shadow, true); // guns.js
-    for (const { a, b } of bits) this.drawBit(a, b, drop.way);
+    for (const { a, b } of bits) this.drawBit(a, b, drop.way, drop.elixir);
     this.drawBead(drop);
   },
 
   // the stream from a to b, a line of art px across it at a time
-  drawBit(a, b, way) {
+  drawBit(a, b, way, elixir = false) {
     const ctx = drawingContext;
     const dx = (b.x - a.x) / ART_SCALE;
     const dy = (b.y - a.y) / ART_SCALE;
@@ -420,11 +442,19 @@ const Water = {
       const wide = this.wide(flow, lerp(a.far, b.far, t)) * slant;
       const n = Math.round(wide);
       if (n < 1) continue;
+      const put = (v, colour) => {
+        ctx.fillStyle = colour;
+        ctx.fillRect((flat ? u : v) * ART_SCALE, (flat ? v : u) * ART_SCALE, ART_SCALE, ART_SCALE);
+      };
+      const thread = elixir ? Elixir.thread(flow, wide) : null;
+      const wound = thread && Math.round(v0 + dv * t + thread.off);
+      if (thread && !thread.near) put(wound, Elixir.colour('under', flow));
       const top = Math.round(v0 + dv * t - (n - 1) / 2);
       for (let i = 0; i < n; i++) {
-        ctx.fillStyle = WATER_COLOURS[this.tone(flow, i, n)];
-        ctx.fillRect((flat ? u : top + i) * ART_SCALE, (flat ? top + i : u) * ART_SCALE, ART_SCALE, ART_SCALE);
+        const tone = this.tone(flow, i, n);
+        put(top + i, elixir ? Elixir.colour(tone, flow + i * 3) : WATER_COLOURS[tone]);
       }
+      if (thread?.near) put(wound, Elixir.colour('foam', flow));
     }
   },
 
@@ -447,10 +477,11 @@ const Water = {
     const x = Math.round(drop.x / ART_SCALE - Math.sin(drop.way) * off);
     const y = Math.round((drop.y - drop.height) / ART_SCALE + Math.cos(drop.way) * off);
     const ctx = drawingContext;
-    ctx.fillStyle = WATER_COLOURS.light;
+    const colour = (name) => (drop.elixir ? Elixir.colour(name, drop.born * 300) : WATER_COLOURS[name]);
+    ctx.fillStyle = colour('light');
     ctx.fillRect(x * ART_SCALE, y * ART_SCALE, ART_SCALE, ART_SCALE);
     // stretched out the way it's going
-    ctx.fillStyle = WATER_COLOURS.body;
+    ctx.fillStyle = colour('body');
     ctx.fillRect((x - Math.round(Math.cos(drop.way))) * ART_SCALE, (y - Math.round(Math.sin(drop.way))) * ART_SCALE, ART_SCALE, ART_SCALE);
   },
 
@@ -503,12 +534,15 @@ const WET = {
 };
 
 const Wet = {
+  // how it is, and how it goes onto what's under it. ElixirTrail (elixirgun.js) is another of these, with its own
+  look: WET,
+  blend: 'multiply',
   // each map's chunks: "col,row" -> { canvas, until (when each px is dry), painted, ends }
   maps: new WeakMap(),
 
   // much is how much water it is, 0 to 1: just a dribble as the stream gets going
   floor(map, x, y, much) {
-    const size = randomBetween(...WET.size) * much ** 2;
+    const size = randomBetween(...this.look.size) * much ** 2;
     const on = this.surfaces(map)(Math.floor(x / ART_SCALE), Math.floor(y / ART_SCALE));
     this.splat(map, x / ART_SCALE + randomBetween(-2.5, 2.5), y / ART_SCALE + randomBetween(-1.5, 1.5), size, size * 0.6, on);
   },
@@ -552,12 +586,12 @@ const Wet = {
   },
 
   // an oval of wet round art px ax, ay, rx by ry of them, only on the surface it's `on` (surfaces()), or steps and the
-  // ground they meet
-  splat(map, ax, ay, rx, ry, on) {
-    if (on === null || !map.cols || typeof document === 'undefined') return;
+  // ground they meet, `after` seconds from now
+  splat(map, ax, ay, rx, ry, on, after = 0) {
+    if (on === null || !(map.cols || this.bodies?.has(map)) || typeof document === 'undefined') return;
     const surface = this.surfaces(map);
     const now = millis() / 1000;
-    const size = (WET.across * TILE) / ART_SCALE;
+    const size = (this.look.across * TILE) / ART_SCALE;
     for (let y = Math.round(ay - ry); y <= ay + ry; y++) {
       for (let x = Math.round(ax - rx); x <= ax + rx; x++) {
         const d = ((x - ax) / rx) ** 2 + ((y - ay) / ry) ** 2;
@@ -566,11 +600,16 @@ const Wet = {
         if (here !== on && (here === null || here === 'wall' || on === 'wall' || (here !== 'steps' && on !== 'steps'))) continue;
         const chunk = this.chunk(map, Math.floor(x / size), Math.floor(y / size));
         const i = (y - chunk.row * size) * size + x - chunk.col * size;
-        const until = now + WET.dries * (1 - WET.edge * d);
-        if (until > chunk.until[i]) chunk.until[i] = until;
-        chunk.ends = Math.max(chunk.ends, until);
+        this.mark(chunk, i, now + after + this.look.dries * (1 - this.look.edge * d), now, d, after);
       }
     }
+  },
+
+  // px i of chunk is wet until then, d (0 to 1) out from the middle of a splat
+  mark(chunk, i, until) {
+    if (until > chunk.until[i]) chunk.until[i] = until;
+    chunk.fresh = true;
+    chunk.ends = Math.max(chunk.ends, until);
   },
 
   chunk(map, col, row) {
@@ -579,7 +618,7 @@ const Wet = {
     const key = `${col},${row}`;
     let chunk = chunks.get(key);
     if (!chunk) {
-      const size = (WET.across * TILE) / ART_SCALE;
+      const size = (this.look.across * TILE) / ART_SCALE;
       const canvas = document.createElement('canvas');
       canvas.width = canvas.height = size;
       canvas.stamp = 0; // glcanvas.js
@@ -594,12 +633,12 @@ const Wet = {
     const chunks = this.maps.get(map);
     if (!chunks?.size) return;
     const now = millis() / 1000;
-    const across = WET.across * TILE;
+    const across = this.look.across * TILE;
     const ctx = drawingContext;
     const smooth = ctx.imageSmoothingEnabled;
     ctx.imageSmoothingEnabled = false;
     const op = ctx.globalCompositeOperation;
-    ctx.globalCompositeOperation = 'multiply';
+    ctx.globalCompositeOperation = this.blend;
     for (const [key, chunk] of chunks) {
       if (now > chunk.ends) {
         chunks.delete(key);
@@ -611,7 +650,8 @@ const Wet = {
       const w = Math.min(x1, (chunk.col + 1) * across) - left;
       const h = Math.min(y1, (chunk.row + 1) * across) - top;
       if (w <= 0 || h <= 0) continue;
-      if (now - chunk.painted > WET.paintEvery) this.paint(chunk, now);
+      if (chunk.fresh || now - chunk.painted > this.look.paintEvery) this.paint(chunk, now, map);
+      chunk.fresh = false;
       ctx.drawImage(chunk.canvas, (left - chunk.col * across) / ART_SCALE, (top - chunk.row * across) / ART_SCALE, w / ART_SCALE, h / ART_SCALE, left, top, w, h);
     }
     ctx.globalCompositeOperation = op;

@@ -206,7 +206,7 @@ Object.assign(Lighting, {
         const box = { x0: b.x * ART_SCALE, y0: b.top * ART_SCALE, x1: (b.x + b.w) * ART_SCALE, y1: b.end };
         for (const r of f.map.wallsInFront(box, b.end - 1)) { // tilemap.js
           const [x, top, w, h] = [r.x0 - f.ox, r.y0 - f.oy, r.x1 - r.x0, r.y1 - r.y0];
-          lc.drawImage(f.lain.canvas, x / f.cell, top / f.cell, w / f.cell, h / f.cell, x * k, top * k, w * k, h * k);
+          lc.drawImage(f.shone.canvas, x / f.cell, top / f.cell, w / f.cell, h / f.cell, x * k, top * k, w * k, h * k);
         }
       }
     };

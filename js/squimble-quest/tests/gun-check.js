@@ -4,7 +4,8 @@
 // laser never bleeds or knocks back, paint sticks to them, a bullet bleeds). a splat on someone is
 // never a little plus (it reads as a sparkle). a shot leaves from the muzzle, and muzzle flashes are
 // even round their middle. the water gun's stream (watergun.js) lands where it's aimed, and walking about never kinks it.
-// in a liquid what comes out of a gun goes down with it, whatever the gun.
+// the elixir pistol's (elixirgun.js) heals who it hits, as much at any frame rate, and who stands where it landed, till water
+// washes it off. in a liquid what comes out of a gun goes down with it, whatever the gun.
 // run it with node js/squimble-quest/tests/gun-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -29,12 +30,13 @@ const game = loadFighting({
   tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
   constrain: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), radians: (d) => (d * Math.PI) / 180,
   millis: () => clock.now, hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
+  document: { createElement: () => ({}) },
   Particles: { burst: (effect, x, y, { height = 0 } = {}) => { bursts.push(effect); heights.push(height); } },
   Surface: { plop: (tile, x, y) => plops.push({ x, y }), ringAt: () => {} },
   Fires: { scorchLayer: () => ({ ctx: { fillRect: (x, y) => painted.push([x, y]), clearRect: (x, y) => washed.push([x, y]) } }), douse: () => false },
-}, ['tilemap.js', 'plants.js', 'goo.js', 'guns.js', 'watergun.js']);
+}, ['tilemap.js', 'plants.js', 'goo.js', 'guns.js', 'watergun.js', 'elixirgun.js']);
 const { Bullet, Character, PLAYER, TileMap, TILE, ART_SCALE, GUNS, makeWeapon, isGun, weaponFacts, splatPixels } = game;
-const guns = Object.fromEntries(['laser-gun', 'scrap-pistol', 'paintball-gun', 'water-gun'].map((name) => [name, makeWeapon(asset(`items/${name}.json`).weapon, name)]));
+const guns = Object.fromEntries(['laser-gun', 'scrap-pistol', 'paintball-gun', 'water-gun', 'elixir-pistol'].map((name) => [name, makeWeapon(asset(`items/${name}.json`).weapon, name)]));
 for (const [name, weapon] of Object.entries(guns)) {
   assert(isGun(weapon) && GUNS[weapon.attack], `${name} is a gun`);
   assert(weaponFacts(weapon).notes.length > 0, `${name}'s card says what it does`);
@@ -228,6 +230,66 @@ hold(sprayer, 60, splashed);
 assert.strictEqual(friend.health, friend.maxHealth, 'water hurts nobody');
 assert(friend.pushVelocity.x > 0, 'but shoves them the way it sprays');
 assert.strictEqual(friend.paint, null, 'and washes their paint off');
+
+// elixir heals them instead, as much however many frames a second there are
+const { ElixirTrail, ELIXIR_TRAIL } = game;
+const healer = guns['elixir-pistol'];
+const healed = [30, 60, 144].map((fps) => {
+  const hurt = Object.assign(new Character(4 * TILE, 2 * TILE, PLAYER), { health: 10 });
+  const from = squirter(TILE, 4 * TILE);
+  const world = { map, characters: [from, hurt], arrows: [] };
+  for (let k = 0; k < fps * 2; k++) {
+    clock.now += 1000 / fps;
+    Water.spray(from, healer, world, 0);
+    world.arrows = world.arrows.filter((a) => a.update(1 / fps, world));
+  }
+  return hurt.health - 10;
+});
+assert(Math.min(...healed) > healer.heal * 1.4 && Math.max(...healed) < healer.heal * 2.01, `2 s of it heals nearly 2 s' worth at 30, 60 and 144 fps (${healed})`);
+// and leaves some on the floor that heals whoever's in it, until it dries up or it's washed off
+const stood = new Character(2 * TILE, 2 * TILE, PLAYER);
+const soles = stood.feetBox();
+const spill = () => {
+  ElixirTrail.floor(open.map, soles.x + soles.w / 2, soles.y + soles.h / 2, 1);
+  clock.now += 1000;
+};
+assert(!ElixirTrail.under(stood, open.map), 'bare floor heals nobody');
+spill();
+assert(ElixirTrail.under(stood, open.map), "elixir's under their feet where it landed");
+clock.now += ELIXIR_TRAIL.dries * 1000;
+assert(!ElixirTrail.under(stood, open.map), 'till it dries up');
+spill();
+ElixirTrail.wash(open.map, soles.x + soles.w / 2, soles.y + soles.h / 2, 30);
+assert(!ElixirTrail.under(stood, open.map), 'or water washes it off');
+
+// where it lands shows the same frame, and under() agrees
+{
+  const { Blooms, ELIXIR_BLOOM, Wet } = game;
+  ElixirTrail.floor(open.map, soles.x + soles.w / 2, soles.y + soles.h / 2, 1);
+  const chunks = [...ElixirTrail.maps.get(open.map).values()];
+  assert(chunks.some((c) => c.fresh && c.starts.every((t, i) => !(c.until[i] > clock.now / 1000) || t <= clock.now / 1000)), "it's painted straight away, with nothing still to come");
+
+  // on an object it only gets where its picture is, and washes off
+  const post = { type: 'car', col: 0, row: 0 };
+  ElixirTrail.bodies.set(post, { w: 10, dx: -5, dy: -20, solid: Uint8Array.from({ length: 200 }, (_, i) => (i % 10 < 5 ? 1 : 0)) });
+  for (let i = 0; i < 40; i++) ElixirTrail.wall(post, 0, -20);
+  const on = [];
+  for (const c of ElixirTrail.maps.get(post).values()) c.until.forEach((t, i) => t && on.push(c.col * 64 + (i % 64)));
+  assert(on.length > 20 && on.every((x) => x >= -5 && x < 0), 'an object only gets it on its picture');
+  ElixirTrail.wash(post, 0, -20, 40);
+  assert([...ElixirTrail.maps.get(post).values()].every((c) => c.until.every((t) => !t)), 'and it washes off');
+
+  // in water it opens out, and heals there
+  Blooms.clear();
+  for (let i = 0; i < 400; i++) {
+    clock.now += 50;
+    Blooms.feed(water, 1000 + (i % 7) * 40, 1000);
+  }
+  assert(Blooms.list.length <= ELIXIR_BLOOM.most, 'so many clouds at most');
+  assert(Blooms.at(1000, 1000) && !Blooms.at(1000, 1400), "it heals where it is and not where it isn't");
+  clock.now += ELIXIR_BLOOM.lasts * 1000;
+  assert(!Blooms.at(1000, 1000), "till it's gone");
+}
 
 // every splat on someone is at least the 3 x 3 round its middle
 for (let seed = 0; seed < 500; seed++) {

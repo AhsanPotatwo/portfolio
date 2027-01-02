@@ -691,6 +691,7 @@ const LIGHT_SOURCES = {
   },
   teleport: () => Teleport.lights(), // teleport.js
   healing: () => player.healLights(), // player.js
+  bubbleGuns: () => BubbleGun.lights([player, ...enemies, ...npcs]), // elixirgun.js
   magicDoor: () => MagicDoor.lights(), // magicdoor.js
   // in the dark only, like night lights
   drops: (map) => map.drops.map((drop) => {

@@ -84,7 +84,7 @@
     { "type": "street-lamp", "col": 5, "row": -4, "id": "hb0007" },
     { "type": "street-lamp", "col": -5, "row": 4, "id": "hb0008" },
     { "type": "street-lamp", "col": 5, "row": 4, "id": "hb0009" },
-    { "type": "chest", "col": -2, "row": 2, "items": ["sword", "axe", "spear", "wooden-club", "wooden-bat", "frying-pan", null, "bow", "arrows", "laser-gun", "scrap-pistol", "paintball-gun", "water-gun", null, null, "laser-cells", "scrap-bullets", "paintballs", "speedy-shoes", "quick-charm", null, "flashlight", "torch", "lantern", null, null, "healing-potion"], "id": "hb000a" },
+    { "type": "chest", "col": -2, "row": 2, "items": ["sword", "axe", "spear", "wooden-club", "wooden-bat", "frying-pan", null, "bow", "arrows", "laser-gun", "scrap-pistol", "paintball-gun", "water-gun", "elixir-pistol", null, "laser-cells", "scrap-bullets", "paintballs", "speedy-shoes", "quick-charm", null, "flashlight", "torch", "lantern", null, null, "healing-potion"], "id": "hb000a" },
     { "type": "crypt", "col": -15, "row": 6, "id": "hb000b" },
     { "type": "gravestone", "col": -21, "row": 9, "id": "hb000c" },
     { "type": "gravestone-cross", "col": -19, "row": 9, "id": "hb000d" },

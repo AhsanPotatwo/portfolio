@@ -1233,6 +1233,8 @@ const Lighting = {
       world(lc);
       lc.globalCompositeOperation = 'lighter';
       Footprints.lightUp(lc, view); // footprints.js
+      ElixirTrail.lightUp(lc, view, map); // elixirgun.js
+      Blooms.lightUp(lc, view);
     }
     // the glow's halos for lights not on a thing (the rest go on with their thing, step 6)
     const gc = glow.ctx;
@@ -1354,6 +1356,19 @@ const Lighting = {
     // tilemap.js), and the things' light under them goes the same way (drawThings())
     f.walls = !scene && map === worldMap;
     f.lain = this.shrubbed(f); // lightplants.js
+    // and with what shines on the floor and walls by itself on it. it's kept off the one plants and things are lit from,
+    // or a bush with a bit of elixir at its root was lit all the way up
+    f.shone = f.lain;
+    if (!scene && (ElixirTrail.shines(view, map) || Footprints.films.length)) {
+      f.shone = this.canvases.shone ??= this.sheet();
+      this.copyLight(f.shone, f.lain, { w: cols, h: rows });
+      world(f.shone.ctx);
+      f.shone.ctx.globalCompositeOperation = 'lighter';
+      Footprints.shineOn(f.shone.ctx, view); // footprints.js
+      ElixirTrail.shineOn(f.shone.ctx, view, map); // elixirgun.js
+    }
+    // streams of it only shine if the light's made fresh every frame, or it's left behind where they were
+    f.streams = !scene && level.lightEvery === 1 ? ElixirTrail.streams(view) : [];
     f.things = things;
     // a frame used again (lasts()) does this part again with the characters where they are by then
     // (follow()), or their light trails after them, a silhouette of them where they were. only the patches
@@ -1370,7 +1385,7 @@ const Lighting = {
           c.clip();
         }
       }
-      for (const [from, to] of [[f.lain, sharp], [glow, sharpGlow], [emit, sharpEmit]]) {
+      for (const [from, to] of [[f.shone, sharp], [glow, sharpGlow], [emit, sharpEmit]]) {
         fitCanvas(to, cols * k, rows * k);
         const hc = to.ctx;
         hc.setTransform(1, 0, 0, 1, 0, 0);

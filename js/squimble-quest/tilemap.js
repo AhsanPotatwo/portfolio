@@ -873,6 +873,7 @@ class TileMap {
     }
     if (type.door) Routines.drawDoor(obj, x + w / 2, y + h); // routines.js
     if (marks && obj.marks) drawObjectMarks(obj);
+    if (marks && typeof ElixirTrail !== 'undefined') ElixirTrail.drawOn(obj); // elixirgun.js
   }
 
   // the picture setting object obj shows (while it isn't an open chest): a stall's shut one while nobody's keeping it
@@ -1130,7 +1131,7 @@ class TileMap {
     // and the marks on them (Fires.drawScorch() in fire.js), in world positions again
     ctx.setTransform(world);
     for (const w of walls) Fires.drawScorchIn(this, w.x0, w.y0, w.x1, w.y1);
-    if (typeof Wet !== 'undefined') for (const w of walls) Wet.draw(this, w.x0, w.y0, w.x1, w.y1); // watergun.js
+    if (typeof Wet !== 'undefined') for (const w of walls) for (const wet of [Wet, ElixirTrail]) wet.draw(this, w.x0, w.y0, w.x1, w.y1); // watergun.js, elixirgun.js
     ctx.restore();
     pop();
   }

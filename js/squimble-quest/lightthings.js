@@ -809,7 +809,19 @@ Object.assign(Lighting, {
       unlit.ctx.globalCompositeOperation = 'source-over';
     }
     const middle = laid[laid.length >> 1];
-    const plants = this.plantLayer(f, lc); // lightplants.js
+    const plantBands = this.plantLayer(f, lc); // lightplants.js
+    // elixir in the air (elixirgun.js) shines in among them too, in front of what it's in front of
+    let streamed = 0;
+    const plants = (until) => {
+      for (; streamed < f.streams.length && f.streams[streamed].y < until; streamed++) {
+        plantBands(f.streams[streamed].y);
+        lc.setTransform(k / cell, 0, 0, k / cell, (-f.ox * k) / cell, (-f.oy * k) / cell);
+        lc.globalCompositeOperation = 'lighter';
+        lc.globalAlpha = 1;
+        f.streams[streamed].draw(lc);
+      }
+      plantBands(until);
+    };
     for (const t of laid) {
       if (t === middle) yield;
       plants(t.foot.y);
@@ -835,6 +847,7 @@ Object.assign(Lighting, {
         lc.globalAlpha = 1;
         lc.drawImage(thing.canvas, x, y, t.cols, t.rows, at.x, at.y, w, h);
         t.rim = null;
+        ElixirTrail.shineOnThing(lc, t.owner, f, k); // elixirgun.js
         // walls in front of it hide its light too (the light map's opaque, so this replaces it)
         lc.globalCompositeOperation = 'source-over';
         for (const r of hidden.get(t) ?? []) {

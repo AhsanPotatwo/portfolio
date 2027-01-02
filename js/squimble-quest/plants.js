@@ -737,6 +737,7 @@ const Plants = {
     const at = snapBox(left, top, w * art.scale, h * art.scale); // art.js
     drawingContext.drawImage(canvas, 0, 0, w, h, at.x, at.y, at.w, at.h);
     if (obj.marks) drawObjectMarks(obj); // guns.js
+    ElixirTrail.drawOn(obj); // elixirgun.js
   },
 
   // someone as what pushes stems aside: { c, x, y (feet, art px), r (how far round), vx, vy (px/s),
