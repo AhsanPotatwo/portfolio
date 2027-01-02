@@ -175,6 +175,22 @@ for (const time of [0, 399.9]) {
   const shared = sheenAt(time, { kinds: [elixir, water], quarters: halves });
   assert(shared.some(Boolean) && shared.every((c, i) => i % 200 < 80 || !c), 'none on another liquid beside it');
 }
+// water squirted into it (Surface.stir()) turns it to rings there and nowhere else, landing again in the same place feeds
+// the same one, and it's gone after a while
+{
+  const { Surface, SURFACE, stirredFilm } = game;
+  Surface.clear();
+  for (let i = 0; i < 9; i++) Surface.stir(100 * game.ART_SCALE + i, 100 * game.ART_SCALE);
+  assert.strictEqual(Surface.stirs.length, 1, 'one place, one lot of rings');
+  const s = { ox: 0, oy: 0, w: 200, h: 200, stirs: Surface.stirs };
+  const { born, fed } = Surface.stirs[0];
+  const film = Array.from(stirredFilm(s, born + 1));
+  assert(film[100 * 200 + 101] > 0.2 && film.every((v) => v >= 0 && v <= 1), 'stirred where it lands');
+  assert(film.every((v, i) => !v || Math.hypot((i % 200) - 100, Math.floor(i / 200) - 100) < SURFACE.stir.size[1] + 2), 'and no further than its rings');
+  assert(stirredFilm(s, fed + SURFACE.stir.lasts + 0.01).every((v) => !v), 'it settles');
+  Surface.clear();
+  assert.strictEqual(Surface.stirs.length, 0, 'and goes with the map');
+}
 // worked out bit by bit it's the same as all at once
 const { SheenFolds } = game;
 for (let t = 500; t < 507; t += 0.1) SheenFolds.at(t);

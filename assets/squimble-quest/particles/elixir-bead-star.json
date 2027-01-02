@@ -1,0 +1,21 @@
+{
+  "count": 1,
+  "countRandom": 0,
+  "area": 0,
+  "speed": 2,
+  "jumpHeight": 6,
+  "gravity": -8,
+  "airDrag": 1.5,
+  "hitsWalls": false,
+  "shape": "star",
+  "size": 10,
+  "sizeRandom": 15,
+  "endSize": 50,
+  "colour": "#fff6ff",
+  "colour2": "#ffe3f2",
+  "twinkle": 15,
+  "lifetime": 0.6,
+  "lifetimeRandom": 25,
+  "fadeTime": 0.4,
+  "shadow": false
+}

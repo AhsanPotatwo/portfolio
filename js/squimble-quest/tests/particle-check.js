@@ -182,6 +182,22 @@ let pluses = 0;
 for (let seed = 0; seed < 60; seed++) for (const r of [1, 1.5, 2, 3, 5]) for (const gone of [0, 0.3, 0.6, 0.85]) if (plus(wispPixels(r, gone, seed, seed * 0.1))) pluses++;
 assert.strictEqual(pluses, 0, `no wisp shows a little plus (${pluses})`);
 
+// pixel beads (beadRuns()): a whole one is solid with its corners off, each px drawn once besides the glint on top, and it
+// shrinks to nothing as it fades
+const beadPixels = (r, gone, time = 0) => {
+  const px = [];
+  wisps.beadRuns(r, r * 1.1, gone, 5, time, (dx, dy, length, tone) => {
+    assert(length > 0, 'no empty runs');
+    for (let i = 0; i < length; i++) if (tone) px.push(`${dx + i},${dy}`);
+  });
+  return px;
+};
+for (const r of [1, 1.5, 2.25, 3]) for (let time = 0; time < 1; time += 0.1) {
+  const px = beadPixels(r, 0, time);
+  assert(px.length >= 2 && new Set(px).size === px.length, `a bead ${r} px out has px, each once`);
+}
+assert(beadPixels(3, 0.5).length < beadPixels(3, 0).length && !beadPixels(3, 1).length, 'fading, a bead shrinks away');
+
 // pixel shapes (pixelMask(), flameRuns()): small ones never come out a little plus either, a streak is
 // always one unbroken line however it's turned, and nothing is ever no px at all. the bigger ones are
 // filled in on a canvas, so only the sizes worked out without one are checked here

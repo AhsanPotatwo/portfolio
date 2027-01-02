@@ -190,6 +190,8 @@ const PARTICLE_SHAPES = {
   // flames licking up for fires
   wisp: { say: 'pixel wisps', pixel: { runs: wispRuns, tones: (rgb) => [1, WISP.body, WISP.shade].map((k) => rgb.map((v) => v * k)) } },
   flame: { say: 'pixel flames', pixel: { runs: flameRuns, tones: flameTones } },
+  // a wobbling blob of liquid with a glint on it, and a rim of another colour like a soap bubble's
+  bead: { say: 'pixel beads', pixel: { runs: beadRuns, tones: beadTones } },
   // real fire, that stands where it's put, burns and spreads (fire.js, the Fire tab)
   fire: { say: 'fire', fire: true },
   picture: { say: 'the whole picture' },
@@ -1571,6 +1573,41 @@ function wispRuns(rx, ry, gone, seed, time, draw) {
       }
     }
   }
+}
+
+// ---------- pixel beads ----------
+// the bead shape (PARTICLE_SHAPES): liquid hanging in the air, pulled round by itself but never quite still
+
+const BEAD = {
+  // how far it's squashed and stretched, and how quickly (radians a second)
+  wobble: 0.12,
+  pace: 8,
+  // how far down and right of the middle its rim starts (0 to 1), and how far that's turned to its other colour
+  rim: 0.42,
+  turned: 0.55,
+};
+
+// a bead's three colours from its own: the glint, it, and its rim
+function beadTones([r, g, b]) {
+  return [mixRgb([r, g, b], [255, 255, 255], 0.85), [r, g, b], mixRgb([r, g, b], [b, r, g], BEAD.turned).map((v) => v * 0.9)]; // surface.js
+}
+
+// the px of a bead, in rows of runs like wispRuns(). it shrinks as it fades
+function beadRuns(rx, ry, gone, seed, time, draw) {
+  const wobble = BEAD.wobble * Math.sin(time * BEAD.pace + seed);
+  const w = rx * (1 - gone) * (1 + wobble);
+  const h = ry * (1 - gone) * (1 - wobble);
+  // on a px's corner, so small ones are square rather than little pluses
+  for (let dy = -Math.round(h); dy < Math.round(h); dy++) {
+    const down = (dy + 0.5) / h;
+    const half = Math.round(w * Math.sqrt(Math.max(0, 1 - down * down)) - 0.2);
+    if (half < 1) continue;
+    // across to where the rim starts
+    const rim = Math.max(-half, Math.min(half, Math.round((BEAD.rim + 0.35 - down * 0.9) * w)));
+    if (rim > -half) draw(-half, dy, rim + half, 1);
+    if (rim < half) draw(rim, dy, half - rim, 2);
+  }
+  if (w >= 1.5 && h >= 1.5) draw(-Math.round(w * 0.5), -Math.round(h * 0.5), w > 2.6 ? 2 : 1, 0);
 }
 
 // ---------- pixel flames ----------

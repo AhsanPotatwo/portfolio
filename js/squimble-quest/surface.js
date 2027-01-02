@@ -84,6 +84,12 @@ const SURFACE = {
     breaks: [[0.045, 0.4, 0.1], [0.09, 0.8, 0.25]],
     shade: 84, // how see-through the bank's shade on it is, 0 to 255
   },
+  // water squirted into a sheen (stir()) bends its folds into rings there, like a drop spreading on oil: how many times
+  // up and down the folds from the middle out (`rings`), with `pulse` more coming out of it a second, and `warp` bent out of
+  // round by the folds that were there. each landing adds `feeds`. they open to size [from, to] px out
+  // (flat: how much less up and down) and settle over `lasts` seconds. landing within `near` px of one feeds it, and there
+  // are `most` at once. painted every frameTime seconds
+  stir: { rings: 0.2, pulse: 0.07, warp: 0.09, feeds: 0.12, size: [12, 46], flat: 0.62, lasts: 3.2, near: 9, most: 40, frameTime: 0.1 },
   // foam laps between these many picture px out from the ground's edge. lapTime is about how many
   // seconds one wave takes, and foam how much of the shore has some at once
   foamNear: 0,
@@ -175,6 +181,8 @@ const Surface = {
   mirroring: SURFACE_MIRROR,
   // where particles landed in a liquid (splash())
   splashes: [],
+  // where water's been squirted into a sheen (stir())
+  stirs: [],
 
   // the surface of every liquid tile from firstCol, firstRow to lastCol, lastRow, in screen positions
   // (inside drawTiles()'s resetMatrix()). x(half) and y(half) are where half tile edges land on screen
@@ -567,7 +575,9 @@ const Surface = {
     const kinds = this.kinds.filter((type) => type.waves || type.melt || type.sheen);
     if (!kinds.length) return null;
     // melt creeps along, so by itself it needn't be painted as often
-    const { frameTime } = kinds.some((type) => type.waves) ? SURFACE.waves : kinds.some((type) => type.sheen) ? SURFACE.sheen : SURFACE.melt;
+    const sheen = kinds.some((type) => type.sheen);
+    if (this.stirs.length) this.stirs = this.stirs.filter((s) => now - s.fed < SURFACE.stir.lasts);
+    const { frameTime } = sheen && this.stirs.length ? SURFACE.stir : kinds.some((type) => type.waves) ? SURFACE.waves : sheen ? SURFACE.sheen : SURFACE.melt;
     const tick = Math.floor(now / frameTime);
     if (this.wavesFor === this.water && this.waveTick === tick) return this.waveCanvas;
     this.wavesFor = this.water;
@@ -1281,6 +1291,21 @@ const Surface = {
 
   clear() {
     this.splashes = [];
+    this.stirs = [];
+  },
+
+  // water landing at x, y (world px) in a liquid with a sheen, opening rings in it (SURFACE.stir, stirredFilm())
+  stir(x, y) {
+    const { near, feeds, most } = SURFACE.stir;
+    const now = millis() / 1000;
+    const [ax, ay] = [x / ART_SCALE, y / ART_SCALE];
+    let s = this.stirs.find((one) => Math.hypot(one.x - ax, one.y - ay) < near);
+    if (!s) {
+      if (this.stirs.length >= most) this.stirs.shift();
+      this.stirs.push((s = { x: ax, y: ay, born: now, much: 0 }));
+    }
+    s.much = Math.min(1, s.much + feeds);
+    s.fed = now;
   },
 
   // a ring opening on liquid (a tile kind) at x, y (world px), about size px across, like a splash's
@@ -1763,10 +1788,40 @@ const SheenFolds = {
 // other break in the same place
 const SHEEN_BANDS = Int32Array.from({ length: SHEEN_HUES / 8 }, (_, i) => (40 + i * 83) * FOLD_FIELD.w + 60 + i * 197);
 
+// how stirred up each px of s's film is by what's been squirted into it (Surface.stir()) at now (seconds), 0 to 1: most in
+// the middle of each and smoothly nothing at its edge
+let filmStirs = new Float32Array(0);
+function stirredFilm(s, now) {
+  const { size: [from, to], flat, lasts } = SURFACE.stir;
+  const { ox, oy, w, h } = s;
+  if (filmStirs.length !== w * h) filmStirs = new Float32Array(w * h);
+  filmStirs.fill(0);
+  for (const one of s.stirs) {
+    const open = 1 - Math.exp(-(now - one.born) / (lasts * 0.4));
+    const left = Math.max(0, 1 - (now - one.fed) / lasts);
+    const much = one.much * left * left * (3 - 2 * left);
+    const rx = from + (to - from) * open;
+    const ry = rx * flat;
+    const [cx, cy] = [one.x - ox, one.y - oy];
+    for (let y = Math.max(0, Math.ceil(cy - ry)); y < Math.min(h, cy + ry); y++) {
+      const down = ((y - cy) / ry) ** 2;
+      for (let x = Math.max(0, Math.ceil(cx - rx)); x < Math.min(w, cx + rx); x++) {
+        const d = down + ((x - cx) / rx) ** 2;
+        // where they meet they run together into one, without piling up
+        if (d < 1) filmStirs[y * w + x] += (1 - filmStirs[y * w + x]) * much * (1 - d) ** 2;
+      }
+    }
+  }
+  return filmStirs;
+}
+
 // paints type's sheen at time (seconds) on s (Surface, or anything with its ox, oy, w, h, water and quarters) into px, its
 // layer's packed colours. tilt turns the colours without moving the folds, a whole time round each 1. all of it's looking
 // things up, as it's for every px of a lake
 function paintSheen(s, type, time, tilt, px) {
+  const stirred = s.stirs?.length ? stirredFilm(s, millis() / 1000) : null;
+  const { rings, warp, pulse } = SURFACE.stir;
+  const ringsOut = (millis() / 1000) * pulse;
   const { folds, repeats, across, turns, tones, breaks } = SURFACE.sheen;
   const { ox, oy, w, h, water } = s;
   const packed = sheenTones(type);
@@ -1809,7 +1864,13 @@ function paintSheen(s, type, time, tilt, px) {
     for (let x = 0, i = y * w; x < w; x++, i++) {
       if (water[i] === 0 || (!one && s.quarters[kinds + Math.floor(x / half)] !== type)) continue;
       const f = row + ((x + ox) & wide);
-      const v = now[f] + (((next[f] - now[f]) * part) >> 8);
+      let v = now[f] + (((next[f] - now[f]) * part) >> 8);
+      if (stirred && stirred[i] > 0) {
+        // up and down the folds from the middle out, taking over from the folds that were there
+        const ring = (stirred[i] * rings + (v / FOLD_HEIGHTS) * warp + ringsOut) % 1;
+        const over = Math.min(1, stirred[i] * 1.8);
+        v += Math.floor(((ring < 0.5 ? ring : 1 - ring) * 2 * (FOLD_HEIGHTS - 1) - v) * over * over * (3 - 2 * over));
+      }
       const hue = ((hueAt[v] + columnHue[x] + rowHue) >> 8) & last;
       const b = (small + (((x + ox) * 2) & wide) + SHEEN_BANDS[hue >> 3]) & all;
       px[i] = packed[thinAt[now[b] + (((next[b] - now[b]) * part) >> 8)] + toneAt[v] + hue];

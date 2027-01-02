@@ -25,12 +25,12 @@
 // what it does, in art px: wash is how far either side of where a drop lands it washes paint off, run how far down a
 // wall, washes the chance it takes each px of paint in reach, and into how many more washes on into a wall it goes.
 // douse is how far round where one lands it puts fire out (px), paintOff the chance a drop washes a splat off someone.
-// splashEvery and dropsEvery are between splashes and bursts of drops where it lands, splash how long one takes
+// splashEvery and dropsEvery are between splashes and bursts of drops where it lands (beadsEvery in elixir), splash how long one takes
 const WATER = {
   gravity: 230, build: 0.16, weakest: 0.35, gap: 0.12, nearest: 16, trail: 0.11, turn: 0.045, sway: 0.3,
   wide: [2.4, 4.6], spreads: 0.4, lumps: 2.6, breakUp: 0.66, joins: 44, beads: 0.3,
   wash: 3, run: 7, washes: 0.5, into: 2, douse: 10, paintOff: 0.25,
-  splashEvery: 0.045, dropsEvery: 0.05, splash: 0.26, soundEvery: 0.1,
+  splashEvery: 0.045, dropsEvery: 0.05, beadsEvery: 0.1, splash: 0.26, soundEvery: 0.1,
 };
 
 // foam's the white of glints and splashes, light its lit side, body the water (you can see the ground through it),
@@ -296,13 +296,17 @@ const Water = {
     else Particles.burst('water-gun-splash', x, y, { height, angle: drop.way + (height > 1 ? Math.PI : 0) });
   },
 
-  // come down on tile: into a liquid (steaming in a hot one), or on the floor, which gets wet
+  // come down on tile: into a liquid (steaming in a hot one; in elixir the splash falls up instead of down, and rings of
+  // colour open in its film), or on the floor, which gets wet
   floor(drop, map, tile) {
     const { x, y } = drop;
     if (tile?.liquid) {
-      if (!this.every(drop.hose, 'dropped', WATER.dropsEvery)) return;
-      if (typeof Surface !== 'undefined') Surface.plop(tile, x, y, ART_SCALE * 2, map); // surface.js
-      Particles.burst(tile.hot ? 'sizzle-steam' : 'water-gun-splash', x, y, { angle: drop.way });
+      if (!this.every(drop.hose, 'dropped', tile.sheen ? WATER.beadsEvery : WATER.dropsEvery)) return;
+      if (typeof Surface !== 'undefined') {
+        if (tile.sheen) Surface.stir(x, y); // surface.js
+        else Surface.plop(tile, x, y, ART_SCALE * 2, map);
+      }
+      Particles.burst(tile.hot ? 'sizzle-steam' : tile.sheen ? 'elixir-beads' : 'water-gun-splash', x, y, { angle: drop.way });
       return;
     }
     this.douse(drop, map, x, y);
