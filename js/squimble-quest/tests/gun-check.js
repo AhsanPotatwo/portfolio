@@ -285,10 +285,24 @@ assert(!ElixirTrail.under(stood, open.map), 'or water washes it off');
     clock.now += 50;
     Blooms.feed(water, 1000 + (i % 7) * 40, 1000);
   }
-  assert(Blooms.list.length <= ELIXIR_BLOOM.most, 'so many clouds at most');
   assert(Blooms.at(1000, 1000) && !Blooms.at(1000, 1400), "it heals where it is and not where it isn't");
   clock.now += ELIXIR_BLOOM.lasts * 1000;
   assert(!Blooms.at(1000, 1000), "till it's gone");
+
+  // swept over new water all the time, and back over old, every cloud thins away a little at a time: none is dropped or jumps back
+  Blooms.clear();
+  let before = new Map();
+  let most = 0;
+  for (let i = 0; i < 1200; i++) {
+    clock.now += 50;
+    if (i < 900) Blooms.feed(water, 1000 + ((i * 37) % 2000), 1000 + (i % 5) * 60);
+    else Blooms.age(clock.now / 1000);
+    for (const [b, gone] of before) assert(Blooms.list.includes(b) ? Math.abs(b.gone - gone) < 0.35 : gone > 0.65, 'a cloud in water went all at once');
+    before = new Map(Blooms.list.map((b) => [b, b.gone]));
+    most = Math.max(most, Blooms.list.length);
+  }
+  assert(most > ELIXIR_BLOOM.most && most < ELIXIR_BLOOM.most * 4, `it still keeps to a few clouds (${most})`);
+  assert(!Blooms.list.length, 'and they all go in the end');
 }
 
 // every splat on someone is at least the 3 x 3 round its middle

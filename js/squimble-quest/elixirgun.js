@@ -290,15 +290,17 @@ const ElixirTrail = {
 // where it goes into water, in art px and seconds. it opens out from size[0] to size[1] across as more goes in (feeds a drop,
 // into one already there if it's `near`), flat as it's lying down: a cloud of elixir turning slowly round (swirls radians from
 // its edge to its middle, turns a second), solid in the middle, with thin threads of its colours in it that outlast it. it's
-// gone `lasts` after the last of it.
+// gone `lasts` after the last of it, and comes back over `returns` if more goes in. past `most` clouds the ones left longest
+// thin away faster, by `crowd` of themselves a second for each one too many, so none ever goes all at once.
 const ELIXIR_BLOOM = {
-  near: 18, most: 6, feeds: 0.07, size: [12, 40], opens: 2.2, flat: 0.62, lasts: 8, swirls: 2, turns: 0.35, solid: 0.72, thread: 0.1, colour: '#dc96f1', light: 0.7,
+  near: 18, most: 6, crowd: 0.2, feeds: 0.07, size: [12, 40], opens: 2.2, flat: 0.62, lasts: 8, returns: 0.6, swirls: 2, turns: 0.35, solid: 0.72, thread: 0.1, colour: '#dc96f1', light: 0.7,
 };
 
 const Blooms = {
-  // { x, y (art px), born, fed, much (0 to 1), size, seed, liquid }
+  // { x, y (art px), fed, gone (0 to 1, how far it's thinned away), much (0 to 1), size, seed, liquid }
   list: [],
   drawnAt: 0,
+  agedAt: 0,
 
   clear() {
     this.list = [];
@@ -306,41 +308,56 @@ const Blooms = {
 
   // some going into liquid (a tile kind) at world x, y
   feed(liquid, x, y) {
-    const { near, most, feeds, size } = ELIXIR_BLOOM;
+    const { near, feeds, size } = ELIXIR_BLOOM;
     const now = millis() / 1000;
+    this.age(now);
     const [ax, ay] = [x / ART_SCALE, y / ART_SCALE];
     let b = this.list.find((one) => Math.hypot(one.x - ax, one.y - ay) < near);
-    if (!b) {
-      if (this.list.length >= most) this.list.shift();
-      this.list.push((b = { x: ax, y: ay, much: 0, size: size[0] / 2, seed: Math.random() * 100, liquid }));
-    }
+    if (!b) this.list.push((b = { x: ax, y: ay, gone: 0, much: 0, size: size[0] / 2, seed: Math.random() * 100, liquid }));
     b.much = Math.min(1, b.much + feeds);
     b.fed = now;
   },
 
+  // thins them away up to now, in view or not
+  age(now) {
+    const { most, crowd, lasts, returns } = ELIXIR_BLOOM;
+    const dt = Math.max(0, now - this.agedAt);
+    this.agedAt = now;
+    if (!dt || !this.list.length) return;
+    const over = this.list.length - most;
+    const newest = this.list.map((b) => b.fed).sort((a, b) => b - a);
+    for (const b of this.list) {
+      // (a bit longer than between two drops going in)
+      if (now - b.fed < 0.2) b.gone = Math.max(0, b.gone - dt / returns);
+      else b.gone += dt * (over > 0 && b.fed <= newest[most] ? Math.max(1 / lasts, over * crowd) : 1 / lasts);
+    }
+    this.list = this.list.filter((b) => b.gone < 1);
+  },
+
   // is there any in the water at world x, y?
   at(x, y) {
-    const now = millis() / 1000;
-    return this.list.some((b) => now - b.fed < ELIXIR_BLOOM.lasts * 0.7 && Math.hypot(x / ART_SCALE - b.x, (y / ART_SCALE - b.y) / ELIXIR_BLOOM.flat) < b.size);
+    this.age(millis() / 1000);
+    return this.list.some((b) => b.gone < 0.7 && Math.hypot(x / ART_SCALE - b.x, (y / ART_SCALE - b.y) / ELIXIR_BLOOM.flat) < b.size);
   },
 
   // onto the water's picture (Surface.draw())
   draw(now) {
     const dt = Math.min(0.1, Math.max(0, now - this.drawnAt));
     this.drawnAt = now;
-    this.list = this.list.filter((b) => now - b.fed < ELIXIR_BLOOM.lasts);
+    this.age(now);
     for (const b of this.list) this.open(b, now, dt);
   },
 
   open(b, now, dt) {
-    const { size, opens, flat, lasts, colour, swirls, turns, solid, thread } = ELIXIR_BLOOM;
-    const gone = (now - b.fed) / lasts;
+    const { size, opens, flat, colour, swirls, turns, solid, thread } = ELIXIR_BLOOM;
+    const { gone } = b;
     // it goes on opening a while after
     const to = lerp(...size, b.much) * (1 + gone * 0.35);
     b.size += (to - b.size) * (1 - Math.exp(-dt * opens));
     const { film } = filmColours(); // footprints.js
     const water = Surface.palette(b.liquid).base;
     const body = mixRgb(Elixir.base(), hexToRgb(MapColours.hex(colour)), 0.6);
+    const shades = [0, 1, 2, 3, 4].map((n) => packColour(mixRgb(water, body, (solid * n) / 4)));
     const r = b.size;
     for (let ay = Math.floor(b.y - r * flat); ay <= b.y + r * flat; ay++) {
       for (let ax = Math.floor(b.x - r); ax <= b.x + r; ax++) {
@@ -354,23 +371,23 @@ const Blooms = {
         const u = dx * cos - dy * sin;
         const v = dx * sin + dy * cos;
         const lumps = (Math.sin(u * 0.13 + b.seed) + Math.sin(v * 0.15 - b.seed * 2) + 0.5 * Math.sin(u * 0.2 + v * 0.17 + now * turns)) / 2.5;
-        const thick = 1 - out ** 2 + lumps * 0.5 - gone * 1.25;
+        const thick = 1 - out ** 2 + lumps * 0.5 - gone * 1.25 - gone ** 3 * 0.5; // (nothing left by 1)
         // threads lie along its lumps, and last a bit longer
         const along = lumps * 1.3 + out * 1.1;
         const off = Math.abs(along - Math.floor(along) - 0.5);
         if (off < thread * (1 - gone * 0.5) && thick > -0.25) {
           const hue = Math.floor((((out * 0.5 + lumps * 0.3 + b.seed) % 1) + 1) * film.length) % film.length;
-          Surface.put(ax, ay, packColour(mixRgb(water, film[hue], Math.min(0.85, 0.35 + Math.max(0, thick) * 0.6))));
-        } else if (thick > 0.08) Surface.put(ax, ay, packColour(mixRgb(water, body, solid * Math.min(1, Math.ceil(thick * 4) / 4))));
+          Surface.put(ax, ay, packColour(mixRgb(water, film[hue], Math.min(0.85, 0.35 * (1 - gone ** 3) + Math.max(0, thick) * 0.6))));
+        } else if (thick > 0.08) Surface.put(ax, ay, shades[Math.min(4, Math.ceil(thick * 4))]);
       }
     }
   },
 
   // the light round where it went in, onto light map ctx (Lighting.building())
   lightUp(ctx, view) {
-    const now = millis() / 1000;
+    this.age(millis() / 1000);
     const rgb = hexToRgb(MapColours.hex(ELIXIR_BLOOM.colour));
-    for (const b of this.list) softGlow(ctx, view, b.x * ART_SCALE, b.y * ART_SCALE, b.size * 1.5 * ART_SCALE, rgb, ELIXIR_BLOOM.light * (1 - (now - b.fed) / ELIXIR_BLOOM.lasts));
+    for (const b of this.list) softGlow(ctx, view, b.x * ART_SCALE, b.y * ART_SCALE, b.size * 1.5 * ART_SCALE, rgb, ELIXIR_BLOOM.light * (1 - b.gone));
   },
 };
 
