@@ -106,7 +106,7 @@ class Player extends Character {
     // from just in front of the feet, so they rise over the body and not behind
     const down = feetBelowCentre(this.settings) + 24;
     for (const { at, x, up, small } of HEAL.hearts) {
-      if (now(at)) Particles.burst(small ? 'healing-small' : 'healing', this.x + x, this.y + down, { height: down + up, along: this.velocity }); // particles.js
+      if (now(at)) Particles.burst(small ? 'healing-small' : 'healing', this.x + x, this.y + down, { height: this.drawnUp(down + up), along: this.velocity }); // particles.js
     }
     // and a small one now and then, either side in turn, while a tile heals them (elixir)
     this.heartIn -= dt;

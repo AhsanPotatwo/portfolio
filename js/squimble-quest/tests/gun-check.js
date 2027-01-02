@@ -4,6 +4,7 @@
 // laser never bleeds or knocks back, paint sticks to them, a bullet bleeds). a splat on someone is
 // never a little plus (it reads as a sparkle). a shot leaves from the muzzle, and muzzle flashes are
 // even round their middle. the water gun's stream (watergun.js) lands where it's aimed, and walking about never kinks it.
+// in a liquid what comes out of a gun goes down with it, whatever the gun.
 // run it with node js/squimble-quest/tests/gun-check.js
 // no output means it all passed
 const assert = require('assert');
@@ -15,6 +16,8 @@ const clock = { now: 0 };
 const painted = [];
 const washed = [];
 const bursts = [];
+// and how high up each was
+const heights = [];
 const plops = [];
 const water = { speed: 1, liquid: true, sink: 0.4 };
 // cars driving round the map (SoundBlocks.carried(), soundblocks.js)
@@ -26,7 +29,7 @@ const game = loadFighting({
   tileHeight: (type) => (type?.solid ? 32 : 0), wallFace: () => false, reachesCeiling: () => true,
   constrain: (v, lo, hi) => Math.min(hi, Math.max(lo, v)), radians: (d) => (d * Math.PI) / 180,
   millis: () => clock.now, hexToRgb: (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)),
-  Particles: { burst: (effect) => bursts.push(effect) },
+  Particles: { burst: (effect, x, y, { height = 0 } = {}) => { bursts.push(effect); heights.push(height); } },
   Surface: { plop: (tile, x, y) => plops.push({ x, y }), ringAt: () => {} },
   Fires: { scorchLayer: () => ({ ctx: { fillRect: (x, y) => painted.push([x, y]), clearRect: (x, y) => washed.push([x, y]) } }), douse: () => false },
 }, ['tilemap.js', 'plants.js', 'goo.js', 'guns.js', 'watergun.js']);
@@ -163,6 +166,28 @@ const swinger = squirter(0, 150, 3);
 const swung = hold(swinger, 90, { ...open, arrows: [] }, (k) => { if (k === 30) swinger.aimAngle = -3; }).slice(31);
 assert(swung.every((d) => Math.cos(d.way) < -0.98), 'the short way round');
 assert(Math.hypot(swung.at(-1).aim.x - Math.cos(-3) * 150, swung.at(-1).aim.y - Math.sin(-3) * 150) < 5, 'to where it is aimed now');
+// sunk into a liquid, everything out of a gun goes down with it: the stream still starts at the end of the barrel where
+// it's drawn, and a gun's flash and casing are as much lower as the body
+const { gunBore } = game;
+for (const sink of [0, 0.1, 0.28, 0.4, 0.5]) {
+  for (const aimAngle of [0, 0.7, Math.PI / 2, Math.PI, -Math.PI / 2]) {
+    const wader = Object.assign(squirter(0, 150, aimAngle), { sink, liquid: sink ? water : null });
+    const bore = gunBore(wader, gun);
+    const { nozzle } = Water.drop(wader, gun, aimAngle).hose;
+    assert(Math.hypot(wader.x + nozzle.x - bore.x, wader.y + nozzle.y - nozzle.h - bore.y) < 0.01 && nozzle.h >= 1, `sunk ${sink}, aimed at ${aimAngle}, the stream starts at the barrel`);
+    assert(Math.abs(bore.y - gunBore(Object.assign(squirter(0, 150, aimAngle)), gun).y - wader.sunkBy(wader.h)) < 0.01, 'which is down with the body');
+  }
+  for (const name of ['laser-gun', 'scrap-pistol', 'paintball-gun']) {
+    const from = (sunk) => {
+      heights.length = 0;
+      game.fireGun(Object.assign(squirter(0, 150), { sink: sunk, liquid: sunk ? water : null }), guns[name], { ...open, arrows: [] }, 0, guns[name].attack);
+      return [...heights];
+    };
+    const dry = from(0);
+    const down = Object.assign(shooter(0), { sink }).sunkBy(PLAYER.height);
+    from(sink).forEach((h, i) => assert(Math.abs(dry[i] - h - down) < 0.01, `${name}'s ${i ? 'casing' : 'flash'} goes down with it, sunk ${sink}`));
+  }
+}
 // each drop joined to the one before, a new stream after letting go, and the pressure builds as it starts
 const hose = squirter(TILE, 150);
 const first = Water.drop(hose, gun, 0);

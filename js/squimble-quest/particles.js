@@ -408,6 +408,8 @@ class ParticleSystem {
   burst(effect, x, y, { height = 0, angle, img = null, rgb = null, along = null, depth = 0 } = {}) {
     const e = typeof effect === 'string' ? PARTICLE_EFFECTS[effect] : effect;
     if (!e) return;
+    // from under a liquid's surface (Character.drawnUp()): off the surface, where that's seen
+    if (height < 0) [y, height] = [y - height, 0];
     const picture = e.shape === 'picture' || e.shape === 'bits' ? (e.picture ? PARTICLE_PICTURES[e.picture] : img) : null;
     const end = hexToRgb(e.endColour);
     const count = Math.round(e.count + randomBetween(-e.countRandom, e.countRandom)); // utils.js

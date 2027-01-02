@@ -99,7 +99,7 @@ const stone = { name: 'stone' };
 let ground = stone;
 const map = { objects: [], get: (col, row) => (col >= 0 && row >= 0 && col < 6 && row < 6 ? ground : stone), colAt: (x) => Math.floor(x / TILE), rowAt: (y) => Math.floor(y / TILE), fuelAt(col, row) { return this.get(col, row).fuel ?? 0; } };
 const view = { left: -1000, right: 1000, top: -1000, bottom: 1000 };
-const person = (extra = {}) => ({ x: 96, y: 60, w: 28, h: 56, velocity: { x: 0, y: 0 }, dead: false, health: 100, roll: null, sink: 0, tile: stone, burning: null, sear(n) { this.health -= n; }, ...extra });
+const person = (extra = {}) => ({ x: 96, y: 60, w: 28, h: 56, velocity: { x: 0, y: 0 }, dead: false, health: 100, roll: null, sink: 0, drawnUp: (up) => up, tile: stone, burning: null, sear(n) { this.health -= n; }, ...extra });
 const field = Fires.fieldOf(game.Particles);
 const stepMap = (n) => {
   for (let i = 0; i < n; i++) {

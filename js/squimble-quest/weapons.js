@@ -1426,8 +1426,8 @@ class Arrow {
     this.wetFor = ARROW.wetFor;
     this.dripIn = 0;
     this.skimAt = ARROW.skimEvery;
+    if (owner.sunkBy(owner.h)) this.startHeight = Math.max(ARROW.lowest, owner.drawnUp()); // character.js
     if (wading) {
-      this.startHeight = Math.max(ARROW.lowest, down - owner.sink * owner.h);
       if (typeof Surface !== 'undefined') Surface.ringAt(wading, owner.x, this.y, owner.w * 0.8); // surface.js
     }
     this.height = this.startHeight;

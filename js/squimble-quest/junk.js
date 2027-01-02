@@ -188,7 +188,7 @@ class Thrown extends Arrow {
     this.half = (rows.length * ART_SCALE) / 2;
     this.wide = rows[0].length * ART_SCALE;
     const from = junkAt(owner, THROW_POSE.back);
-    this.height = this.startHeight = Math.max(10, from.up - this.half - owner.sink * owner.h);
+    this.height = this.startHeight = Math.max(10, owner.drawnUp(from.up - this.half));
     this.peak = Math.max(THROW.up[0], weapon.reach * THROW.up[1]);
     this.turning = randomBetween(...THROW.turn) * (Math.cos(angle) < 0 ? -1 : 1);
     this.turned = 0;

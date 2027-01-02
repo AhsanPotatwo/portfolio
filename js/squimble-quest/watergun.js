@@ -213,7 +213,9 @@ const Water = {
   nozzle(owner, weapon) {
     const bore = gunBore(owner, weapon);
     const y = gunMuzzle(owner, weapon).y + feetBelowCentre(owner.settings);
-    return { x: bore.x - owner.x, y: y - owner.y, h: Math.max(1, y - bore.y) };
+    const h = Math.max(1, y - bore.y);
+    // (down by the surface its spot's a bit further down the screen, so it's still drawn coming out of the barrel)
+    return { x: bore.x - owner.x, y: bore.y + h - owner.y, h };
   },
 
   // moves hose on to when its clock says until. every drop asks, and the first one each frame does it

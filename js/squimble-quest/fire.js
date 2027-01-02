@@ -1377,7 +1377,7 @@ const Burning = {
       return;
     }
     c.burning = { effect: e, left: seconds, damage };
-    if (e.fireSparks) Particles.burst(e.fireSparks, c.x, c.y + c.h / 2, { height: c.h / 2 });
+    if (e.fireSparks) Particles.burst(e.fireSparks, c.x, c.y + c.h / 2, { height: c.drawnUp(c.h / 2) });
   },
 
   // has any of map's ground ever caught fire (Fires.ground)?
@@ -1397,7 +1397,7 @@ const Burning = {
     const feet = { x: c.x, y: c.y + c.h / 2 };
     if (c.soaked > 0) {
       c.soaked -= dt;
-      for (let i = burstsIn(FIRE.drips * Math.min(1, c.soaked), dt); i > 0; i--) Particles.burst('drips', c.x + randomBetween(-c.w / 3, c.w / 3), feet.y, { height: randomBetween(c.h * 0.3, c.h * 0.8) });
+      for (let i = burstsIn(FIRE.drips * Math.min(1, c.soaked), dt); i > 0; i--) Particles.burst('drips', c.x + randomBetween(-c.w / 3, c.w / 3), feet.y, { height: c.drawnUp(randomBetween(c.h * 0.3, c.h * 0.8)) });
     }
     // rolling, it's jumping over what's on the ground
     if (tile?.setsAlight && !c.roll) this.setAlight(c, tile.burnFire, tile.alightFor, tile.burnDamage);
@@ -1430,8 +1430,8 @@ const Burning = {
       if (Math.abs(other.x - c.x) < (other.w + c.w) / 2 && Math.abs(other.y - c.y) < (other.h + c.h) / 3) this.setAlight(other, b.effect, b.effect.alightFor, b.damage);
     }
     if (b.effect.spreads && map && randomBetween(0, 1) < FIRE.lights * dt) Fires.catchGround(map, feet.x + randomBetween(-c.w / 3, c.w / 3), feet.y + randomBetween(-2, 2), b.effect);
-    for (let i = burstsIn(FIRE.embers, dt); i > 0; i--) Particles.burst('embers', c.x + randomBetween(-c.w / 3, c.w / 3), feet.y, { height: randomBetween(c.h * 0.2, c.h) });
-    for (let i = burstsIn(FIRE.smoke, dt); i > 0; i--) Particles.burst('burn-smoke', c.x, feet.y, { height: c.h * 0.8 });
+    for (let i = burstsIn(FIRE.embers, dt); i > 0; i--) Particles.burst('embers', c.x + randomBetween(-c.w / 3, c.w / 3), feet.y, { height: c.drawnUp(randomBetween(c.h * 0.2, c.h)) });
+    for (let i = burstsIn(FIRE.smoke, dt); i > 0; i--) Particles.burst('burn-smoke', c.x, feet.y, { height: c.drawnUp(c.h * 0.8) });
   },
 
   // splashed by a water gun (guns.js): put out with a hiss, and soaked, so they won't catch for a bit

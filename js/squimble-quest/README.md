@@ -74,6 +74,7 @@ Everything that isn't behaviour is a JSON file in `assets/squimble-quest/<kind>/
 - The live characters are the globals `enemies` and `npcs`. `npcs` is only who's out and about; `map.npcs` is everyone, indoors too. `map.characters` is only current for maps the player isn't on.
 - Design (tiles, objects, spawns, placed items, chest contents, warps) is what Export saves. Progress (characters, drops, chest inventories, player) is memory only.
 - The editor always shows the design: opening it respawns characters and restocks items.
+- Anything that comes off a character (a shot, a flash, particles) gets its height from `drawnUp()` in `character.js`, never from `feetBelowCentre()` alone. It knows how far they're sunk into a liquid, which the body and what it holds are drawn lower by.
 - Make placed things only with `addObject()`, `addItem()`, `addSpawn()`, and change them in place, so they keep their `id`.
 - A map's name is its file name, and warps link by name. Renaming breaks links (they show red in the editor).
 - The world is drawn with one px for each art px (`worldCanvas()` in `sketch.js`), then scaled up. Anything but text goes in `drawScene()` or `drawBars()` so it's on that grid. What has to be drawn over it goes through `onArtGrid()`, in sizes that are whole art px (`ART_SCALE`). Scrolling is still smooth: the sheet's moved by what's left of the camera's rounding (`layWorld()`), and what keeps up with the camera is laid again where it really is or it shakes: you and enemies (`Steady`) and far backgrounds (`Backgrounds.lay()`).

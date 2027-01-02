@@ -685,7 +685,7 @@ const LIGHT_SOURCES = {
       if (!colour || !(millis() - c.shotAt < GUN.flashTime * 1000)) return [];
       const { x, y } = gunMuzzle(c, weapon);
       const down = feetBelowCentre(c.settings);
-      return [{ x, y: y + down, z: down, rgb: hexToRgb(colour).map((v) => (v / 255) * LIGHTING.muzzleFlash.strength), flicker: 1, radius: LIGHTING.muzzleFlash.radius, length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 }];
+      return [{ x, y: y + down, z: Math.max(1, c.drawnUp()), rgb: hexToRgb(colour).map((v) => (v / 255) * LIGHTING.muzzleFlash.strength), flicker: 1, radius: LIGHTING.muzzleFlash.radius, length: 0, angle: 0, cone: null, aim: 0, shadows: false, owner: null, glow: 0, glowSize: 0 }];
     });
     return [...people, ...shots, ...bolts, ...flashes];
   },

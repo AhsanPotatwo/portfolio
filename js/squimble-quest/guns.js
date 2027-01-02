@@ -105,9 +105,9 @@ function fireGun(owner, hit, world, stray, kind) {
   const bullet = new Bullet(owner, hit, angle, kind);
   // the weapon editor's preview isn't on the map
   if (owner.inPreview) return world.arrows.push(bullet);
-  if (gun.muzzle) Particles.burst(gun.muzzle, x, y + feetBelowCentre(owner.settings), { height: feetBelowCentre(owner.settings), angle }); // particles.js
+  if (gun.muzzle) Particles.burst(gun.muzzle, x, y + feetBelowCentre(owner.settings), { height: owner.drawnUp(), angle }); // particles.js
   // out of the top side, and a little back
-  if (gun.casing) Particles.burst(gun.casing, owner.x, owner.y + feetBelowCentre(owner.settings), { height: feetBelowCentre(owner.settings), angle: angle - side * Math.PI * 0.6 });
+  if (gun.casing) Particles.burst(gun.casing, owner.x, owner.y + feetBelowCentre(owner.settings), { height: owner.drawnUp(), angle: angle - side * Math.PI * 0.6 });
   // out of the muzzle the moment it fires, rather than a few frames later from inside the shooter: it
   // flies the gun's length now, so a wall the barrel's poking into still stops it and someone right
   // up against the barrel still gets hit
@@ -846,7 +846,8 @@ function gunAside(owner, weapon) {
   return { x: sin * v, y: -cos * v };
 }
 
-// where the end of a gun's barrel (its bore in GUN_LOOKS) is drawn now, world px, settled (drawGun())
+// where the end of a gun's barrel (its bore in GUN_LOOKS) is drawn now, world px, settled (drawGun()) and down in a
+// liquid with its owner
 function gunBore(owner, weapon) {
   const { grip, bore } = GUN_LOOKS[GUNS[weapon.attack].look];
   const a = owner.aimAngle;
@@ -856,7 +857,7 @@ function gunBore(owner, weapon) {
   const aside = gunAside(owner, weapon);
   return {
     x: owner.x + aside.x + Math.cos(a) * hold + u * Math.cos(a) - v * Math.sin(a),
-    y: owner.y + aside.y + Math.sin(a) * hold + u * Math.sin(a) + v * Math.cos(a),
+    y: owner.y + owner.sunkBy(owner.h) + aside.y + Math.sin(a) * hold + u * Math.sin(a) + v * Math.cos(a),
   };
 }
 

@@ -1112,7 +1112,7 @@ class Character {
   burstParticles(effect, angle) {
     if (!effect) return;
     const down = feetBelowCentre(this.settings);
-    Particles.burst(effect, this.x, this.y + down, { height: down, angle, img: this.settings.img });
+    Particles.burst(effect, this.x, this.y + down, { height: this.drawnUp(), angle, img: this.settings.img });
   }
 
   // ---------- drawing ----------
@@ -1270,6 +1270,13 @@ class Character {
   sunkBy(h) {
     const sunk = this.sink * h;
     return sunk >= 0.5 ? sunk + liquidBob() : 0;
+  }
+
+  // how high over the floor at its feet something on its body or in its hands is drawn now, px: up on dry land (its
+  // middle if that's left out), lower in a liquid. under 0 is below the surface. whatever comes off them starts from
+  // here (shots, flashes, particles), never from feetBelowCentre() alone, or in a liquid it comes out over their head
+  drawnUp(up = feetBelowCentre(this.settings)) {
+    return up - this.sunkBy(this.h);
   }
 
   // what its picture shows now (CHARACTER_STATES) and how many seconds it's been doing it, for its
